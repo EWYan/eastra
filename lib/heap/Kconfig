@@ -1,0 +1,71 @@
+#
+# BRT heap allocator configuration
+#
+# For a description of the syntax of this configuration file,
+# see the Kconfig documentation.
+#
+
+menu "Heap allocator"
+
+config EAS_HEAP_MAX_REGIONS
+	int "Maximum number of memory regions per heap"
+	default 1
+	range 1 16
+	help
+	  The maximum number of non-contiguous memory regions that can be
+	  registered with a single heap via eas_heap_add_region(). Each
+	  region adds 24 bytes of metadata to struct eas_heap. Set this to
+	  the number of physically separate RAM areas your platform exposes
+	  (e.g. SRAM + SDRAM = 2).
+
+config EAS_HEAP_MIN_SHIFT
+	int "Log2 of minimum chunk size (including header)"
+	default 5
+	range 4 7
+	help
+	  The smallest allocatable chunk in bytes is (1 << this value). It
+	  must be large enough to hold struct eas_heap_freenode (header +
+	  two pointers), which is 32 bytes on 64-bit / 16 bytes on 32-bit.
+	  Default 5 (= 32 bytes) covers 64-bit. Increasing this reduces
+	  per-chunk metadata overhead at the cost of more internal
+	  fragmentation for tiny allocations.
+
+config EAS_HEAP_MAX_SHIFT
+	int "Log2 of largest chunk size handled by size-class buckets"
+	default 22
+	range 15 30
+	help
+	  Chunks larger than (1 << this value) are placed in the final
+	  bucket and scanned linearly. The number of buckets is
+	  (CONFIG_EAS_HEAP_MAX_SHIFT - CONFIG_EAS_HEAP_MIN_SHIFT + 1); each bucket costs
+	  16 bytes of metadata on 32-bit / 32 bytes on 64-bit. Default 22
+	  (= 4 MB) is suitable for most embedded heaps; raise it for large
+	  SDRAM-backed heaps.
+
+config EAS_HEAP_VALIDATE
+	bool "Enable heap integrity validation"
+	default n
+	help
+	  Compiles in eas_heap_validate(), which walks every chunk in every
+	  region checking size/preceding/flag consistency. Intended for
+	  debugging; the walk is O(n). When disabled, the function still
+	  exists but returns true without checking.
+
+config EAS_HEAP_STATS
+	bool "Track heap runtime statistics"
+	default y
+	help
+	  Maintains used/max_used/nalloc counters in struct eas_heap and
+	  exposes them via eas_heap_info_get(). The overhead is a few
+	  arithmetic instructions per alloc/free; safe to leave on.
+
+config EAS_HEAP_FREE_CHECK
+	bool "Validate pointer on free"
+	default n
+	help
+	  When freeing, check that the pointer lies within a registered
+	  region and that its header is marked allocated (double-free
+	  guard). Adds a few comparisons to eas_heap_free(); useful for
+	  catching application bugs at a small runtime cost.
+
+endmenu

@@ -1,0 +1,49 @@
+/*
+ * Copyright (c) 2026 eastra contributors
+ */
+
+/**
+ * @file
+ * @brief Build configuration wrapper
+ *
+ * When the project is built with Kconfig, <generated/autoconf.h> defines
+ * CONFIG_* macros and is included automatically by the build system.
+ * For host-side tests (or builds without Kconfig) we provide sensible
+ * defaults here so the code compiles standalone.
+ */
+
+#ifndef EAS_CONFIG_H
+#define EAS_CONFIG_H
+
+#ifdef CONFIG_EAS_KCONFIG
+#include <generated/autoconf.h>
+#else
+
+/* Defaults for non-Kconfig builds (e.g. host tests). */
+#ifndef CONFIG_EAS_HEAP_MAX_REGIONS
+#define CONFIG_EAS_HEAP_MAX_REGIONS 1
+#endif
+
+#ifndef CONFIG_EAS_HEAP_MIN_SHIFT
+#define CONFIG_EAS_HEAP_MIN_SHIFT 5
+#endif
+
+#ifndef CONFIG_EAS_HEAP_MAX_SHIFT
+#define CONFIG_EAS_HEAP_MAX_SHIFT 22
+#endif
+
+#ifndef CONFIG_EAS_HEAP_VALIDATE
+#define CONFIG_EAS_HEAP_VALIDATE 0
+#endif
+
+#ifndef CONFIG_EAS_HEAP_STATS
+#define CONFIG_EAS_HEAP_STATS 1
+#endif
+
+#ifndef CONFIG_EAS_HEAP_FREE_CHECK
+#define CONFIG_EAS_HEAP_FREE_CHECK 0
+#endif
+
+#endif /* CONFIG_EAS_KCONFIG */
+
+#endif /* EAS_CONFIG_H */

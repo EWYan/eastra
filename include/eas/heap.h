@@ -1,0 +1,161 @@
+/*
+ * Copyright (c) 2026 eastra contributors
+ */
+
+/**
+ * @file
+ * @brief Heap allocator public API
+ *
+ * BRT heap is a segregated-fit allocator:
+ *   - Free chunks are organized into power-of-two size classes (buckets).
+ *   - Each bucket is a doubly-linked list ordered by chunk size, enabling
+ *     best-fit selection within the smallest sufficient bucket.
+ *   - Allocated/free state and previous-chunk-free hint are encoded in
+ *     the low bits of the size field, so per-chunk metadata is compact.
+ *   - Freed chunks are immediately merged with physically adjacent free
+ *     neighbors in O(1) via the preceding-offset field.
+ *   - Supports multiple non-contiguous regions per heap.
+ *
+ * The implementation is not internally synchronized.  Callers must hold
+ * the heap's lock (or disable scheduling) when invoking any API.
+ */
+
+#ifndef EAS_MM_HEAP_H
+#define EAS_MM_HEAP_H
+
+#include <stddef.h>
+#include <stdint.h>
+#include <stdbool.h>
+
+#include <eas/config.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** Maximum number of non-contiguous regions per heap (from Kconfig). */
+
+/** Opaque heap descriptor. */
+struct eas_heap;
+
+/** Heap statistics snapshot. */
+struct eas_heap_info {
+    size_t total;        /**< Total bytes managed by the heap. */
+    size_t used;         /**< Current bytes allocated (incl. metadata). */
+    size_t max_used;     /**< Historical peak of `used`. */
+    size_t free;         /**< Current free bytes. */
+    size_t nalloc;       /**< Live allocation count. */
+    size_t nfree;        /**< Free chunk count. */
+};
+
+/**
+ * @brief Initialize a heap over one or more memory regions.
+ *
+ * The heap descriptor @p heap must already exist (static or dynamically
+ * allocated).  Up to CONFIG_EAS_HEAP_MAX_REGIONS regions may be registered via
+ * repeated calls to eas_heap_add_region(); this call finalizes setup.
+ *
+ * @param heap   Heap descriptor pointer.
+ * @return 0 on success, negative errno on failure.
+ */
+int eas_heap_init(struct eas_heap *heap);
+
+/**
+ * @brief Register a memory region with a heap.
+ *
+ * Must be called after eas_heap_init() and before any allocation.
+ * Regions may be non-contiguous; they are managed independently but
+ * share the free-list buckets.
+ *
+ * @param heap  Heap descriptor pointer.
+ * @param start Region start address (will be aligned up).
+ * @param size  Region size in bytes (will be aligned down).
+ * @return 0 on success, -ENOSPC if max regions exceeded, -EINVAL on bad args.
+ */
+int eas_heap_add_region(struct eas_heap *heap, void *start, size_t size);
+
+/**
+ * @brief Allocate @p bytes from the heap.
+ *
+ * @param heap  Heap descriptor pointer.
+ * @param bytes Number of bytes to allocate (0 returns NULL).
+ * @return Pointer aligned to EAS_HEAP_ALIGN, or NULL on failure.
+ */
+void *eas_heap_malloc(struct eas_heap *heap, size_t bytes);
+
+/**
+ * @brief Allocate aligned memory from the heap.
+ *
+ * @param heap  Heap descriptor pointer.
+ * @param align Alignment in bytes (power of 2, >= EAS_HEAP_ALIGN).
+ *              0 is treated as EAS_HEAP_ALIGN.
+ * @param bytes Number of bytes to allocate.
+ * @return Aligned pointer, or NULL on failure.
+ */
+void *eas_heap_aligned_alloc(struct eas_heap *heap, size_t align, size_t bytes);
+
+/**
+ * @brief Allocate zero-initialized memory.
+ *
+ * @param heap  Heap descriptor pointer.
+ * @param n     Number of elements.
+ * @param size  Size of each element.
+ * @return Zeroed pointer, or NULL on failure.
+ */
+void *eas_heap_calloc(struct eas_heap *heap, size_t n, size_t size);
+
+/**
+ * @brief Change the size of a previously allocated block.
+ *
+ * @param heap  Heap descriptor pointer.
+ * @param ptr   Pointer returned by eas_heap_malloc/calloc/realloc, or NULL.
+ * @param bytes New size; 0 frees @p ptr and returns NULL.
+ * @return New pointer (may differ from @p ptr), or NULL on failure.
+ */
+void *eas_heap_realloc(struct eas_heap *heap, void *ptr, size_t bytes);
+
+/**
+ * @brief Return memory to the heap.
+ *
+ * @param heap Heap descriptor pointer.
+ * @param ptr  Pointer returned by an alloc API, or NULL (no-op).
+ */
+void eas_heap_free(struct eas_heap *heap, void *ptr);
+
+/**
+ * @brief Get usable size of an allocation.
+ *
+ * Returns the number of bytes the user may safely write starting at @p ptr,
+ * which may be slightly larger than the requested size due to alignment.
+ *
+ * @param heap Heap descriptor pointer.
+ * @param ptr  Pointer returned by an alloc API.
+ * @return Usable bytes, or 0 if @p ptr is invalid.
+ */
+size_t eas_heap_usable_size(struct eas_heap *heap, void *ptr);
+
+/**
+ * @brief Query heap statistics.
+ *
+ * @param heap Heap descriptor pointer.
+ * @param info Output stats.
+ * @return 0 on success, -EINVAL if @p info is NULL.
+ */
+int eas_heap_info_get(struct eas_heap *heap, struct eas_heap_info *info);
+
+/**
+ * @brief Validate heap integrity.
+ *
+ * Walks all chunks in all regions checking linkage and metadata.
+ * Intended for debugging; may be O(n).
+ *
+ * @param heap Heap descriptor pointer.
+ * @return true if consistent, false on corruption.
+ */
+bool eas_heap_validate(struct eas_heap *heap);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* EAS_MM_HEAP_H */
