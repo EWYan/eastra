@@ -1,0 +1,28 @@
+#
+# BRT built-in libc - string operations
+#
+
+menu "BRT libc string"
+	depends on EAS_LIBC_EAS
+
+config EAS_LIBC_ARCH_MEMOPS
+	bool "Use architecture-optimized mem* implementations"
+	default n
+	help
+	  When enabled, the generic C implementations of memset/memcpy/
+	  memmove/memcmp/memchr in lib/libc/eas/source/string/mem.c are
+	  excluded from the build and the architecture layer
+	  (arch/<arch>/libc/) is expected to supply optimized (often
+	  assembly) versions.  Leave disabled to use the portable
+	  word-width-optimized C versions.
+
+config EAS_LIBC_STRING_OPTIMIZE_SIZE
+	bool "Optimize string functions for size"
+	default n
+	help
+	  When enabled, str* functions trade a small amount of speed for
+	  reduced code size.  Currently the str* implementations are
+	  byte-at-a-time regardless; this option is a placeholder for
+	  future word-width-optimized versions that would honor it.
+
+endmenu

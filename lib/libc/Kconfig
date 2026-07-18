@@ -1,0 +1,32 @@
+#
+# BRT C library selection
+#
+
+config EAS_LIBC_COMMON
+	bool
+	default y
+	help
+	  Shared glue layer used by all libc implementations (errno,
+	  libc hooks, etc).
+
+choice
+	prompt "C library implementation"
+	default EAS_LIBC_EAS
+
+config EAS_LIBC_EAS
+	bool "BRT built-in libc"
+	select EAS_LIBC_COMMON
+	help
+	  Use the minimal freestanding C library shipped with BRT.
+	  Provides just enough of <string.h> and friends for the kernel
+	  and drivers to compile without an external libc.  Suitable for
+	  resource-constrained bare-metal targets.
+
+config EAS_LIBC_EXTERNAL
+	bool "External libc (newlib/picolibc/host)"
+	help
+	  Do not build any built-in libc; rely on the toolchain-provided
+	  C library (newlib, picolibc, or host glibc).  The build system
+	  must link the external libc.
+
+endchoice
