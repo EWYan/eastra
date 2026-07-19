@@ -13,8 +13,8 @@
  * mtimecmp.
  */
 
-#ifndef EAS_BOARD_QEMU_RISCV64_CLINT_H
-#define EAS_BOARD_QEMU_RISCV64_CLINT_H
+#ifndef EAS_ARCH_RISCV64_CLINT_H
+#define EAS_ARCH_RISCV64_CLINT_H
 
 #include <stdint.h>
 #include "memlayout.h"
@@ -45,4 +45,4 @@ void clint_timer_enable(void);
  */
 void clint_timer_disable(void);
 
-#endif /* EAS_BOARD_QEMU_RISCV64_CLINT_H */
+#endif /* EAS_ARCH_RISCV64_CLINT_H */
