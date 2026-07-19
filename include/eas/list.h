@@ -119,9 +119,9 @@ static inline void eas_list_insert_before(struct eas_list *list,
     eas_list_add(list, node, before->prev, before);
 }
 
-static inline void eas_list_remove(struct eas_list *list,
-                                   struct eas_list_node *node)
+static inline void eas_list_remove(struct eas_list_node *node)
 {
+    struct eas_list *list = node->list;
     node->prev->next = node->next;
     node->next->prev = node->prev;
     node->prev = NULL;
@@ -134,7 +134,7 @@ static inline struct eas_list_node *eas_list_remove_head(struct eas_list *list)
 {
     struct eas_list_node *node = eas_list_peek_head(list);
     if (node != NULL)
-        eas_list_remove(list, node);
+        eas_list_remove(node);
     return node;
 }
 
@@ -142,7 +142,7 @@ static inline struct eas_list_node *eas_list_remove_tail(struct eas_list *list)
 {
     struct eas_list_node *node = eas_list_peek_tail(list);
     if (node != NULL)
-        eas_list_remove(list, node);
+        eas_list_remove(node);
     return node;
 }
 
