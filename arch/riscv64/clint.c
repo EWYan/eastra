@@ -20,7 +20,7 @@
 /* The kernel clock ISR calls eas_timer_rearm() after eas_tick_inc().
  * Supply the board's implementation here so the weak default in
  * kernel/clock.c is overridden. */
-#include "../../../kernel/include/kclock.h"
+#include "include/kclock.h"
 
 uint64_t clint_mtime_get(void)
 {

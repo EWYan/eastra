@@ -30,7 +30,7 @@ void eas_kernel_init(void);
  * @brief Enter the scheduler and start the first thread.
  *
  * Picks the highest-priority ready thread and performs the first
- * context switch via @ref arch_start_first_thread.  Never returns on
+ * context switch via @ref arch_syscall_start.  Never returns on
  * a real arch port.
  */
 void eas_kernel_start(void);

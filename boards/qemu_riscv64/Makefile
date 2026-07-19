@@ -58,10 +58,13 @@ LDLIBS  := -lgcc
 # ---- Sources --------------------------------------------------------------
 
 ARCH_SRCS := \
-	arch/riscv64/switch.S      \
-	arch/riscv64/thread.c      \
-	arch/riscv64/irq.c         \
-	arch/riscv64/syscall.c     \
+	arch/riscv64/trap_vector.S  \
+	arch/riscv64/trap.c         \
+	arch/riscv64/clint.c        \
+	arch/riscv64/plic.c         \
+	arch/riscv64/thread.c       \
+	arch/riscv64/irq.c          \
+	arch/riscv64/syscall.c      \
 	arch/riscv64/cpu_idle.c
 
 KERNEL_SRCS := \
@@ -85,12 +88,8 @@ HEAP_SRCS := \
 
 BOARD_SRCS := \
 	boards/qemu_riscv64/boot.S        \
-	boards/qemu_riscv64/trap_vector.S \
 	boards/qemu_riscv64/system.c      \
 	boards/qemu_riscv64/console.c     \
-	boards/qemu_riscv64/plic.c        \
-	boards/qemu_riscv64/clint.c       \
-	boards/qemu_riscv64/trap.c        \
 	boards/qemu_riscv64/main.c
 
 SRCS := $(addprefix $(ROOT)/,$(ARCH_SRCS) $(KERNEL_SRCS) $(LIBC_SRCS) $(HEAP_SRCS) $(BOARD_SRCS))

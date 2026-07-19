@@ -29,8 +29,7 @@
 #include "include/riscv_csr.h"
 #include "include/riscv_encoding.h"
 #include "include/riscv_irq.h"
-#include "riscv_context.h"
-
+#include "include/riscv_context.h"
 #include <eas/arch.h>
 #include <eas/irq.h>
 #include <eas/syscall.h>
