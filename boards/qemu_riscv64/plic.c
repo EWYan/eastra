@@ -7,18 +7,18 @@
  * @brief QEMU virt PLIC driver
  *
  * Minimal machine-mode PLIC support: per-source priority, per-hart
- * enable bits, and claim/complete.  Handlers are dispatched from
- * plic_dispatch() which is called by the trap handler on an external
- * interrupt (mcause == IRQ_M_EXTERNAL).
+ * enable bits, and claim/complete.  Per-source handlers are dispatched
+ * through the kernel's eas_irq_dispatch() (see <eas/irq.h>), so the
+ * PLIC driver no longer keeps its own handler table -- drivers register
+ * directly with the kernel IRQ table using eas_irq_from_plic(id).
  */
 
 #include "include/plic.h"
 #include "include/sys_io.h"
 #include "include/riscv_csr.h"
+#include "include/riscv_irq.h"
 
-#include <stddef.h>
-
-static struct plic_irq_slot g_slots[QEMU_RISCV_PLIC_IRQ_NUM];
+#include <eas/irq.h>
 
 void plic_init(void)
 {
@@ -26,25 +26,12 @@ void plic_init(void)
 
     /* Disable and zero-prioritize all sources. */
     for (uint32_t i = 0; i < QEMU_RISCV_PLIC_IRQ_NUM; i++) {
-        sys_write32(PLIC_PRIORITY(hart) + 4 * i, 0);
+        sys_write32(PLIC_PRIORITY(0) + 4 * i, 0);
     }
     for (uint32_t i = 0; i < (QEMU_RISCV_PLIC_IRQ_NUM + 31) / 32; i++) {
         sys_write32(PLIC_MENABLE(hart) + 4 * i, 0);
     }
     sys_write32(PLIC_MTHRESHOLD(hart), 0);
-
-    for (uint32_t i = 0; i < QEMU_RISCV_PLIC_IRQ_NUM; i++) {
-        g_slots[i].handler = NULL;
-        g_slots[i].arg = NULL;
-    }
-}
-
-void plic_register_irq(uint32_t irq, eas_irq_handler_t handler, void *arg)
-{
-    if (irq >= QEMU_RISCV_PLIC_IRQ_NUM)
-        return;
-    g_slots[irq].handler = handler;
-    g_slots[irq].arg = arg;
 }
 
 void plic_set_priority(uint32_t irq, uint32_t priority)
@@ -93,8 +80,9 @@ void plic_dispatch(void)
 {
     uint32_t irq;
     while ((irq = plic_claim()) != 0) {
-        if (irq < QEMU_RISCV_PLIC_IRQ_NUM && g_slots[irq].handler != NULL)
-            g_slots[irq].handler(g_slots[irq].arg);
+        /* Translate PLIC source id to kernel IRQ number and let the
+         * kernel dispatch table route it to the registered handler. */
+        eas_irq_dispatch(eas_irq_from_plic(irq));
         plic_complete(irq);
     }
 }

@@ -15,12 +15,14 @@
 #include <eas/arch.h>
 #include "include/kthread.h"
 #include "include/ksched.h"
+#include "include/kclock.h"
 
 /* ---- Init ---------------------------------------------------------------*/
 
 void eas_kernel_init(void)
 {
     ksched_init();
+    eas_clock_init();
 }
 
 void eas_kernel_start(void)

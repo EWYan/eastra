@@ -6,9 +6,12 @@
  * @file
  * @brief QEMU virt PLIC interface
  *
- * Minimal PLIC driver: priority, enable, claim/complete.  The PLIC is
- * a memory-mapped controller feeding machine external interrupts; each
- * hart has its own enable / claim registers.
+ * Minimal PLIC driver: priority, enable, claim/complete, and dispatch.
+ *
+ * Per-source handlers are registered with the kernel's eas_irq_register()
+ * using IRQ numbers obtained from eas_irq_from_plic(irq) -- the PLIC
+ * driver itself no longer keeps a handler table.  See <eas/irq.h> and
+ * <riscv_irq.h>.
  */
 
 #ifndef EAS_BOARD_QEMU_RISCV64_PLIC_H
@@ -26,24 +29,10 @@
 
 #define PLIC_MAX_PRIORITY          10
 
-/** Interrupt handler signature. */
-typedef void (*eas_irq_handler_t)(void *arg);
-
-/** Registered handler slot. */
-struct plic_irq_slot {
-    eas_irq_handler_t handler;
-    void             *arg;
-};
-
 /**
  * @brief Initialize the PLIC: disable and de-prioritize all sources.
  */
 void plic_init(void);
-
-/**
- * @brief Register a handler for an external IRQ source.
- */
-void plic_register_irq(uint32_t irq, eas_irq_handler_t handler, void *arg);
 
 /**
  * @brief Set the priority of an IRQ source (0 = disabled).
@@ -72,9 +61,10 @@ uint32_t plic_claim(void);
 void plic_complete(uint32_t irq);
 
 /**
- * @brief Dispatch the current external IRQ to its registered handler.
+ * @brief Dispatch all pending external IRQs via eas_irq_dispatch().
  *
- * Claims the IRQ, calls the handler (if any), and completes it.
+ * Claims each pending source, translates it to a kernel IRQ number
+ * (eas_irq_from_plic), dispatches it, and completes it.
  */
 void plic_dispatch(void);
 

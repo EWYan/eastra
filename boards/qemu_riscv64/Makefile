@@ -67,7 +67,8 @@ KERNEL_SRCS := \
 	kernel/init.c              \
 	kernel/sched.c             \
 	kernel/thread.c            \
-	kernel/clock.c
+	kernel/clock.c             \
+	kernel/irq.c
 
 LIBC_SRCS := \
 	lib/libc/eas/source/string/mem.c  \
