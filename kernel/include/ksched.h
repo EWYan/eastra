@@ -1,0 +1,56 @@
+/*
+ * Copyright (c) 2026 eastra contributors
+ */
+
+/**
+ * @file
+ * @brief Scheduler internal interface (kernel-private)
+ *
+ * Ready-queue management and scheduler-global state used by the thread
+ * implementation and the scheduler itself.  Public scheduler API lives
+ * in <eas/sched.h>.
+ */
+
+#ifndef EAS_KERNEL_KSCHED_H
+#define EAS_KERNEL_KSCHED_H
+
+#include <eas/thread.h>
+
+/* ---- Scheduler state -----------------------------------------------------*/
+
+/** Currently running thread (NULL before scheduler starts). */
+extern struct eas_thread *g_current_thread;
+
+/** Idle thread (always exists, lowest priority). */
+extern struct eas_thread *g_idle_thread;
+
+/**
+ * @brief Initialize scheduler data structures (ready queue, globals).
+ *
+ * Called from eas_kernel_init() before any thread is created.
+ */
+void ksched_init(void);
+
+/* ---- Ready queue ---------------------------------------------------------*/
+
+/**
+ * @brief Insert @p thread into the ready queue by priority.
+ *
+ * The queue is kept sorted ascending by priority value (0 = highest),
+ * so the head is always the highest-priority ready thread.
+ */
+void ksched_add_to_ready(struct eas_thread *thread);
+
+/**
+ * @brief Remove @p thread from the ready queue.
+ */
+void ksched_remove_from_ready(struct eas_thread *thread);
+
+/**
+ * @brief Pick the highest-priority ready thread (head of the queue).
+ *
+ * @return Best candidate, or the idle thread if the queue is empty.
+ */
+struct eas_thread *ksched_pick_next(void);
+
+#endif /* EAS_KERNEL_KSCHED_H */
