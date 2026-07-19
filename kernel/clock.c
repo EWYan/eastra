@@ -20,6 +20,7 @@
 #include <eas/irq.h>
 #include <stddef.h>
 #include "include/kclock.h"
+#include "include/ktimer.h"
 
 /* ---- Tick counter --------------------------------------------------------*/
 
@@ -61,6 +62,7 @@ static void clock_tick_handler(int irq, void *arg)
     (void)irq;
     (void)arg;
     eas_tick_inc(1);
+    eas_timer_process(eas_tick_get());
     eas_timer_rearm();
 }
 

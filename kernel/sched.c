@@ -14,13 +14,23 @@
 #include <eas/config.h>
 #include <eas/thread.h>
 #include <eas/list.h>
+#include <eas/timer.h>
 #include <eas/arch.h>
+#include <stdbool.h>
+#include "eas/clock.h"
 #include "include/ksched.h"
 
 /* ---- Global state -------------------------------------------------------*/
 
 /** Ready queue (priority-ordered doubly-linked list). */
 static struct eas_list g_ready_list = EAS_LIST_INIT(g_ready_list);
+static struct eas_list g_delay_list = EAS_LIST_INIT(g_delay_list);
+static struct eas_list g_blocking_list = EAS_LIST_INIT(g_blocking_list);
+
+static eas_tick_t g_sched_lock_count;
+// static bool g_sched_switch_pending;
+
+static struct eas_timer g_sched_timer;
 
 struct eas_thread *g_current_thread;
 
@@ -56,13 +66,59 @@ static void idle_entry(void *arg)
     }
 }
 
+static void ksched_timer_handler(void *arg)
+{
+    (void) arg;
+
+    eas_timer_start(&g_sched_timer, 1);
+
+    eas_tick_t cur_ticks = eas_tick_get();
+    struct eas_list_node *pos;
+    struct eas_list_node *tmp;
+
+    if (g_sched_lock_count == 0) {
+        eas_list_for_each_safe(&g_delay_list, pos, tmp) {
+            struct eas_thread *t =
+                eas_list_entry(pos, struct eas_thread, state_node);
+            if(CLOCK_EXPIRED(t->expire_ticks, cur_ticks)) {
+                if (eas_list_node_in_list(&t->state_node))
+                    eas_list_remove(&t->state_node);
+                ksched_add_to_ready(t);
+                if (eas_list_node_in_list(&t->wait_node))
+                    eas_list_remove(&t->wait_node);
+            } else {
+                break;
+            }
+        }
+    }
+
+    /* Deferred switch from ISR context: if a higher-priority thread is
+     * now ready, request a switch so the trap vector performs it on
+     * exit.  Only meaningful when called from an ISR (arch_in_isr());
+     * from thread context the caller yields explicitly. */
+    if (arch_in_isr() && g_current_thread != NULL) {
+        struct eas_thread *next = ksched_pick_next();
+        if (next != g_current_thread &&
+            next->sched_priority < g_current_thread->sched_priority)
+            g_switch_target = next;
+    }
+}
+
+static void ksched_timer_init(void)
+{
+    eas_timer_init(&g_sched_timer, ksched_timer_handler, NULL);
+
+    eas_timer_start(&g_sched_timer, 1);
+}
+
 /* ---- Init ---------------------------------------------------------------*/
 
 void ksched_init(void)
 {
     g_current_thread = NULL;
     g_idle_thread = NULL;
-    eas_list_init(&g_ready_list);
+
+    ksched_timer_init();
 
     /* Create the idle thread, then pull it out of the ready queue:
      * it is returned directly by ksched_pick_next() when the queue
@@ -121,4 +177,15 @@ struct eas_thread *ksched_do_yield(void)
     ksched_add_to_ready(curr);
 
     return ksched_pick_next();
+}
+
+
+void eas_sched_lock(void)
+{
+
+}
+
+void eas_sched_unlock(void)
+{
+
 }
