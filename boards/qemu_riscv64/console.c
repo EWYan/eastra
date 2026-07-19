@@ -39,7 +39,7 @@ static inline uintptr_t uart_reg(unsigned int off)
     return QEMU_RISCV_UART0_BASE + off;
 }
 
-void console_init(void)
+void uart_init(void)
 {
     /* Disable interrupts. */
     sys_write8(uart_reg(IER), 0x00);
@@ -59,27 +59,27 @@ void console_init(void)
     sys_write8(uart_reg(MCR), MCR_DTR_RTS);
 }
 
-void console_putc(char c)
+void uart_putc(char c)
 {
     /* Convert LF -> CRLF for a sensible terminal. */
     if (c == '\n')
-        console_putc('\r');
+        uart_putc('\r');
 
     while ((sys_read8(uart_reg(LSR)) & LSR_TX_IDLE) == 0)
         ;
     sys_write8(uart_reg(THR), (uint8_t)c);
 }
 
-void console_puts(const char *s)
+void uart_puts(const char *s)
 {
     while (*s)
-        console_putc(*s++);
+        uart_putc(*s++);
 }
 
-size_t console_write(const char *buf, size_t n)
+size_t uart_write(const char *buf, size_t n)
 {
     size_t i;
     for (i = 0; i < n; i++)
-        console_putc(buf[i]);
+        uart_putc(buf[i]);
     return i;
 }

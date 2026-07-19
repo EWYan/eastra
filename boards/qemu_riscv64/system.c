@@ -30,8 +30,8 @@ static struct eas_heap g_kernel_heap;
 
 void qemu_system_init(void)
 {
-    console_init();
-    console_puts("\n[eastra] qemu_riscv64 boot\n");
+    uart_init();
+    uart_puts("\n[eastra] qemu_riscv64 boot\n");
 
     plic_init();
 

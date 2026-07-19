@@ -30,7 +30,7 @@ static void demo_thread(void *arg)
 {
     (void)arg;
     for (;;) {
-        console_puts("hello from demo thread\n");
+        uart_puts("hello from demo thread\n");
         eas_thread_yield();
     }
 }
@@ -47,7 +47,7 @@ static void main_entry(void *arg)
     for (;;) {
         eas_tick_t now = eas_tick_get();
         if (now != last) {
-            console_puts("main: tick=");
+            uart_puts("main: tick=");
 
             char buf[12];
             int i = 0;
@@ -61,8 +61,8 @@ static void main_entry(void *arg)
                 }
             }
             while (i > 0)
-                console_putc(buf[--i]);
-            console_putc('\n');
+                uart_putc(buf[--i]);
+            uart_putc('\n');
             last = now;
         }
         eas_thread_yield();

@@ -77,10 +77,10 @@ static const char *cause_name(unsigned long cause)
 
 static void print_hex(unsigned long val)
 {
-    console_puts("0x");
+    uart_puts("0x");
     for (int i = 60; i >= 0; i -= 4) {
         unsigned long d = (val >> i) & 0xF;
-        console_putc((d < 10) ? ('0' + d) : ('a' + d - 10));
+        uart_putc((d < 10) ? ('0' + d) : ('a' + d - 10));
     }
 }
 
@@ -117,9 +117,9 @@ static void handle_syscall(unsigned long *frame)
         break;
 
     default:
-        console_puts("unknown syscall: ");
+        uart_puts("unknown syscall: ");
         print_hex(nr);
-        console_putc('\n');
+        uart_putc('\n');
         break;
     }
 }
@@ -140,9 +140,9 @@ void qemu_trap_handler(unsigned long *frame)
             if (irq >= 0)
                 eas_irq_dispatch(irq);
             else {
-                console_puts("unhandled interrupt: ");
+                uart_puts("unhandled interrupt: ");
                 print_hex(code);
-                console_putc('\n');
+                uart_putc('\n');
             }
         }
         return;
@@ -154,11 +154,11 @@ void qemu_trap_handler(unsigned long *frame)
         return;
     }
 
-    console_puts("exception: ");
-    console_puts(cause_name(code));
-    console_puts(" @ pc=");
+    uart_puts("exception: ");
+    uart_puts(cause_name(code));
+    uart_puts(" @ pc=");
     print_hex(r_mepc());
-    console_putc('\n');
+    uart_putc('\n');
 
     for (;;)
         arch_cpu_idle();

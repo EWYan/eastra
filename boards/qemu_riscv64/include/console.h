@@ -20,23 +20,23 @@
 /**
  * @brief Initialize the UART (8N1, FIFO enabled, interrupts off).
  */
-void console_init(void);
+void uart_init(void);
 
 /**
  * @brief Send a single character, polling until the TX holding register
  *        is empty.
  */
-void console_putc(char c);
+void uart_putc(char c);
 
 /**
  * @brief Send a NUL-terminated string.
  */
-void console_puts(const char *s);
+void uart_puts(const char *s);
 
 /**
  * @brief Write @p n bytes from @p buf to the console.
  * @return Number of bytes written.
  */
-size_t console_write(const char *buf, size_t n);
+size_t uart_write(const char *buf, size_t n);
 
 #endif /* EAS_BOARD_QEMU_RISCV64_CONSOLE_H */
