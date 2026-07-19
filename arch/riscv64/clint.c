@@ -4,7 +4,7 @@
 
 /**
  * @file
- * @brief QEMU virt CLINT timer driver
+ * @brief RISC-V CLINT timer driver
  *
  * Programs the per-hart mtimecmp comparator from the CLINT's free-running
  * @c mtime counter.  The board's timer ISR calls eas_timer_rearm()
@@ -24,14 +24,14 @@
 
 uint64_t clint_mtime_get(void)
 {
-    return sys_read64(QEMU_RISCV_CLINT_MTIME);
+    return sys_read64(CLINT_MTIME);
 }
 
 void clint_timer_schedule(uint64_t interval)
 {
     unsigned long hart = r_mhartid();
     uint64_t now = clint_mtime_get();
-    sys_write64(QEMU_RISCV_CLINT_MTIMECMP(hart), now + interval);
+    sys_write64(CLINT_MTIMECMP(hart), now + interval);
 }
 
 void clint_timer_enable(void)
@@ -53,5 +53,5 @@ void clint_timer_disable(void)
  */
 void eas_timer_rearm(void)
 {
-    clint_timer_schedule(QEMU_RISCV_TIMER_INTERVAL);
+    clint_timer_schedule(CLINT_TIMER_INTERVAL);
 }

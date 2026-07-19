@@ -4,7 +4,7 @@
 
 /**
  * @file
- * @brief QEMU virt CLINT (timer) interface
+ * @brief RISC-V CLINT (Core Local Interruptor) interface
  *
  * The Core Local Interruptor provides a free-running 64-bit @c mtime
  * counter and a per-hart @c mtimecmp comparator.  When mtime >=
@@ -20,8 +20,8 @@
 #include <eas/config.h>
 #include "memlayout.h"
 
-/** Tick interval in CLINT cycles (CONFIG_EAS_BOARD_QEMU_TIMER_INTERVAL). */
-#define QEMU_RISCV_TIMER_INTERVAL  CONFIG_EAS_BOARD_QEMU_TIMER_INTERVAL
+/** Tick interval in CLINT cycles (CONFIG_EAS_CLINT_TIMER_INTERVAL). */
+#define CLINT_TIMER_INTERVAL  CONFIG_EAS_CLINT_TIMER_INTERVAL
 
 /**
  * @brief Read the free-running mtime counter.

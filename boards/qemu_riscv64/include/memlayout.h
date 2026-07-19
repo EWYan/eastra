@@ -28,19 +28,20 @@
 
 /* NS16550A compatible UART. */
 #define QEMU_RISCV_UART0_BASE    0x10000000UL
-#define QEMU_RISCV_UART0_IRQ     CONFIG_EAS_BOARD_QEMU_UART0_IRQ
+#define QEMU_RISCV_UART0_IRQ     CONFIG_EAS_BOARD_UART0_IRQ
 
-/* Core Local Interruptor: timer + software interrupts. */
-#define QEMU_RISCV_CLINT_BASE    0x02000000UL
-#define QEMU_RISCV_CLINT_MTIMECMP(hart) \
-    (QEMU_RISCV_CLINT_BASE + 0x4000UL + 8UL * (hart))
-#define QEMU_RISCV_CLINT_MSIP(hart) \
-    (QEMU_RISCV_CLINT_BASE + 8UL * (hart))
-#define QEMU_RISCV_CLINT_MTIME \
-    (QEMU_RISCV_CLINT_BASE + 0xBFF8UL)
+/* Core Local Interruptor: timer + software interrupts.
+ * Generic names (CLINT_*) are used by the arch driver; the board
+ * supplies the QEMU-specific base address here. */
+#define CLINT_BASE               0x02000000UL
+#define CLINT_MTIMECMP(hart)     (CLINT_BASE + 0x4000UL + 8UL * (hart))
+#define CLINT_MSIP(hart)         (CLINT_BASE + 8UL * (hart))
+#define CLINT_MTIME              (CLINT_BASE + 0xBFF8UL)
 
-/* Platform-Level Interrupt Controller. */
-#define QEMU_RISCV_PLIC_BASE     0x0C000000UL
-#define QEMU_RISCV_PLIC_IRQ_NUM  CONFIG_EAS_BOARD_QEMU_PLIC_IRQ_NUM
+/* Platform-Level Interrupt Controller.
+ * Generic names (PLIC_*) are used by the arch driver; the board
+ * supplies the QEMU-specific base address here. */
+#define PLIC_BASE                0x0C000000UL
+#define PLIC_IRQ_NUM             CONFIG_EAS_PLIC_IRQ_NUM
 
 #endif /* EAS_BOARD_QEMU_RISCV64_MEMLAYOUT_H */

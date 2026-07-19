@@ -4,7 +4,7 @@
 
 /**
  * @file
- * @brief QEMU virt PLIC driver
+ * @brief RISC-V PLIC driver
  *
  * Minimal machine-mode PLIC support: per-source priority, per-hart
  * enable bits, and claim/complete.  Per-source handlers are dispatched
@@ -25,10 +25,10 @@ void plic_init(void)
     unsigned long hart = r_mhartid();
 
     /* Disable and zero-prioritize all sources. */
-    for (uint32_t i = 0; i < QEMU_RISCV_PLIC_IRQ_NUM; i++) {
+    for (uint32_t i = 0; i < PLIC_IRQ_NUM; i++) {
         sys_write32(PLIC_PRIORITY(0) + 4 * i, 0);
     }
-    for (uint32_t i = 0; i < (QEMU_RISCV_PLIC_IRQ_NUM + 31) / 32; i++) {
+    for (uint32_t i = 0; i < (PLIC_IRQ_NUM + 31) / 32; i++) {
         sys_write32(PLIC_MENABLE(hart) + 4 * i, 0);
     }
     sys_write32(PLIC_MTHRESHOLD(hart), 0);
@@ -36,7 +36,7 @@ void plic_init(void)
 
 void plic_set_priority(uint32_t irq, uint32_t priority)
 {
-    if (irq >= QEMU_RISCV_PLIC_IRQ_NUM)
+    if (irq >= PLIC_IRQ_NUM)
         return;
     if (priority > PLIC_MAX_PRIORITY)
         priority = PLIC_MAX_PRIORITY;
@@ -46,7 +46,7 @@ void plic_set_priority(uint32_t irq, uint32_t priority)
 
 void plic_irq_enable(uint32_t irq)
 {
-    if (irq >= QEMU_RISCV_PLIC_IRQ_NUM)
+    if (irq >= PLIC_IRQ_NUM)
         return;
     unsigned long hart = r_mhartid();
     uintptr_t en_reg = PLIC_MENABLE(hart) + 4 * (irq / 32);
@@ -56,7 +56,7 @@ void plic_irq_enable(uint32_t irq)
 
 void plic_irq_disable(uint32_t irq)
 {
-    if (irq >= QEMU_RISCV_PLIC_IRQ_NUM)
+    if (irq >= PLIC_IRQ_NUM)
         return;
     unsigned long hart = r_mhartid();
     uintptr_t en_reg = PLIC_MENABLE(hart) + 4 * (irq / 32);

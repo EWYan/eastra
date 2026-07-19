@@ -4,7 +4,7 @@
 
 /**
  * @file
- * @brief QEMU virt PLIC interface
+ * @brief RISC-V PLIC (Platform-Level Interrupt Controller) interface
  *
  * Minimal PLIC driver: priority, enable, claim/complete, and dispatch.
  *
@@ -20,12 +20,12 @@
 #include <stdint.h>
 #include "memlayout.h"
 
-/* PLIC MMIO layout (qemu virt). */
-#define PLIC_PRIORITY(hart)        (QEMU_RISCV_PLIC_BASE + 0x0UL)
-#define PLIC_PENDING               (QEMU_RISCV_PLIC_BASE + 0x1000UL)
-#define PLIC_MENABLE(hart)         (QEMU_RISCV_PLIC_BASE + 0x2000UL + (hart) * 0x100UL)
-#define PLIC_MTHRESHOLD(hart)      (QEMU_RISCV_PLIC_BASE + 0x200000UL + (hart) * 0x2000UL)
-#define PLIC_MCLAIM(hart)          (QEMU_RISCV_PLIC_BASE + 0x200004UL + (hart) * 0x2000UL)
+/* PLIC MMIO register offsets from PLIC_BASE. */
+#define PLIC_PRIORITY(hart)        (PLIC_BASE + 0x0UL)
+#define PLIC_PENDING               (PLIC_BASE + 0x1000UL)
+#define PLIC_MENABLE(hart)         (PLIC_BASE + 0x2000UL + (hart) * 0x100UL)
+#define PLIC_MTHRESHOLD(hart)      (PLIC_BASE + 0x200000UL + (hart) * 0x2000UL)
+#define PLIC_MCLAIM(hart)          (PLIC_BASE + 0x200004UL + (hart) * 0x2000UL)
 
 #define PLIC_MAX_PRIORITY          10
 

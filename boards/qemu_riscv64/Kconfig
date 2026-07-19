@@ -7,7 +7,7 @@
 
 menu "QEMU virt board"
 
-config EAS_BOARD_QEMU_TIMER_INTERVAL
+config EAS_CLINT_TIMER_INTERVAL
 	int "CLINT timer interval in cycles"
 	default 10000
 	help
@@ -16,7 +16,7 @@ config EAS_BOARD_QEMU_TIMER_INTERVAL
 	  (10000 Hz).  Combined with CONFIG_EAS_TICKS_PER_SEC this
 	  determines the timer tick rate.
 
-config EAS_BOARD_QEMU_PLIC_IRQ_NUM
+config EAS_PLIC_IRQ_NUM
 	int "Number of PLIC interrupt sources"
 	default 53
 	help
@@ -24,7 +24,7 @@ config EAS_BOARD_QEMU_PLIC_IRQ_NUM
 	  this board.  QEMU virt has 53 sources (UART0 at source 10, etc.).
 	  Used to size the PLIC priority and enable-bit loops.
 
-config EAS_BOARD_QEMU_UART0_IRQ
+config EAS_BOARD_UART0_IRQ
 	int "PLIC source id for UART0"
 	default 10
 	help
