@@ -74,13 +74,16 @@ HEAP_SRCS := \
 	lib/heap/heap_extra.c      \
 	lib/heap/heap_info.c
 
+UTILS_SRCS := \
+	lib/utils/ring_buf.c
+
 BOARD_SRCS := \
 	boards/qemu_riscv64/boot.S        \
 	boards/qemu_riscv64/system.c      \
 	boards/qemu_riscv64/console.c     \
 	boards/qemu_riscv64/main.c
 
-SRCS := $(addprefix $(ROOT)/,$(ARCH_SRCS) $(KERNEL_SRCS) $(LIBC_SRCS) $(HEAP_SRCS) $(BOARD_SRCS))
+SRCS := $(addprefix $(ROOT)/,$(ARCH_SRCS) $(KERNEL_SRCS) $(LIBC_SRCS) $(HEAP_SRCS) $(UTILS_SRCS) $(BOARD_SRCS))
 
 # Strip the $(ROOT)/ prefix so object files mirror the source tree under
 # $(BUILD_DIR)/ rather than nesting from the filesystem root.
