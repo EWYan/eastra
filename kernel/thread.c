@@ -17,6 +17,7 @@
 #include <eas/heap.h>
 #include <eas/arch.h>
 #include <string.h>
+#include "eas/clock.h"
 #include "include/kthread.h"
 #include "include/ksched.h"
 
@@ -225,4 +226,26 @@ void eas_thread_sp_set(struct eas_thread *thread, void *sp)
     if (thread == NULL)
         return;
     thread->sp = sp;
+}
+
+void eas_thread_sleep(uint32_t ms)
+{
+    if (arch_in_isr() || eas_sched_locked() || g_current_thread == NULL ||
+        g_current_thread == g_idle_thread)
+        return;
+
+    eas_tick_t duration = EAS_MS_TO_TICKS(ms);
+    if (duration == 0) {
+        eas_thread_yield();
+        return;
+    }
+
+    unsigned int key = arch_irq_lock();
+    struct eas_thread *current = g_current_thread;
+
+    ksched_remove_from_ready(current);
+    current->expire_ticks = eas_tick_get() + duration;
+    ksched_add_to_delay(current);
+    arch_syscall_yield();
+    arch_irq_restore(key);
 }

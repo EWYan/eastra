@@ -75,28 +75,28 @@ static void ksched_timer_handler(void *arg)
     eas_tick_t cur_ticks = eas_tick_get();
     struct eas_list_node *pos;
     struct eas_list_node *tmp;
+    bool switch_required = false;
 
     if (g_sched_lock_count == 0) {
         eas_list_for_each_safe(&g_delay_list, pos, tmp) {
-            struct eas_thread *t =
+            struct eas_thread *thread =
                 eas_list_entry(pos, struct eas_thread, state_node);
-            if(CLOCK_EXPIRED(t->expire_ticks, cur_ticks)) {
-                if (eas_list_node_in_list(&t->state_node))
-                    eas_list_remove(&t->state_node);
-                ksched_add_to_ready(t);
-                if (eas_list_node_in_list(&t->wait_node))
-                    eas_list_remove(&t->wait_node);
+            if (CLOCK_EXPIRED(thread->expire_ticks, cur_ticks)) {
+                eas_list_remove(&thread->state_node);
+                ksched_add_to_ready(thread);
+                if (!switch_required && g_current_thread != NULL &&
+                    thread->sched_priority < g_current_thread->sched_priority)
+                    switch_required = true;
+
+                if (eas_list_node_in_list(&thread->wait_node))
+                    eas_list_remove(&thread->wait_node);
             } else {
                 break;
             }
         }
-    }
 
-    if (arch_in_isr() && g_current_thread != NULL) {
-        struct eas_thread *next = ksched_pick_next();
-        if (next != g_current_thread &&
-            next->sched_priority < g_current_thread->sched_priority)
-            g_switch_target = next;
+        if (switch_required)
+            eas_thread_yield();
     }
 }
 
@@ -143,6 +143,19 @@ void ksched_add_to_ready(struct eas_thread *thread)
             break;
     }
     eas_list_insert_before(&g_ready_list, pos, &thread->state_node);
+}
+
+void ksched_add_to_delay(struct eas_thread *thread)
+{
+    struct eas_list_node *pos;
+
+    eas_list_for_each(&g_delay_list, pos) {
+        struct eas_thread *t =
+            eas_list_entry(pos, struct eas_thread, state_node);
+        if (CLOCK_EXPIRED(thread->expire_ticks, t->expire_ticks))
+            break;
+    }
+    eas_list_insert_before(&g_delay_list, pos, &thread->state_node);
 }
 
 void ksched_remove_from_ready(struct eas_thread *thread)

@@ -34,7 +34,7 @@ typedef uint32_t eas_tick_t;
 
 /** Convert milliseconds to ticks (round up). */
 #define EAS_MS_TO_TICKS(ms) \
-    ((eas_tick_t)(((uint32_t)(ms) * EAS_TICKS_PER_SEC + 999U) / 1000U))
+    ((eas_tick_t)(((uint64_t)(ms) * EAS_TICKS_PER_SEC + 999U) / 1000U))
 
 /** Convert ticks to milliseconds (round down). */
 #define EAS_TICKS_TO_MS(t) \

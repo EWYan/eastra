@@ -13,6 +13,7 @@
  *
  *   eas_thread_create()          create and start a thread
  *   eas_thread_yield()           yield to other ready threads
+ *   eas_thread_sleep()           sleep for milliseconds
  *   eas_thread_current()         get the running thread
  *   eas_thread_get_priority()    query priority
  *   eas_thread_set_priority()    change priority
@@ -26,7 +27,6 @@
  *   eas_thread_delete()          terminate and reclaim a thread
  *   eas_thread_suspend()         pause a thread
  *   eas_thread_resume()          resume a paused thread
- *   eas_thread_sleep()           sleep for milliseconds
  *   eas_thread_exit()            terminate the current thread
  */
 
