@@ -13,6 +13,7 @@
 #ifndef EAS_BOARD_QEMU_RISCV64_BOARD_H
 #define EAS_BOARD_QEMU_RISCV64_BOARD_H
 
+#include <eas/config.h>
 #include "memlayout.h"
 #include "clint.h"
 #include "plic.h"

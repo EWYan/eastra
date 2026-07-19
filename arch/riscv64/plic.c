@@ -13,6 +13,7 @@
  * directly with the kernel IRQ table using eas_irq_from_plic(id).
  */
 
+#include <eas/config.h>
 #include "include/plic.h"
 #include "include/sys_io.h"
 #include "include/riscv_csr.h"

@@ -19,6 +19,7 @@
  *      physical chunk accordingly, and update stats.
  */
 
+#include <eas/config.h>
 #include "heap_internal.h"
 
 /**

@@ -13,6 +13,7 @@
  * interrupts so the periodic tick starts flowing.
  */
 
+#include <eas/config.h>
 #include "include/board.h"
 #include "include/console.h"
 #include "include/clint.h"

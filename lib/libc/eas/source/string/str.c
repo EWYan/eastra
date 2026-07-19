@@ -11,6 +11,7 @@
  * so word-width optimization is not worth the complexity here.
  */
 
+#include <eas/config.h>
 #include <eas/compiler.h>
 #include <string.h>
 

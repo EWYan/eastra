@@ -10,6 +10,7 @@
  * boot code after memory and the stack are set up.
  */
 
+#include <eas/config.h>
 #include <eas/thread.h>
 #include <eas/arch.h>
 #include "include/kthread.h"

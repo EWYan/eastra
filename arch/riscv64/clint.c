@@ -12,6 +12,7 @@
  * kernel's weak default.
  */
 
+#include <eas/config.h>
 #include "include/clint.h"
 #include "include/sys_io.h"
 #include "include/riscv_csr.h"

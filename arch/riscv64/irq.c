@@ -23,6 +23,7 @@
  * handler.
  */
 
+#include <eas/config.h>
 #include <eas/arch.h>
 #include "include/riscv_csr.h"
 #include "include/riscv_encoding.h"

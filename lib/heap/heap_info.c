@@ -7,6 +7,7 @@
  * @brief Heap statistics and integrity validation
  */
 
+#include <eas/config.h>
 #include "heap_internal.h"
 
 int eas_heap_info_get(struct eas_heap *heap, struct eas_heap_info *info)

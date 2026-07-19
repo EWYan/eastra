@@ -12,6 +12,7 @@
  * work, so this code is testable on a host without arch support.
  */
 
+#include <eas/config.h>
 #include <eas/thread.h>
 #include <eas/heap.h>
 #include <eas/arch.h>

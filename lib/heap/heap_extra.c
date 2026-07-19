@@ -7,6 +7,7 @@
  * @brief Heap convenience APIs: calloc, realloc, usable_size
  */
 
+#include <eas/config.h>
 #include "heap_internal.h"
 
 void *eas_heap_calloc(struct eas_heap *heap, size_t n, size_t size)

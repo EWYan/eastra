@@ -18,6 +18,7 @@
  *      result, and set its `preceding` size.
  */
 
+#include <eas/config.h>
 #include "heap_internal.h"
 
 /**

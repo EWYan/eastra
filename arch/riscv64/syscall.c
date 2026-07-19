@@ -15,6 +15,7 @@
  * sole argument for arch_syscall_start().
  */
 
+#include <eas/config.h>
 #include <eas/arch.h>
 #include <eas/syscall.h>
 

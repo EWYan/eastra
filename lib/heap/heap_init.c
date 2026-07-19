@@ -7,6 +7,7 @@
  * @brief Heap initialization and region registration
  */
 
+#include <eas/config.h>
 #include "heap_internal.h"
 
 int eas_heap_init(struct eas_heap *heap)

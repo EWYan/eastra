@@ -12,6 +12,7 @@
  * is a bring-up console.
  */
 
+#include <eas/config.h>
 #include "include/console.h"
 #include "include/sys_io.h"
 #include "include/memlayout.h"

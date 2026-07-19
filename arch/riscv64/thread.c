@@ -16,6 +16,7 @@
  * everything else is zeroed for debuggability.
  */
 
+#include <eas/config.h>
 #include <eas/thread.h>
 #include <eas/arch.h>
 #include "include/riscv_context.h"

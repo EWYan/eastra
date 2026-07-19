@@ -11,6 +11,7 @@
  * returns.
  */
 
+#include <eas/config.h>
 #include "include/board.h"
 #include "include/console.h"
 

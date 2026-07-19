@@ -15,6 +15,7 @@
  * recognition from rewriting the body as a call to itself.
  */
 
+#include <eas/config.h>
 #include <eas/compiler.h>
 #include <string.h>
 #include <stdint.h>

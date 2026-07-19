@@ -13,6 +13,7 @@
  * interrupts enabled.
  */
 
+#include <eas/config.h>
 #include <eas/arch.h>
 
 void arch_cpu_idle(void)

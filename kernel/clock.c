@@ -16,6 +16,7 @@
  * is needed.
  */
 
+#include <eas/config.h>
 #include <eas/clock.h>
 #include <eas/irq.h>
 #include <stddef.h>

@@ -27,22 +27,6 @@ CFLAGS  := -march=$(ARCH) -mabi=$(ABI) -mcmodel=medany -mno-relax
 CFLAGS  += -ffreestanding -fno-common -ffunction-sections -fdata-sections
 CFLAGS  += -fno-omit-frame-pointer -Os -g -Wall -Wextra -Werror
 CFLAGS  += -std=c11
-CFLAGS  += -ffreestanding
-# Required config defaults (no Kconfig yet for the board build).
-CFLAGS  += -DCONFIG_EAS_TICKS_PER_SEC=100 \
-           -DCONFIG_EAS_THREAD_NAME_SIZE=16 \
-           -DCONFIG_EAS_IDLE_STACK_SIZE=1024 \
-           -DCONFIG_EAS_MAIN_STACK_SIZE=4096 \
-           -DCONFIG_EAS_ISR_STACK_SIZE=4096 \
-           -DCONFIG_EAS_HEAP_MAX_REGIONS=1 \
-           -DCONFIG_EAS_HEAP_MIN_SHIFT=5 \
-           -DCONFIG_EAS_HEAP_MAX_SHIFT=22 \
-           -DCONFIG_EAS_HEAP_VALIDATE=0 \
-           -DCONFIG_EAS_HEAP_STATS=1 \
-           -DCONFIG_EAS_HEAP_FREE_CHECK=0 \
-           -DCONFIG_EAS_CLINT_TIMER_INTERVAL=10000 \
-           -DCONFIG_EAS_PLIC_IRQ_NUM=53 \
-           -DCONFIG_EAS_BOARD_UART0_IRQ=10
 
 # Include paths.
 INC  := -I$(ROOT)/include -I$(ROOT)/kernel

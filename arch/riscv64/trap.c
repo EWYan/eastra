@@ -23,6 +23,7 @@
  * Other exceptions print a diagnostic and park.
  */
 
+#include <eas/config.h>
 #include "include/board.h"
 #include "include/console.h"
 #include "include/sys_io.h"

@@ -17,6 +17,7 @@
  * need a spinlock or per-cpu table.
  */
 
+#include <eas/config.h>
 #include <eas/irq.h>
 #include <stddef.h>
 
