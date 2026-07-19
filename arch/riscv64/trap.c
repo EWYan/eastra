@@ -107,9 +107,7 @@ static void handle_syscall(unsigned long *frame)
 
     switch (nr) {
     case EAS_SYS_YIELD:
-        next = ksched_do_yield();
-        if (next != g_current_thread)
-            g_switch_target = next;
+        ksched_do_yield();
         break;
 
     case EAS_SYS_START:

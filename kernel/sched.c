@@ -27,8 +27,8 @@ static struct eas_list g_ready_list = EAS_LIST_INIT(g_ready_list);
 static struct eas_list g_delay_list = EAS_LIST_INIT(g_delay_list);
 static struct eas_list g_blocking_list = EAS_LIST_INIT(g_blocking_list);
 
-static eas_tick_t g_sched_lock_count;
-// static bool g_sched_switch_pending;
+static unsigned int g_sched_lock_count;
+static bool g_sched_yield_pending;
 
 static struct eas_timer g_sched_timer;
 
@@ -92,10 +92,6 @@ static void ksched_timer_handler(void *arg)
         }
     }
 
-    /* Deferred switch from ISR context: if a higher-priority thread is
-     * now ready, request a switch so the trap vector performs it on
-     * exit.  Only meaningful when called from an ISR (arch_in_isr());
-     * from thread context the caller yields explicitly. */
     if (arch_in_isr() && g_current_thread != NULL) {
         struct eas_thread *next = ksched_pick_next();
         if (next != g_current_thread &&
@@ -155,6 +151,11 @@ void ksched_remove_from_ready(struct eas_thread *thread)
         eas_list_remove(&thread->state_node);
 }
 
+bool ksched_thread_is_ready(const struct eas_thread *thread)
+{
+    return eas_list_node_in(&thread->state_node, &g_ready_list);
+}
+
 struct eas_thread *ksched_pick_next(void)
 {
     struct eas_list_node *node = eas_list_peek_head(&g_ready_list);
@@ -163,29 +164,52 @@ struct eas_thread *ksched_pick_next(void)
     return eas_list_entry(node, struct eas_thread, state_node);
 }
 
-struct eas_thread *ksched_do_yield(void)
+void ksched_do_yield(void)
 {
-    struct eas_thread *curr = g_current_thread;
+    struct eas_thread *current = g_current_thread;
 
-    if (curr == NULL) {
-        /* Scheduler not started yet; pick the first thread. */
-        return ksched_pick_next();
+    if (g_sched_lock_count > 0) {
+        g_sched_yield_pending = true;
+        return;
     }
 
-    /* Re-queue the current thread at its priority level. */
-    ksched_remove_from_ready(curr);
-    ksched_add_to_ready(curr);
+    if (current != NULL && current != g_idle_thread &&
+        ksched_thread_is_ready(current)) {
+        ksched_remove_from_ready(current);
+        ksched_add_to_ready(current);
+    }
 
-    return ksched_pick_next();
+    struct eas_thread *next = ksched_pick_next();
+    g_switch_target = (next != current) ? next : NULL;
 }
-
 
 void eas_sched_lock(void)
 {
-
+    unsigned int key = arch_irq_lock();
+    g_sched_lock_count++;
+    arch_irq_restore(key);
 }
 
 void eas_sched_unlock(void)
 {
+    bool yield_pending = false;
+    unsigned int key = arch_irq_lock();
 
+    if (g_sched_lock_count > 0) {
+        g_sched_lock_count--;
+        if (g_sched_lock_count == 0 && g_sched_yield_pending) {
+            g_sched_yield_pending = false;
+            yield_pending = true;
+        }
+    }
+
+    arch_irq_restore(key);
+
+    if (yield_pending)
+        eas_thread_yield();
+}
+
+bool eas_sched_locked(void)
+{
+    return g_sched_lock_count > 0;
 }

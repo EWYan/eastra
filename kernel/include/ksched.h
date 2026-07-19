@@ -14,6 +14,7 @@
 #ifndef EAS_KERNEL_KSCHED_H
 #define EAS_KERNEL_KSCHED_H
 
+#include <eas/sched.h>
 #include <eas/thread.h>
 
 /* ---- Scheduler state -----------------------------------------------------*/
@@ -57,6 +58,8 @@ void ksched_add_to_ready(struct eas_thread *thread);
  */
 void ksched_remove_from_ready(struct eas_thread *thread);
 
+bool ksched_thread_is_ready(const struct eas_thread *thread);
+
 /**
  * @brief Pick the highest-priority ready thread (head of the queue).
  *
@@ -64,17 +67,6 @@ void ksched_remove_from_ready(struct eas_thread *thread);
  */
 struct eas_thread *ksched_pick_next(void);
 
-/**
- * @brief Scheduler yield logic (re-queue current + pick next).
- *
- * Re-queues the current thread at its priority level and selects the
- * next thread to run.  This is the scheduling decision part of a
- * yield; the actual register save/restore / sp switch is performed by
- * the trap handler (on a real arch) or the host stub.
- *
- * @return The next thread to switch to (never NULL; idle at worst).
- *         May equal @ref g_current_thread if no other thread is ready.
- */
-struct eas_thread *ksched_do_yield(void);
+void ksched_do_yield(void);
 
 #endif /* EAS_KERNEL_KSCHED_H */

@@ -59,12 +59,12 @@ struct eas_thread {
     uint8_t  sched_priority;
     uint8_t  init_priority;
     char     name[CONFIG_EAS_THREAD_NAME_SIZE + 1];
-    eas_tick_t expire_ticks;
     void    *stack_base;
     size_t   stack_size;
     void    *sp;                    /* saved stack pointer (arch-owned) */
     eas_thread_entry_t entry;
     void    *arg;
+    eas_tick_t expire_ticks;
     struct eas_list_node state_node;
     struct eas_list_node wait_node;
 };

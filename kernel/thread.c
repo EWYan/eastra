@@ -27,8 +27,11 @@ void arch_syscall_yield(void)
 {
     /* Host stub: no real trap, so do the scheduling decision inline
      * and "switch" by just updating g_current_thread. */
-    struct eas_thread *next = ksched_do_yield();
-    g_current_thread = next;
+    ksched_do_yield();
+    if (g_switch_target != NULL) {
+        g_current_thread = g_switch_target;
+        g_switch_target = NULL;
+    }
 }
 
 __attribute__((weak))
@@ -142,10 +145,10 @@ struct eas_thread *eas_thread_create(struct eas_thread *storage,
 
 void eas_thread_yield(void)
 {
-    /* All scheduling work (re-queue, pick next, register save/restore)
-     * happens inside the trap handler.  The host stub falls back to
-     * the inline ksched_do_yield() path. */
-    arch_syscall_yield();
+    if (arch_in_isr())
+        ksched_do_yield();
+    else
+        arch_syscall_yield();
 }
 
 struct eas_thread *eas_thread_current(void)
@@ -165,7 +168,7 @@ void eas_thread_set_priority(struct eas_thread *thread, int priority)
     if (thread == NULL)
         return;
 
-    bool in_ready = eas_list_node_in_list(&thread->state_node);
+    bool in_ready = ksched_thread_is_ready(thread);
     if (in_ready)
         ksched_remove_from_ready(thread);
 
