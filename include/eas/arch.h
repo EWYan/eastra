@@ -128,6 +128,21 @@ void arch_start_first_thread(struct eas_thread *thread);
  */
 void arch_cpu_idle(void);
 
+/**
+ * @brief Query whether the current context is an interrupt context.
+ *
+ * Returns true when called from code running inside a trap/interrupt
+ * handler (i.e. between the trap entry and the matching mret/iret).
+ * The arch port maintains a nesting counter so nested interrupts are
+ * accounted for; any non-zero depth means we are in ISR context.
+ *
+ * The weak host default returns false since host tests have no real
+ * trap entry.
+ *
+ * @return true if executing in interrupt context, false otherwise.
+ */
+bool arch_in_isr(void);
+
 #ifdef __cplusplus
 }
 #endif

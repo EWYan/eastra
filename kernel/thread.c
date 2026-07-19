@@ -73,6 +73,13 @@ void arch_cpu_idle(void)
     /* Host stub: nothing to wait for. */
 }
 
+__attribute__((weak))
+bool arch_in_isr(void)
+{
+    /* Host stub: no trap entry exists. */
+    return false;
+}
+
 /* ---- Public API ---------------------------------------------------------*/
 
 struct eas_thread *eas_thread_create(struct eas_thread *storage,

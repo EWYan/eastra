@@ -17,6 +17,8 @@
 
 #include "include/riscv_encoding.h"
 
+    .extern g_isr_nest_count
+
     .text
     .align 2
     .global g_trap_vector
@@ -43,7 +45,19 @@ g_trap_vector:
     sd      a6,  (14 * 8)(sp)
     sd      a7,  (15 * 8)(sp)
 
+    /* Increment the ISR nesting depth so arch_in_isr() returns true. */
+    la      t0, g_isr_nest_count
+    lw      t1, 0(t0)
+    addi    t1, t1, 1
+    sw      t1, 0(t0)
+
     call    qemu_trap_handler
+
+    /* Decrement the ISR nesting depth before returning. */
+    la      t0, g_isr_nest_count
+    lw      t1, 0(t0)
+    addi    t1, t1, -1
+    sw      t1, 0(t0)
 
     ld      ra,  (0  * 8)(sp)
     ld      t0,  (1  * 8)(sp)
