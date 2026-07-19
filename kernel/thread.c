@@ -8,8 +8,7 @@
  *
  * Cooperative priority scheduler with a single global ready queue.
  * Context switching and stack setup are delegated to the arch layer
- * (see <eas/arch.h>); the weak default stubs do no real register
- * work, so this code is testable on a host without arch support.
+ * (see <eas/arch.h>).
  */
 
 #include <eas/config.h>
@@ -20,72 +19,6 @@
 #include "eas/clock.h"
 #include "include/kthread.h"
 #include "include/ksched.h"
-
-/* ---- Arch stubs (overridden by a real arch port) ------------------------*/
-
-__attribute__((weak))
-void arch_syscall_yield(void)
-{
-    /* Host stub: no real trap, so do the scheduling decision inline
-     * and "switch" by just updating g_current_thread. */
-    ksched_do_yield();
-    if (g_switch_target != NULL) {
-        g_current_thread = g_switch_target;
-        g_switch_target = NULL;
-    }
-}
-
-__attribute__((weak))
-void arch_syscall_start(struct eas_thread *thread)
-{
-    /* Host stub: no real trap; just become the thread. */
-    g_current_thread = thread;
-}
-
-__attribute__((weak))
-void arch_stack_init(struct eas_thread *thread,
-                         void (*entry)(void *arg),
-                         void *arg)
-{
-    /* Host stub: no register frame to build; just record the initial
-     * stack pointer (top of the stack region) so the thread is
-     * switchable by the host stub. */
-    (void)entry;
-    (void)arg;
-    eas_thread_sp_set(thread, (char *)thread->stack_base + thread->stack_size);
-}
-
-__attribute__((weak))
-unsigned int arch_irq_lock(void)
-{
-    /* Host stub: no real interrupt masking. */
-    return 0;
-}
-
-__attribute__((weak))
-void arch_irq_restore(unsigned int key)
-{
-    (void)key;
-}
-
-__attribute__((weak))
-bool arch_irq_enabled(void)
-{
-    return true;
-}
-
-__attribute__((weak))
-void arch_cpu_idle(void)
-{
-    /* Host stub: nothing to wait for. */
-}
-
-__attribute__((weak))
-bool arch_in_isr(void)
-{
-    /* Host stub: no trap entry exists. */
-    return false;
-}
 
 /* ---- Public API ---------------------------------------------------------*/
 
