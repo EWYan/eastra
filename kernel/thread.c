@@ -169,7 +169,7 @@ void eas_thread_sleep(uint32_t ms)
 
     eas_tick_t duration = EAS_MS_TO_TICKS(ms);
     if (duration == 0) {
-        eas_thread_yield();
+        arch_syscall_yield();
         return;
     }
 
