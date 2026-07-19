@@ -39,7 +39,7 @@ volatile unsigned int g_isr_nest_count;
 unsigned int arch_irq_lock(void)
 {
     unsigned long prev = r_mstatus();
-    EAS_CSR_CLEAR(mstatus, MSTATUS_MIE);
+    RISCV_CSR_CLEAR(mstatus, MSTATUS_MIE);
     return (unsigned int)prev;
 }
 
@@ -50,9 +50,9 @@ void arch_irq_restore(unsigned int key)
      * mstatus we leave untouched by OR-ing the saved MIE bit in or
      * clearing it. */
     if (key & MSTATUS_MIE)
-        EAS_CSR_SET(mstatus, MSTATUS_MIE);
+        RISCV_CSR_SET(mstatus, MSTATUS_MIE);
     else
-        EAS_CSR_CLEAR(mstatus, MSTATUS_MIE);
+        RISCV_CSR_CLEAR(mstatus, MSTATUS_MIE);
 }
 
 bool arch_irq_enabled(void)

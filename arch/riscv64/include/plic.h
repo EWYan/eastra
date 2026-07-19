@@ -14,8 +14,8 @@
  * <riscv_irq.h>.
  */
 
-#ifndef EAS_ARCH_RISCV64_PLIC_H
-#define EAS_ARCH_RISCV64_PLIC_H
+#ifndef RISCV64_PLIC_H
+#define RISCV64_PLIC_H
 
 #include <stdint.h>
 #include "memlayout.h"
@@ -68,4 +68,4 @@ void plic_complete(uint32_t irq);
  */
 void plic_dispatch(void);
 
-#endif /* EAS_ARCH_RISCV64_PLIC_H */
+#endif /* RISCV64_PLIC_H */

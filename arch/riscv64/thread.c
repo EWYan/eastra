@@ -59,19 +59,19 @@ void arch_stack_init(struct eas_thread *thread,
     sp = (reg_t *)((uintptr_t)sp & ~(uintptr_t)0xF);
 
     /* Reserve the full trap frame. */
-    sp -= EAS_RV_TF_SIZE / sizeof(reg_t);
+    sp -= RV64_TF_SIZE / sizeof(reg_t);
 
     /* Zero-fill the frame for debuggability. */
-    for (unsigned int i = 0; i < EAS_RV_TF_SIZE / sizeof(reg_t); i++)
+    for (unsigned int i = 0; i < RV64_TF_SIZE / sizeof(reg_t); i++)
         sp[i] = 0;
 
     /* mepc -> trampoline; mstatus -> MPP=M, MPIE=1 (irqs enabled). */
-    sp[EAS_RV_TF_MEPC    / sizeof(reg_t)] = (reg_t)(void *)riscv_thread_entry_trampoline;
-    sp[EAS_RV_TF_MSTATUS / sizeof(reg_t)] = (reg_t)EAS_MSTATUS_INITIAL;
+    sp[RV64_TF_MEPC    / sizeof(reg_t)] = (reg_t)(void *)riscv_thread_entry_trampoline;
+    sp[RV64_TF_MSTATUS / sizeof(reg_t)] = (reg_t)RISCV_MSTATUS_INITIAL;
 
     /* s0 = entry function, s1 = user argument. */
-    sp[EAS_RV_TF_S0 / sizeof(reg_t)] = (reg_t)(void *)entry;
-    sp[EAS_RV_TF_S1 / sizeof(reg_t)] = (reg_t)(void *)arg;
+    sp[RV64_TF_S0 / sizeof(reg_t)] = (reg_t)(void *)entry;
+    sp[RV64_TF_S1 / sizeof(reg_t)] = (reg_t)(void *)arg;
 
     eas_thread_sp_set(thread, sp);
 }

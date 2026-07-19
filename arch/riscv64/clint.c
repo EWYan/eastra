@@ -37,12 +37,12 @@ void clint_timer_schedule(uint64_t interval)
 
 void clint_timer_enable(void)
 {
-    EAS_CSR_SET(mie, MIE_MTIE);
+    RISCV_CSR_SET(mie, MIE_MTIE);
 }
 
 void clint_timer_disable(void)
 {
-    EAS_CSR_CLEAR(mie, MIE_MTIE);
+    RISCV_CSR_CLEAR(mie, MIE_MTIE);
 }
 
 /**

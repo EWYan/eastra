@@ -12,8 +12,8 @@
  * port so the M-* encodings are the ones in active use.
  */
 
-#ifndef EAS_ARCH_RISCV64_ENCODING_H
-#define EAS_ARCH_RISCV64_ENCODING_H
+#ifndef RISCV64_ENCODING_H
+#define RISCV64_ENCODING_H
 
 #ifndef __ASSEMBLER__
 #include <stdint.h>
@@ -33,7 +33,7 @@
 
 /* Initial mstatus for a new thread: MPP=M (so mret keeps us in machine
  * mode) and MPIE=1 (so interrupts become enabled on first mret). */
-#define EAS_MSTATUS_INITIAL  (MSTATUS_MPP_M | MSTATUS_MPIE)
+#define RISCV_MSTATUS_INITIAL  (MSTATUS_MPP_M | MSTATUS_MPIE)
 
 /* ---- mie / mip bits ------------------------------------------------------*/
 
@@ -64,4 +64,4 @@
 #define IRQ_M_TIMER     7
 #define IRQ_M_EXTERNAL  11
 
-#endif /* EAS_ARCH_RISCV64_ENCODING_H */
+#endif /* RISCV64_ENCODING_H */

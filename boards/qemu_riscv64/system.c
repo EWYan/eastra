@@ -49,6 +49,6 @@ void qemu_system_init(void)
      * interrupt sources. */
     clint_timer_schedule(CLINT_TIMER_INTERVAL);
     clint_timer_enable();
-    EAS_CSR_SET(mie, MIE_MEIE);
-    EAS_CSR_SET(mstatus, MSTATUS_MIE);
+    RISCV_CSR_SET(mie, MIE_MEIE);
+    RISCV_CSR_SET(mstatus, MSTATUS_MIE);
 }

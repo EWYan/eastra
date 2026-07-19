@@ -36,8 +36,8 @@
  * user argument.
  */
 
-#ifndef EAS_ARCH_RISCV64_CONTEXT_H
-#define EAS_ARCH_RISCV64_CONTEXT_H
+#ifndef RISCV64_CONTEXT_H
+#define RISCV64_CONTEXT_H
 
 #ifndef __ASSEMBLER__
 #include <stdint.h>
@@ -46,46 +46,46 @@
 #endif
 
 /* Number of caller-saved registers spilled: ra + t0..t6 + a0..a7 = 16 */
-#define EAS_RV_NCALLER  16
+#define RV64_NCALLER  16
 /* Number of callee-saved registers spilled: s0..s11 = 12 */
-#define EAS_RV_NCALLEE  12
-#define EAS_RV_REGSZ    8
+#define RV64_NCALLEE  12
+#define RV64_REGSZ    8
 
 /* Offsets within the trap frame (bytes from the low end of the frame). */
 /* mstatus and mepc sit at the bottom (lowest addresses). */
-#define EAS_RV_TF_MSTATUS  0
-#define EAS_RV_TF_MEPC      8
-#define EAS_RV_TF_S0        16
-#define EAS_RV_TF_S1        24
-#define EAS_RV_TF_S2        32
-#define EAS_RV_TF_S3        40
-#define EAS_RV_TF_S4        48
-#define EAS_RV_TF_S5        56
-#define EAS_RV_TF_S6        64
-#define EAS_RV_TF_S7        72
-#define EAS_RV_TF_S8        80
-#define EAS_RV_TF_S9        88
-#define EAS_RV_TF_S10       96
-#define EAS_RV_TF_S11       104
-#define EAS_RV_TF_RA        112
-#define EAS_RV_TF_T0        120
-#define EAS_RV_TF_T1        128
-#define EAS_RV_TF_T2        136
-#define EAS_RV_TF_T3        144
-#define EAS_RV_TF_T4        152
-#define EAS_RV_TF_T5        160
-#define EAS_RV_TF_T6        168
-#define EAS_RV_TF_A0        176
-#define EAS_RV_TF_A1        184
-#define EAS_RV_TF_A2        192
-#define EAS_RV_TF_A3        200
-#define EAS_RV_TF_A4        208
-#define EAS_RV_TF_A5        216
-#define EAS_RV_TF_A6        224
-#define EAS_RV_TF_A7        232
+#define RV64_TF_MSTATUS  0
+#define RV64_TF_MEPC      8
+#define RV64_TF_S0        16
+#define RV64_TF_S1        24
+#define RV64_TF_S2        32
+#define RV64_TF_S3        40
+#define RV64_TF_S4        48
+#define RV64_TF_S5        56
+#define RV64_TF_S6        64
+#define RV64_TF_S7        72
+#define RV64_TF_S8        80
+#define RV64_TF_S9        88
+#define RV64_TF_S10       96
+#define RV64_TF_S11       104
+#define RV64_TF_RA        112
+#define RV64_TF_T0        120
+#define RV64_TF_T1        128
+#define RV64_TF_T2        136
+#define RV64_TF_T3        144
+#define RV64_TF_T4        152
+#define RV64_TF_T5        160
+#define RV64_TF_T6        168
+#define RV64_TF_A0        176
+#define RV64_TF_A1        184
+#define RV64_TF_A2        192
+#define RV64_TF_A3        200
+#define RV64_TF_A4        208
+#define RV64_TF_A5        216
+#define RV64_TF_A6        224
+#define RV64_TF_A7        232
 
 /* Total trap frame size: 2 (mstatus+mepc) + 12 callee + 16 caller = 30 regs */
-#define EAS_RV_TF_SIZE  (30 * EAS_RV_REGSZ)   /* 240 bytes */
+#define RV64_TF_SIZE  (30 * RV64_REGSZ)   /* 240 bytes */
 
 /* Byte offset of the sp field within struct eas_thread, used by the
  * assembly trap handler to load/store the saved stack pointer.
@@ -113,5 +113,5 @@ void riscv_thread_entry_trampoline(void);
 
 #endif /* __ASSEMBLER__ */
 
-#endif /* EAS_ARCH_RISCV64_CONTEXT_H */
+#endif /* RISCV64_CONTEXT_H */
 

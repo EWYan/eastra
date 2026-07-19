@@ -98,12 +98,12 @@ static void print_hex(unsigned long val)
  */
 static void handle_syscall(unsigned long *frame)
 {
-    unsigned long nr = frame[EAS_RV_TF_A7 / sizeof(unsigned long)];
-    unsigned long arg0 = frame[EAS_RV_TF_A0 / sizeof(unsigned long)];
+    unsigned long nr = frame[RV64_TF_A7 / sizeof(unsigned long)];
+    unsigned long arg0 = frame[RV64_TF_A0 / sizeof(unsigned long)];
     struct eas_thread *next;
 
     /* Advance saved mepc past the ecall (4 bytes). */
-    frame[EAS_RV_TF_MEPC / sizeof(unsigned long)] += 4;
+    frame[RV64_TF_MEPC / sizeof(unsigned long)] += 4;
 
     switch (nr) {
     case EAS_SYS_YIELD:

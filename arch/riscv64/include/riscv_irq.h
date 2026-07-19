@@ -23,8 +23,8 @@
  * EAS_IRQ_RISCV_EXT_BASE to dispatch the per-source handler.
  */
 
-#ifndef EAS_ARCH_RISCV64_IRQ_H
-#define EAS_ARCH_RISCV64_IRQ_H
+#ifndef RISCV64_IRQ_H
+#define RISCV64_IRQ_H
 
 /*
  * Local interrupt cause indices (not the raw mcause values; these are
@@ -64,4 +64,4 @@ static inline unsigned int eas_irq_to_plic(int irq)
     return (unsigned int)(irq - EAS_IRQ_RISCV_EXT_BASE);
 }
 
-#endif /* EAS_ARCH_RISCV64_IRQ_H */
+#endif /* RISCV64_IRQ_H */
