@@ -17,10 +17,11 @@
 #define EAS_ARCH_RISCV64_CLINT_H
 
 #include <stdint.h>
+#include <eas/config.h>
 #include "memlayout.h"
 
-/** Tick interval in CLINT cycles (~10kHz at qemu's 10MHz mtime). */
-#define QEMU_RISCV_TIMER_INTERVAL  10000UL
+/** Tick interval in CLINT cycles (CONFIG_EAS_BOARD_QEMU_TIMER_INTERVAL). */
+#define QEMU_RISCV_TIMER_INTERVAL  CONFIG_EAS_BOARD_QEMU_TIMER_INTERVAL
 
 /**
  * @brief Read the free-running mtime counter.
