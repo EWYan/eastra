@@ -21,51 +21,17 @@
 
 #include "../../kernel/include/kthread.h"
 
-static struct eas_thread g_demo_thread;
 static struct eas_thread g_main_thread;
-static char g_demo_stack[CONFIG_EAS_MAIN_STACK_SIZE];
 static char g_main_stack[CONFIG_EAS_MAIN_STACK_SIZE];
-
-static void demo_thread(void *arg)
-{
-    (void)arg;
-    for (;;) {
-        uart_puts("hello from demo thread\n");
-        eas_thread_yield();
-    }
-}
 
 static void main_entry(void *arg)
 {
     (void)arg;
 
-    eas_thread_create(&g_demo_thread, "demo", 1,
-                      g_demo_stack, sizeof(g_demo_stack),
-                      demo_thread, NULL);
+    uart_puts("\n[eastra] main_entry...\n");
 
-    eas_tick_t last = 0;
     for (;;) {
-        eas_tick_t now = eas_tick_get();
-        if (now != last) {
-            uart_puts("main: tick=");
-
-            char buf[12];
-            int i = 0;
-            eas_tick_t t = now;
-            if (t == 0) {
-                buf[i++] = '0';
-            } else {
-                while (t > 0) {
-                    buf[i++] = '0' + (t % 10);
-                    t /= 10;
-                }
-            }
-            while (i > 0)
-                uart_putc(buf[--i]);
-            uart_putc('\n');
-            last = now;
-        }
-        eas_thread_yield();
+        eas_thread_sleep(1000);
     }
 }
 
