@@ -66,38 +66,43 @@ static void idle_entry(void *arg)
     }
 }
 
-static void ksched_timer_handler(void *arg)
+static void ksched_process_delay_list(void)
 {
-    (void) arg;
-
-    eas_timer_start(&g_sched_timer, 1);
-
     eas_tick_t cur_ticks = eas_tick_get();
     struct eas_list_node *pos;
     struct eas_list_node *tmp;
     bool switch_required = false;
 
-    if (g_sched_lock_count == 0) {
-        eas_list_for_each_safe(&g_delay_list, pos, tmp) {
-            struct eas_thread *thread =
-                eas_list_entry(pos, struct eas_thread, state_node);
-            if (CLOCK_EXPIRED(thread->expire_ticks, cur_ticks)) {
-                eas_list_remove(&thread->state_node);
-                ksched_add_to_ready(thread);
-                if (!switch_required && g_current_thread != NULL &&
-                    thread->sched_priority < g_current_thread->sched_priority)
-                    switch_required = true;
+    if (g_sched_lock_count != 0)
+        return;
 
-                if (eas_list_node_in_list(&thread->wait_node))
-                    eas_list_remove(&thread->wait_node);
-            } else {
-                break;
-            }
+    eas_list_for_each_safe(&g_delay_list, pos, tmp) {
+        struct eas_thread *thread =
+            eas_list_entry(pos, struct eas_thread, state_node);
+        if (CLOCK_EXPIRED(thread->expire_ticks, cur_ticks)) {
+            eas_list_remove(&thread->state_node);
+            ksched_add_to_ready(thread);
+            if (!switch_required && g_current_thread != NULL &&
+                thread->sched_priority < g_current_thread->sched_priority)
+                switch_required = true;
+
+            if (eas_list_node_in_list(&thread->wait_node))
+                eas_list_remove(&thread->wait_node);
+        } else {
+            break;
         }
-
-        if (switch_required)
-            eas_thread_yield();
     }
+
+    if (switch_required)
+        eas_thread_yield();
+}
+
+static void ksched_timer_handler(void *arg)
+{
+    (void) arg;
+
+    eas_timer_start(&g_sched_timer, 1);
+    ksched_process_delay_list();
 }
 
 static void ksched_timer_init(void)
