@@ -75,7 +75,8 @@ HEAP_SRCS := \
 	lib/heap/heap_info.c
 
 UTILS_SRCS := \
-	lib/utils/ring_buf.c
+	lib/utils/ring_buf.c        \
+	lib/utils/printk.c
 
 BOARD_SRCS := \
 	boards/qemu_riscv64/boot.S        \
