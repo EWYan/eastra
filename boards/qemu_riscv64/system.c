@@ -15,7 +15,7 @@
 
 #include <eas/config.h>
 #include "include/board.h"
-#include "include/console.h"
+#include "include/uart.h"
 #include "include/clint.h"
 #include "include/plic.h"
 #include "include/riscv_csr.h"

@@ -25,7 +25,7 @@
 
 #include <eas/config.h>
 #include "include/board.h"
-#include "include/console.h"
+#include "include/uart.h"
 #include "include/sys_io.h"
 #include "include/riscv_csr.h"
 #include "include/riscv_encoding.h"

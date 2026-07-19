@@ -13,7 +13,7 @@
  */
 
 #include <eas/config.h>
-#include "include/console.h"
+#include "include/uart.h"
 #include "include/sys_io.h"
 #include "include/memlayout.h"
 

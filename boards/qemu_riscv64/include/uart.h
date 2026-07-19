@@ -11,8 +11,8 @@
  * is enough for kernel printk output during bring-up.
  */
 
-#ifndef EAS_BOARD_QEMU_RISCV64_CONSOLE_H
-#define EAS_BOARD_QEMU_RISCV64_CONSOLE_H
+#ifndef EAS_BOARD_QEMU_RISCV64_UART_H
+#define EAS_BOARD_QEMU_RISCV64_UART_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -39,4 +39,4 @@ void uart_puts(const char *s);
  */
 size_t uart_write(const char *buf, size_t n);
 
-#endif /* EAS_BOARD_QEMU_RISCV64_CONSOLE_H */
+#endif /* EAS_BOARD_QEMU_RISCV64_UART_H */
