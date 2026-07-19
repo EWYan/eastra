@@ -68,6 +68,12 @@ static inline bool eas_list_node_in_list(const struct eas_list_node *node)
     return node->list != NULL;
 }
 
+static inline bool eas_list_node_in(const struct eas_list_node *node,
+                                    const struct eas_list *list)
+{
+    return node->list == list;
+}
+
 static inline struct eas_list_node *eas_list_peek_head(struct eas_list *list)
 {
     struct eas_list_node *first = list->head.next;
