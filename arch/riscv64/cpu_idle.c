@@ -1,0 +1,21 @@
+/*
+ * Copyright (c) 2026 eastra contributors
+ */
+
+/**
+ * @file
+ * @brief RISC-V64 CPU idle
+ *
+ * arch_cpu_idle() is called by the idle thread when there is no ready
+ * work.  It executes @c wfi so the hart halts until the next interrupt
+ * (timer or external), lowering dynamic power.  Interrupts must be
+ * enabled for @c wfi to ever wake -- the idle thread runs with
+ * interrupts enabled.
+ */
+
+#include <eas/arch.h>
+
+void arch_cpu_idle(void)
+{
+    __asm__ volatile ("wfi" ::: "memory");
+}

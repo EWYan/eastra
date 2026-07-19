@@ -1,0 +1,41 @@
+#
+ # RISC-V64 architecture configuration
+ #
+ # For a description of the syntax of this configuration file,
+ # see the Kconfig documentation.
+ #
+
+config ARCH_RISCV64
+	bool
+	default y
+	help
+	  RISC-V 64-bit (RV64) machine-mode architecture port.  Selected
+	  automatically by boards that use this arch.
+
+config ARCH_RISCV_M_MODE
+	bool "Run kernel in Machine mode"
+	default y
+	help
+	  The port currently runs in M-mode only (no S-mode / SBI delegation).
+	  Leave enabled.
+
+config ARCH_RISCV64_XLEN
+	int
+	default 64
+	help
+	  Register width in bits.
+
+config ARCH_RISCV64_MARCH
+	string "GCC -march flag"
+	default "rv64imac"
+	help
+	  Base ISA for the build.  Default rv64imac matches the QEMU virt
+	  machine without floating point; the kernel does not use FP so the
+	  ABI is lp64.
+
+config ARCH_RISCV64_MABI
+	string "GCC -mabi flag"
+	default "lp64"
+	help
+	  Data model / float ABI for the toolchain.  lp64 (soft-float) keeps
+	  the kernel free of FPU state save/restore.

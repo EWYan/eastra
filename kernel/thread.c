@@ -60,6 +60,19 @@ bool arch_irq_enabled(void)
     return true;
 }
 
+__attribute__((weak))
+void arch_start_first_thread(struct eas_thread *thread)
+{
+    /* Host stub: just become the thread; no real first-time context load. */
+    g_current_thread = thread;
+}
+
+__attribute__((weak))
+void arch_cpu_idle(void)
+{
+    /* Host stub: nothing to wait for. */
+}
+
 /* ---- Public API ---------------------------------------------------------*/
 
 struct eas_thread *eas_thread_create(struct eas_thread *storage,

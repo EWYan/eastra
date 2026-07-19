@@ -13,6 +13,7 @@
 
 #include <eas/thread.h>
 #include <eas/list.h>
+#include <eas/arch.h>
 #include <eas/config.h>
 #include "include/ksched.h"
 
@@ -33,7 +34,13 @@ static void idle_entry(void *arg)
 {
     (void)arg;
     for (;;) {
-        /* Real arch ports may issue a WFI here. */
+        /* Wait for an interrupt (timer / external), then yield so any
+         * thread readied by the ISR gets to run.  wfi returns with
+         * interrupts enabled and the scheduler will pick the highest
+         * priority ready thread -- which is the idle thread only when
+         * there is truly nothing else to do. */
+        arch_cpu_idle();
+        eas_thread_yield();
     }
 }
 

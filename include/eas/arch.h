@@ -29,6 +29,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdbool.h>
 #include <eas/config.h>
 
 #ifdef __cplusplus
@@ -101,6 +102,31 @@ void arch_irq_restore(unsigned int key);
  * @return true if interrupts are enabled, false if masked.
  */
 bool arch_irq_enabled(void);
+
+/* ---- Thread startup / idle ------------------------------------------------*/
+
+/**
+ * @brief Start the first thread.
+ *
+ * Called once after eas_kernel_init() to enter the scheduler.  Performs
+ * the first context switch to @p thread without saving any prior context
+ * (there is no "previous" thread).  The arch layer must never return.
+ *
+ * The kernel provides a weak default that simply updates
+ * @ref g_current_thread so host tests can drive the scheduler.
+ *
+ * @param thread  First thread to run (never NULL).
+ */
+void arch_start_first_thread(struct eas_thread *thread);
+
+/**
+ * @brief Enter architecture low-power wait state.
+ *
+ * Called by the idle thread when there is no ready work.  A real port
+ * typically executes @c wfi (RISC-V) or @c wfe (ARM) so the CPU halts
+ * until the next interrupt.  The weak host default is a no-op.
+ */
+void arch_cpu_idle(void);
 
 #ifdef __cplusplus
 }

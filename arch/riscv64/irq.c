@@ -1,0 +1,47 @@
+/*
+ * Copyright (c) 2026 eastra contributors
+ */
+
+/**
+ * @file
+ * @brief RISC-V64 interrupt masking
+ *
+ * arch_irq_lock() / arch_irq_restore() / arch_irq_enabled() manipulate
+ * the machine-mode global interrupt enable (mstatus.MIE).  The "key"
+ * returned by arch_irq_lock() is the previous mstatus so the matching
+ * restore can put it back exactly -- enabling nesting and conditional
+ * unmasking.
+ *
+ * These are not nestable by themselves: arch_irq_lock() unconditionally
+ * clears MIE; arch_irq_restore(key) writes back @p key.  Callers that
+ * need nesting count themselves and only call restore when the count
+ * hits zero.
+ */
+
+#include <eas/arch.h>
+#include "include/riscv_csr.h"
+#include "include/riscv_encoding.h"
+
+unsigned int arch_irq_lock(void)
+{
+    unsigned long prev = r_mstatus();
+    EAS_CSR_CLEAR(mstatus, MSTATUS_MIE);
+    return (unsigned int)prev;
+}
+
+void arch_irq_restore(unsigned int key)
+{
+    /* Restore the previous MIE state by writing the saved mstatus back.
+     * Only the MIE bit is meaningful to callers; the other fields of
+     * mstatus we leave untouched by OR-ing the saved MIE bit in or
+     * clearing it. */
+    if (key & MSTATUS_MIE)
+        EAS_CSR_SET(mstatus, MSTATUS_MIE);
+    else
+        EAS_CSR_CLEAR(mstatus, MSTATUS_MIE);
+}
+
+bool arch_irq_enabled(void)
+{
+    return (r_mstatus() & MSTATUS_MIE) != 0;
+}

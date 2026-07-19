@@ -1,0 +1,15 @@
+# Build output
+build/
+*.o
+*.d
+*.map
+*.asm
+*.sym
+*.elf
+
+# Test directory (sources and binaries)
+test/
+
+# Editor / tooling
+.cache/
+compile_commands.json

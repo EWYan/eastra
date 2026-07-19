@@ -11,6 +11,8 @@
  */
 
 #include <eas/thread.h>
+#include <eas/list.h>
+#include <eas/arch.h>
 #include "include/kthread.h"
 #include "include/ksched.h"
 
@@ -19,4 +21,18 @@
 void eas_kernel_init(void)
 {
     ksched_init();
+}
+
+void eas_kernel_start(void)
+{
+    struct eas_thread *first = ksched_pick_next();
+    if (first == NULL)
+        return;
+
+    /* Mark the chosen thread as running.  It is removed from the ready
+     * queue so a subsequent yield() re-queues it at its priority. */
+    if (eas_list_node_in_list(&first->state_node))
+        ksched_remove_from_ready(first);
+
+    arch_start_first_thread(first);
 }
