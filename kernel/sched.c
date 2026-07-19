@@ -25,7 +25,7 @@
 /** Ready queue (priority-ordered doubly-linked list). */
 static struct eas_list g_ready_list = EAS_LIST_INIT(g_ready_list);
 static struct eas_list g_delay_list = EAS_LIST_INIT(g_delay_list);
-static struct eas_list g_blocking_list = EAS_LIST_INIT(g_blocking_list);
+static struct eas_list g_suspened_list = EAS_LIST_INIT(g_suspened_list);
 
 static unsigned int g_sched_lock_count;
 static bool g_sched_yield_pending;
