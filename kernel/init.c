@@ -11,7 +11,6 @@
  */
 
 #include <eas/thread.h>
-#include <eas/list.h>
 #include <eas/arch.h>
 #include "include/kthread.h"
 #include "include/ksched.h"
@@ -31,5 +30,5 @@ void eas_kernel_start(void)
     if (first == NULL)
         return;
 
-    arch_start_first_thread(first);
+    arch_syscall_start(first);
 }

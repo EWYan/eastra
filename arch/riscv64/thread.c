@@ -6,15 +6,14 @@
  * @file
  * @brief RISC-V64 thread stack initialization
  *
- * Builds the initial saved frame for a new thread so that the first
- * arch_switch_context() (via arch_start_first_thread) "returns" into
- * the entry trampoline, which in turn calls the real thread entry.
+ * Builds the initial trap frame for a new thread so that the first
+ * context switch (via the EAS_SYS_START / EAS_SYS_YIELD syscall) lands
+ * in the entry trampoline, which in turn calls the real thread entry.
  *
- * Only callee-saved registers (ra + s0-s11) are part of the regular
- * switch frame; on the initial frame we additionally push the entry
- * function pointer (a0) and the user argument (a1) just below the
- * callee block (see riscv_context.h).  The other registers are zeroed
- * for debuggability.
+ * The initial frame matches the regular trap frame layout (see
+ * riscv_context.h): mstatus, mepc, s0-s11, ra, t0-t6, a0-a7.  Only
+ * mepc, s0, and s1 carry meaningful values on the initial frame;
+ * everything else is zeroed for debuggability.
  */
 
 #include <eas/thread.h>
@@ -23,23 +22,19 @@
 #include "include/riscv_csr.h"
 #include "include/riscv_encoding.h"
 
-/* The saved stack frame uses unsigned long (8 bytes on RV64). */
 typedef unsigned long reg_t;
 
 /**
  * @brief Entry trampoline reached by the first context restore.
  *
- * The initial frame's @c ra points here; the entry function pointer
- * (a0) and user argument (a1) were placed on the initial frame by
- * arch_stack_init() and restored by arch_start_first_thread().  We
- * forward to the real entry and loop if it ever returns.
+ * The initial frame's @c mepc points here; @c s0 carries the entry
+ * function pointer and @c s1 carries the user argument (both restored
+ * from the trap frame by the trap vector).  Forwards to the real entry
+ * and loops forever if it returns.
  *
  * Marked naked because we enter with a deliberately minimal register
- * state (no caller-pushed ra beyond the one we just popped); the body
- * is simple enough that no compiler-generated prologue is wanted.
- *
- * @param entry  Thread entry function (a0).
- * @param arg    User argument (a1).
+ * state; the body is simple enough that no compiler-generated prologue
+ * is wanted.
  */
 __attribute__((naked))
 void riscv_thread_entry_trampoline(void)
@@ -52,8 +47,6 @@ void riscv_thread_entry_trampoline(void)
     );
 }
 
-/* arch_stack_init is declared in <eas/arch.h>.  It must write back the
- * initial sp via eas_thread_sp_set(). */
 void arch_stack_init(struct eas_thread *thread,
                      void (*entry)(void *arg),
                      void *arg)
@@ -61,22 +54,24 @@ void arch_stack_init(struct eas_thread *thread,
     /* Top of the stack region (full-descending). */
     reg_t *sp = (reg_t *)((char *)thread->stack_base + thread->stack_size);
 
-    /* 16-byte stack alignment per the RV64 LP64D ABI. */
+    /* 16-byte stack alignment per the RV64 LP64 ABI. */
     sp = (reg_t *)((uintptr_t)sp & ~(uintptr_t)0xF);
 
-    /* The initial frame is just the callee-saved block: ra + s0-s11.
-     * arch_switch_context restores these on every switch, so placing
-     * the entry pointer in s0 and the argument in s1 means the
-     * trampoline can find them without any special-case restore. */
-    sp -= EAS_RV_CS_SIZE / sizeof(reg_t);
+    /* Reserve the full trap frame. */
+    sp -= EAS_RV_TF_SIZE / sizeof(reg_t);
 
-    /* Zero-fill the callee-saved slots for debuggability. */
-    for (int i = 0; i < EAS_RV_NCALLEE; i++)
+    /* Zero-fill the frame for debuggability. */
+    for (unsigned int i = 0; i < EAS_RV_TF_SIZE / sizeof(reg_t); i++)
         sp[i] = 0;
 
-    sp[EAS_RV_CS_RA / sizeof(reg_t)] = (reg_t)(void *)riscv_thread_entry_trampoline;
-    sp[EAS_RV_CS_S0 / sizeof(reg_t)] = (reg_t)(void *)entry;
-    sp[EAS_RV_CS_S1 / sizeof(reg_t)] = (reg_t)(void *)arg;
+    /* mepc -> trampoline; mstatus -> MPP=M, MPIE=1 (irqs enabled). */
+    sp[EAS_RV_TF_MEPC    / sizeof(reg_t)] = (reg_t)(void *)riscv_thread_entry_trampoline;
+    sp[EAS_RV_TF_MSTATUS / sizeof(reg_t)] = (reg_t)EAS_MSTATUS_INITIAL;
+
+    /* s0 = entry function, s1 = user argument. */
+    sp[EAS_RV_TF_S0 / sizeof(reg_t)] = (reg_t)(void *)entry;
+    sp[EAS_RV_TF_S1 / sizeof(reg_t)] = (reg_t)(void *)arg;
 
     eas_thread_sp_set(thread, sp);
 }
+

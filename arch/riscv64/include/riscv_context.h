@@ -4,39 +4,36 @@
 
 /**
  * @file
- * @brief RISC-V64 context-switch frame layout
+ * @brief RISC-V64 trap frame and context-switch layout
  *
- * The kernel is cooperative: a context switch happens only at explicit
- * yield points (eas_thread_yield / eas_thread_sleep), never from an
- * interrupt.  Therefore only the ABI callee-saved registers need to be
- * spilled onto the stack -- the caller-saved temporaries are already
- * live across the call site by the C ABI.
+ * All context switches happen inside the trap handler: a thread
+ * requests a switch with @c ecall, the trap vector spills the full
+ * register set onto the thread's stack, the C handler decides the
+ * next thread, and the trap vector restores registers from the next
+ * thread's saved frame before @c mret.
  *
- * The saved context on a thread's stack, growing down from the top, is:
+ * The saved frame on a thread's stack, growing down from the top, is:
  *
  *   high addr  +-------------------+
- *   (top)      | ra                |  callee-saved return address
- *              | s0  (entry ptr)   |  on initial frame: entry function
- *              | s1  (user arg)    |  on initial frame: argument
- *              | s2                |
+ *   (top)      | ra                |  caller-saved
+ *              | t0                |
  *              | ...               |
- *              | s11               |
+ *              | t6                |
+ *              | a0                |
+ *              | ...               |
+ *              | a7                |  (16 caller-saved regs)
+ *              | s0                |  callee-saved
+ *              | ...               |
+ *              | s11               |  (12 callee-saved regs)
+ *              | mepc              |  (return PC for mret)
+ *              | mstatus           |  (return status for mret)
  *   low addr   +-------------------+  <- sp saved in thread->sp
  *
- * For the initial frame of a freshly-created thread, @c ra is set to the
- * entry trampoline, @c s0 carries the entry function pointer, and @c s1
- * carries the user argument.  Since s0/s1 are callee-saved they are
- * restored by every arch_switch_context() / arch_start_first_thread(),
- * so the trampoline finds them without any special-case frame layout.
- *
- * Layout offsets (bytes) -- used by switch.S via the EAS_RV_CS_* macros.
- *
- *   EAS_RV_CS_RA   = 0
- *   EAS_RV_CS_S0   = 8
- *   ...
- *   EAS_RV_CS_S11  = 88
- *   EAS_RV_CS_A0   = 96   (only present on initial frame)
- *   EAS_RV_CS_SIZE = 104  (initial frame)
+ * The initial frame of a freshly-created thread is laid out the same
+ * way so the first trap-restore path (entered via arch_syscall_start)
+ * works without special cases: @c mepc points at the entry trampoline,
+ * @c s0 carries the entry function pointer, and @c s1 carries the
+ * user argument.
  */
 
 #ifndef EAS_ARCH_RISCV64_CONTEXT_H
@@ -48,60 +45,73 @@
 #include <eas/thread.h>
 #endif
 
-/* Number of callee-saved registers spilled: ra + s0..s11 = 13 */
-#define EAS_RV_NCALLEE  13
-#define EAS_RV_REGSZ     8
+/* Number of caller-saved registers spilled: ra + t0..t6 + a0..a7 = 16 */
+#define EAS_RV_NCALLER  16
+/* Number of callee-saved registers spilled: s0..s11 = 12 */
+#define EAS_RV_NCALLEE  12
+#define EAS_RV_REGSZ    8
 
-/* Offsets within the callee-saved block. */
-#define EAS_RV_CS_RA    0
-#define EAS_RV_CS_S0    8
-#define EAS_RV_CS_S1    16
-#define EAS_RV_CS_S2    24
-#define EAS_RV_CS_S3    32
-#define EAS_RV_CS_S4    40
-#define EAS_RV_CS_S5    48
-#define EAS_RV_CS_S6    56
-#define EAS_RV_CS_S7    64
-#define EAS_RV_CS_S8    72
-#define EAS_RV_CS_S9    80
-#define EAS_RV_CS_S10   88
-#define EAS_RV_CS_S11   96
+/* Offsets within the trap frame (bytes from the low end of the frame). */
+/* mstatus and mepc sit at the bottom (lowest addresses). */
+#define EAS_RV_TF_MSTATUS  0
+#define EAS_RV_TF_MEPC      8
+#define EAS_RV_TF_S0        16
+#define EAS_RV_TF_S1        24
+#define EAS_RV_TF_S2        32
+#define EAS_RV_TF_S3        40
+#define EAS_RV_TF_S4        48
+#define EAS_RV_TF_S5        56
+#define EAS_RV_TF_S6        64
+#define EAS_RV_TF_S7        72
+#define EAS_RV_TF_S8        80
+#define EAS_RV_TF_S9        88
+#define EAS_RV_TF_S10       96
+#define EAS_RV_TF_S11       104
+#define EAS_RV_TF_RA        112
+#define EAS_RV_TF_T0        120
+#define EAS_RV_TF_T1        128
+#define EAS_RV_TF_T2        136
+#define EAS_RV_TF_T3        144
+#define EAS_RV_TF_T4        152
+#define EAS_RV_TF_T5        160
+#define EAS_RV_TF_T6        168
+#define EAS_RV_TF_A0        176
+#define EAS_RV_TF_A1        184
+#define EAS_RV_TF_A2        192
+#define EAS_RV_TF_A3        200
+#define EAS_RV_TF_A4        208
+#define EAS_RV_TF_A5        216
+#define EAS_RV_TF_A6        224
+#define EAS_RV_TF_A7        232
 
-/* Size of the callee-saved frame (13 regs).  This is the only frame
- * format -- both regular context switches and the initial frame use it. */
-#define EAS_RV_CS_SIZE  (EAS_RV_NCALLEE * EAS_RV_REGSZ)
+/* Total trap frame size: 2 (mstatus+mepc) + 12 callee + 16 caller = 30 regs */
+#define EAS_RV_TF_SIZE  (30 * EAS_RV_REGSZ)   /* 240 bytes */
 
 /* Byte offset of the sp field within struct eas_thread, used by the
- * assembly context switch to load/store the saved stack pointer.
+ * assembly trap handler to load/store the saved stack pointer.
  * Must match offsetof(struct eas_thread, sp) -- verified by a
  * _Static_assert in the C section below. */
 #define EAS_THREAD_SP_OFFSET  40
 
 #ifndef __ASSEMBLER__
 
-/* Sanity: the saved sp must sit at a known offset inside eas_thread.
- * struct eas_thread::sp is the only field the asm touches; we rely on
- * the C side to load/store it.  Keep a compile-time guard so any future
- * layout change that removes `sp` is caught here. */
 _Static_assert(offsetof(struct eas_thread, sp) < sizeof(struct eas_thread),
                "struct eas_thread missing sp field");
 
-/* The assembly context switch accesses thread->sp directly via a
- * fixed offset.  We verify at compile time that the offset matches the
- * value baked into the asm (EAS_THREAD_SP_OFFSET below). */
 #define EAS_THREAD_SP_OFFSET_EXPECTED  40
 _Static_assert(offsetof(struct eas_thread, sp) == EAS_THREAD_SP_OFFSET_EXPECTED,
-               "eas_thread.sp offset changed -- update switch.S");
+               "eas_thread.sp offset changed -- update trap_vector.S");
 
 /**
  * @brief Entry trampoline called by the first context restore.
  *
- * Implemented in thread.c; pulls the entry function pointer and user
- * argument off the initial frame (a0, a1) and invokes the real thread
- * entry, then loops forever if the entry returns (it should not).
+ * The initial frame's @c mepc points here; @c s0 carries the entry
+ * function pointer and @c s1 carries the user argument.  Forwards to
+ * the real entry and loops forever if it returns.
  */
 void riscv_thread_entry_trampoline(void);
 
 #endif /* __ASSEMBLER__ */
 
 #endif /* EAS_ARCH_RISCV64_CONTEXT_H */
+

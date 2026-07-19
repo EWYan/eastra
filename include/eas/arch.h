@@ -12,11 +12,17 @@
  * host stubs so the core can be compiled and tested on a host without
  * a real arch port.
  *
- * The interface is split into three groups:
+ * The interface is split into groups:
  *
- *   - @ref arch_switch_context  : switch CPU context to a thread
- *   - @ref arch_stack_init      : build the initial stack frame
- *   - @ref arch_irq_*           : interrupt / critical-section control
+ *   - @ref arch_syscall_yield  : trap into the scheduler (yield)
+ *   - @ref arch_syscall_start  : trap into the scheduler (first thread)
+ *   - @ref arch_stack_init     : build the initial stack frame
+ *   - @ref arch_irq_*          : interrupt / critical-section control
+ *
+ * Context switching is performed inside the trap handler, not by a
+ * direct arch call: a thread requests a switch with @c ecall, which
+ * traps so the saved register state is consistent and all switches go
+ * through one code path.
  *
  * Naming convention: arch-port symbols use the @c arch_ prefix, kept
  * short since the @c eas_ project prefix is already carried by the
@@ -38,22 +44,32 @@ extern "C" {
 
 struct eas_thread;
 
-/* ---- Context switching --------------------------------------------------*/
+/* ---- Syscall-based context switching ------------------------------------*/
 
 /**
- * @brief Switch to @p next thread.
+ * @brief Request a scheduler yield via a syscall trap.
  *
- * Saves the current thread's CPU context and resumes @p next.  The
- * "current" thread is whichever the arch layer last switched to; the
- * kernel tracks it via @ref g_current_thread.
+ * Executes an @c ecall with a7 = EAS_SYS_YIELD.  The trap handler
+ * re-queues the current thread, picks the next ready thread, saves
+ * the current callee-saved registers onto the current stack, switches
+ * to the next thread's saved stack, and returns into it.  When there
+ * is no other ready thread the call is a no-op and returns immediately.
  *
- * Implemented by the architecture layer.  The kernel provides a weak
- * default that only updates @ref g_current_thread (no real register
- * save/restore), so the core is testable on a host.
- *
- * @param next  Thread to switch to.
+ * The weak host default performs the same scheduling logic inline
+ * (without a real trap) so host unit tests can exercise yield.
  */
-void arch_switch_context(struct eas_thread *next);
+void arch_syscall_yield(void);
+
+/**
+ * @brief Enter the first thread via a syscall trap.
+ *
+ * Executes an @c ecall with a7 = EAS_SYS_START, a0 = @p thread.  The
+ * trap handler loads @p thread's initial stack and returns into its
+ * entry trampoline.  This routine never returns to the caller.
+ *
+ * @param thread  First thread to run (never NULL).
+ */
+void arch_syscall_start(struct eas_thread *thread);
 
 /* ---- Stack initialization -----------------------------------------------*/
 
@@ -104,20 +120,6 @@ void arch_irq_restore(unsigned int key);
 bool arch_irq_enabled(void);
 
 /* ---- Thread startup / idle ------------------------------------------------*/
-
-/**
- * @brief Start the first thread.
- *
- * Called once after eas_kernel_init() to enter the scheduler.  Performs
- * the first context switch to @p thread without saving any prior context
- * (there is no "previous" thread).  The arch layer must never return.
- *
- * The kernel provides a weak default that simply updates
- * @ref g_current_thread so host tests can drive the scheduler.
- *
- * @param thread  First thread to run (never NULL).
- */
-void arch_start_first_thread(struct eas_thread *thread);
 
 /**
  * @brief Enter architecture low-power wait state.

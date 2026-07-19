@@ -61,6 +61,7 @@ ARCH_SRCS := \
 	arch/riscv64/switch.S      \
 	arch/riscv64/thread.c      \
 	arch/riscv64/irq.c         \
+	arch/riscv64/syscall.c     \
 	arch/riscv64/cpu_idle.c
 
 KERNEL_SRCS := \

@@ -25,6 +25,17 @@ extern struct eas_thread *g_current_thread;
 extern struct eas_thread *g_idle_thread;
 
 /**
+ * @brief Next thread to switch to (set by the trap handler, consumed
+ *        by the trap vector on exit).
+ *
+ * NULL means "stay on the current thread".  Non-NULL means "switch to
+ * this thread": the trap vector saves the current sp, updates
+ * g_current_thread, and loads the new sp.  The trap vector clears this
+ * back to NULL after consuming it.
+ */
+extern struct eas_thread *g_switch_target;
+
+/**
  * @brief Initialize scheduler data structures (ready queue, globals).
  *
  * Called from eas_kernel_init() before any thread is created.
@@ -52,5 +63,18 @@ void ksched_remove_from_ready(struct eas_thread *thread);
  * @return Best candidate, or the idle thread if the queue is empty.
  */
 struct eas_thread *ksched_pick_next(void);
+
+/**
+ * @brief Scheduler yield logic (re-queue current + pick next).
+ *
+ * Re-queues the current thread at its priority level and selects the
+ * next thread to run.  This is the scheduling decision part of a
+ * yield; the actual register save/restore / sp switch is performed by
+ * the trap handler (on a real arch) or the host stub.
+ *
+ * @return The next thread to switch to (never NULL; idle at worst).
+ *         May equal @ref g_current_thread if no other thread is ready.
+ */
+struct eas_thread *ksched_do_yield(void);
 
 #endif /* EAS_KERNEL_KSCHED_H */

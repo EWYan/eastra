@@ -36,7 +36,7 @@ _boot:
     bnez    t0, park
 
     /* Clear MIE; the scheduler re-enables it on the first context
-     * switch (arch_start_first_thread -> mret with MPIE set). */
+     * switch (arch_syscall_start -> trap -> mret with MPIE set). */
     li      t1, 8
     csrc    mstatus, t1
 

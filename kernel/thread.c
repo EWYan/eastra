@@ -22,10 +22,19 @@
 /* ---- Arch stubs (overridden by a real arch port) ------------------------*/
 
 __attribute__((weak))
-void arch_switch_context(struct eas_thread *next)
+void arch_syscall_yield(void)
 {
-    /* Host stub: just update current; no real register save/restore. */
+    /* Host stub: no real trap, so do the scheduling decision inline
+     * and "switch" by just updating g_current_thread. */
+    struct eas_thread *next = ksched_do_yield();
     g_current_thread = next;
+}
+
+__attribute__((weak))
+void arch_syscall_start(struct eas_thread *thread)
+{
+    /* Host stub: no real trap; just become the thread. */
+    g_current_thread = thread;
 }
 
 __attribute__((weak))
@@ -58,13 +67,6 @@ __attribute__((weak))
 bool arch_irq_enabled(void)
 {
     return true;
-}
-
-__attribute__((weak))
-void arch_start_first_thread(struct eas_thread *thread)
-{
-    /* Host stub: just become the thread; no real first-time context load. */
-    g_current_thread = thread;
 }
 
 __attribute__((weak))
@@ -139,24 +141,10 @@ struct eas_thread *eas_thread_create(struct eas_thread *storage,
 
 void eas_thread_yield(void)
 {
-    struct eas_thread *curr = g_current_thread;
-    struct eas_thread *next;
-
-    if (curr == NULL) {
-        /* Scheduler not started yet; pick the first thread. */
-        next = ksched_pick_next();
-        if (next != NULL)
-            arch_switch_context(next);
-        return;
-    }
-
-    /* Re-queue the current thread at its priority level. */
-    ksched_remove_from_ready(curr);
-    ksched_add_to_ready(curr);
-
-    next = ksched_pick_next();
-    if (next != curr)
-        arch_switch_context(next);
+    /* All scheduling work (re-queue, pick next, register save/restore)
+     * happens inside the trap handler.  The host stub falls back to
+     * the inline ksched_do_yield() path. */
+    arch_syscall_yield();
 }
 
 struct eas_thread *eas_thread_current(void)

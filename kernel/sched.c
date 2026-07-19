@@ -11,19 +11,31 @@
  * interface can touch it.
  */
 
+#include <eas/config.h>
 #include <eas/thread.h>
 #include <eas/list.h>
 #include <eas/arch.h>
-#include <eas/config.h>
 #include "include/ksched.h"
 
 /* ---- Global state -------------------------------------------------------*/
 
 /** Ready queue (priority-ordered doubly-linked list). */
-static struct eas_list g_ready_list;
+static struct eas_list g_ready_list = EAS_LIST_INIT(g_ready_list);
 
 struct eas_thread *g_current_thread;
+
 struct eas_thread *g_idle_thread;
+
+/**
+ * @brief Next thread to switch to (set by trap handler, consumed by
+ *        trap_vector.S).
+ *
+ * NULL means "no switch requested" -- the trap vector leaves the
+ * current thread running.  Non-NULL means "switch to this thread":
+ * the trap vector saves the current sp into g_current_thread->sp,
+ * updates g_current_thread, and loads sp from this thread.
+ */
+struct eas_thread *g_switch_target;
 
 /* ---- Idle thread --------------------------------------------------------*/
 
@@ -48,9 +60,9 @@ static void idle_entry(void *arg)
 
 void ksched_init(void)
 {
-    eas_list_init(&g_ready_list);
     g_current_thread = NULL;
     g_idle_thread = NULL;
+    eas_list_init(&g_ready_list);
 
     /* Create the idle thread, then pull it out of the ready queue:
      * it is returned directly by ksched_pick_next() when the queue
@@ -83,8 +95,8 @@ void ksched_add_to_ready(struct eas_thread *thread)
 
 void ksched_remove_from_ready(struct eas_thread *thread)
 {
-    if (eas_list_node_in_list(&thread->state_node))
-        eas_list_remove(&g_ready_list, &thread->state_node);
+    if (eas_list_node_in(&thread->state_node, &g_ready_list))
+        eas_list_remove(&thread->state_node);
 }
 
 struct eas_thread *ksched_pick_next(void)
@@ -93,4 +105,20 @@ struct eas_thread *ksched_pick_next(void)
     if (node == NULL)
         return g_idle_thread;
     return eas_list_entry(node, struct eas_thread, state_node);
+}
+
+struct eas_thread *ksched_do_yield(void)
+{
+    struct eas_thread *curr = g_current_thread;
+
+    if (curr == NULL) {
+        /* Scheduler not started yet; pick the first thread. */
+        return ksched_pick_next();
+    }
+
+    /* Re-queue the current thread at its priority level. */
+    ksched_remove_from_ready(curr);
+    ksched_add_to_ready(curr);
+
+    return ksched_pick_next();
 }

@@ -6,16 +6,21 @@
  * @file
  * @brief QEMU virt trap dispatcher
  *
- * Entered from g_trap_vector with the caller-saved registers already
+ * Entered from g_trap_vector with the full register set already
  * spilled.  Reads mcause to distinguish interrupts from exceptions.
  *
- * Interrupts are translated to kernel IRQ numbers (see
- * <riscv_irq.h>) and dispatched via eas_irq_dispatch(), which routes
- * them to whatever handler a driver or kernel subsystem registered
- * with eas_irq_register().  This keeps the board trap entry agnostic
- * of who actually handles the timer tick, UART, etc.
+ * Syscalls (ecall with mcause = CAUSE_MACHINE_ECALL) are dispatched
+ * by reading the syscall number from a7.  EAS_SYS_YIELD and
+ * EAS_SYS_START perform scheduling and set g_switch_target so the
+ * trap vector performs the actual register save/restore + sp switch
+ * on exit.
  *
- * Exceptions print a diagnostic and park.
+ * Interrupts are translated to kernel IRQ numbers (see <riscv_irq.h>)
+ * and dispatched via eas_irq_dispatch().  After IRQ handling, if a
+ * switch is pending (g_switch_target != NULL) the trap vector
+ * performs it on exit -- deferred switching from ISR context.
+ *
+ * Other exceptions print a diagnostic and park.
  */
 
 #include "include/board.h"
@@ -24,9 +29,12 @@
 #include "include/riscv_csr.h"
 #include "include/riscv_encoding.h"
 #include "include/riscv_irq.h"
+#include "riscv_context.h"
 
 #include <eas/arch.h>
 #include <eas/irq.h>
+#include <eas/syscall.h>
+#include "include/ksched.h"
 
 /* Forward decl: the PLIC driver claims the pending external source and
  * dispatches it through eas_irq_dispatch() for each source id. */
@@ -76,7 +84,49 @@ static void print_hex(unsigned long val)
     }
 }
 
-void qemu_trap_handler(void)
+/* ---- Syscall dispatch ---------------------------------------------------*/
+
+/**
+ * @brief Handle an ecall syscall.
+ *
+ * Reads the syscall number and first argument from the saved trap
+ * frame (a7 and a0 slots).  Sets g_switch_target if a context switch
+ * is needed.  Advances the saved mepc in the trap frame past the ecall
+ * instruction so mret returns to the following instruction.
+ *
+ * @param frame  Pointer to the trap frame on the stack.
+ */
+static void handle_syscall(unsigned long *frame)
+{
+    unsigned long nr = frame[EAS_RV_TF_A7 / sizeof(unsigned long)];
+    unsigned long arg0 = frame[EAS_RV_TF_A0 / sizeof(unsigned long)];
+    struct eas_thread *next;
+
+    /* Advance saved mepc past the ecall (4 bytes). */
+    frame[EAS_RV_TF_MEPC / sizeof(unsigned long)] += 4;
+
+    switch (nr) {
+    case EAS_SYS_YIELD:
+        next = ksched_do_yield();
+        if (next != g_current_thread)
+            g_switch_target = next;
+        break;
+
+    case EAS_SYS_START:
+        /* a0 = first thread (passed by arch_syscall_start). */
+        next = (struct eas_thread *)arg0;
+        g_switch_target = next;
+        break;
+
+    default:
+        console_puts("unknown syscall: ");
+        print_hex(nr);
+        console_putc('\n');
+        break;
+    }
+}
+
+void qemu_trap_handler(unsigned long *frame)
 {
     unsigned long mcause = r_mcause();
     unsigned long code = mcause & MCAUSE_CODE_MASK;
@@ -101,6 +151,11 @@ void qemu_trap_handler(void)
     }
 
     /* Exception. */
+    if (code == CAUSE_MACHINE_ECALL) {
+        handle_syscall(frame);
+        return;
+    }
+
     console_puts("exception: ");
     console_puts(cause_name(code));
     console_puts(" @ pc=");
@@ -110,3 +165,4 @@ void qemu_trap_handler(void)
     for (;;)
         arch_cpu_idle();
 }
+
