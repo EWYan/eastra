@@ -53,7 +53,7 @@ void ksched_init(void);
  */
 void ksched_add_to_ready(struct eas_thread *thread);
 
-void ksched_add_to_delay(struct eas_thread *thread);
+void ksched_add_to_delay(struct eas_thread *thread, eas_tick_t delay_ticks);
 
 void ksched_add_to_suspend(struct eas_thread *thread);
 

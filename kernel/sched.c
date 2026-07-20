@@ -150,9 +150,11 @@ void ksched_add_to_ready(struct eas_thread *thread)
     eas_list_insert_before(&g_ready_list, pos, &thread->state_node);
 }
 
-void ksched_add_to_delay(struct eas_thread *thread)
+void ksched_add_to_delay(struct eas_thread *thread, eas_tick_t delay_ticks)
 {
     struct eas_list_node *pos;
+
+    thread->expire_ticks = eas_tick_get() + delay_ticks;
 
     eas_list_for_each(&g_delay_list, pos) {
         struct eas_thread *t =

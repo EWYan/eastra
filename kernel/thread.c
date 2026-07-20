@@ -177,8 +177,7 @@ void eas_thread_sleep(uint32_t ms)
     struct eas_thread *current = g_current_thread;
 
     ksched_remove_from_ready(current);
-    current->expire_ticks = eas_tick_get() + duration;
-    ksched_add_to_delay(current);
+    ksched_add_to_delay(current, duration);
     arch_syscall_yield();
     arch_irq_restore(key);
 }
