@@ -181,6 +181,11 @@ bool ksched_thread_is_ready(const struct eas_thread *thread)
     return eas_list_node_in(&thread->state_node, &g_ready_list);
 }
 
+bool ksched_thread_is_delayed(const struct eas_thread *thread)
+{
+    return eas_list_node_in(&thread->state_node, &g_delay_list);
+}
+
 struct eas_thread *ksched_pick_next(void)
 {
     struct eas_list_node *node = eas_list_peek_head(&g_ready_list);
