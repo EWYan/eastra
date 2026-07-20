@@ -251,6 +251,12 @@ void eas_sched_unlock(void)
     if (g_sched_lock_count > 0) {
         g_sched_lock_count--;
         if (g_sched_lock_count == 0) {
+
+            if (g_resched_needed == 1) {
+                g_resched_needed = 0;
+                need_resched = true;
+            } 
+    
             struct eas_list_node *pos;
             struct eas_list_node *tmp;
             eas_list_for_each_safe(&g_suspened_list, pos, tmp) {
@@ -265,11 +271,7 @@ void eas_sched_unlock(void)
     }
 
     arch_irq_restore(key);
-
-    if (g_resched_needed == 1) {
-        g_resched_needed = 0;
-        ksched_resched();
-    } else if (need_resched) {
+    if (need_resched) {
         ksched_resched();
     }
 }
