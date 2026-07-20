@@ -167,7 +167,7 @@ void ksched_add_to_delay(struct eas_thread *thread, eas_tick_t delay_ticks)
 
 void ksched_add_to_suspend(struct eas_thread *thread)
 {
-    eas_list_append(&g_suspened_list, &thread->state_node);
+    eas_list_append(&g_suspened_list, &thread->wait_node);
 }
 
 void ksched_remove_from_ready(struct eas_thread *thread)
