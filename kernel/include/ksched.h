@@ -52,7 +52,7 @@ void ksched_init(void);
  * The queue is kept sorted ascending by priority value (0 = highest),
  * so the head is always the highest-priority ready thread.
  */
-void ksched_add_to_ready(struct eas_thread *thread);
+bool ksched_add_to_ready(struct eas_thread *thread);
 
 void ksched_add_to_delay(struct eas_thread *thread, eas_tick_t delay_ticks);
 

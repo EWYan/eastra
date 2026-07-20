@@ -28,7 +28,7 @@ static struct eas_list g_delay_list = EAS_LIST_INIT(g_delay_list);
 static struct eas_list g_suspened_list = EAS_LIST_INIT(g_suspened_list);
 
 static unsigned int g_sched_lock_count;
-static bool g_sched_yield_pending;
+static unsigned int g_sched_yield_pending;
 
 static struct eas_timer g_sched_timer;
 
@@ -73,21 +73,17 @@ static void ksched_process_delay_list(void)
     struct eas_list_node *tmp;
     bool switch_required = false;
 
-    if (g_sched_lock_count != 0)
-        return;
-
     eas_list_for_each_safe(&g_delay_list, pos, tmp) {
         struct eas_thread *thread =
             eas_list_entry(pos, struct eas_thread, state_node);
         if (CLOCK_EXPIRED(thread->expire_ticks, cur_ticks)) {
             eas_list_remove(&thread->state_node);
-            ksched_add_to_ready(thread);
-            if (!switch_required && g_current_thread != NULL &&
-                thread->sched_priority < g_current_thread->sched_priority)
-                switch_required = true;
 
             if (eas_list_node_in_list(&thread->wait_node))
                 eas_list_remove(&thread->wait_node);
+            
+            if (ksched_add_to_ready(thread) && !switch_required)
+                switch_required = true;
         } else {
             break;
         }
@@ -134,8 +130,13 @@ void ksched_init(void)
 
 /* ---- Ready queue --------------------------------------------------------*/
 
-void ksched_add_to_ready(struct eas_thread *thread)
+bool ksched_add_to_ready(struct eas_thread *thread)
 {
+    if (g_sched_lock_count > 0) {
+        ksched_add_to_suspend(thread);
+        return false;
+    }
+
     /* Insert by priority: find first node with lower priority (higher
      * numeric value) and insert before it.  This keeps the list sorted
      * ascending, head = highest priority. */
@@ -148,6 +149,12 @@ void ksched_add_to_ready(struct eas_thread *thread)
             break;
     }
     eas_list_insert_before(&g_ready_list, pos, &thread->state_node);
+
+    if (thread->sched_priority < g_current_thread->sched_priority) {
+        return true;
+    }
+
+    return false;
 }
 
 void ksched_add_to_delay(struct eas_thread *thread, eas_tick_t delay_ticks)
@@ -172,22 +179,13 @@ void ksched_add_to_suspend(struct eas_thread *thread)
 
 bool ksched_wakeup(struct eas_thread *thread)
 {
-    bool switch_required = false;
     if (eas_list_node_in_list(&thread->wait_node)) {
         eas_list_remove(&thread->wait_node);
-        if (eas_sched_locked()) {
-            ksched_add_to_suspend(thread);
-        } else {
-            if(ksched_thread_is_delayed(thread)) {
-                eas_list_remove(&thread->state_node);
-            }
-            ksched_add_to_ready(thread);
-            if (thread->sched_priority < g_current_thread->sched_priority) {
-                switch_required = true;
-            }
-        }
     }
-    return switch_required;
+    if(ksched_thread_is_delayed(thread)) {
+        eas_list_remove(&thread->state_node);
+    }
+    return ksched_add_to_ready(thread);
 }
 
 void ksched_remove_from_ready(struct eas_thread *thread)
@@ -223,7 +221,7 @@ void ksched_do_yield(void)
     struct eas_thread *current = g_current_thread;
 
     if (g_sched_lock_count > 0) {
-        g_sched_yield_pending = true;
+        g_sched_yield_pending = 1;
         return;
     }
 
@@ -246,21 +244,34 @@ void eas_sched_lock(void)
 
 void eas_sched_unlock(void)
 {
-    bool yield_pending = false;
     unsigned int key = arch_irq_lock();
+    bool switch_required = false;
 
     if (g_sched_lock_count > 0) {
         g_sched_lock_count--;
-        if (g_sched_lock_count == 0 && g_sched_yield_pending) {
-            g_sched_yield_pending = false;
-            yield_pending = true;
+        if (g_sched_lock_count == 0) {
+            if (g_sched_yield_pending == 1) {
+                g_sched_yield_pending = 0;
+                switch_required = true;
+            }
+            struct eas_list_node *pos;
+            struct eas_list_node *tmp;
+            eas_list_for_each_safe(&g_suspened_list, pos, tmp) {
+                struct eas_thread *thread =
+                    eas_list_entry(pos, struct eas_thread, state_node);
+                eas_list_remove(&thread->state_node);
+                if (ksched_add_to_ready(thread) && !switch_required) {
+                    switch_required = true;
+                }
+            }
         }
     }
 
     arch_irq_restore(key);
 
-    if (yield_pending)
+    if (switch_required) {
         eas_thread_yield();
+    }
 }
 
 bool eas_sched_locked(void)
