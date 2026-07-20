@@ -69,6 +69,8 @@ bool ksched_thread_is_ready(const struct eas_thread *thread);
 
 bool ksched_thread_is_delayed(const struct eas_thread *thread);
 
+bool ksched_thread_is_suspended(const struct eas_thread *thread);
+
 /**
  * @brief Pick the highest-priority ready thread (head of the queue).
  *
