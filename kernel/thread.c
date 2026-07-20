@@ -61,7 +61,9 @@ struct eas_thread *eas_thread_create(struct eas_thread *storage,
     t->stack_size     = stack_size;
     t->entry          = entry;
     t->arg            = arg;
-    t->state_node     = (struct eas_list_node)EAS_LIST_NODE_INIT(t->state_node);
+    
+    eas_list_node_init(&t->state_node);
+    eas_list_node_init(&t->wait_node);
 
     if (name != NULL) {
         strncpy(t->name, name, CONFIG_EAS_THREAD_NAME_SIZE);
