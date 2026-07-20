@@ -163,6 +163,11 @@ void ksched_add_to_delay(struct eas_thread *thread)
     eas_list_insert_before(&g_delay_list, pos, &thread->state_node);
 }
 
+void ksched_add_to_suspend(struct eas_thread *thread)
+{
+    eas_list_append(&g_suspened_list, &thread->state_node);
+}
+
 void ksched_remove_from_ready(struct eas_thread *thread)
 {
     if (eas_list_node_in(&thread->state_node, &g_ready_list))
