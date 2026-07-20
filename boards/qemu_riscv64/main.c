@@ -14,6 +14,7 @@
 #include <eas/config.h>
 #include "include/board.h"
 #include "include/uart.h"
+#include <eas/sys/printk.h>
 
 #include <eas/thread.h>
 #include <eas/clock.h>
@@ -31,7 +32,7 @@ static void demo_entry(void *arg)
     (void)arg;
 
     for (;;) {
-        uart_puts("[demo] running...\n");
+        printk("[demo] running...\n");
         eas_thread_sleep(500);
     }
 }
@@ -40,16 +41,16 @@ static void main_entry(void *arg)
 {
     (void)arg;
 
-    uart_puts("\n[eastra] main_entry...\n");
+    printk("\n[eastra] main_entry...\n");
 
     eas_thread_create(&g_demo_thread, "demo", 10,
                       g_demo_stack, sizeof(g_demo_stack),
                       demo_entry, NULL);
 
     for (;;) {
-        uart_puts("[main] sleeping 1000ms...\n");
+        printk("[main] sleeping 1000ms...\n");
         eas_thread_sleep(1000);
-        uart_puts("[main] woke up\n");
+        printk("[main] woke up\n");
     }
 }
 
