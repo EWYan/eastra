@@ -23,6 +23,18 @@
 
 static struct eas_thread g_main_thread;
 static char g_main_stack[CONFIG_EAS_MAIN_STACK_SIZE];
+static struct eas_thread g_demo_thread;
+static char g_demo_stack[CONFIG_EAS_MAIN_STACK_SIZE];
+
+static void demo_entry(void *arg)
+{
+    (void)arg;
+
+    for (;;) {
+        uart_puts("[demo] running...\n");
+        eas_thread_sleep(500);
+    }
+}
 
 static void main_entry(void *arg)
 {
@@ -30,8 +42,14 @@ static void main_entry(void *arg)
 
     uart_puts("\n[eastra] main_entry...\n");
 
+    eas_thread_create(&g_demo_thread, "demo", 10,
+                      g_demo_stack, sizeof(g_demo_stack),
+                      demo_entry, NULL);
+
     for (;;) {
+        uart_puts("[main] sleeping 1000ms...\n");
         eas_thread_sleep(1000);
+        uart_puts("[main] woke up\n");
     }
 }
 
