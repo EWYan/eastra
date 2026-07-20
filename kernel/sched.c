@@ -170,6 +170,26 @@ void ksched_add_to_suspend(struct eas_thread *thread)
     eas_list_append(&g_suspened_list, &thread->wait_node);
 }
 
+bool ksched_wakeup(struct eas_thread *thread)
+{
+    bool switch_required = false;
+    if (eas_list_node_in_list(&thread->wait_node)) {
+        eas_list_remove(&thread->wait_node);
+        if (eas_sched_locked()) {
+            ksched_add_to_suspend(thread);
+        } else {
+            if(ksched_thread_is_delayed(thread)) {
+                eas_list_remove(&thread->state_node);
+            }
+            ksched_add_to_ready(thread);
+            if (thread->sched_priority < g_current_thread->sched_priority) {
+                switch_required = true;
+            }
+        }
+    }
+    return switch_required;
+}
+
 void ksched_remove_from_ready(struct eas_thread *thread)
 {
     if (eas_list_node_in(&thread->state_node, &g_ready_list))
