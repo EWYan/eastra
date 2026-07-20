@@ -150,7 +150,8 @@ bool ksched_add_to_ready(struct eas_thread *thread)
     }
     eas_list_insert_before(&g_ready_list, pos, &thread->state_node);
 
-    if (thread->sched_priority < g_current_thread->sched_priority) {
+    if (g_current_thread != NULL &&
+        thread->sched_priority < g_current_thread->sched_priority) {
         return true;
     }
 
