@@ -107,7 +107,7 @@ static void handle_syscall(unsigned long *frame)
 
     switch (nr) {
     case EAS_SYS_YIELD:
-        ksched_do_yield();
+         ksched_resched();
         break;
 
     case EAS_SYS_START:

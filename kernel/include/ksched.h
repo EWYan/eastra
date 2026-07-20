@@ -78,6 +78,6 @@ bool ksched_thread_is_suspended(const struct eas_thread *thread);
  */
 struct eas_thread *ksched_pick_next(void);
 
-void ksched_do_yield(void);
+void ksched_resched(void);
 
 #endif /* EAS_KERNEL_KSCHED_H */

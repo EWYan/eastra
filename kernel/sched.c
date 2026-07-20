@@ -28,7 +28,7 @@ static struct eas_list g_delay_list = EAS_LIST_INIT(g_delay_list);
 static struct eas_list g_suspened_list = EAS_LIST_INIT(g_suspened_list);
 
 static unsigned int g_sched_lock_count;
-static unsigned int g_sched_yield_pending;
+static unsigned int g_resched_needed;
 
 static struct eas_timer g_sched_timer;
 
@@ -217,12 +217,12 @@ struct eas_thread *ksched_pick_next(void)
     return eas_list_entry(node, struct eas_thread, state_node);
 }
 
-void ksched_do_yield(void)
+void ksched_resched(void)
 {
     struct eas_thread *current = g_current_thread;
 
     if (g_sched_lock_count > 0) {
-        g_sched_yield_pending = 1;
+        g_resched_needed = 1;
         return;
     }
 
@@ -246,23 +246,19 @@ void eas_sched_lock(void)
 void eas_sched_unlock(void)
 {
     unsigned int key = arch_irq_lock();
-    bool switch_required = false;
+    bool need_resched = false;
 
     if (g_sched_lock_count > 0) {
         g_sched_lock_count--;
         if (g_sched_lock_count == 0) {
-            if (g_sched_yield_pending == 1) {
-                g_sched_yield_pending = 0;
-                switch_required = true;
-            }
             struct eas_list_node *pos;
             struct eas_list_node *tmp;
             eas_list_for_each_safe(&g_suspened_list, pos, tmp) {
                 struct eas_thread *thread =
                     eas_list_entry(pos, struct eas_thread, state_node);
                 eas_list_remove(&thread->state_node);
-                if (ksched_add_to_ready(thread) && !switch_required) {
-                    switch_required = true;
+                if (ksched_add_to_ready(thread) && !need_resched) {
+                    need_resched = true;
                 }
             }
         }
@@ -270,8 +266,11 @@ void eas_sched_unlock(void)
 
     arch_irq_restore(key);
 
-    if (switch_required) {
-        eas_thread_yield();
+    if (g_resched_needed == 1) {
+        g_resched_needed = 0;
+        ksched_resched();
+    } else if (need_resched) {
+        ksched_resched();
     }
 }
 

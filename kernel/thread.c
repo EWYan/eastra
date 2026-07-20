@@ -82,7 +82,7 @@ struct eas_thread *eas_thread_create(struct eas_thread *storage,
 void eas_thread_yield(void)
 {
     if (arch_in_isr())
-        ksched_do_yield();
+         ksched_resched();
     else
         arch_syscall_yield();
 }
