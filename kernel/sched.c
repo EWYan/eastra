@@ -192,8 +192,7 @@ bool ksched_wakeup(struct eas_thread *thread)
 
 void ksched_remove_from_ready(struct eas_thread *thread)
 {
-    if (eas_list_node_in(&thread->state_node, &g_ready_list))
-        eas_list_remove(&thread->state_node);
+    eas_list_remove(&thread->state_node);
 }
 
 bool ksched_thread_is_ready(const struct eas_thread *thread)
