@@ -79,14 +79,6 @@ struct eas_thread *eas_thread_create(struct eas_thread *storage,
     return t;
 }
 
-void eas_thread_yield(void)
-{
-    if (arch_in_isr())
-         ksched_resched();
-    else
-        arch_syscall_yield();
-}
-
 struct eas_thread *eas_thread_current(void)
 {
     return g_current_thread;

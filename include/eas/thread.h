@@ -12,7 +12,7 @@
  * Implemented:
  *
  *   eas_thread_create()          create and start a thread
- *   eas_thread_yield()           yield to other ready threads
+ *   eas_sched_yield()           yield to other ready threads
  *   eas_thread_sleep()           sleep for milliseconds
  *   eas_thread_current()         get the running thread
  *   eas_thread_get_priority()    query priority
@@ -90,12 +90,7 @@ struct eas_thread *eas_thread_create(struct eas_thread *storage,
                                      eas_thread_entry_t entry,
                                      void *arg);
 
-/**
- * @brief Yield the CPU to other ready threads of equal or higher priority.
- *
- * If no such thread exists the caller continues running.
- */
-void eas_thread_yield(void);
+
 
 /**
  * @brief Get the currently running thread.

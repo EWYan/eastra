@@ -62,7 +62,7 @@ static void idle_entry(void *arg)
          * priority ready thread -- which is the idle thread only when
          * there is truly nothing else to do. */
         arch_cpu_idle();
-        eas_thread_yield();
+        eas_sched_yield();
     }
 }
 
@@ -90,7 +90,7 @@ static void ksched_process_delay_list(void)
     }
 
     if (switch_required)
-        eas_thread_yield();
+        eas_sched_yield();
 }
 
 static void ksched_timer_handler(void *arg)
@@ -221,11 +221,6 @@ void ksched_resched(void)
 {
     struct eas_thread *current = g_current_thread;
 
-    if (g_sched_lock_count > 0) {
-        g_resched_needed = 1;
-        return;
-    }
-
     if (current != NULL && current != g_idle_thread &&
         ksched_thread_is_ready(current)) {
         ksched_remove_from_ready(current);
@@ -269,14 +264,30 @@ void eas_sched_unlock(void)
             }
         }
     }
+    
+    if (need_resched) {
+        eas_sched_yield();
+    }
 
     arch_irq_restore(key);
-    if (need_resched) {
-        ksched_resched();
-    }
 }
 
 bool eas_sched_locked(void)
 {
     return g_sched_lock_count > 0;
 }
+
+void eas_sched_yield(void)
+{
+    if (g_sched_lock_count > 0) {
+        g_resched_needed = 1;
+        return;
+    }
+
+    if (arch_in_isr())
+         ksched_resched();
+    else
+        arch_syscall_yield();
+}
+
+

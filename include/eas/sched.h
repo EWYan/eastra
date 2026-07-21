@@ -43,6 +43,14 @@ void eas_sched_unlock(void);
  */
 bool eas_sched_locked(void);
 
+/**
+ * @brief Voluntarily yield the CPU to another ready thread.
+ *
+ * The calling thread remains ready; the scheduler will pick the next
+ * highest-priority thread to run immediately.
+ */
+void eas_sched_yield(void);
+
 #ifdef __cplusplus
 }
 #endif
