@@ -35,6 +35,10 @@
 #define ENOSPC  28
 #endif
 
+#ifndef ETIMEDOUT
+#define ETIMEDOUT  110
+#endif
+
 #endif /* __ASSEMBLER__ */
 
 #endif /* EAS_ERRNO_H */
