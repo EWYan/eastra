@@ -86,7 +86,6 @@ static int eas_sem_give_internal(struct eas_sem *sem, bool give_all)
             eas_list_for_each_safe(wait_list, pos, tmp) {
                 struct eas_thread *thread =
                     eas_list_entry(pos, struct eas_thread, wait_node);
-                eas_list_remove(&thread->wait_node);
                 switch_required = ksched_wakeup(thread);
             }
          } else {
