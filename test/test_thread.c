@@ -163,7 +163,7 @@ int main(void)
     assert(ksched_pick_next() == high);
 
     g_current_thread = NULL;
-    eas_thread_yield();
+    eas_sched_yield();
     assert(g_current_thread == high);
 
     test_sleep_blocks_and_wakes(high, medium);
