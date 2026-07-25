@@ -7,9 +7,6 @@ build/
 *.sym
 *.elf
 
-# Test directory (sources and binaries)
-test/
-
 # Editor / tooling
 .cache/
 compile_commands.json
