@@ -3,7 +3,7 @@
  */
 
 #include <eas/config.h>
-#include <eas/list.h>
+#include <eas/mlist.h>
 #include "eas/clock.h"
 #include "eas/arch.h"
 #include "include/ktimer.h"

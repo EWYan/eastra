@@ -13,7 +13,7 @@
 
 #include <eas/config.h>
 #include <eas/thread.h>
-#include <eas/list.h>
+#include <eas/mlist.h>
 #include <eas/timer.h>
 #include <eas/arch.h>
 #include <stdbool.h>

@@ -6,7 +6,7 @@
 #define EAS_TIMER_H
 
 #include <stdbool.h>
-#include <eas/list.h>
+#include <eas/mlist.h>
 #include <eas/clock.h>
 
 #ifdef __cplusplus

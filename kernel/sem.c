@@ -4,7 +4,7 @@
 
 #include "eas/arch.h"
 #include "eas/clock.h"
-#include "eas/list.h"
+#include "eas/mlist.h"
 #include <eas/config.h>
 #include <eas/semphore.h>
 #include <include/ksched.h>

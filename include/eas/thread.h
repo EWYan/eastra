@@ -38,7 +38,7 @@
 #include <stdbool.h>
 #include <eas/config.h>
 #include <eas/clock.h>
-#include <eas/list.h>
+#include <eas/mlist.h>
 
 #ifdef __cplusplus
 extern "C" {

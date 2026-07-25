@@ -11,8 +11,8 @@
  * union slot for the node counter, avoiding any wasted space.
  */
 
-#ifndef EAS_LIST_H
-#define EAS_LIST_H
+#ifndef EAS_MLIST_H
+#define EAS_MLIST_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -181,4 +181,4 @@ static inline unsigned int eas_list_length(const struct eas_list *list)
          (entry) = (tmp), \
          (tmp) = eas_list_entry((entry)->member.next, type, member))
 
-#endif /* EAS_LIST_H */
+#endif /* EAS_MLIST_H */

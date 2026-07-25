@@ -6,7 +6,7 @@
 #define EAS_SEMAPHORE_H
 
 #include <eas/clock.h>
-#include <eas/list.h>
+#include <eas/mlist.h>
 #include <errno.h>
 
 #ifdef __cplusplus
