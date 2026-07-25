@@ -145,10 +145,10 @@ _Static_assert(EAS_HEAP_ALIGN >= sizeof(void *),
 /**
  * The heap descriptor.  Buckets hold free nodes sorted ascending by size
  * (best-fit within the smallest sufficient bucket).  Each bucket is a
- * doubly-linked list using eas_list_node.
+ * doubly-linked list using eas_mlist_node.
  *
  * To keep insertion/removal simple, each bucket has a sentinel head node
- * (we reuse eas_list).  Actually we use a plain freenode pointer pair here
+ * (we reuse eas_mlist).  Actually we use a plain freenode pointer pair here
  * and manage linkage manually to avoid extra storage.
  *
  * Simplification: buckets are intrusive doubly-linked lists via the

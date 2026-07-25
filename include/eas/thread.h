@@ -65,8 +65,8 @@ struct eas_thread {
     eas_thread_entry_t entry;
     void    *arg;
     eas_tick_t expire_ticks;
-    struct eas_list_node state_node;
-    struct eas_list_node wait_node;
+    struct eas_mlist_node state_node;
+    struct eas_mlist_node wait_node;
 };
 
 /**
