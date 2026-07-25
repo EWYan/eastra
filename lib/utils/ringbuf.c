@@ -2,7 +2,7 @@
  * Copyright (c) 2026 eastra contributors
  */
 
-#include <eas/sys/ring_buf.h>
+#include <eas/sys/ringbuf.h>
 #include <string.h>
 
 #define RING_BUF_MIN(a, b) ((a) < (b) ? (a) : (b))

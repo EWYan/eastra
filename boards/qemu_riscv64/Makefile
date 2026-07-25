@@ -75,7 +75,7 @@ HEAP_SRCS := \
 	lib/heap/heap_info.c
 
 UTILS_SRCS := \
-	lib/utils/ring_buf.c        \
+	lib/utils/ringbuf.c        \
 	lib/utils/printk.c
 
 BOARD_SRCS := \

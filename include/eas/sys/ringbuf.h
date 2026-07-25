@@ -2,8 +2,8 @@
  * Copyright (c) 2026 eastra contributors
  */
 
-#ifndef EAS_SYS_RING_BUF_H
-#define EAS_SYS_RING_BUF_H
+#ifndef EAS_SYS_RINGBUF_H
+#define EAS_SYS_RINGBUF_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -49,4 +49,4 @@ size_t ring_buf_trim(ring_buf_t *ring_buf, size_t size);
 }
 #endif
 
-#endif /* EAS_SYS_RING_BUF_H */
+#endif /* EAS_SYS_RINGBUF_H */
