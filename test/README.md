@@ -43,6 +43,9 @@ Or run a specific test binary directly:
 | `test_string`   | `lib/libc/eas` mem*/str* implementations           |
 | `test_heap`     | `lib/heap` segregated-fit allocator                |
 | `test_ringbuf`  | `lib/utils/ringbuf` ring buffer                    |
+| `test_mlist`    | `include/eas/mlist.h` doubly-linked list           |
+| `test_dlist`    | `include/eas/dlist.h` slim doubly-linked list      |
+| `test_slist`    | `include/eas/slist.h` singly-linked list           |
 | `test_thread`   | `kernel/sched` + `kernel/thread` sleep/priority    |
 
 ## Clean

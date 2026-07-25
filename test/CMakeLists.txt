@@ -56,6 +56,18 @@ add_executable(test_ringbuf
 )
 add_test(NAME test_ringbuf COMMAND test_ringbuf)
 
+# --- test_mlist -------------------------------------------------------------
+add_executable(test_mlist ${CMAKE_CURRENT_SOURCE_DIR}/test_mlist.c)
+add_test(NAME test_mlist COMMAND test_mlist)
+
+# --- test_dlist -------------------------------------------------------------
+add_executable(test_dlist ${CMAKE_CURRENT_SOURCE_DIR}/test_dlist.c)
+add_test(NAME test_dlist COMMAND test_dlist)
+
+# --- test_slist -------------------------------------------------------------
+add_executable(test_slist ${CMAKE_CURRENT_SOURCE_DIR}/test_slist.c)
+add_test(NAME test_slist COMMAND test_slist)
+
 # --- test_thread ------------------------------------------------------------
 add_executable(test_thread
     ${CMAKE_CURRENT_SOURCE_DIR}/test_thread.c
