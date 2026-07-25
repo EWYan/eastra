@@ -13,37 +13,37 @@
 extern "C" {
 #endif
 
-typedef struct ring_buf {
+typedef struct ringbuf {
     size_t head;
     size_t tail;
     size_t size;
     uint8_t *buffer;
-} ring_buf_t;
+} ringbuf_t;
 
-bool ring_buf_init(ring_buf_t *ring_buf, void *buffer, size_t size);
+bool ringbuf_init(ringbuf_t *ringbuf, void *buffer, size_t size);
 
-size_t ring_buf_get_size(const ring_buf_t *ring_buf);
+size_t ringbuf_get_size(const ringbuf_t *ringbuf);
 
-size_t ring_buf_get_space(const ring_buf_t *ring_buf);
+size_t ringbuf_get_space(const ringbuf_t *ringbuf);
 
-bool ring_buf_is_full(const ring_buf_t *ring_buf);
+bool ringbuf_is_full(const ringbuf_t *ringbuf);
 
-bool ring_buf_is_empty(const ring_buf_t *ring_buf);
+bool ringbuf_is_empty(const ringbuf_t *ringbuf);
 
-void ring_buf_move_tail(ring_buf_t *ring_buf, size_t size);
+void ringbuf_move_tail(ringbuf_t *ringbuf, size_t size);
 
-void ring_buf_move_head(ring_buf_t *ring_buf, size_t size);
+void ringbuf_move_head(ringbuf_t *ringbuf, size_t size);
 
-bool ring_buf_is_less_or_equal(const ring_buf_t *ring_buf,
+bool ringbuf_is_less_or_equal(const ringbuf_t *ringbuf,
                                  size_t left, size_t right);
 
-size_t ring_buf_add_data(ring_buf_t *ring_buf, size_t offset,
+size_t ringbuf_add_data(ringbuf_t *ringbuf, size_t offset,
                            const void *data, size_t size);
 
-size_t ring_buf_get_data(ring_buf_t *ring_buf, size_t offset,
+size_t ringbuf_get_data(ringbuf_t *ringbuf, size_t offset,
                            void *data, size_t size, bool peek);
 
-size_t ring_buf_trim(ring_buf_t *ring_buf, size_t size);
+size_t ringbuf_trim(ringbuf_t *ringbuf, size_t size);
 
 #ifdef __cplusplus
 }
