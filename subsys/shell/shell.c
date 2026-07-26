@@ -6,9 +6,10 @@
  * @file
  * @brief Command-line shell task
  *
- * Reads a line via @ref eas_shell_read, splits it on whitespace, then
- * looks up the first token in the linker-collected command table and
- * calls its handler.  The table is delimited by the symbols
+ * Reads a line one byte at a time (via console_read) so the shell can
+ * echo each character and handle backspace, then splits the line on
+ * whitespace and looks up the first token in the linker-collected
+ * command table.  The table is delimited by the symbols
  * @c __eas_shell_cmd_start__ / @c __eas_shell_cmd_end__ defined in the
  * board linker script.
  */
@@ -35,18 +36,62 @@ extern const struct eas_shell_cmd __eas_shell_cmd_end__[];
 static struct eas_thread eas_shell_thread;
 static char eas_shell_stack[EAS_SHELL_STACK_SIZE];
 
-/* Weak default so the kernel still links on boards without an RX console.
- * Real consoles override this. */
-int eas_shell_read(char *buf, int size)
+static inline int shell_read(char *buf, int size)
 {
     return console_read(buf, size);
 }
 
+/* Echo a single character back to the console. */
+static inline void shell_echo(char c)
+{
+    console_write(&c, 1);
+}
+
+/*
+ * Read one line into @p buf (NUL-terminated), echoing characters as
+ * they arrive.  Stops at CR or LF.  Supports backspace / DEL to rub
+ * out the last character.
+ *
+ * @return the line length (>= 0, excluding the NUL); a negative
+ *         value signals EOF / read error and tells the caller to stop.
+ */
 static int eas_shell_get_cmdline(char *buf, int size)
 {
+    int len = 0;
+
     printk("$ ");
-    memset(buf, 0, (size_t)size);
-    return eas_shell_read(buf, size);
+
+    while (len < size - 1) {
+        char c;
+        int n = shell_read(&c, 1);
+        if (n < 0)
+            return -1;
+        if (n == 0)
+            continue;
+
+        if (c == '\r' || c == '\n') {
+            shell_echo('\n');
+            break;
+        }
+
+        if (c == 0x08 || c == 0x7f) {
+            /* Backspace (BS) or Delete (DEL). */
+            if (len > 0) {
+                len--;
+                /* VT100: move left, overwrite with space, move left. */
+                shell_echo(0x08);
+                shell_echo(' ');
+                shell_echo(0x08);
+            }
+            continue;
+        }
+
+        buf[len++] = c;
+        shell_echo(c);
+    }
+
+    buf[len] = '\0';
+    return len;
 }
 
 static uint32_t eas_shell_parse_cmdline(char *cmd_line, char *argv[],
@@ -55,15 +100,14 @@ static uint32_t eas_shell_parse_cmdline(char *cmd_line, char *argv[],
     uint32_t s = 0, e = 0;
     uint32_t argc = 0;
 
-    while (s < count && cmd_line[s] != '\n') {
+    while (s < count) {
         if (cmd_line[s] == ' ' || cmd_line[s] == '\t') {
             s++;
             continue;
         }
 
         e = s;
-        while (e < count && cmd_line[e] != ' ' && cmd_line[e] != '\t'
-               && cmd_line[e] != '\n') {
+        while (e < count && cmd_line[e] != ' ' && cmd_line[e] != '\t') {
             e++;
         }
 
@@ -105,7 +149,7 @@ static void eas_shell_entry(void *arg)
 
     (void)arg;
 
-    while ((count = eas_shell_get_cmdline(cmd_line, sizeof(cmd_line))) > 0) {
+    while ((count = eas_shell_get_cmdline(cmd_line, sizeof(cmd_line))) >= 0) {
         argc = eas_shell_parse_cmdline(cmd_line, argv, (uint32_t)count);
         eas_shell_execute(argc, argv);
     }

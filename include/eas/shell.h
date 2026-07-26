@@ -11,10 +11,6 @@
  * @c .eas.shell.cmd.* section.  The linker script collects them between
  * the symbols @c __eas_shell_cmd_start__ and @c __eas_shell_cmd_end__,
  * and the shell task iterates that array to resolve command names.
- *
- * The shell task expects a blocking line-input hook, @ref eas_shell_read,
- * to be supplied by the console layer.  Until an RX-capable console
- * exists on the current board the shell simply blocks there.
  */
 
 #ifndef EAS_SUBSYS_SHELL_H
@@ -65,20 +61,6 @@ struct eas_shell_cmd {
  * to a registered command.  Safe to call after the scheduler is running.
  */
 void eas_shell_init(void);
-
-/**
- * @brief Read a line of input for the shell.
- *
- * Provided by the console/board layer.  Must block until a whole line
- * (terminated by @c '\n') is available, echoing to the user is optional
- * but expected on a real console.
- *
- * @param buf   Destination buffer.
- * @param size  Buffer size in bytes.
- * @return Number of bytes stored (including the terminating @c '\n'),
- *         or @c <=0 on error / EOF.
- */
-int eas_shell_read(char *buf, int size);
 
 #ifdef __cplusplus
 }
