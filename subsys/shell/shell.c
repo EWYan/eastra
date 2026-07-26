@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include <eas/config.h>
+#include <eas/console.h>
 #include <eas/thread.h>
 #include <eas/sys/printk.h>
 
@@ -36,11 +37,9 @@ static char eas_shell_stack[EAS_SHELL_STACK_SIZE];
 
 /* Weak default so the kernel still links on boards without an RX console.
  * Real consoles override this. */
-int __attribute__((weak)) eas_shell_read(char *buf, int size)
+int eas_shell_read(char *buf, int size)
 {
-    (void)buf;
-    (void)size;
-    return -1;
+    return console_read(buf, size);
 }
 
 static int eas_shell_get_cmdline(char *buf, int size)
