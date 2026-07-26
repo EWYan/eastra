@@ -89,7 +89,7 @@ g_trap_vector:
     /* Pass the frame pointer (sp) to the C handler so it can modify
      * saved mepc/mstatus in place. */
     mv      a0, sp
-    call    qemu_trap_handler
+    call    riscv64_trap_handler
 
     /* Decrement the ISR nesting depth before returning. */
     la      t0, g_isr_nest_count

@@ -139,7 +139,7 @@ static void handle_syscall(unsigned long *frame)
     }
 }
 
-void qemu_trap_handler(unsigned long *frame)
+void riscv64_trap_handler(unsigned long *frame)
 {
     unsigned long mcause = r_mcause();
     unsigned long code = mcause & MCAUSE_CODE_MASK;
