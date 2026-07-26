@@ -21,6 +21,7 @@
 #include "include/riscv_csr.h"
 #include "include/riscv_encoding.h"
 
+#include <eas/console.h>
 #include <eas/drivers/uart_16550.h>
 #include <eas/heap.h>
 #include <eas/arch.h>
@@ -31,7 +32,9 @@ static struct eas_heap g_kernel_heap;
 
 void qemu_system_init(void)
 {
-    (void)uart_16550_init(NULL);
+    const struct device *uart_dev;
+
+    (void)uart_16550_init(&uart_dev);
     arch_putchar('\n');
     for (const char *p = "[eastra] qemu_riscv64 boot\n"; *p; p++)
         arch_putchar(*p);
@@ -42,6 +45,8 @@ void qemu_system_init(void)
     eas_heap_init(&g_kernel_heap);
     eas_heap_add_region(&g_kernel_heap, __heap_start__,
                         (size_t)(__heap_end__ - __heap_start__));
+
+    console_init(uart_dev);
 
     /* Initialize the kernel: scheduler, clock (registers tick handler
      * with the kernel IRQ table), etc.  Must happen before we enable

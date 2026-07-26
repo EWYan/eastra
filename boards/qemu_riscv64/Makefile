@@ -61,6 +61,7 @@ KERNEL_SRCS := \
 	kernel/thread.c            \
 	kernel/clock.c             \
 	kernel/irq.c              \
+	kernel/sem.c              \
 	kernel/timer.c
 
 LIBC_SRCS := \
