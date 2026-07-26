@@ -57,6 +57,7 @@ ARCH_SRCS := \
 KERNEL_SRCS := \
 	kernel/init.c              \
 	kernel/arch_stub.c         \
+	kernel/mm.c                \
 	kernel/sched.c             \
 	kernel/thread.c            \
 	kernel/clock.c             \

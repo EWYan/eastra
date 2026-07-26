@@ -23,12 +23,9 @@
 
 #include <eas/console.h>
 #include <eas/drivers/uart_16550.h>
-#include <eas/heap.h>
+#include <eas/mm.h>
 #include <eas/arch.h>
-#include "../../../lib/heap/heap_internal.h"
 #include "../../../kernel/include/kthread.h"
-
-static struct eas_heap g_kernel_heap;
 
 void qemu_system_init(void)
 {
@@ -42,9 +39,8 @@ void qemu_system_init(void)
     plic_init();
 
     /* Kernel heap over the RAM region carved out by the linker script. */
-    eas_heap_init(&g_kernel_heap);
-    eas_heap_add_region(&g_kernel_heap, __heap_start__,
-                        (size_t)(__heap_end__ - __heap_start__));
+    eas_malloc_init(__heap_start__,
+                    (size_t)(__heap_end__ - __heap_start__));
 
     console_init(uart_dev);
     uart_16550_irq_register(uart_dev);

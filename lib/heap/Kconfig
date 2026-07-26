@@ -68,4 +68,15 @@ config EAS_HEAP_FREE_CHECK
 	  guard). Adds a few comparisons to eas_heap_free(); useful for
 	  catching application bugs at a small runtime cost.
 
+config EAS_MALLOC_DEFAULT_HEAP
+	bool "Provide eas_malloc/free convenience layer over a default heap"
+	default y
+	help
+	  Compiles kernel/mm.c, which wraps a single process-wide default
+	  heap (registered via eas_malloc_set_default() or
+	  eas_malloc_init_from_region()) with an IRQ critical section and
+	  exposes the familiar malloc/free/calloc/realloc/aligned_alloc
+	  API under the eas_ prefix. Disable to drop this layer if only
+	  the multi-instance eas_heap_* API is used.
+
 endmenu
