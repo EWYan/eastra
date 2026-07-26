@@ -4,39 +4,19 @@
 
 /**
  * @file
- * @brief NS16550A UART console
+ * @brief QEMU virt UART0 handle
  *
- * Minimal polled UART driver for QEMU virt's 16550-compatible UART at
- * 0x10000000.  Only transmit is used (no interrupts, no receive) -- it
- * is enough for kernel printk output during bring-up.
+ * The concrete @ref uart_device instance for QEMU virt's NS16550A is
+ * declared inside @c drivers/serial/uart_16550.c.  This header simply
+ * re-exports the symbol so board / kernel code has a single include
+ * point when it needs the console UART.
  */
 
 #ifndef EAS_BOARD_QEMU_RISCV64_UART_H
 #define EAS_BOARD_QEMU_RISCV64_UART_H
 
-#include <stddef.h>
-#include <stdint.h>
+#include <eas/drivers/uart.h>
 
-/**
- * @brief Initialize the UART (8N1, FIFO enabled, interrupts off).
- */
-void uart_init(void);
-
-/**
- * @brief Send a single character, polling until the TX holding register
- *        is empty.
- */
-void uart_putc(char c);
-
-/**
- * @brief Send a NUL-terminated string.
- */
-void uart_puts(const char *s);
-
-/**
- * @brief Write @p n bytes from @p buf to the console.
- * @return Number of bytes written.
- */
-size_t uart_write(const char *buf, size_t n);
+extern const struct uart_device g_uart0;
 
 #endif /* EAS_BOARD_QEMU_RISCV64_UART_H */

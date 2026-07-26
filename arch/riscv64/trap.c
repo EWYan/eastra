@@ -32,9 +32,26 @@
 #include "include/riscv_irq.h"
 #include "include/riscv_context.h"
 #include <eas/arch.h>
+#include <eas/drivers/uart.h>
 #include <eas/irq.h>
 #include <eas/syscall.h>
 #include "include/ksched.h"
+
+static inline void puts_console(const char *s)
+{
+    while (*s) {
+        if (*s == '\n')
+            uart_poll_send(&g_uart0.dev, '\r');
+        uart_poll_send(&g_uart0.dev, *s++);
+    }
+}
+
+static inline void putc_console(char c)
+{
+    if (c == '\n')
+        uart_poll_send(&g_uart0.dev, '\r');
+    uart_poll_send(&g_uart0.dev, c);
+}
 
 /* Forward decl: the PLIC driver claims the pending external source and
  * dispatches it through eas_irq_dispatch() for each source id. */
@@ -77,10 +94,10 @@ static const char *cause_name(unsigned long cause)
 
 static void print_hex(unsigned long val)
 {
-    uart_puts("0x");
+    puts_console("0x");
     for (int i = 60; i >= 0; i -= 4) {
         unsigned long d = (val >> i) & 0xF;
-        uart_putc((d < 10) ? ('0' + d) : ('a' + d - 10));
+        putc_console((d < 10) ? ('0' + d) : ('a' + d - 10));
     }
 }
 
@@ -117,9 +134,9 @@ static void handle_syscall(unsigned long *frame)
         break;
 
     default:
-        uart_puts("unknown syscall: ");
+        puts_console("unknown syscall: ");
         print_hex(nr);
-        uart_putc('\n');
+        putc_console('\n');
         break;
     }
 }
@@ -140,9 +157,9 @@ void qemu_trap_handler(unsigned long *frame)
             if (irq >= 0)
                 eas_irq_dispatch(irq);
             else {
-                uart_puts("unhandled interrupt: ");
+                puts_console("unhandled interrupt: ");
                 print_hex(code);
-                uart_putc('\n');
+                putc_console('\n');
             }
         }
         return;
@@ -154,11 +171,11 @@ void qemu_trap_handler(unsigned long *frame)
         return;
     }
 
-    uart_puts("exception: ");
-    uart_puts(cause_name(code));
-    uart_puts(" @ pc=");
+    puts_console("exception: ");
+    puts_console(cause_name(code));
+    puts_console(" @ pc=");
     print_hex(r_mepc());
-    uart_putc('\n');
+    putc_console('\n');
 
     for (;;)
         arch_cpu_idle();

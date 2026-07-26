@@ -4,10 +4,18 @@
  */
 
 #include <eas/sys/printk.h>
+#include <eas/drivers/uart.h>
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <uart.h>
+
+static inline void putc(unsigned char c)
+{
+    if (c == '\n')
+        uart_poll_send(&g_uart0.dev, '\r');
+    uart_poll_send(&g_uart0.dev, c);
+}
 
 static const char g_digits[] = "0123456789abcdef";
 
@@ -22,7 +30,7 @@ static void printk_unsigned(uint64_t value, unsigned int base)
     } while (value != 0);
 
     while (length != 0)
-        uart_putc(buffer[--length]);
+        putc(buffer[--length]);
 }
 
 static void printk_signed(int value)
@@ -30,7 +38,7 @@ static void printk_signed(int value)
     uint64_t magnitude;
 
     if (value < 0) {
-        uart_putc('-');
+        putc('-');
         magnitude = (uint64_t)(-(int64_t)value);
     } else {
         magnitude = (uint64_t)value;
@@ -43,10 +51,10 @@ static void printk_pointer(const void *pointer)
 {
     uintptr_t value = (uintptr_t)pointer;
 
-    uart_putc('0');
-    uart_putc('x');
+    putc('0');
+    putc('x');
     for (size_t shift = sizeof(value) * 8; shift != 0; shift -= 4)
-        uart_putc(g_digits[(value >> (shift - 4)) & 0xf]);
+        putc(g_digits[(value >> (shift - 4)) & 0xf]);
 }
 
 void printk(const char *format, ...)
@@ -59,7 +67,7 @@ void printk(const char *format, ...)
 
     while (*format != '\0') {
         if (*format != '%') {
-            uart_putc(*format++);
+            putc(*format++);
             continue;
         }
 
@@ -82,15 +90,15 @@ void printk(const char *format, ...)
             if (string == NULL)
                 string = "(null)";
             while (*string != '\0')
-                uart_putc(*string++);
+                putc(*string++);
             break;
         }
         case '%':
-            uart_putc('%');
+            putc('%');
             break;
         default:
-            uart_putc('%');
-            uart_putc(*format);
+            putc('%');
+            putc(*format);
             break;
         }
 

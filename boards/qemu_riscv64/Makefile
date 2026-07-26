@@ -84,7 +84,8 @@ SHELL_SRCS := \
 BOARD_SRCS := \
 	boards/qemu_riscv64/boot.S        \
 	boards/qemu_riscv64/system.c      \
-	boards/qemu_riscv64/uart.c        \
+	drivers/serial/uart.c             \
+	drivers/serial/uart_16550.c       \
 	boards/qemu_riscv64/main.c
 
 SRCS := $(addprefix $(ROOT)/,$(ARCH_SRCS) $(KERNEL_SRCS) $(LIBC_SRCS) $(HEAP_SRCS) $(UTILS_SRCS) $(SHELL_SRCS) $(BOARD_SRCS))

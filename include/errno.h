@@ -39,6 +39,22 @@
 #define ETIMEDOUT  110
 #endif
 
+#ifndef ENOSYS
+#define ENOSYS  38
+#endif
+
+#ifndef ENOTSUP
+#define ENOTSUP 95
+#endif
+
+#ifndef EBUSY
+#define EBUSY   16
+#endif
+
+#ifndef EIO
+#define EIO     5
+#endif
+
 #endif /* __ASSEMBLER__ */
 
 #endif /* EAS_ERRNO_H */
