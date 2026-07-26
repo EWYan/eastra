@@ -163,6 +163,8 @@ int uart_16550_init(const struct device **ret)
     if (ret != NULL)
         *ret = dev;
 
+    g_uart0.state = EAS_DEVICE_STATE_READY;
+
     return 0;
 }
 
@@ -285,9 +287,11 @@ static void uart_16550_irq_entry(int irq, void *arg)
         d->cb(dev, d->user_data);
 }
 
-void uart_16550_irq_register(const struct device *dev)
+void uart_16550_irq_register(void)
 {
-    if (dev == NULL)
+    const struct device *dev = &g_uart0;
+
+    if (dev->state != EAS_DEVICE_STATE_READY)
         return;
 
     int kirq = eas_irq_from_plic(QEMU_RISCV_UART0_IRQ);

@@ -47,9 +47,10 @@ int uart_16550_init(const struct device **ret);
  *        its PLIC source.
  *
  * Must be called after plic_init() and before interrupts are
- * unmasked.  @p dev is the handle obtained from uart_16550_init().
+ * unmasked.  The driver binds its single static uart0 instance
+ * internally; no handle needs to be passed in.
  */
-void uart_16550_irq_register(const struct device *dev);
+void uart_16550_irq_register(void);
 
 
 #ifdef __cplusplus

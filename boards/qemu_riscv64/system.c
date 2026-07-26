@@ -43,7 +43,7 @@ void qemu_system_init(void)
                     (size_t)(__heap_end__ - __heap_start__));
 
     console_init(uart_dev);
-    uart_16550_irq_register(uart_dev);
+    uart_16550_irq_register();
 
     /* Initialize the kernel: scheduler, clock (registers tick handler
      * with the kernel IRQ table), etc.  Must happen before we enable
