@@ -76,8 +76,6 @@ void eas_heap_free(struct eas_heap *heap, void *ptr)
         return;                               /* double free guard */
 #endif
 
-    eas_heap_lock(heap);
-
 #if CONFIG_EAS_HEAP_STATS
     size_t freed_size = EAS_HEAP_NODE_SIZE(hdr);
     heap->used -= freed_size;
@@ -104,6 +102,4 @@ void eas_heap_free(struct eas_heap *heap, void *ptr)
         next_phys->preceding = EAS_HEAP_NODE_SIZE(node) |
                                (next_phys->preceding & EAS_HEAP_PREVFREE_BIT);
     }
-
-    eas_heap_unlock(heap);
 }

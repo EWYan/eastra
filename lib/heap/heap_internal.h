@@ -278,21 +278,4 @@ static inline bool eas_heap_addr_in_region(struct eas_heap *heap, void *addr)
     return false;
 }
 
-/* Locking stub ------------------------------------------------------------*/
-
-/**
- * Heap locking is the caller's responsibility.
- * This indirection lets the kernel layer plug in a real mutex/IRQ save
- * later.  For now these are no-ops so the code is testable on a host.
- */
-static inline void eas_heap_lock(struct eas_heap *heap)
-{
-    (void)heap;
-}
-
-static inline void eas_heap_unlock(struct eas_heap *heap)
-{
-    (void)heap;
-}
-
 #endif /* EAS_KERNEL_MM_HEAP_INTERNAL_H */

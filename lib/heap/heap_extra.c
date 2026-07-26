@@ -56,8 +56,6 @@ void *eas_heap_realloc(struct eas_heap *heap, void *ptr, size_t bytes)
     }
 
     /* Grow: try to coalesce with the physically following free chunk. */
-    eas_heap_lock(heap);
-
     struct eas_heap_allocnode *next_phys =
         eas_heap_phys_next(heap, hdr);
     size_t available = old_usable;
@@ -92,11 +90,8 @@ void *eas_heap_realloc(struct eas_heap *heap, void *ptr, size_t bytes)
 #endif
 
         /* Optionally split the tail if much too large.  Skeleton: skip. */
-        eas_heap_unlock(heap);
         return ptr;
     }
-
-    eas_heap_unlock(heap);
 
     /* Fallback: allocate new, copy, free old. */
     void *p = eas_heap_malloc(heap, bytes);

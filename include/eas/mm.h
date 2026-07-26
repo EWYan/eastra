@@ -29,11 +29,13 @@
  * Re-entrancy
  * -----------
  * @c eas_realloc() may internally call @c eas_heap_free() +
- * @c eas_heap_malloc().  Each of those locks the heap independently,
- * which is safe because @c arch_irq_lock()/restore() form a simple
- * mask (no spinning, no re-entrancy accounting needed).  If the
- * underlying lock ever becomes a sleeping mutex, this layer must
- * grow a "already locked" fast path.
+ * @c eas_heap_malloc(), and @c eas_heap_aligned_alloc() calls
+ * @c eas_heap_malloc().  The @c eas_heap_* layer is lock-free by
+ * contract, so a single outer IRQ mask in this wrapper covers the
+ * whole call tree -- that is what makes the re-entrancy safe.  If a
+ * real lock is ever introduced inside @c eas_heap_*, it must be
+ * re-entrant or this wrapper must switch to an "already locked"
+ * fast path to avoid deadlock.
  */
 
 #ifndef EAS_MM_H

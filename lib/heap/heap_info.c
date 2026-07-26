@@ -15,8 +15,6 @@ int eas_heap_info_get(struct eas_heap *heap, struct eas_heap_info *info)
     if (heap == NULL || info == NULL)
         return -EINVAL;
 
-    eas_heap_lock(heap);
-
 #if CONFIG_EAS_HEAP_STATS
     info->total    = heap->total;
     info->used     = heap->used;
@@ -42,7 +40,6 @@ int eas_heap_info_get(struct eas_heap *heap, struct eas_heap_info *info)
     }
     info->nfree = nfree;
 
-    eas_heap_unlock(heap);
     return 0;
 }
 
@@ -54,8 +51,6 @@ bool eas_heap_validate(struct eas_heap *heap)
 #if !CONFIG_EAS_HEAP_VALIDATE
     return true;
 #else
-    eas_heap_lock(heap);
-
     /* Walk each region chunk-by-chunk from start to tail sentinel,
      * checking that size/preceding fields are consistent. */
     for (int r = 0; r < heap->nregions; r++) {
@@ -90,11 +85,9 @@ bool eas_heap_validate(struct eas_heap *heap)
         }
     }
 
-    eas_heap_unlock(heap);
     return true;
 
 fail:
-    eas_heap_unlock(heap);
     return false;
 #endif
 }

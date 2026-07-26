@@ -16,8 +16,14 @@
  *     neighbors in O(1) via the preceding-offset field.
  *   - Supports multiple non-contiguous regions per heap.
  *
- * The implementation is not internally synchronized.  Callers must hold
- * the heap's lock (or disable scheduling) when invoking any API.
+ * The implementation is not internally synchronized: every @c eas_heap_*
+ * function is lock-free and re-entrant only by virtue of being called
+ * from within a single critical section.  Callers that share a heap
+ * across threads must serialize access themselves -- the convenience
+ * layer in <eas/mm.h> (@c eas_malloc family) does this by wrapping
+ * each call in an @c arch_irq_lock/restore critical section.  Private
+ * heaps used from a single context (a driver ISR-set, a test, ...) may
+ * be called without any external lock.
  */
 
 #ifndef EAS_MM_HEAP_H

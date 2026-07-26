@@ -89,8 +89,6 @@ void *eas_heap_malloc(struct eas_heap *heap, size_t bytes)
     if (need < EAS_HEAP_MIN_CHUNK)
         need = EAS_HEAP_MIN_CHUNK;
 
-    eas_heap_lock(heap);
-
     int bidx = eas_heap_size2bucket(need);
     struct eas_heap_freenode *node = NULL;
 
@@ -115,7 +113,6 @@ void *eas_heap_malloc(struct eas_heap *heap, size_t bytes)
     }
 
     if (node == NULL) {
-        eas_heap_unlock(heap);
         return NULL;
     }
 
@@ -128,8 +125,6 @@ void *eas_heap_malloc(struct eas_heap *heap, size_t bytes)
         heap->max_used = heap->used;
     heap->nalloc++;
 #endif
-
-    eas_heap_unlock(heap);
 
     return (char *)alloc + EAS_HEAP_HDR_SIZE;
 }
@@ -188,8 +183,6 @@ void *eas_heap_aligned_alloc(struct eas_heap *heap, size_t align, size_t bytes)
         (struct eas_heap_allocnode *)((char *)user - EAS_HEAP_HDR_SIZE);
     size_t new_size = orig_size - front_size;
 
-    eas_heap_lock(heap);
-
     /* Front chunk: becomes free, keeps its original `preceding`. */
     orig_hdr->size = front_size;                /* ALLOC bit clear */
 
@@ -219,6 +212,5 @@ void *eas_heap_aligned_alloc(struct eas_heap *heap, size_t align, size_t bytes)
     heap->used -= front_size;
 #endif
 
-    eas_heap_unlock(heap);
     return (void *)user;
 }

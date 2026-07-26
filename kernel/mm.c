@@ -86,10 +86,12 @@ void *eas_realloc(void *ptr, size_t bytes)
 
     /*
      * eas_heap_realloc() handles ptr==NULL and bytes==0 internally and
-     * its fallback path re-enters eas_heap_malloc/free.  The heap's own
-     * eas_heap_lock/unlock are no-ops today (see heap_internal.h), so
-     * all synchronization must come from this single outer IRQ lock;
-     * the nested eas_heap_* calls are still under it, which is correct.
+     * its fallback path re-enters eas_heap_malloc/free.  The eas_heap_*
+     * layer is lock-free by contract (see <eas/heap.h>), so this single
+     * outer IRQ lock covers the whole call tree -- including the nested
+     * eas_heap_* calls -- which is exactly what makes the re-entrancy
+     * safe.  If the heap ever grows an internal lock it must be a
+     * re-entrant one or this path deadlocks.
      */
     unsigned int key = arch_irq_lock();
     void *p = eas_heap_realloc(&g_default_heap, ptr, bytes);
