@@ -175,7 +175,7 @@ void ksched_add_to_delay(struct eas_thread *thread, eas_tick_t delay_ticks)
 
 void ksched_add_to_suspend(struct eas_thread *thread)
 {
-    eas_mlist_append(&g_suspened_list, &thread->wait_node);
+    eas_mlist_append(&g_suspened_list, &thread->state_node);
 }
 
 bool ksched_wakeup(struct eas_thread *thread)
@@ -184,6 +184,9 @@ bool ksched_wakeup(struct eas_thread *thread)
         eas_mlist_remove(&thread->wait_node);
     }
     if(ksched_thread_is_delayed(thread)) {
+        eas_mlist_remove(&thread->state_node);
+    }
+    if(ksched_thread_is_suspended(thread)) {
         eas_mlist_remove(&thread->state_node);
     }
     return ksched_add_to_ready(thread);
@@ -206,7 +209,7 @@ bool ksched_thread_is_delayed(const struct eas_thread *thread)
 
 bool ksched_thread_is_suspended(const struct eas_thread *thread)
 {
-    return eas_mlist_node_in(&thread->wait_node, &g_suspened_list);
+    return eas_mlist_node_in(&thread->state_node, &g_suspened_list);
 }
 
 struct eas_thread *ksched_pick_next(void)
@@ -256,8 +259,8 @@ void eas_sched_unlock(void)
             struct eas_mlist_node *tmp;
             eas_mlist_for_each_safe(&g_suspened_list, pos, tmp) {
                 struct eas_thread *thread =
-                    eas_mlist_entry(pos, struct eas_thread, wait_node);
-                eas_mlist_remove(&thread->wait_node);
+                    eas_mlist_entry(pos, struct eas_thread, state_node);
+                eas_mlist_remove(&thread->state_node);
                 if (ksched_add_to_ready(thread) && !need_resched) {
                     need_resched = true;
                 }
