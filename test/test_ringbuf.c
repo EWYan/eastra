@@ -14,7 +14,7 @@
 
 static void test_init(void)
 {
-    ringbuf_t rb;
+    struct ringbuf rb;
     uint8_t buf[16];
 
     assert(ringbuf_init(&rb, buf, sizeof(buf)) == true);
@@ -33,7 +33,7 @@ static void test_init(void)
 
 static void test_add_get(void)
 {
-    ringbuf_t rb;
+    struct ringbuf rb;
     uint8_t buf[16];
     uint8_t in[8] = {0, 1, 2, 3, 4, 5, 6, 7};
     uint8_t out[8];
@@ -54,7 +54,7 @@ static void test_add_get(void)
 
 static void test_peek(void)
 {
-    ringbuf_t rb;
+    struct ringbuf rb;
     uint8_t buf[16];
     uint8_t in[5] = {10, 20, 30, 40, 50};
     uint8_t out[5];
@@ -76,7 +76,7 @@ static void test_peek(void)
 
 static void test_wraparound(void)
 {
-    ringbuf_t rb;
+    struct ringbuf rb;
     uint8_t buf[8];
     uint8_t in[5] = {1, 2, 3, 4, 5};
     uint8_t out[5];
@@ -99,7 +99,7 @@ static void test_wraparound(void)
 
 static void test_full(void)
 {
-    ringbuf_t rb;
+    struct ringbuf rb;
     uint8_t buf[8];
     uint8_t in[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     uint8_t out[8];
@@ -123,7 +123,7 @@ static void test_full(void)
 
 static void test_empty(void)
 {
-    ringbuf_t rb;
+    struct ringbuf rb;
     uint8_t buf[8];
     uint8_t out[4];
 
@@ -139,7 +139,7 @@ static void test_empty(void)
 
 static void test_partial(void)
 {
-    ringbuf_t rb;
+    struct ringbuf rb;
     uint8_t buf[16];
     uint8_t in[10] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
     uint8_t out[10];
@@ -164,7 +164,7 @@ static void test_partial(void)
 
 static void test_move_head_tail(void)
 {
-    ringbuf_t rb;
+    struct ringbuf rb;
     uint8_t buf[16];
     uint8_t in[5] = {1, 2, 3, 4, 5};
 
@@ -196,7 +196,7 @@ static void test_move_head_tail(void)
 
 static void test_trim(void)
 {
-    ringbuf_t rb;
+    struct ringbuf rb;
     uint8_t buf[16];
     uint8_t in[8] = {1, 2, 3, 4, 5, 6, 7, 8};
 
@@ -216,7 +216,7 @@ static void test_trim(void)
 
 static void test_offset_access(void)
 {
-    ringbuf_t rb;
+    struct ringbuf rb;
     uint8_t buf[16];
     uint8_t in[8] = {10, 11, 12, 13, 14, 15, 16, 17};
     uint8_t out[4];
