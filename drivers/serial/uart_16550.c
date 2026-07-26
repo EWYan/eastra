@@ -127,7 +127,7 @@ static inline void wr(const struct device *dev, unsigned reg, uint8_t v)
 
 /* ---------------- ops --------------------------------------------- */
 
-int uart_16550_init(void)
+int uart_16550_init(const struct device **ret)
 {
     const struct device *dev = &g_uart0.dev;
     const struct uart_16550_config *cfg = cfg_of(dev);
@@ -158,6 +158,9 @@ int uart_16550_init(void)
 
     /* Assert DTR + RTS so the host sees us as ready. */
     wr(dev, REG_MCR, MCR_DTR_RTS);
+
+    if (ret != NULL)
+        *ret = dev;
 
     return 0;
 }

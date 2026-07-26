@@ -31,7 +31,7 @@ static struct eas_heap g_kernel_heap;
 
 void qemu_system_init(void)
 {
-    uart_16550_init();
+    (void)uart_16550_init(NULL);
     arch_putchar('\n');
     for (const char *p = "[eastra] qemu_riscv64 boot\n"; *p; p++)
         arch_putchar(*p);
