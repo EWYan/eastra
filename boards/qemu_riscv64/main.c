@@ -6,12 +6,12 @@
  * @file
  * @brief QEMU virt board main entry
  *
- * Called from boot.S after qemu_system_init().  Initializes the kernel,
- * creates a demo thread, and starts the scheduler.  The scheduler never
- * returns.
+ * Called from boot.S after qemu_system_init().  Creates the main
+ * thread and starts the scheduler.  The scheduler never returns.
  */
 
 #include <eas/config.h>
+#include "eas/shell.h"
 #include "include/board.h"
 #include <eas/sys/printk.h>
 
@@ -23,18 +23,6 @@
 
 static struct eas_thread g_main_thread;
 static char g_main_stack[CONFIG_EAS_MAIN_STACK_SIZE];
-static struct eas_thread g_demo_thread;
-static char g_demo_stack[CONFIG_EAS_MAIN_STACK_SIZE];
-
-static void demo_entry(void *arg)
-{
-    (void)arg;
-
-    for (;;) {
-        printk("[demo] running...\n");
-        eas_thread_sleep(500);
-    }
-}
 
 static void main_entry(void *arg)
 {
@@ -42,13 +30,12 @@ static void main_entry(void *arg)
 
     printk("\n[eastra] main_entry...\n");
 
-    eas_thread_create(&g_demo_thread, "demo", 10,
-                      g_demo_stack, sizeof(g_demo_stack),
-                      demo_entry, NULL);
+    eas_shell_init();
+
+    printk("[main] sleeping 5s...\n");
 
     for (;;) {
-        printk("[main] sleeping 1000ms...\n");
-        eas_thread_sleep(1000);
+        eas_thread_sleep(5000);
         printk("[main] woke up\n");
     }
 }
