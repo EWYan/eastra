@@ -9,9 +9,11 @@
  * A small, self-contained 16550 driver that plugs into the generic
  * @ref uart_driver_ops abstraction defined in @c <eas/drivers/uart.h>.
  *
- * @ref uart_16550_isr is exposed so the platform interrupt controller
- * dispatcher can forward the UART IRQ into the driver's ISR core; it
- * runs the caller-registered callback (if any).
+ * The driver exposes uart_16550_init() for hardware bring-up and
+ * uart_16550_irq_register() for wiring its ISR into the kernel IRQ
+ * table once the platform interrupt controller is ready.  The ISR
+ * (uart_16550_irq_entry) is file-local; it acks the latched IRQ and
+ * forwards to the user callback registered via uart_irq_callback_set.
  */
 
 #include <errno.h>
@@ -24,7 +26,10 @@
 #include <eas/device.h>
 #include <eas/drivers/uart.h>
 #include <eas/drivers/uart_16550.h>
+#include <eas/irq.h>
 #include <memlayout.h>
+#include <plic.h>
+#include <riscv_irq.h>
 #include <sys_io.h>
 
 /* ---------------- 16550 register map (byte offsets) ---------------- */
@@ -56,6 +61,7 @@
 #define LCR_BAUD_LATCH  (1u << 7)
 
 #define MCR_DTR_RTS     0x03u
+#define MCR_OUT2        (1u << 3)   /* gate INTR to the IRQ line */
 
 #define LSR_RX_READY    (1u << 0)
 #define LSR_TX_IDLE     (1u << 5)
@@ -156,8 +162,8 @@ int uart_16550_init(const struct device **ret)
     /* Enable + clear FIFOs. */
     wr(dev, REG_FCR, FCR_FIFO_ENABLE | FCR_FIFO_CLEAR);
 
-    /* Assert DTR + RTS so the host sees us as ready. */
-    wr(dev, REG_MCR, MCR_DTR_RTS);
+    /* Assert DTR + RTS, and enable OUT2 so INTR reaches the PLIC. */
+    wr(dev, REG_MCR, MCR_DTR_RTS | MCR_OUT2);
 
     if (ret != NULL)
         *ret = dev;
@@ -264,26 +270,36 @@ static const struct uart_driver_ops uart_16550_driver_ops = {
 
 /* ---------------- IRQ entry --------------------------------------- */
 
-/**
- * @brief Interrupt entry for the 16550.
- *
- * Boards route their platform IRQ dispatcher here (passing the
- * matching @ref uart_device); the driver forwards to the user
- * callback registered via @ref uart_irq_callback_set.
+/*
+ * Kernel IRQ handler (eas_irq_handler_t signature).  Acks the latched
+ * IRQ identity, then forwards to the user callback registered via
+ * uart_irq_callback_set().
  */
-void uart_16550_isr(const struct device *dev)
+static void uart_16550_irq_entry(int irq, void *arg)
 {
-    struct uart_16550_data *d;
+    const struct device *dev = arg;
 
+    (void)irq;
     if (dev == NULL)
         return;
 
-    /* Ack/clear latched IRQ identity. */
     (void)rd(dev, REG_IIR);
 
-    d = data_of(dev);
+    struct uart_16550_data *d = data_of(dev);
     if (d && d->cb)
         d->cb(dev, d->user_data);
+}
+
+void uart_16550_irq_register(const struct device *dev)
+{
+    if (dev == NULL)
+        return;
+
+    int kirq = eas_irq_from_plic(QEMU_RISCV_UART0_IRQ);
+    eas_irq_register(kirq, uart_16550_irq_entry, (void *)dev);
+
+    plic_set_priority(QEMU_RISCV_UART0_IRQ, 1);
+    plic_irq_enable(QEMU_RISCV_UART0_IRQ);
 }
 
 void arch_putchar(char c)

@@ -6,8 +6,9 @@
  * @file
  * @brief NS16550 / 16550A UART driver public interface
  *
- * The platform IRQ dispatcher calls @ref uart_16550_isr on behalf of
- * the driver.
+ * The board calls uart_16550_init() to bring up the controller and
+ * uart_16550_irq_register() to wire its interrupt into the kernel
+ * IRQ table once the platform interrupt controller is ready.
  */
 
 #ifndef EAS_DRIVERS_UART_16550_H
@@ -18,16 +19,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-/**
- * @brief Driver IRQ entry.
- *
- * Boards route their platform interrupt controller dispatcher here,
- * passing the matching @ref uart_device.  The driver acknowledges the
- * latched IRQ identity and forwards to the user callback registered
- * via @ref uart_irq_callback_set.
- */
-void uart_16550_isr(const struct device *dev);
 
 /**
  * @brief Initialise the NS16550 console UART.
@@ -50,6 +41,15 @@ void uart_16550_isr(const struct device *dev);
  *       @p ret argument.
  */
 int uart_16550_init(const struct device **ret);
+
+/**
+ * @brief Register the 16550 ISR with the kernel IRQ table and enable
+ *        its PLIC source.
+ *
+ * Must be called after plic_init() and before interrupts are
+ * unmasked.  @p dev is the handle obtained from uart_16550_init().
+ */
+void uart_16550_irq_register(const struct device *dev);
 
 
 #ifdef __cplusplus
