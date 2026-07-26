@@ -37,6 +37,9 @@ SECTIONS
     .data : ALIGN(16) {
         . = ALIGN(16);
         __global_pointer$ = . + 0x800;
+        __eas_shell_cmd_start__ = .;
+        KEEP(*(SORT(.eas.shell.cmd.*)))
+        __eas_shell_cmd_end__ = .;
         *(.sdata .sdata.*)
         *(.data .data.*)
     } > RAM
