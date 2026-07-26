@@ -18,7 +18,7 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
 # Repository root (one level above test/)
-set(EAS_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
+set(EAS_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 
 add_compile_options(-Wall -Wextra -Werror -g -O0)
 
