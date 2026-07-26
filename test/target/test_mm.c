@@ -152,22 +152,32 @@ static void test_aligned_alloc(void)
 {
     /*
      * The default heap guarantees EAS_HEAP_ALIGN alignment for every
-     * allocation, so eas_aligned_alloc(EAS_HEAP_ALIGN, n) must behave
-     * like eas_malloc(n).  Larger alignments currently fall back to an
-     * over-allocate-and-trim path that is not yet wired up to the
-     * chunk metadata (see heap_malloc.c); testing those would crash on
-     * free, so they are intentionally out of scope here.
+     * allocation.  Larger alignments take the over-allocate + re-carve
+     * path in eas_heap_aligned_alloc: the aligned tail becomes the
+     * allocated chunk and the leading slack is returned to the free
+     * list, so the pointer stays free-able.
      */
-    void *p = eas_aligned_alloc(0, 100);   /* 0 == natural alignment */
-    TEST_CHECK(p != NULL, "aligned_alloc(0,100) returned NULL");
+    static const size_t aligns[] = {
+        EAS_HEAP_ALIGN, 32, 64, 128, 256, 512, 1024, 2048, 4096
+    };
+
+    for (size_t i = 0; i < sizeof(aligns) / sizeof(aligns[0]); i++) {
+        size_t a = aligns[i];
+        void *p = eas_aligned_alloc(a, 100);
+        TEST_CHECK(p != NULL, "aligned_alloc returned NULL");
+        TEST_CHECK(((uintptr_t)p & (a - 1)) == 0,
+                   "aligned_alloc returned misaligned pointer");
+        /* Exercise the returned pointer so a stale-header bug in free
+         * surfaces as a crash rather than silently passing. */
+        memset(p, 0x5A, 100);
+        eas_free(p);
+    }
+
+    /* align == 0 is documented as "natural alignment". */
+    void *p = eas_aligned_alloc(0, 64);
+    TEST_CHECK(p != NULL, "aligned_alloc(0,...) returned NULL");
     TEST_CHECK(((uintptr_t)p & (EAS_HEAP_ALIGN - 1)) == 0,
                "aligned_alloc(0,...) misaligned");
-    eas_free(p);
-
-    p = eas_aligned_alloc(EAS_HEAP_ALIGN, 100);
-    TEST_CHECK(p != NULL, "aligned_alloc(NATURAL,100) returned NULL");
-    TEST_CHECK(((uintptr_t)p & (EAS_HEAP_ALIGN - 1)) == 0,
-               "aligned_alloc(NATURAL,...) misaligned");
     eas_free(p);
 
     printk("  aligned_alloc OK\n");

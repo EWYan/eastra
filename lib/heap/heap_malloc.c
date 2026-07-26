@@ -146,14 +146,19 @@ void *eas_heap_aligned_alloc(struct eas_heap *heap, size_t align, size_t bytes)
         return eas_heap_malloc(heap, bytes);    /* natural alignment suffices */
 
     /*
-     * Strategy: allocate a larger block, then trim the front so that the
-     * user pointer is aligned.  Return the trimmed-off front to the heap
-     * as a free chunk.
+     * Over-allocate so the aligned user pointer can be carved out as
+     * the tail of the block, leaving the leading slack as a free chunk
+     * to return to the heap.  Two slack sources must be covered:
      *
-     * Worst case we waste (align - 1) + header bytes before the aligned
-     * address, so request that much extra.
+     *   - alignment padding before the user pointer, up to (align - 1);
+     *     if that padding is smaller than EAS_HEAP_MIN_CHUNK we bump
+     *     the user to the next align boundary, adding another `align`.
+     *   - the per-chunk header that precedes the user pointer.
+     *
+     * EAS_HEAP_MIN_CHUNK on top guarantees both the front free chunk
+     * and the tail allocated chunk stay >= MIN_CHUNK.
      */
-    size_t pad = align + EAS_HEAP_ALLOC_OVERHEAD;
+    size_t pad = align + EAS_HEAP_MIN_CHUNK + EAS_HEAP_ALLOC_OVERHEAD;
     if (bytes > (size_t)-1 - pad)
         return NULL;
 
@@ -164,14 +169,56 @@ void *eas_heap_aligned_alloc(struct eas_heap *heap, size_t align, size_t bytes)
     uintptr_t user = (uintptr_t)raw;
     user = (user + (align - 1)) & ~((uintptr_t)align - 1);
 
-    if (user == (uintptr_t)raw)
+    if ((void *)user == raw)
         return raw;                             /* already aligned */
 
-    /*
-     * We need to split the allocated block so that `user` becomes the start
-     * of a new allocated chunk.  This is complex without internal access;
-     * for the skeleton we fall back to over-allocating and accepting the
-     * internal waste.  A production version would re-carve here.
-     */
+    struct eas_heap_allocnode *orig_hdr =
+        (struct eas_heap_allocnode *)((char *)raw - EAS_HEAP_HDR_SIZE);
+    size_t orig_size = EAS_HEAP_NODE_SIZE(orig_hdr);
+
+    size_t front_size = (size_t)((char *)user - (char *)raw);
+    if (front_size < EAS_HEAP_MIN_CHUNK) {
+        /* Leading slack too small for a standalone free chunk; advance
+         * to the next aligned boundary so the front chunk is valid. */
+        user       += align;
+        front_size  = (size_t)((char *)user - (char *)raw);
+    }
+
+    struct eas_heap_allocnode *new_hdr =
+        (struct eas_heap_allocnode *)((char *)user - EAS_HEAP_HDR_SIZE);
+    size_t new_size = orig_size - front_size;
+
+    eas_heap_lock(heap);
+
+    /* Front chunk: becomes free, keeps its original `preceding`. */
+    orig_hdr->size = front_size;                /* ALLOC bit clear */
+
+    /* Tail chunk: allocated, its physical predecessor (front) is free. */
+    new_hdr->preceding = front_size | EAS_HEAP_PREVFREE_BIT;
+    new_hdr->size      = new_size | EAS_HEAP_ALLOC_BIT;
+
+    /* The chunk physically after the block learns its new predecessor
+     * size (new_size); PREVFREE stays clear because new_hdr is allocated.
+     * `after` is either a real chunk or the region tail sentinel -- both
+     * are valid allocnodes, so a raw pointer write is safe (mirrors
+     * eas_heap_carve's split-tail update). */
+    struct eas_heap_allocnode *after =
+        (struct eas_heap_allocnode *)((char *)new_hdr + new_size);
+    after->preceding = new_size | (after->preceding & EAS_HEAP_PREVFREE_BIT);
+
+    /* Return the front slack to the free list.  Coalescing with the
+     * front chunk's physical predecessor is deferred to a later free
+     * of that neighbour (or of new_hdr); bounded temporary fragmentation. */
+    int bidx = eas_heap_size2bucket(front_size);
+    eas_heap_bucket_insert(heap, bidx,
+                           (struct eas_heap_freenode *)orig_hdr);
+
+#if CONFIG_EAS_HEAP_STATS
+    /* eas_heap_malloc counted orig_size as used; the front slack is now
+     * free, so adjust.  nalloc is unchanged: one live allocation (new). */
+    heap->used -= front_size;
+#endif
+
+    eas_heap_unlock(heap);
     return (void *)user;
 }
