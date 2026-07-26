@@ -32,11 +32,8 @@ static void main_entry(void *arg)
 
     eas_shell_init();
 
-    printk("[main] sleeping 5s...\n");
-
     for (;;) {
         eas_thread_sleep(5000);
-        printk("[main] woke up\n");
     }
 }
 
