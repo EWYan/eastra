@@ -55,7 +55,7 @@ static inline void shell_echo(char c)
  * @return the line length (>= 0, excluding the NUL); a negative
  *         value signals EOF / read error and tells the caller to stop.
  */
-static int eas_shell_get_cmdline(char *buf, int size)
+static int shell_get_cmdline(char *buf, int size)
 {
     int len = 0;
 
@@ -94,7 +94,7 @@ static int eas_shell_get_cmdline(char *buf, int size)
     return len;
 }
 
-static uint32_t eas_shell_parse_cmdline(char *cmd_line, char *argv[],
+static uint32_t shell_parse_cmdline(char *cmd_line, char *argv[],
                                         uint32_t count)
 {
     uint32_t s = 0, e = 0;
@@ -122,7 +122,7 @@ static uint32_t eas_shell_parse_cmdline(char *cmd_line, char *argv[],
     return argc;
 }
 
-static void eas_shell_execute(uint32_t argc, char *argv[])
+static void shell_execute(uint32_t argc, char *argv[])
 {
     const struct eas_shell_cmd *cmd;
 
@@ -140,7 +140,7 @@ static void eas_shell_execute(uint32_t argc, char *argv[])
     printk("no command found: %s (try 'help')\n", argv[0]);
 }
 
-static void eas_shell_entry(void *arg)
+static void shell_entry(void *arg)
 {
     static char cmd_line[EAS_SHELL_CMDLINE_SIZE];
     char *argv[EAS_SHELL_MAX_ARGC];
@@ -149,15 +149,15 @@ static void eas_shell_entry(void *arg)
 
     (void)arg;
 
-    while ((count = eas_shell_get_cmdline(cmd_line, sizeof(cmd_line))) >= 0) {
-        argc = eas_shell_parse_cmdline(cmd_line, argv, (uint32_t)count);
-        eas_shell_execute(argc, argv);
+    while ((count = shell_get_cmdline(cmd_line, sizeof(cmd_line))) >= 0) {
+        argc = shell_parse_cmdline(cmd_line, argv, (uint32_t)count);
+        shell_execute(argc, argv);
     }
 
     printk("shell: input closed, exiting\n");
 }
 
-static void eas_shell_cmd_help(struct eas_shell_cmd *self,
+static void shell_cmd_help(struct eas_shell_cmd *self,
                                uint32_t argc, char *argv[])
 {
     const struct eas_shell_cmd *cmd;
@@ -170,11 +170,11 @@ static void eas_shell_cmd_help(struct eas_shell_cmd *self,
         printk("%s:  %s\n", cmd->name, cmd->info ? cmd->info : "");
 }
 
-EAS_SHELL_CMD_ADD(help, eas_shell_cmd_help, "list registered commands");
+EAS_SHELL_CMD_ADD(help, shell_cmd_help, "list registered commands");
 
 void eas_shell_init(void)
 {
     eas_thread_create(&eas_shell_thread, "shell", EAS_SHELL_TASK_PRIORITY,
                       eas_shell_stack, sizeof(eas_shell_stack),
-                      eas_shell_entry, NULL);
+                      shell_entry, NULL);
 }
