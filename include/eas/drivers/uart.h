@@ -7,20 +7,19 @@
  * @brief Generic UART driver API
  *
  * A minimal, Zephyr-inspired UART abstraction sized for the console
- * subsystem.  Drivers publish an ops table (@ref uart_driver_ops);
- * consumers manipulate a @ref uart_device handle that carries the ops
- * pointer plus a driver-private @c data blob.  Two usage tiers are
- * exposed:
+ * subsystem.  Drivers publish an ops table (@ref uart_driver_ops) and
+ * stash it in @c device.api at build time; consumers speak only to
+ * @c struct device.  Two usage tiers are exposed:
  *
- *   - **Polling**  @ref uart_poll_in / @ref uart_poll_out.
+ *   - **Polling**   @ref uart_poll_send / @ref uart_poll_recv.
  *     Always available; the fallback when no interrupt path exists.
  *
- *   - **Interrupt-driven (FIFO)**  @ref uart_fifo_fill,
- *     @ref uart_fifo_read and the @c uart_irq_* helpers.  Registered
- *     ISR callback is invoked when TX or RX bits fire in the
- *     line-status register.  Optional per driver.
+ *   - **Interrupt-driven (FIFO)**   @ref uart_irq_sendbuf,
+ *     @ref uart_irq_recvbuf and the @c uart_irq_* helpers.  A
+ *     registered ISR callback is invoked when TX or RX bits fire in
+ *     the line-status register.  Optional per driver.
  *
- * All entry points forward through the ops table; missing ops return
+ * All entry points forward through @c dev->api; missing ops return
  * @c -ENOSYS so callers can probe for capability.
  */
 
@@ -37,14 +36,12 @@
 extern "C" {
 #endif
 
-struct uart_device;
-
 /** Interrupt callback signature. */
 typedef void (*uart_irq_callback_t)(const struct device *dev,
                                     void *user_data);
 
 /**
- * Driver ops table.  All members except @c poll_out are optional; the
+ * Driver ops table.  All members except @c poll_send are optional; the
  * generic wrappers return @c -ENOSYS when a hook is @c NULL.
  */
 struct uart_driver_ops {
@@ -56,9 +53,9 @@ struct uart_driver_ops {
 
     /* ---- interrupt driven ---- */
     int  (*irq_sendbuf)(const struct device *dev,
-                      const uint8_t *tx, int size);
+                        const uint8_t *tx, int size);
     int  (*irq_recvbuf)(const struct device *dev,
-                      uint8_t *rx, int size);
+                        uint8_t *rx, int size);
 
     void (*irq_tx_enable)(const struct device *dev, bool enable);
     int  (*irq_tx_ready)(const struct device *dev);
@@ -73,21 +70,15 @@ struct uart_driver_ops {
 };
 
 /**
- * Public device handle.  A driver typically declares one static
- * instance per controller and fills @c ops, @c config and @c data at
- * init time.
+ * @brief Fetch the UART ops table attached to a device.
  *
- * @c config points at a driver-defined hardware descriptor (base
- * address, IRQ, input clock, ...).  @c data points at driver-defined
- * mutable runtime state (software FIFOs, callbacks, ...).  The exact
- * layout of both is private to each driver.
+ * Returns @c NULL when @p dev is @c NULL or has no ops installed.
  */
-struct uart_device {
-    struct device                 dev;
-    const struct uart_driver_ops *ops;
-    void                         *config;
-    void                         *data;
-};
+static inline const struct uart_driver_ops *
+uart_ops(const struct device *dev)
+{
+    return dev ? (const struct uart_driver_ops *)dev->api : NULL;
+}
 
 /* ------------------------------------------------------------------ *
  *  Polling API (always available)

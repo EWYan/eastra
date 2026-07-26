@@ -95,28 +95,23 @@ static const struct uart_16550_config uart0_cfg = {
 
 static struct uart_16550_data uart0_data;
 
-static const struct uart_device g_uart0 = {
-    .dev    = { .name = "uart0"},
-    .ops    = &uart_16550_driver_ops,
-    .config = (void *)&uart0_cfg,
+static struct device g_uart0 = {
+    .name   = "uart0",
+    .api    = &uart_16550_driver_ops,
+    .config = &uart0_cfg,
     .data   = &uart0_data,
 };
 
 /* ---------------- accessors --------------------------------------- */
 
-static inline const struct uart_device *to_uart(const struct device *dev)
-{
-    return (const struct uart_device *)dev;
-}
-
 static inline const struct uart_16550_config *cfg_of(const struct device *dev)
 {
-    return (const struct uart_16550_config *)to_uart(dev)->config;
+    return (const struct uart_16550_config *)dev->config;
 }
 
 static inline struct uart_16550_data *data_of(const struct device *dev)
 {
-    return (struct uart_16550_data *)to_uart(dev)->data;
+    return (struct uart_16550_data *)dev->data;
 }
 
 /* ---------------- helpers ----------------------------------------- */
@@ -135,7 +130,7 @@ static inline void wr(const struct device *dev, unsigned reg, uint8_t v)
 
 int uart_16550_init(const struct device **ret)
 {
-    const struct device *dev = &g_uart0.dev;
+    const struct device *dev = &g_uart0;
     const struct uart_16550_config *cfg = cfg_of(dev);
     uint32_t divisor;
 
@@ -304,6 +299,6 @@ void uart_16550_irq_register(const struct device *dev)
 
 void arch_putchar(char c)
 {
-    const struct device *dev = &g_uart0.dev;
+    const struct device *dev = &g_uart0;
     uart_poll_send(dev, c);
 }
