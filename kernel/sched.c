@@ -183,10 +183,8 @@ bool ksched_wakeup(struct eas_thread *thread)
     if (eas_mlist_node_in_list(&thread->wait_node)) {
         eas_mlist_remove(&thread->wait_node);
     }
-    if(ksched_thread_is_delayed(thread)) {
-        eas_mlist_remove(&thread->state_node);
-    }
-    if(ksched_thread_is_suspended(thread)) {
+
+    if (eas_mlist_node_in_list(&thread->state_node)) {
         eas_mlist_remove(&thread->state_node);
     }
     return ksched_add_to_ready(thread);
