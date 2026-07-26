@@ -82,7 +82,8 @@ SHELL_SRCS := \
 	subsys/shell/shell.c
 
 CONSOLE_SRCS := \
-	subsys/console/stream.c
+	subsys/console/stream.c \
+	subsys/console/console.c
 
 BOARD_SRCS := \
 	boards/qemu_riscv64/boot.S        \
