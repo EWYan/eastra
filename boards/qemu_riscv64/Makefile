@@ -81,6 +81,9 @@ UTILS_SRCS := \
 SHELL_SRCS := \
 	subsys/shell/shell.c
 
+CONSOLE_SRCS := \
+	subsys/console/stream.c
+
 BOARD_SRCS := \
 	boards/qemu_riscv64/boot.S        \
 	boards/qemu_riscv64/system.c      \
@@ -88,7 +91,7 @@ BOARD_SRCS := \
 	drivers/serial/uart_16550.c       \
 	boards/qemu_riscv64/main.c
 
-SRCS := $(addprefix $(ROOT)/,$(ARCH_SRCS) $(KERNEL_SRCS) $(LIBC_SRCS) $(HEAP_SRCS) $(UTILS_SRCS) $(SHELL_SRCS) $(BOARD_SRCS))
+SRCS := $(addprefix $(ROOT)/,$(ARCH_SRCS) $(KERNEL_SRCS) $(LIBC_SRCS) $(HEAP_SRCS) $(UTILS_SRCS) $(SHELL_SRCS) $(CONSOLE_SRCS) $(BOARD_SRCS))
 
 # Strip the $(ROOT)/ prefix so object files mirror the source tree under
 # $(BUILD_DIR)/ rather than nesting from the filesystem root.
