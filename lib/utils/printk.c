@@ -4,17 +4,16 @@
  */
 
 #include <eas/sys/printk.h>
-#include <eas/drivers/uart.h>
+#include <eas/arch.h>
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <uart.h>
 
 static inline void putc(unsigned char c)
 {
     if (c == '\n')
-        uart_poll_send(&g_uart0.dev, '\r');
-    uart_poll_send(&g_uart0.dev, c);
+        arch_putchar('\r');
+    arch_putchar((char)c);
 }
 
 static const char g_digits[] = "0123456789abcdef";

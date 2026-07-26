@@ -13,7 +13,6 @@
 
 #include <eas/config.h>
 #include "include/board.h"
-#include "include/uart.h"
 #include <eas/sys/printk.h>
 
 #include <eas/thread.h>

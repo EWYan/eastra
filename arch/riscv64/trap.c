@@ -25,14 +25,12 @@
 
 #include <eas/config.h>
 #include "include/board.h"
-#include "include/uart.h"
 #include "include/sys_io.h"
 #include "include/riscv_csr.h"
 #include "include/riscv_encoding.h"
 #include "include/riscv_irq.h"
 #include "include/riscv_context.h"
 #include <eas/arch.h>
-#include <eas/drivers/uart.h>
 #include <eas/irq.h>
 #include <eas/syscall.h>
 #include "include/ksched.h"
@@ -41,16 +39,16 @@ static inline void puts_console(const char *s)
 {
     while (*s) {
         if (*s == '\n')
-            uart_poll_send(&g_uart0.dev, '\r');
-        uart_poll_send(&g_uart0.dev, *s++);
+            arch_putchar('\r');
+        arch_putchar(*s++);
     }
 }
 
 static inline void putc_console(char c)
 {
     if (c == '\n')
-        uart_poll_send(&g_uart0.dev, '\r');
-    uart_poll_send(&g_uart0.dev, c);
+        arch_putchar('\r');
+    arch_putchar(c);
 }
 
 /* Forward decl: the PLIC driver claims the pending external source and

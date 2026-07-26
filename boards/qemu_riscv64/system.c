@@ -16,13 +16,11 @@
 #include <eas/config.h>
 #include "include/board.h"
 #include "include/memlayout.h"
-#include "include/uart.h"
 #include "include/clint.h"
 #include "include/plic.h"
 #include "include/riscv_csr.h"
 #include "include/riscv_encoding.h"
 
-#include <eas/drivers/uart.h>
 #include <eas/drivers/uart_16550.h>
 #include <eas/heap.h>
 #include <eas/arch.h>
@@ -34,9 +32,9 @@ static struct eas_heap g_kernel_heap;
 void qemu_system_init(void)
 {
     uart_16550_init();
-    uart_poll_send(&g_uart0.dev, '\n');
+    arch_putchar('\n');
     for (const char *p = "[eastra] qemu_riscv64 boot\n"; *p; p++)
-        uart_poll_send(&g_uart0.dev, *p);
+        arch_putchar(*p);
 
     plic_init();
 

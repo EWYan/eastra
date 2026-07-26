@@ -19,6 +19,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <eas/arch.h>
 #include <eas/config.h>
 #include <eas/device.h>
 #include <eas/drivers/uart.h>
@@ -88,7 +89,7 @@ static const struct uart_16550_config uart0_cfg = {
 
 static struct uart_16550_data uart0_data;
 
-const struct uart_device g_uart0 = {
+static const struct uart_device g_uart0 = {
     .dev    = { .name = "uart0"},
     .ops    = &uart_16550_driver_ops,
     .config = (void *)&uart0_cfg,
@@ -280,4 +281,10 @@ void uart_16550_isr(const struct device *dev)
     d = data_of(dev);
     if (d && d->cb)
         d->cb(dev, d->user_data);
+}
+
+void arch_putchar(char c)
+{
+    const struct device *dev = &g_uart0.dev;
+    uart_poll_send(dev, c);
 }
