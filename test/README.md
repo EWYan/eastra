@@ -47,6 +47,7 @@ Or run a specific test binary directly:
 | `test_dlist`    | `include/eas/dlist.h` slim doubly-linked list      |
 | `test_slist`    | `include/eas/slist.h` singly-linked list           |
 | `test_thread`   | `kernel/sched` + `kernel/thread` sleep/priority    |
+| `test_sem`      | `kernel/sem` semaphore init/take/give/wake         |
 
 ## Clean
 
