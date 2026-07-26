@@ -256,8 +256,8 @@ void eas_sched_unlock(void)
             struct eas_mlist_node *tmp;
             eas_mlist_for_each_safe(&g_suspened_list, pos, tmp) {
                 struct eas_thread *thread =
-                    eas_mlist_entry(pos, struct eas_thread, state_node);
-                eas_mlist_remove(&thread->state_node);
+                    eas_mlist_entry(pos, struct eas_thread, wait_node);
+                eas_mlist_remove(&thread->wait_node);
                 if (ksched_add_to_ready(thread) && !need_resched) {
                     need_resched = true;
                 }
