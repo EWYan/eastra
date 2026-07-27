@@ -67,6 +67,7 @@ struct eas_thread {
     eas_tick_t expire_ticks;
     struct eas_mlist_node state_node;
     struct eas_mlist_node wait_node;
+    struct eas_mlist mutex_list;
 };
 
 /**
