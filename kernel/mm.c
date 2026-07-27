@@ -20,7 +20,6 @@
 #include <eas/arch.h>
 #include <eas/heap.h>
 #include <eas/mm.h>
-#include "../../lib/heap/heap_internal.h"
 
 static struct eas_heap g_default_heap;
 static bool            g_default_ready;

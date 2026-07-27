@@ -39,10 +39,23 @@
 extern "C" {
 #endif
 
+/** Natural alignment of every allocation (2 * sizeof(void*)). */
+#define EAS_HEAP_ALIGN (2U * sizeof(void *))
+
 /** Maximum number of non-contiguous regions per heap (from Kconfig). */
 
-/** Opaque heap descriptor. */
-struct eas_heap;
+/**
+ * Opaque heap handle.
+ *
+ * The concrete allocator state (@c struct eas_heap_impl) is an internal
+ * type defined only inside the implementation; it is allocated from the
+ * first region registered with the heap and accessed solely through the
+ * @c eas_heap_* API.  External code may store @c struct eas_heap by
+ * value (it is a single pointer) and never needs its full layout.
+ */
+struct eas_heap {
+    struct eas_heap_impl *impl;   /**< Opaque allocator state. */
+};
 
 /** Heap statistics snapshot. */
 struct eas_heap_info {

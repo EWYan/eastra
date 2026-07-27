@@ -26,7 +26,7 @@
  * Returns the merged (possibly unchanged) node pointer.
  */
 static struct eas_heap_freenode *
-eas_heap_coalesce(struct eas_heap *heap, struct eas_heap_freenode *node)
+eas_heap_coalesce(struct eas_heap_impl *impl, struct eas_heap_freenode *node)
 {
     /* (a) Try to merge with the previous physical chunk. */
     if (EAS_HEAP_PREV_IS_FREE(node)) {
@@ -46,7 +46,7 @@ eas_heap_coalesce(struct eas_heap *heap, struct eas_heap_freenode *node)
 
     /* (b) Try to merge with the next physical chunk. */
     struct eas_heap_allocnode *next_phys =
-        eas_heap_phys_next(heap, (struct eas_heap_allocnode *)node);
+        eas_heap_phys_next(impl, (struct eas_heap_allocnode *)node);
     if (next_phys != NULL && EAS_HEAP_NODE_IS_FREE(next_phys)) {
         struct eas_heap_freenode *next = (struct eas_heap_freenode *)next_phys;
         eas_heap_bucket_remove(next);
@@ -61,15 +61,16 @@ eas_heap_coalesce(struct eas_heap *heap, struct eas_heap_freenode *node)
 
 void eas_heap_free(struct eas_heap *heap, void *ptr)
 {
-    if (heap == NULL || ptr == NULL)
+    if (heap == NULL || heap->impl == NULL || ptr == NULL)
         return;
+    struct eas_heap_impl *impl = heap->impl;
 
     /* The header sits immediately before the user pointer. */
     struct eas_heap_allocnode *hdr =
         (struct eas_heap_allocnode *)((char *)ptr - EAS_HEAP_HDR_SIZE);
 
 #if CONFIG_EAS_HEAP_FREE_CHECK
-    if (!eas_heap_addr_in_region(heap, hdr))
+    if (!eas_heap_addr_in_region(impl, hdr))
         return;
 
     if (!EAS_HEAP_NODE_IS_ALLOC(hdr))
@@ -78,8 +79,8 @@ void eas_heap_free(struct eas_heap *heap, void *ptr)
 
 #if CONFIG_EAS_HEAP_STATS
     size_t freed_size = EAS_HEAP_NODE_SIZE(hdr);
-    heap->used -= freed_size;
-    heap->nalloc--;
+    impl->used -= freed_size;
+    impl->nalloc--;
 #endif
 
     /* Mark the chunk free. */
@@ -87,15 +88,15 @@ void eas_heap_free(struct eas_heap *heap, void *ptr)
     struct eas_heap_freenode *node = (struct eas_heap_freenode *)hdr;
 
     /* Coalesce with neighbors. */
-    node = eas_heap_coalesce(heap, node);
+    node = eas_heap_coalesce(impl, node);
 
     /* Insert the resulting free chunk into the right bucket. */
     int bidx = eas_heap_size2bucket(EAS_HEAP_NODE_SIZE(node));
-    eas_heap_bucket_insert(heap, bidx, node);
+    eas_heap_bucket_insert(impl, bidx, node);
 
     /* Tell the following physical chunk its predecessor is now free. */
     struct eas_heap_allocnode *next_phys =
-        eas_heap_phys_next(heap, (struct eas_heap_allocnode *)node);
+        eas_heap_phys_next(impl, (struct eas_heap_allocnode *)node);
     if (next_phys != NULL) {
         next_phys->preceding |= EAS_HEAP_PREVFREE_BIT;
         /* Update the preceding-size field (keep the prevfree bit). */

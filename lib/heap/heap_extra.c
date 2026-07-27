@@ -28,8 +28,9 @@ void *eas_heap_calloc(struct eas_heap *heap, size_t n, size_t size)
 
 void *eas_heap_realloc(struct eas_heap *heap, void *ptr, size_t bytes)
 {
-    if (heap == NULL)
+    if (heap == NULL || heap->impl == NULL)
         return NULL;
+    struct eas_heap_impl *impl = heap->impl;
 
     /* realloc(NULL, n) == malloc(n). */
     if (ptr == NULL)
@@ -44,7 +45,7 @@ void *eas_heap_realloc(struct eas_heap *heap, void *ptr, size_t bytes)
     struct eas_heap_allocnode *hdr =
         (struct eas_heap_allocnode *)((char *)ptr - EAS_HEAP_HDR_SIZE);
 
-    if (!eas_heap_addr_in_region(heap, hdr))
+    if (!eas_heap_addr_in_region(impl, hdr))
         return NULL;
 
     size_t old_usable = EAS_HEAP_NODE_SIZE(hdr) - EAS_HEAP_HDR_SIZE;
@@ -57,7 +58,7 @@ void *eas_heap_realloc(struct eas_heap *heap, void *ptr, size_t bytes)
 
     /* Grow: try to coalesce with the physically following free chunk. */
     struct eas_heap_allocnode *next_phys =
-        eas_heap_phys_next(heap, hdr);
+        eas_heap_phys_next(impl, hdr);
     size_t available = old_usable;
 
     if (next_phys != NULL && EAS_HEAP_NODE_IS_FREE(next_phys)) {
@@ -76,7 +77,7 @@ void *eas_heap_realloc(struct eas_heap *heap, void *ptr, size_t bytes)
 
         /* Update the chunk after the merged region. */
         struct eas_heap_allocnode *after =
-            eas_heap_phys_next(heap, hdr);
+            eas_heap_phys_next(impl, hdr);
         if (after != NULL) {
             after->preceding &= ~EAS_HEAP_PREVFREE_BIT;
             after->preceding = merged |
@@ -84,9 +85,9 @@ void *eas_heap_realloc(struct eas_heap *heap, void *ptr, size_t bytes)
         }
 
 #if CONFIG_EAS_HEAP_STATS
-        heap->used += (merged - (old_usable + EAS_HEAP_HDR_SIZE));
-        if (heap->used > heap->max_used)
-            heap->max_used = heap->used;
+        impl->used += (merged - (old_usable + EAS_HEAP_HDR_SIZE));
+        if (impl->used > impl->max_used)
+            impl->max_used = impl->used;
 #endif
 
         /* Optionally split the tail if much too large.  Skeleton: skip. */
@@ -104,13 +105,14 @@ void *eas_heap_realloc(struct eas_heap *heap, void *ptr, size_t bytes)
 
 size_t eas_heap_usable_size(struct eas_heap *heap, void *ptr)
 {
-    if (heap == NULL || ptr == NULL)
+    if (heap == NULL || heap->impl == NULL || ptr == NULL)
         return 0;
+    struct eas_heap_impl *impl = heap->impl;
 
     struct eas_heap_allocnode *hdr =
         (struct eas_heap_allocnode *)((char *)ptr - EAS_HEAP_HDR_SIZE);
 
-    if (!eas_heap_addr_in_region(heap, hdr))
+    if (!eas_heap_addr_in_region(impl, hdr))
         return 0;
     if (!EAS_HEAP_NODE_IS_ALLOC(hdr))
         return 0;

@@ -28,7 +28,7 @@
  * allocated chunk (== @p node).
  */
 static struct eas_heap_allocnode *
-eas_heap_carve(struct eas_heap *heap, struct eas_heap_freenode *node,
+eas_heap_carve(struct eas_heap_impl *impl, struct eas_heap_freenode *node,
                size_t need)
 {
     size_t node_size = EAS_HEAP_NODE_SIZE(node);
@@ -49,7 +49,7 @@ eas_heap_carve(struct eas_heap *heap, struct eas_heap_freenode *node,
 
         split->size = remain;                    /* free */
         int bidx = eas_heap_size2bucket(remain);
-        eas_heap_bucket_insert(heap, bidx, split);
+        eas_heap_bucket_insert(impl, bidx, split);
 
         /* The chunk after `split` (if any) must learn that its predecessor
          * is now allocated. */
@@ -72,7 +72,7 @@ eas_heap_carve(struct eas_heap *heap, struct eas_heap_freenode *node,
 
     /* Tell the following physical chunk its predecessor is now allocated. */
     struct eas_heap_allocnode *next =
-        eas_heap_phys_next(heap, (struct eas_heap_allocnode *)node);
+        eas_heap_phys_next(impl, (struct eas_heap_allocnode *)node);
     if (next != NULL)
         next->preceding &= ~EAS_HEAP_PREVFREE_BIT;
 
@@ -81,8 +81,9 @@ eas_heap_carve(struct eas_heap *heap, struct eas_heap_freenode *node,
 
 void *eas_heap_malloc(struct eas_heap *heap, size_t bytes)
 {
-    if (heap == NULL || bytes == 0)
+    if (heap == NULL || heap->impl == NULL || bytes == 0)
         return NULL;
+    struct eas_heap_impl *impl = heap->impl;
 
     /* Size we need: header + payload, aligned. */
     size_t need = eas_heap_align_up(bytes + EAS_HEAP_ALLOC_OVERHEAD);
@@ -93,7 +94,7 @@ void *eas_heap_malloc(struct eas_heap *heap, size_t bytes)
     struct eas_heap_freenode *node = NULL;
 
     /* (1) Best-fit search within the target bucket. */
-    struct eas_heap_freenode *sent = &heap->buckets[bidx];
+    struct eas_heap_freenode *sent = &impl->buckets[bidx];
     for (struct eas_heap_freenode *cur = sent->next; cur != sent;
          cur = cur->next) {
         if (EAS_HEAP_NODE_SIZE(cur) >= need) {
@@ -105,8 +106,8 @@ void *eas_heap_malloc(struct eas_heap *heap, size_t bytes)
     /* (2) Fall back to the first node of the smallest larger bucket. */
     if (node == NULL) {
         for (unsigned int i = (unsigned int)bidx + 1; i < EAS_HEAP_NBUCKETS; i++) {
-            if (!eas_heap_bucket_empty(&heap->buckets[i])) {
-                node = heap->buckets[i].next;
+            if (!eas_heap_bucket_empty(&impl->buckets[i])) {
+                node = impl->buckets[i].next;
                 break;
             }
         }
@@ -117,13 +118,13 @@ void *eas_heap_malloc(struct eas_heap *heap, size_t bytes)
     }
 
     struct eas_heap_allocnode *alloc =
-        eas_heap_carve(heap, node, need);
+        eas_heap_carve(impl, node, need);
 
 #if CONFIG_EAS_HEAP_STATS
-    heap->used += EAS_HEAP_NODE_SIZE(alloc);
-    if (heap->used > heap->max_used)
-        heap->max_used = heap->used;
-    heap->nalloc++;
+    impl->used += EAS_HEAP_NODE_SIZE(alloc);
+    if (impl->used > impl->max_used)
+        impl->max_used = impl->used;
+    impl->nalloc++;
 #endif
 
     return (char *)alloc + EAS_HEAP_HDR_SIZE;
@@ -131,8 +132,10 @@ void *eas_heap_malloc(struct eas_heap *heap, size_t bytes)
 
 void *eas_heap_aligned_alloc(struct eas_heap *heap, size_t align, size_t bytes)
 {
-    if (heap == NULL || bytes == 0)
+    if (heap == NULL || heap->impl == NULL || bytes == 0)
         return NULL;
+    struct eas_heap_impl *impl = heap->impl;
+
     if (align == 0)
         align = EAS_HEAP_ALIGN;
     if ((align & (align - 1)) != 0)
@@ -203,13 +206,13 @@ void *eas_heap_aligned_alloc(struct eas_heap *heap, size_t align, size_t bytes)
      * front chunk's physical predecessor is deferred to a later free
      * of that neighbour (or of new_hdr); bounded temporary fragmentation. */
     int bidx = eas_heap_size2bucket(front_size);
-    eas_heap_bucket_insert(heap, bidx,
+    eas_heap_bucket_insert(impl, bidx,
                            (struct eas_heap_freenode *)orig_hdr);
 
 #if CONFIG_EAS_HEAP_STATS
     /* eas_heap_malloc counted orig_size as used; the front slack is now
      * free, so adjust.  nalloc is unchanged: one live allocation (new). */
-    heap->used -= front_size;
+    impl->used -= front_size;
 #endif
 
     return (void *)user;
