@@ -75,24 +75,26 @@ static int eas_sem_give_internal(struct eas_sem *sem, bool give_all)
     if(sem->count == sem->limit) {
         arch_irq_restore(key);
         return EINVAL;
+    }
+
+    sem->count++;
+    if (eas_mlist_is_empty(wait_list)) {
+        arch_irq_restore(key);
+        return 0;
+    }
+
+    if (give_all) {
+        struct eas_mlist_node *pos;
+        struct eas_mlist_node *tmp;
+        eas_mlist_for_each_safe(wait_list, pos, tmp) {
+            struct eas_thread *thread =
+                eas_mlist_entry(pos, struct eas_thread, wait_node);
+            switch_required = ksched_wakeup(thread);
+        }
     } else {
-        sem->count++;
-        if (eas_mlist_is_empty(wait_list)) {
-            arch_irq_restore(key);
-            return 0;
-        } else if (give_all) {
-            struct eas_mlist_node *pos;
-            struct eas_mlist_node *tmp;
-            eas_mlist_for_each_safe(wait_list, pos, tmp) {
-                struct eas_thread *thread =
-                    eas_mlist_entry(pos, struct eas_thread, wait_node);
-                switch_required = ksched_wakeup(thread);
-            }
-         } else {
-             struct eas_thread *thread =
-                 eas_mlist_entry(eas_mlist_peek_head(wait_list), struct eas_thread, wait_node);
-             switch_required = ksched_wakeup(thread);
-         }
+        struct eas_thread *thread =
+            eas_mlist_entry(eas_mlist_peek_head(wait_list), struct eas_thread, wait_node);
+        switch_required = ksched_wakeup(thread);
     }
 
     if (switch_required) {
