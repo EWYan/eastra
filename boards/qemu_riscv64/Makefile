@@ -92,7 +92,8 @@ TEST_SRCS := \
 	test/target/test_thread.c \
 	test/target/test_sem.c \
 	test/target/test_mm.c \
-	test/target/test_sched.c
+	test/target/test_sched.c \
+	test/target/test_mutex.c
 
 BOARD_SRCS := \
 	boards/qemu_riscv64/boot.S        \
