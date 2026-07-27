@@ -27,8 +27,6 @@
 #include <eas/shell.h>
 #include <eas/sys/printk.h>
 
-#include "../../lib/heap/heap_internal.h"   /* EAS_HEAP_ALIGN */
-
 static int g_failures;
 
 #define TEST_CHECK(cond, msg)                                  \

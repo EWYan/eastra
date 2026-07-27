@@ -13,9 +13,6 @@
 #include <assert.h>
 #include <eas/heap.h>
 
-/* The test needs the concrete size of struct eas_heap. */
-#include "../lib/heap/heap_internal.h"
-
 /* 64 KB heap backed by a static array, 8-byte aligned. */
 static unsigned char heap_buf[64 * 1024] __attribute__((aligned(16)));
 static struct eas_heap heap;
