@@ -136,7 +136,7 @@ int stream_init(struct uart_stream *stream, const struct device *uart_dev)
     return 0;
 }
 
-int stream_set_tx_buf(struct uart_stream *stream, void *buf, size_t size)
+int stream_set_txbuf(struct uart_stream *stream, void *buf, size_t size)
 {
     if (stream == NULL || buf == NULL || size < 2)
         return -EINVAL;
@@ -148,7 +148,7 @@ int stream_set_tx_buf(struct uart_stream *stream, void *buf, size_t size)
     return ok ? 0 : -EINVAL;
 }
 
-int stream_set_rx_buf(struct uart_stream *stream, void *buf, size_t size)
+int stream_set_rxbuf(struct uart_stream *stream, void *buf, size_t size)
 {
     if (stream == NULL || buf == NULL || size < 2)
         return -EINVAL;

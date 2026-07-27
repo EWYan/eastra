@@ -38,9 +38,9 @@ ssize_t stream_write(struct uart_stream *stream, const void *buf, size_t size);
 
 ssize_t stream_read(struct uart_stream *stream, void *buf, size_t size);
 
-int stream_set_tx_buf(struct uart_stream *stream, void *buf, size_t size);
+int stream_set_txbuf(struct uart_stream *stream, void *buf, size_t size);
 
-int stream_set_rx_buf(struct uart_stream *stream, void *buf, size_t size);
+int stream_set_rxbuf(struct uart_stream *stream, void *buf, size_t size);
 
 #ifdef __cplusplus
 }
