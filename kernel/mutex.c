@@ -108,7 +108,7 @@ int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout)
     if (arch_in_isr())
         return EINVAL;
 
-    struct eas_thread *current_thread = g_current_thread;
+    struct eas_thread *cur = g_current_thread;
     bool wakeup = false;
     eas_tick_t pre_ticks = eas_tick_get();
 
@@ -117,13 +117,13 @@ int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout)
 
         if (mutex->lock_count == 0) {            /* mutex is free */
             mutex->lock_count = 1;
-            mutex->holder = current_thread;
-            eas_mlist_prepend(&current_thread->mutex_list, &mutex->list_node);
+            mutex->holder = cur;
+            eas_mlist_prepend(&cur->mutex_list, &mutex->list_node);
             arch_irq_restore(key);
             return 0;
         }
 
-        if (mutex->holder == current_thread) {   /* recursive lock */
+        if (mutex->holder == cur) {   /* recursive lock */
             mutex->lock_count++;
             arch_irq_restore(key);
             return 0;
@@ -143,12 +143,12 @@ int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout)
             timeout = timeout - delta_ticks;
         }
 
-        mutexholder_priority_inherit(mutex, current_thread->sched_priority);
-        eas_mlist_remove(&current_thread->state_node);
-        eas_mlist_append(&mutex->waiters, &current_thread->wait_node);
-        mutex_maxtaskpriority_update(mutex, current_thread->sched_priority);
+        mutexholder_priority_inherit(mutex, cur->sched_priority);
+        eas_mlist_remove(&cur->state_node);
+        eas_mlist_append(&mutex->waiters, &cur->wait_node);
+        mutex_maxtaskpriority_update(mutex, cur->sched_priority);
         if (EAS_MUTEX_WAIT_FOREVER != timeout)
-            ksched_add_to_delay(current_thread, timeout);
+            ksched_add_to_delay(cur, timeout);
         eas_sched_yield();
         arch_irq_restore(key);
         wakeup = true;
@@ -162,9 +162,9 @@ int eas_mutex_unlock(struct eas_mutex *mutex)
     if (mutex == NULL)
         return EINVAL;
 
-    struct eas_thread *current_thread = g_current_thread;
+    struct eas_thread *cur = g_current_thread;
 
-    if (current_thread != mutex->holder)
+    if (cur != mutex->holder)
         return EINVAL;
 
     bool switch_required = false;
