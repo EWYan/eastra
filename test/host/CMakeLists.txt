@@ -125,3 +125,24 @@ add_executable(test_mutex
     ${EAS_ROOT}/lib/heap/heap_info.c
 )
 add_test(NAME test_mutex COMMAND test_mutex)
+
+# --- test_event -------------------------------------------------------------
+add_executable(test_event
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_event.c
+    ${EAS_ROOT}/kernel/thread.c
+    ${EAS_ROOT}/kernel/sched.c
+    ${EAS_ROOT}/kernel/clock.c
+    ${EAS_ROOT}/kernel/timer.c
+    ${EAS_ROOT}/kernel/init.c
+    ${EAS_ROOT}/kernel/irq.c
+    ${EAS_ROOT}/kernel/arch_stub.c
+    ${EAS_ROOT}/kernel/sem.c
+    ${EAS_ROOT}/kernel/mutex.c
+    ${EAS_ROOT}/kernel/event.c
+    ${EAS_ROOT}/lib/heap/heap_init.c
+    ${EAS_ROOT}/lib/heap/heap_malloc.c
+    ${EAS_ROOT}/lib/heap/heap_free.c
+    ${EAS_ROOT}/lib/heap/heap_extra.c
+    ${EAS_ROOT}/lib/heap/heap_info.c
+)
+add_test(NAME test_event COMMAND test_event)
