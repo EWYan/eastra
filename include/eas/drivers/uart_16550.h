@@ -24,23 +24,19 @@ extern "C" {
  * @brief Initialise the NS16550 console UART.
  *
  * Programs the on-chip controller (baud rate, 8N1, FIFO on) and, on
- * success, hands back a pointer to the driver-owned @c struct device
- * handle in @p ret so callers can plumb it into higher-level
- * subsystems (interrupt console stream, shell, ...).
+ * success, returns a pointer to the driver-owned @c struct device
+ * handle so callers can plumb it into higher-level subsystems
+ * (interrupt console stream, shell, ...).
  *
- * @param[out] ret  Receives the @c struct device pointer on success;
- *                  left untouched on failure.
- * @return 0 on success, or a negative errno on hardware / argument
- *         validation failure.
+ * @return The @c struct device pointer on success, or NULL on
+ *         hardware / argument validation failure.
  *
- * @note This out-parameter shape is a temporary workaround: the
- *       driver currently exposes exactly one static uart instance
+ * @note The driver currently exposes exactly one static uart instance
  *       because there is no device-framework / device-tree layer yet.
  *       Once devices are enumerated centrally, callers will look the
- *       handle up by name instead and this function will lose the
- *       @p ret argument.
+ *       handle up by name instead.
  */
-int uart_16550_init(const struct device **ret);
+const struct device *uart_16550_init(void);
 
 /**
  * @brief Register the 16550 ISR with the kernel IRQ table and enable

@@ -29,9 +29,7 @@
 
 void qemu_system_init(void)
 {
-    const struct device *uart_dev;
-
-    (void)uart_16550_init(&uart_dev);
+    const struct device *uart_dev = uart_16550_init();
     arch_putc('\n');
     for (const char *p = "[eastra] qemu_riscv64 boot\n"; *p; p++)
         arch_putc(*p);

@@ -128,7 +128,7 @@ static inline void wr(const struct device *dev, unsigned reg, uint8_t v)
 
 /* ---------------- ops --------------------------------------------- */
 
-int uart_16550_init(const struct device **ret)
+const struct device *uart_16550_init(void)
 {
     const struct device *dev = &g_uart0;
     const struct uart_16550_config *cfg = cfg_of(dev);
@@ -136,7 +136,7 @@ int uart_16550_init(const struct device **ret)
 
     if (cfg == NULL || cfg->base == 0 ||
         cfg->clk_hz == 0 || cfg->baudrate == 0)
-        return -EINVAL;
+        return NULL;
 
     /* Divisor = clk / (16 * baud); rounded. */
     divisor = (cfg->clk_hz + (8u * cfg->baudrate)) / (16u * cfg->baudrate);
@@ -160,12 +160,9 @@ int uart_16550_init(const struct device **ret)
     /* Assert DTR + RTS, and enable OUT2 so INTR reaches the PLIC. */
     wr(dev, REG_MCR, MCR_DTR_RTS | MCR_OUT2);
 
-    if (ret != NULL)
-        *ret = dev;
-
     g_uart0.state = EAS_DEVICE_STATE_READY;
 
-    return 0;
+    return dev;
 }
 
 static void uart_16550_poll_send(const struct device *dev, unsigned char c)
