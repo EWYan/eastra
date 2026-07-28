@@ -9,6 +9,10 @@
  * A thread is the unit of execution scheduled by the kernel.  All
  * threads share a single address space (no process concept yet).
  *
+ * Priority convention: higher numeric value = higher priority.
+ * 0 is the idle priority; user threads use 1..254; 255 is the
+ * highest.
+ *
  * Implemented:
  *
  *   eas_thread_create()          create and start a thread
@@ -52,8 +56,8 @@ extern "C" {
  */
 typedef void (*eas_thread_entry_t)(void *arg);
 
-/** Lowest scheduling priority (0 = highest, 255 = idle). */
-#define EAS_THREAD_PRIO_IDLE 255
+/** Lowest scheduling priority (0 = idle, 255 = highest). */
+#define EAS_THREAD_PRIO_IDLE 0
 
 struct eas_thread {
     uint8_t  sched_priority;
@@ -76,7 +80,7 @@ struct eas_thread {
  * @param storage    Caller-provided struct eas_thread storage, or NULL
  *                   to allocate from the kernel heap.
  * @param name       Optional name (may be NULL).
- * @param priority   Scheduling priority (0 = highest).
+ * @param priority   Scheduling priority (higher = more important).
  * @param stack      Caller-allocated stack, or NULL to heap-allocate.
  * @param stack_size Stack size in bytes.
  * @param entry      Entry function.
@@ -104,7 +108,7 @@ struct eas_thread *eas_thread_current(void);
  * @brief Get a thread's priority.
  *
  * @param thread  Thread handle.
- * @return Priority (0 = highest), or -1 on error.
+ * @return Priority (higher = more important), or -1 on error.
  */
 int eas_thread_get_priority(struct eas_thread *thread);
 
@@ -112,7 +116,7 @@ int eas_thread_get_priority(struct eas_thread *thread);
  * @brief Set a thread's priority.
  *
  * @param thread    Thread handle.
- * @param priority  New priority (0 = highest).
+ * @param priority  New priority (higher = more important).
  */
 void eas_thread_set_priority(struct eas_thread *thread, int priority);
 

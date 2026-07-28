@@ -25,7 +25,7 @@
 
 #include <eas/shell.h>
 
-#define EAS_SHELL_TASK_PRIORITY   5
+#define EAS_SHELL_TASK_PRIORITY   10
 #define EAS_SHELL_STACK_SIZE      2048
 #define EAS_SHELL_CMDLINE_SIZE    128
 #define EAS_SHELL_MAX_ARGC        10

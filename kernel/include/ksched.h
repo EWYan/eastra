@@ -49,8 +49,9 @@ void ksched_init(void);
 /**
  * @brief Insert @p thread into the ready queue by priority.
  *
- * The queue is kept sorted ascending by priority value (0 = highest),
- * so the head is always the highest-priority ready thread.
+ * The queue is kept sorted descending by priority value (higher =
+ * more important), so the head is always the highest-priority ready
+ * thread.
  */
 bool ksched_add_to_ready(struct eas_thread *thread);
 

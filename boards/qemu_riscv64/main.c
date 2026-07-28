@@ -43,7 +43,7 @@ void qemu_main(void)
      * the clock tick handler is registered before the timer fires.
      * Here we just create the first threads and start the scheduler. */
 
-    eas_thread_create(&g_main_thread, "main", 1,
+    eas_thread_create(&g_main_thread, "main", 20,
                       g_main_stack, sizeof(g_main_stack),
                       main_entry, NULL);
 

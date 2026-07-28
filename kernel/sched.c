@@ -137,21 +137,21 @@ bool ksched_add_to_ready(struct eas_thread *thread)
         return false;
     }
 
-    /* Insert by priority: find first node with lower priority (higher
+    /* Insert by priority: find first node with lower priority (lower
      * numeric value) and insert before it.  This keeps the list sorted
-     * ascending, head = highest priority. */
+     * descending, head = highest priority. */
     struct eas_mlist_node *pos;
 
     eas_mlist_for_each(&g_ready_list, pos) {
         struct eas_thread *t =
             eas_mlist_entry(pos, struct eas_thread, state_node);
-        if (t->sched_priority > thread->sched_priority)
+        if (t->sched_priority < thread->sched_priority)
             break;
     }
     eas_mlist_insert_before(&g_ready_list, pos, &thread->state_node);
 
     if (g_current_thread != NULL &&
-        thread->sched_priority < g_current_thread->sched_priority) {
+        thread->sched_priority > g_current_thread->sched_priority) {
         return true;
     }
 

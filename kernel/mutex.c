@@ -39,27 +39,27 @@ static inline void mutexholder_priority_inherit(struct eas_mutex *mutex,
 {
     struct eas_thread *holder = mutex->holder;
 
-    if (holder != NULL && new_priority < holder->sched_priority)
+    if (holder != NULL && new_priority > holder->sched_priority)
         eas_thread_set_priority(holder, new_priority);
 }
 
 /*
  * Track the highest priority among threads waiting on @p mutex; used
- * to restore the holder's priority on release.  Priority value is
- * lower-numeric = higher-priority, so we keep the minimum.
+ * to restore the holder's priority on release.  Higher numeric value
+ * = higher priority, so we keep the maximum.
  */
 static inline void mutex_maxtaskpriority_update(struct eas_mutex *mutex,
                                                 uint8_t priority)
 {
-    if (priority < mutex->max_priority)
+    if (priority > mutex->max_priority)
         mutex->max_priority = priority;
 }
 
 /*
  * Restore the current thread's effective priority after releasing a
- * mutex: walk every mutex it still holds, take the lowest (highest-
- * priority) max_priority among them, and fall back to the thread's
- * base (init) priority if it holds nothing.
+ * mutex: walk every mutex it still holds, take the highest (max)
+ * max_priority among them, and fall back to the thread's base
+ * priority if it holds nothing.
  */
 static void current_thread_priority_disinherit(void)
 {
@@ -71,7 +71,7 @@ static void current_thread_priority_disinherit(void)
         eas_mlist_for_each(&cur->mutex_list, pos) {
             struct eas_mutex *m =
                 eas_mlist_entry(pos, struct eas_mutex, list_node);
-            if (m->max_priority < priority)
+            if (m->max_priority > priority)
                 priority = m->max_priority;
         }
     }

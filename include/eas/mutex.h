@@ -36,7 +36,7 @@ struct eas_mutex {
     struct eas_mlist waiters;           /**< Threads blocked on this mutex */
     struct eas_thread *holder;          /**< Owning thread (NULL when free) */
     uint32_t lock_count;                /**< Recursive lock depth */
-    uint8_t  max_priority;              /**< Highest priority among waiters */
+    uint8_t  max_priority;              /**< Highest priority among waiters (0 if none) */
     struct eas_mlist_node list_node;    /**< Link in holder->mutex_list */
 };
 
