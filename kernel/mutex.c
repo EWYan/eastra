@@ -136,7 +136,7 @@ int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout)
 
         if (wakeup && (EAS_MUTEX_WAIT_FOREVER != timeout)) {
             eas_tick_t delta_ticks = eas_tick_get() - pre_ticks;
-            if (!CLOCK_EXPIRED(delta_ticks, timeout)) {
+            if (CLOCK_EXPIRED(timeout, delta_ticks)) {
                 arch_irq_restore(key);
                 return ETIMEDOUT;
             }

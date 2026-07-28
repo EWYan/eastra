@@ -82,7 +82,7 @@ int eas_event_wait(struct eas_event *event,
 
         if (wakeup && (EAS_EVENT_WAIT_FOREVER != timeout)) {
             eas_tick_t delta_ticks = eas_tick_get() - pre_ticks;
-            if (!CLOCK_EXPIRED(delta_ticks, timeout)) {
+            if (CLOCK_EXPIRED(timeout, delta_ticks)) {
                 arch_irq_restore(key);
                 return ETIMEDOUT;
             }
