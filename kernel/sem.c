@@ -29,6 +29,7 @@ int eas_sem_take(struct eas_sem *sem, eas_tick_t timeout)
         return EINVAL;
     }
     bool wakeup = false;
+    struct eas_thread *cur = g_current_thread;
     eas_tick_t pre_ticks = eas_tick_get();
 
     for (;;) {
@@ -54,10 +55,10 @@ int eas_sem_take(struct eas_sem *sem, eas_tick_t timeout)
         }
 
         {
-            eas_mlist_remove(&g_current_thread->state_node);
-            eas_mlist_append(&sem->waiters, &g_current_thread->wait_node);
+            eas_mlist_remove(&cur->state_node);
+            eas_mlist_append(&sem->waiters, &cur->wait_node);
             if (EAS_SEM_WAIT_FOREVER != timeout) {
-                ksched_add_to_delay(g_current_thread, timeout);
+                ksched_add_to_delay(cur, timeout);
             }
             eas_sched_yield();
             arch_irq_restore(key);
