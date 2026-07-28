@@ -15,12 +15,15 @@ extern "C" {
 /**
  * @brief Kernel formatted output (printf subset).
  *
- * Supported conversions: d/i, u, x, X, o, c, s, p, %.
- * Length modifiers: l, ll, h, hh, z, j, t.
+ * Supported conversions: d/i, u, x, X, o, c, s, p, %%, f/F, e/E, g/G.
+ * Length modifiers: l, ll, h, hh, z, j, t (L accepted as l for floats).
  * Flags: '-' (left align), '0' (zero pad), '+' (force sign),
- *        ' ' (space for positive), '#' (alternate form, e.g. 0x).
- * Field width is supported; precision is not.
- * Floating point is not supported.
+ *        ' ' (space for positive), '#' (alternate form).
+ * Field width and precision (.N) are supported.
+ * Floating point uses an internal dependency-free formatter (no libm);
+ * %Lf (long double) is accepted but processed as double.
+ * inf/nan are rendered as "inf"/"nan" (or "INF"/"NAN" with uppercase
+ * conversions).
  *
  * @param format  printf-style format string (may be NULL, no-op).
  */

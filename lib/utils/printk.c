@@ -114,7 +114,7 @@ static void emit_pointer(const void *ptr)
         emit_char(g_digits_lower[(v >> (shift - 4)) & 0xf]);
 }
 
-static void emit_string(const char *s, int width, bool left_align)
+static void emit_string(const char *s, int width, bool left_align, int precision)
 {
     if (s == NULL)
         s = "(null)";
@@ -122,6 +122,9 @@ static void emit_string(const char *s, int width, bool left_align)
     size_t len = 0;
     while (s[len] != '\0')
         len++;
+
+    if (precision >= 0 && (size_t)precision < len)
+        len = (size_t)precision;
 
     if (!left_align) {
         while ((int)len < width) {
@@ -145,15 +148,17 @@ static void emit_string(const char *s, int width, bool left_align)
  * printk is recognised; unsupported flags fall back to sensible defaults.
  */
 struct fmt_spec {
-    int      width;       /* minimum field width, 0 if none            */
-    bool     zero_pad;    /* '0' flag                                  */
-    bool     left_align;  /* '-' flag                                  */
-    bool     plus;        /* '+' flag (force sign for signed)          */
-    bool     space;       /* ' ' flag (space for positive signed)      */
-    bool     alt;         /* '#' flag (0x prefix for hex)              */
-    char     length;      /* 'h','l','L','z','j', or '\0'              */
-    int      length2;     /* second char for 'll'/'hh' (0 if none)     */
-    char     conv;        /* conversion character                      */
+    int      width;         /* minimum field width, 0 if none            */
+    int      precision;     /* digits after point (or max str chars), -1 */
+    bool     has_precision; /* explicit precision was given               */
+    bool     zero_pad;      /* '0' flag                                   */
+    bool     left_align;    /* '-' flag                                   */
+    bool     plus;          /* '+' flag (force sign for signed)           */
+    bool     space;         /* ' ' flag (space for positive signed)       */
+    bool     alt;           /* '#' flag (0x prefix for hex / dp for float)*/
+    char     length;        /* 'h','l','L','z','j', or '\0'               */
+    int      length2;       /* second char for 'll'/'hh' (0 if none)      */
+    char     conv;          /* conversion character                       */
 };
 
 static const char *parse_flags(const char *fmt, struct fmt_spec *s)
@@ -195,9 +200,27 @@ static const char *parse_length(const char *fmt, struct fmt_spec *s)
     return fmt;
 }
 
+static const char *parse_precision(const char *fmt, struct fmt_spec *s)
+{
+    if (*fmt != '.')
+        return fmt;
+
+    fmt++;
+    int p = 0;
+    while (*fmt >= '0' && *fmt <= '9') {
+        p = p * 10 + (*fmt - '0');
+        fmt++;
+    }
+    s->precision = p;
+    s->has_precision = true;
+    return fmt;
+}
+
 static const char *parse_spec(const char *fmt, struct fmt_spec *s)
 {
     s->width = 0;
+    s->precision = -1;
+    s->has_precision = false;
     s->zero_pad = false;
     s->left_align = false;
     s->plus = false;
@@ -209,6 +232,7 @@ static const char *parse_spec(const char *fmt, struct fmt_spec *s)
 
     fmt = parse_flags(fmt, s);
     fmt = parse_width(fmt, s);
+    fmt = parse_precision(fmt, s);
     fmt = parse_length(fmt, s);
 
     s->conv = *fmt;
@@ -253,6 +277,186 @@ static void emit_hex_prefix(bool upper)
 {
     emit_char('0');
     emit_char(upper ? 'X' : 'x');
+}
+
+/* ---- floating-point ----------------------------------------------------- */
+
+/*
+ * Minimal, dependency-free double formatting (no libm, no heap).
+ *
+ * Strategy: decode the IEEE-754 bit pattern, extract the decimal
+ * integer and fractional digits via double arithmetic, and render
+ * into a stack buffer before applying width/alignment.  Precision is
+ * capped at 18 digits (beyond which double arithmetic loses exactness
+ * anyway).  Supports %f/%F, %e/%E, %g/%G.
+ */
+
+#define EAS_MAX_PREC 18
+
+/* Build the body (significand + exponent/sign) of a non-negative
+ * finite double into @p buf, returning the number of bytes written.
+ * @p conv selects fixed ('f'/'F'), exponential ('e'/'E') or compact
+ * ('g'/'G') style. */
+static size_t fmt_double_body(char *buf, size_t bufsz, double v,
+                              char conv, int prec, bool alt)
+{
+    size_t len = 0;
+    bool upper = (conv == 'F' || conv == 'E' || conv == 'G');
+
+    /* Decimal exponent estimation via scaling. */
+    int exp10 = 0;
+    double t = v;
+    if (t != 0.0) {
+        if (t >= 10.0) { while (t >= 10.0) { t /= 10.0; exp10++; } }
+        else if (t < 1.0) { while (t < 1.0) { t *= 10.0; exp10--; } }
+    }
+
+    bool use_exp;
+    if (conv == 'e' || conv == 'E') {
+        use_exp = true;
+    } else if (conv == 'g' || conv == 'G') {
+        int gp = (prec == 0) ? 1 : prec;
+        use_exp = (exp10 < -4 || exp10 >= gp);
+        /* %g's precision counts significant digits.  For %e style that
+         * is digits-after-point = gp-1; for %f style it is gp-1-exp10
+         * (exp10 may be negative, increasing the fractional width). */
+        prec = use_exp ? gp - 1 : gp - 1 - exp10;
+        if (prec < 0) prec = 0;
+        /* %g strips trailing zeros in the fractional part (and the
+         * dangling '.') unless '#' (alt) keeps them. */
+    } else {
+        use_exp = false;
+    }
+
+    if (use_exp) {
+        /* Normalised value lives in [1,10); lead digit then fraction. */
+        int lead = (int)t;
+        if (lead < 0) lead = 0;
+        if (lead > 9) lead = 9;
+        buf[len++] = (char)('0' + lead);
+        double frac = t - lead;
+        if (prec > 0 || alt) {
+            if (len < bufsz) buf[len++] = '.';
+            for (int i = 0; i < prec && len < bufsz; i++) {
+                frac *= 10.0;
+                int d = (int)frac;
+                if (d < 0) d = 0;
+                if (d > 9) d = 9;
+                buf[len++] = (char)('0' + d);
+                frac -= d;
+            }
+        }
+        if (len < bufsz) buf[len++] = upper ? 'E' : 'e';
+        if (exp10 < 0) { if (len < bufsz) buf[len++] = '-'; exp10 = -exp10; }
+        else           { if (len < bufsz) buf[len++] = '+'; }
+        if (exp10 < 10 && len < bufsz) buf[len++] = '0';
+        char eb[8];
+        size_t en = fmt_uint(eb, sizeof(eb), (uint64_t)exp10, 10, false);
+        for (size_t i = 0; i < en && len < bufsz; i++)
+            buf[len++] = eb[i];
+    } else {
+        /* Fixed-point: integer part via uint64, fraction by scaling. */
+        uint64_t i64 = (uint64_t)v;
+        char ibuf[24];
+        size_t in = fmt_uint(ibuf, sizeof(ibuf), i64, 10, false);
+        for (size_t i = 0; i < in && len < bufsz; i++)
+            buf[len++] = ibuf[i];
+        double frac = v - (double)i64;
+        if (prec > 0 || alt) {
+            if (len < bufsz) buf[len++] = '.';
+            for (int i = 0; i < prec && len < bufsz; i++) {
+                frac *= 10.0;
+                int d = (int)frac;
+                if (d < 0) d = 0;
+                if (d > 9) d = 9;
+                buf[len++] = (char)('0' + d);
+                frac -= d;
+            }
+        }
+    }
+
+    /* %g: strip trailing zeros in the fractional part (and a dangling
+     * '.') unless alt.  We find the last '.' and trim from the end
+     * only if a fractional part exists. */
+    if ((conv == 'g' || conv == 'G') && !alt) {
+        long dot = -1;
+        for (long i = (long)len - 1; i >= 0; i--) {
+            if (buf[i] == '.') { dot = i; break; }
+            if (buf[i] < '0' || buf[i] > '9')
+                break;   /* hit sign/exp/non-digit: stop */
+        }
+        if (dot >= 0) {
+            while ((long)len > dot + 1 && buf[len - 1] == '0')
+                len--;
+            if ((long)len == dot + 1)
+                len--;   /* dangling '.' */
+        }
+    }
+
+    return len;
+}
+
+/*
+ * Top-level float emitter honouring sign, width, padding, alignment
+ * and the inf/nan special cases.
+ */
+static void emit_double(double v, char conv, const struct fmt_spec *s)
+{
+    bool negative = false;
+    if (v < 0.0) { negative = true; v = -v; }
+
+    /* inf / nan detection without libm (v != v is NaN). */
+    bool is_nan = (v != v);
+    bool is_inf = !is_nan && (v + v == v) && (v != 0.0);
+
+    if (is_nan || is_inf) {
+        const char *p;
+        if (is_nan) p = (conv == 'F' || conv == 'E' || conv == 'G') ? "NAN" : "nan";
+        else        p = (conv == 'F' || conv == 'E' || conv == 'G') ? "INF" : "inf";
+        /* Render with sign for inf. */
+        char sign = negative ? '-' : (s->plus ? '+' : (s->space ? ' ' : '\0'));
+        char tmp[8];
+        size_t tl = 0;
+        if (sign) tmp[tl++] = sign;
+        for (size_t i = 0; p[i]; i++) tmp[tl++] = p[i];
+        /* width/align */
+        int cl = (int)tl;
+        if (s->left_align) {
+            for (size_t i = 0; i < tl; i++) emit_char((unsigned char)tmp[i]);
+            while (cl < s->width) { emit_char(' '); cl++; }
+        } else {
+            while (cl < s->width) { emit_char(' '); cl++; }
+            for (size_t i = 0; i < tl; i++) emit_char((unsigned char)tmp[i]);
+        }
+        return;
+    }
+
+    int prec = s->has_precision ? s->precision : 6;
+    if (prec > EAS_MAX_PREC) prec = EAS_MAX_PREC;
+
+    char sign = negative ? '-' : (s->plus ? '+' : (s->space ? ' ' : '\0'));
+
+    char buf[64];
+    size_t blen = 0;
+    if (sign)
+        buf[blen++] = sign;
+    blen += fmt_double_body(buf + blen, sizeof(buf) - blen, v,
+                            conv, prec, s->alt);
+
+    int content_len = (int)blen;
+    if (s->left_align) {
+        for (size_t i = 0; i < blen; i++) emit_char((unsigned char)buf[i]);
+        while (content_len < s->width) { emit_char(' '); content_len++; }
+    } else if (s->zero_pad) {
+        /* emit sign first, then zeros, then body. */
+        size_t idx = 0;
+        if (sign) { emit_char((unsigned char)buf[0]); idx = 1; }
+        while (content_len < s->width) { emit_char('0'); content_len++; }
+        for (; idx < blen; idx++) emit_char((unsigned char)buf[idx]);
+    } else {
+        while (content_len < s->width) { emit_char(' '); content_len++; }
+        for (size_t i = 0; i < blen; i++) emit_char((unsigned char)buf[i]);
+    }
 }
 
 /* ---- vprintk / printk --------------------------------------------------- */
@@ -340,7 +544,20 @@ void vprintk(const char *format, va_list args)
         }
         case 's': {
             const char *str = va_arg(args, const char *);
-            emit_string(str, s.width, s.left_align);
+            emit_string(str, s.width, s.left_align, s.precision);
+            break;
+        }
+        case 'f':
+        case 'F':
+        case 'e':
+        case 'E':
+        case 'g':
+        case 'G': {
+            /* %f/%e/%g take double (default arg promotion).  %Lf would
+             * mean long double; we treat it as double, which is exact
+             * enough for kernel diagnostics. */
+            double d = va_arg(args, double);
+            emit_double(d, s.conv, &s);
             break;
         }
         case '\0':
