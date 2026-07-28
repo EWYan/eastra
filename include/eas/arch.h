@@ -145,7 +145,7 @@ void arch_cpu_idle(void);
  */
 bool arch_in_isr(void);
 
-void arch_putchar(char c);
+void arch_putc(char c);
 
 #ifdef __cplusplus
 }

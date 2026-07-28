@@ -301,7 +301,7 @@ void uart_16550_irq_register(void)
     plic_irq_enable(QEMU_RISCV_UART0_IRQ);
 }
 
-void arch_putchar(char c)
+void arch_putc(char c)
 {
     const struct device *dev = &g_uart0;
     uart_poll_send(dev, c);

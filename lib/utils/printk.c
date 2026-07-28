@@ -14,8 +14,8 @@
 static inline void emit_char(unsigned char c)
 {
     if (c == '\n')
-        arch_putchar('\r');
-    arch_putchar((char)c);
+        arch_putc('\r');
+    arch_putc((char)c);
 }
 
 static inline void emit_str_n(const char *s, size_t n)

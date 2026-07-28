@@ -39,16 +39,16 @@ static inline void puts_console(const char *s)
 {
     while (*s) {
         if (*s == '\n')
-            arch_putchar('\r');
-        arch_putchar(*s++);
+            arch_putc('\r');
+        arch_putc(*s++);
     }
 }
 
 static inline void putc_console(char c)
 {
     if (c == '\n')
-        arch_putchar('\r');
-    arch_putchar(c);
+        arch_putc('\r');
+    arch_putc(c);
 }
 
 /* Forward decl: the PLIC driver claims the pending external source and
