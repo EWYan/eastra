@@ -64,6 +64,7 @@ KERNEL_SRCS := \
 	kernel/irq.c              \
 	kernel/sem.c              \
 	kernel/mutex.c            \
+	kernel/event.c            \
 	kernel/timer.c
 
 LIBC_SRCS := \
