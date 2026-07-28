@@ -127,15 +127,15 @@ static void test_priority_ordering(void)
 
     memset(&ctx, 0, sizeof(ctx));
 
-    /* Create low (2), high (0), medium (1) -- creation order is
+    /* Create low (10), high (30), medium (20) -- creation order is
      * deliberately scrambled; the scheduler must run high first. */
-    eas_thread_create(&prio_threads[2], "p_low",    2,
+    eas_thread_create(&prio_threads[2], "p_low",    10,
                       prio_stacks[2], sizeof(prio_stacks[2]),
                       prio_worker, &ctx);
-    eas_thread_create(&prio_threads[0], "p_high",   0,
+    eas_thread_create(&prio_threads[0], "p_high",   30,
                       prio_stacks[0], sizeof(prio_stacks[0]),
                       prio_worker, &ctx);
-    eas_thread_create(&prio_threads[1], "p_medium", 1,
+    eas_thread_create(&prio_threads[1], "p_medium", 20,
                       prio_stacks[1], sizeof(prio_stacks[1]),
                       prio_worker, &ctx);
 

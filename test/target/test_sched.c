@@ -18,8 +18,8 @@
  * observation, the test driver manipulates scheduler state and waits
  * a bounded time for the observation, then asserts.
  *
- * Threading note: the shell task runs at priority 5.  Worker threads
- * are created at priority 4 (higher) or 6 (lower) depending on what
+ * Threading note: the shell task runs at priority 10.  Worker threads
+ * are created at priority 15 (higher) or 10 (same) depending on what
  * each sub-test wants to prove.  Every worker parks in a long sleep
  * after recording so it can be torn down with ksched_remove_from_ready.
  */
@@ -123,9 +123,9 @@ static void test_lock_defers_higher_priority(void)
 
     eas_sched_lock();
 
-    /* Create a higher-priority worker (4 < shell's 5).  Under the
+    /* Create a higher-priority worker (15 > shell's 10).  Under the
      * lock it cannot preempt us; it goes to the suspended list. */
-    eas_thread_create(&g_worker, "sched_hi", 4,
+    eas_thread_create(&g_worker, "sched_hi", 15,
                       g_worker_stack, sizeof(g_worker_stack),
                       high_prio_deferred_worker, &ctx);
 
@@ -173,7 +173,7 @@ static void test_yield_under_lock_is_deferred(void)
     /* Create a same-priority worker.  It is ready immediately but
      * lower-or-equal priority, so it does not preempt us; it just
      * sits in the ready queue. */
-    eas_thread_create(&g_worker, "sched_y", 5,
+    eas_thread_create(&g_worker, "sched_y", 10,
                       g_worker_stack, sizeof(g_worker_stack),
                       yield_probe_worker, &ctx);
 
@@ -204,7 +204,7 @@ static void test_yield_without_lock_switches(void)
     static struct worker_ctx ctx;
     memset(&ctx, 0, sizeof(ctx));
 
-    eas_thread_create(&g_worker, "sched_y2", 5,
+    eas_thread_create(&g_worker, "sched_y2", 10,
                       g_worker_stack, sizeof(g_worker_stack),
                       yield_probe_worker, &ctx);
 
@@ -240,7 +240,7 @@ static void test_nested_unlock_only_reschedules_at_zero(void)
     eas_sched_lock();
     eas_sched_lock();
 
-    eas_thread_create(&g_worker, "sched_n", 4,
+    eas_thread_create(&g_worker, "sched_n", 15,
                       g_worker_stack, sizeof(g_worker_stack),
                       high_prio_deferred_worker, &ctx);
 

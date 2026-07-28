@@ -219,13 +219,13 @@ int main(void)
     eas_kernel_init();
 
     struct eas_thread *low    = eas_thread_create(
-        &threads[0], "low",    3, stacks[0], sizeof(stacks[0]), worker, NULL);
+        &threads[0], "low",    10, stacks[0], sizeof(stacks[0]), worker, NULL);
     struct eas_thread *high   = eas_thread_create(
-        &threads[1], "high",   1, stacks[1], sizeof(stacks[1]), worker, NULL);
+        &threads[1], "high",   30, stacks[1], sizeof(stacks[1]), worker, NULL);
     struct eas_thread *medium = eas_thread_create(
-        &threads[2], "medium", 2, stacks[2], sizeof(stacks[2]), worker, NULL);
+        &threads[2], "medium", 20, stacks[2], sizeof(stacks[2]), worker, NULL);
     struct eas_thread *extra  = eas_thread_create(
-        &threads[3], "extra",  4, stacks[3], sizeof(stacks[3]), worker, NULL);
+        &threads[3], "extra",  5, stacks[3], sizeof(stacks[3]), worker, NULL);
 
     assert(low != NULL);
     assert(high != NULL);

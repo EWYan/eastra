@@ -137,10 +137,10 @@ static void test_blocking_handoff(void)
     blocker_ran = 0;
     eas_mutex_init(&handoff_mutex);
 
-    eas_thread_create(&holder_thread, "mtx_h", 4,
+    eas_thread_create(&holder_thread, "mtx_h", 10,
                       holder_stack, sizeof(holder_stack),
                       holder_worker, NULL);
-    eas_thread_create(&blocker_thread, "mtx_b", 3,
+    eas_thread_create(&blocker_thread, "mtx_b", 20,
                       blocker_stack, sizeof(blocker_stack),
                       blocker_worker, NULL);
 
@@ -202,11 +202,11 @@ static void test_priority_inheritance(void)
     pi_high_done = 0;
     eas_mutex_init(&pi_mutex);
 
-    /* Low priority 5 holds; high priority 1 blocks -> low boosted to 1. */
-    eas_thread_create(&pi_low_thread, "pi_low", 5,
+    /* Low priority 10 holds; high priority 30 blocks -> low boosted to 30. */
+    eas_thread_create(&pi_low_thread, "pi_low", 10,
                       pi_low_stack, sizeof(pi_low_stack),
                       pi_low_worker, NULL);
-    eas_thread_create(&pi_high_thread, "pi_high", 1,
+    eas_thread_create(&pi_high_thread, "pi_high", 30,
                       pi_high_stack, sizeof(pi_high_stack),
                       pi_high_worker, NULL);
 
@@ -214,12 +214,12 @@ static void test_priority_inheritance(void)
     while (!pi_high_done && (int32_t)(eas_tick_get() - deadline) < 0)
         eas_thread_sleep(10);
 
-    TEST_CHECK(pi_low_boosted == 1,
+    TEST_CHECK(pi_low_boosted == 30,
                "holder not boosted to high priority (got)");
     TEST_CHECK(pi_high_done, "high-priority thread never acquired");
 
-    /* After release, low thread's priority should be back to 5. */
-    TEST_CHECK(eas_thread_get_priority(&pi_low_thread) == 5,
+    /* After release, low thread's priority should be back to 10. */
+    TEST_CHECK(eas_thread_get_priority(&pi_low_thread) == 10,
                "holder priority not restored after unlock");
 
     ksched_remove_from_ready(&pi_low_thread);
