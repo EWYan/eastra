@@ -3,16 +3,24 @@
 #
 # Convenience wrapper around the CMake + Kconfig build.
 #
-#   make BOARD=qemu_riscv64            configure + build eastra.elf
-#   make BOARD=qemu_riscv64 qemu       build and boot under QEMU
-#   make BOARD=qemu_riscv64 menuconfig edit configuration (kconfiglib)
+#   make BOARD=qemu_riscv64                  configure + build eastra.elf (gcc)
+#   make BOARD=qemu_riscv64 TOOLCHAIN=clang  ... with clang/lld instead
+#   make BOARD=qemu_riscv64 qemu             build and boot under QEMU
+#   make BOARD=qemu_riscv64 menuconfig       edit configuration (kconfiglib)
 #   make BOARD=qemu_riscv64 clean
-#   make test                          host-side unit tests (ctest)
+#   make test                                host-side unit tests (ctest)
+#
+# TOOLCHAIN defaults to "gcc"; set to "clang" to use LLVM/Clang + lld.
+# Each (BOARD,TOOLCHAIN) pair gets its own build directory so the two
+# toolchains can coexist without clobbering each other.
 #
 
 BOARD      ?= qemu_riscv64
-BUILD_DIR  := build/$(BOARD)
+TOOLCHAIN  ?= gcc
 ROOT       := $(CURDIR)
+
+# Build directory includes the toolchain so gcc/clang trees don't mix.
+BUILD_DIR  := build/$(BOARD)-$(TOOLCHAIN)
 
 GENERATOR  ?= Ninja
 ifeq ($(GENERATOR),Ninja)
@@ -36,6 +44,12 @@ EAS_BOARD_ARCH := $(shell awk '/^set.EAS_BOARD_ARCH/ { gsub(/[^a-z0-9_-]/, "", $
     $(ROOT)/boards/$(BOARD)/board.cmake 2>/dev/null)
 ARCH ?= $(EAS_BOARD_ARCH)
 export ARCH
+
+# Forward TOOLCHAIN to CMake as -DEAS_TOOLCHAIN; empty for the default
+# (gcc) so plain "cmake -DBOARD=..." stays equivalent.
+ifneq ($(TOOLCHAIN),gcc)
+  CMAKE_OPTS += -DEAS_TOOLCHAIN=$(TOOLCHAIN)
+endif
 
 .PHONY: all qemu menuconfig guiconfig defconfig savedefconfig test clean distclean
 
