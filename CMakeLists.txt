@@ -1,0 +1,161 @@
+#
+# Copyright (c) 2026 eastra contributors
+#
+# eastra top-level CMake build.
+#
+#   Target (bare-metal firmware):
+#     cmake -B build/qemu_riscv64 -DBOARD=qemu_riscv64 -GNinja
+#     cmake --build build/qemu_riscv64
+#
+#   Or via the convenience wrapper:
+#     make BOARD=qemu_riscv64
+#     make BOARD=qemu_riscv64 qemu
+#     make BOARD=qemu_riscv64 menuconfig
+#
+#   Host unit tests (native compiler, no BOARD):
+#     cmake -B build_host -S test/host
+#     cmake --build build_host
+#     ctest --test-dir build_host --output-on-failure
+
+cmake_minimum_required(VERSION 3.16)
+
+if(BOARD)
+    set(CMAKE_TOOLCHAIN_FILE
+        ${CMAKE_CURRENT_SOURCE_DIR}/cmake/toolchain-riscv64.cmake)
+endif()
+
+project(eastra C ASM)
+
+set(EAS_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
+list(APPEND CMAKE_MODULE_PATH ${EAS_ROOT}/cmake)
+
+if(NOT BOARD)
+    message(FATAL_ERROR
+        "No board selected. Configure with -DBOARD=<board>, e.g.\n"
+        "  cmake -B build/qemu_riscv64 -DBOARD=qemu_riscv64\n"
+        "For host-side unit tests use test/host instead:\n"
+        "  cmake -B build_host -S test/host")
+endif()
+
+# The board fragment sets EAS_BOARD_ARCH (the arch directory name) and
+# any board-specific CMake tweaks.  It is included before kconfig.cmake
+# so that ARCH is available both as a CMake variable and as an env var
+# exported to kconfiglib.
+set(EAS_BOARD_CMAKE ${EAS_ROOT}/boards/${BOARD}/board.cmake)
+if(NOT EXISTS ${EAS_BOARD_CMAKE})
+    message(FATAL_ERROR
+        "boards/${BOARD}/board.cmake is missing.\n"
+        "Every board must declare its architecture via EAS_BOARD_ARCH.")
+endif()
+include(${EAS_BOARD_CMAKE})
+set(ARCH ${EAS_BOARD_ARCH})
+
+include(kconfig)   # sets CONFIG_*, EAS_ARCH_CFLAGS (uses ARCH env var)
+include(eas)       # eas_library()
+
+# ---- Global build settings -------------------------------------------
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+
+set(EAS_COMMON_FLAGS
+    -ffreestanding -fno-common -ffunction-sections -fdata-sections
+    -fno-omit-frame-pointer -Os -g -Wall -Wextra -Werror
+)
+set(EAS_COMMON_FLAGS ${EAS_COMMON_FLAGS} ${EAS_ARCH_CFLAGS})
+
+if(CONFIG_ARCH_RISCV64)
+    list(APPEND EAS_COMMON_FLAGS -mcmodel=medany -mno-relax)
+endif()
+
+add_compile_options(${EAS_COMMON_FLAGS})
+# CMAKE_EXPORT_COMPILE_COMMANDS must be set before targets are created.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+add_compile_definitions(CONFIG_EAS_KCONFIG)
+
+# Shared include paths (interface target linked into every eas_library).
+add_library(eas_includes INTERFACE)
+target_include_directories(eas_includes INTERFACE
+    ${EAS_ROOT}/include
+    ${EAS_ROOT}/kernel
+    ${EAS_ROOT}/lib/libc/eas/include
+    ${CMAKE_BINARY_DIR}/include          # generated/autoconf.h
+    ${EAS_ROOT}/arch/${CONFIG_ARCH}
+    ${EAS_ROOT}/arch/${CONFIG_ARCH}/include
+    ${EAS_ROOT}/boards/${BOARD}
+    ${EAS_ROOT}/boards/${BOARD}/include
+)
+add_dependencies(eas_includes eas_kconfig)
+
+# ---- Linker script ----------------------------------------------------
+
+set(EAS_LINKER_SCRIPT_IN ${EAS_ROOT}/boards/${BOARD}/lscript.ld.in)
+set(EAS_LINKER_SCRIPT    ${CMAKE_BINARY_DIR}/lscript.ld)
+configure_file(${EAS_LINKER_SCRIPT_IN} ${EAS_LINKER_SCRIPT} @ONLY)
+
+set(EAS_LINK_FLAGS
+    -T ${EAS_LINKER_SCRIPT}
+    -nostdlib -static
+    -Wl,--gc-sections
+    -Wl,-Map=${CMAKE_BINARY_DIR}/kernel.map
+)
+
+# ---- Subdirectories ---------------------------------------------------
+
+add_subdirectory(lib)
+add_subdirectory(kernel)
+add_subdirectory(drivers)
+add_subdirectory(subsys)
+add_subdirectory(arch)
+add_subdirectory(boards)
+add_subdirectory(test)
+
+# ---- Kernel image -----------------------------------------------------
+
+add_executable(kernel.elf
+    ${EAS_ROOT}/boards/${BOARD}/main.c
+)
+# Target-side tests register shell commands via a linker section, so
+# they must be whole-archived into the image.
+eas_whole_archive_flag(eas_test_target EAS_TEST_LINK)
+
+target_link_libraries(kernel.elf PRIVATE
+    -Wl,--start-group
+    eas_board eas_arch eas_kernel
+    eas_serial eas_console eas_shell
+    eas_heap eas_libc eas_utils
+    ${EAS_TEST_LINK}
+    -Wl,--end-group
+    gcc
+)
+target_link_options(kernel.elf PRIVATE
+    ${EAS_LINK_FLAGS}
+    ${EAS_ARCH_CFLAGS}
+    -mcmodel=medany -mno-relax
+)
+set_target_properties(kernel.elf PROPERTIES
+    LINK_DEPENDS ${EAS_LINKER_SCRIPT}
+)
+
+# Disassembly / symbol dumps, mirroring the old Makefile.
+add_custom_command(TARGET kernel.elf POST_BUILD
+    COMMAND ${CMAKE_OBJDUMP} -D kernel.elf > kernel.asm
+    COMMAND ${CMAKE_OBJDUMP} -t kernel.elf > kernel.sym.raw
+    COMMAND sed -f ${EAS_ROOT}/cmake/symtab.sed kernel.sym.raw > kernel.sym
+    COMMAND ${CMAKE_COMMAND} -E rm -f kernel.sym.raw
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+    COMMENT "Generating kernel.asm / kernel.sym"
+)
+
+# ---- Convenience targets ----------------------------------------------
+
+find_program(QEMU_RISCV64 qemu-system-riscv64)
+if(QEMU_RISCV64)
+    add_custom_target(qemu
+        COMMAND ${QEMU_RISCV64} -machine virt -bios none
+                -kernel kernel.elf -m 128M -nographic -smp 1
+        DEPENDS kernel.elf
+        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+        USES_TERMINAL
+    )
+endif()

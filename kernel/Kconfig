@@ -1,0 +1,63 @@
+#
+# Copyright (c) 2026 eastra contributors
+#
+# Kernel subsystem configuration
+#
+
+menu "Kernel"
+
+config EAS_TICKS_PER_SEC
+	int "System tick frequency in Hz"
+	default 1000
+	range 10 100000
+	help
+	  Frequency of the kernel tick. Together with
+	  CONFIG_EAS_CLINT_TIMER_INTERVAL this determines the timer
+	  interrupt rate: one interrupt fires every
+	  CLINT_TIMER_INTERVAL cycles and the software tick advances
+	  every (CLINT cycles / interval / TICKS_PER_SEC) interrupts.
+
+config EAS_THREAD_NAME_SIZE
+	int "Maximum thread name length (excluding NUL)"
+	default 16
+	range 4 64
+	help
+	  Thread names longer than this are truncated. Each TCB carries
+	  CONFIG_EAS_THREAD_NAME_SIZE + 1 bytes for the name.
+
+config EAS_IDLE_STACK_SIZE
+	int "Idle thread stack size in bytes"
+	default 1024
+	help
+	  Stack for the idle thread. Only runs arch_cpu_idle() and a
+	  yield, so it can be small.
+
+config EAS_MAIN_STACK_SIZE
+	int "Main thread stack size in bytes"
+	default 4096
+	help
+	  Stack for the initial application thread created by the board
+	  before the scheduler starts.
+
+config EAS_ISR_STACK_SIZE
+	int "Interrupt / boot stack size in bytes"
+	default 4096
+	help
+	  Size of the boot stack carved out by the linker script. Traps
+	  run on this stack.
+
+config EAS_NR_IRQS
+	int "Maximum number of interrupt lines"
+	default 64
+	help
+	  Sizes the irq handler table in kernel/irq.c.
+
+config EAS_TEST
+	bool "Build target-side test shell commands"
+	default y
+	help
+	  Compiles the tests under test/target/ and registers them as
+	  shell commands (test_thread, test_sem, ...). Disable for
+	  production images.
+
+endmenu

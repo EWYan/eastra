@@ -1,0 +1,24 @@
+#
+# Copyright (c) 2026 eastra contributors
+#
+# eastra root Kconfig.
+#
+
+mainmenu "eastra Configuration"
+
+# Board selection.  The build system exports BOARD (and optionally
+# ARCH) in the environment; the paths below are expanded from it by
+# kconfiglib.  When running menuconfig/guiconfig directly, export BOARD
+# first (the top-level Makefile does this for you).
+
+# The board Kconfig is sourced first so that it can `select` its arch,
+# after which the arch Kconfig (and everything `depends on` it) sees
+# the selected value.
+osource "$(srctree)/boards/$(BOARD)/Kconfig"
+osource "$(srctree)/arch/$(ARCH)/Kconfig"
+
+source "kernel/Kconfig"
+source "drivers/Kconfig"
+source "lib/Kconfig"
+source "subsys/Kconfig"
+source "test/Kconfig"

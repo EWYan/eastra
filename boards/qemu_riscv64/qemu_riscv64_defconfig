@@ -1,0 +1,9 @@
+#
+# Copyright (c) 2026 eastra contributors
+#
+# Default configuration for the QEMU virt RISC-V64 board.
+# Selected with:  make BOARD=qemu_riscv64 defconfig
+#
+# BOARD and ARCH are not Kconfig symbols -- they are environment
+# variables consumed by the root Kconfig's osource lines.
+#

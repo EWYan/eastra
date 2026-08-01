@@ -9,6 +9,9 @@
  * QEMU's @c -kernel jumps to 0x80000000 in M-mode with no paging.  The
  * script places text/rodata/data/bss contiguously starting there, and
  * carves out the boot stack and the kernel heap from the remaining RAM.
+ *
+ * This file is a CMake template: configure_file() substitutes the
+ * @...@ variables from the Kconfig-generated values.
  */
 
 OUTPUT_ARCH("riscv")
@@ -55,7 +58,7 @@ SECTIONS
     /* Boot / ISR stack, then the heap fills the rest of RAM. */
     . = ALIGN(16);
     __stack_bottom__ = .;
-    . += CONFIG_EAS_ISR_STACK_SIZE;
+    . += @CONFIG_EAS_ISR_STACK_SIZE@;
     __stack_top__ = .;
 
     . = ALIGN(16);

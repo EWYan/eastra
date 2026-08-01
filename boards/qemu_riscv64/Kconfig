@@ -5,6 +5,11 @@
 # see the Kconfig documentation.
 #
 
+config BOARD_QEMU_RISCV64
+	bool
+	default y
+	select ARCH_RISCV64
+
 menu "QEMU virt board"
 
 config EAS_CLINT_TIMER_INTERVAL

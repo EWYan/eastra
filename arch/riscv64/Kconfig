@@ -27,11 +27,12 @@ config ARCH_RISCV64_XLEN
 
 config ARCH_RISCV64_MARCH
 	string "GCC -march flag"
-	default "rv64imac"
+	default "rv64imac_zicsr"
 	help
-	  Base ISA for the build.  Default rv64imac matches the QEMU virt
-	  machine without floating point; the kernel does not use FP so the
-	  ABI is lp64.
+	  Base ISA for the build.  Default rv64imac_zicsr matches the QEMU
+	  virt machine without floating point; the kernel does not use FP
+	  so the ABI is lp64.  Newer binutils split the CSR instructions
+	  out of the base I set into the zicsr extension, hence the suffix.
 
 config ARCH_RISCV64_MABI
 	string "GCC -mabi flag"

@@ -1,0 +1,8 @@
+#
+# Copyright (c) 2026 eastra contributors
+#
+# Library configuration
+#
+
+source "lib/heap/Kconfig"
+source "lib/libc/Kconfig"

@@ -1,0 +1,34 @@
+#
+# Copyright (c) 2026 eastra contributors
+#
+# Subsystem configuration
+#
+
+menu "Subsystems"
+
+config EAS_CONSOLE
+	bool "Console"
+	default y
+	select EAS_SERIAL
+	help
+	  Console layer with buffered stream I/O over the board UART.
+
+config EAS_SHELL
+	bool "Interactive shell"
+	default y
+	select EAS_CONSOLE
+	help
+	  Interactive command shell on the console. Commands are
+	  registered into a dedicated linker section.
+
+config CONSOLE_RX_BUFSIZE
+	int "Console RX ring buffer size"
+	default 128
+	depends on EAS_CONSOLE
+
+config CONSOLE_TX_BUFSIZE
+	int "Console TX ring buffer size"
+	default 128
+	depends on EAS_CONSOLE
+
+endmenu
