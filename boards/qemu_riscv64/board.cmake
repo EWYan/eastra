@@ -8,7 +8,8 @@
 #                         used for add_subdirectory, include paths,
 #                         and exported as the ARCH env var for kconfiglib
 #
-#   EAS_BOARD_TOOLCHAIN   toolchain file under cmake/ (e.g. riscv64),
+#   EAS_BOARD_TOOLCHAIN   toolchain file under cmake/toolchains/
+#                         (e.g. riscv64 -> cmake/toolchains/riscv64.cmake),
 #                         selected unless the user passes
 #                         -DCMAKE_TOOLCHAIN_FILE=... explicitly
 #

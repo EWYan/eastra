@@ -43,7 +43,7 @@ include(${EAS_BOARD_CMAKE})
 # the user; otherwise derive it from the board declaration.
 if(NOT CMAKE_TOOLCHAIN_FILE AND EAS_BOARD_TOOLCHAIN)
     set(CMAKE_TOOLCHAIN_FILE
-        ${EAS_ROOT}/cmake/toolchain-${EAS_BOARD_TOOLCHAIN}.cmake)
+        ${EAS_ROOT}/cmake/toolchains/${EAS_BOARD_TOOLCHAIN}.cmake)
 endif()
 
 project(eastra C ASM)
