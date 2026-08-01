@@ -30,20 +30,13 @@ else
 endif
 
 CMAKE      := cmake
-KCONFIGLIB_CONFIG ?= $(BUILD_DIR)/.config
-export KCONFIG_CONFIG := $(abspath $(KCONFIGLIB_CONFIG))
-export srctree        := $(ROOT)
-export BOARD
 
-# ARCH must be exported for kconfiglib: the root Kconfig expands
-# $(ARCH) in its osource line at parse time.  It is derived from the
-# board's board.cmake (the same source CMake uses) so the two paths
-# never disagree.  (sed is avoided because the ')' in set(...) breaks
-# make's $(shell ...).)
+# ARCH must be exported for the board.cmake include and kconfiglib's
+# $(ARCH) expansion.  It is derived from the board's board.cmake (the
+# same source CMake uses) so the two paths never disagree.
 EAS_BOARD_ARCH := $(shell awk '/^set.EAS_BOARD_ARCH/ { gsub(/[^a-z0-9_-]/, "", $$2); print $$2 }' \
     $(ROOT)/boards/$(BOARD)/board.cmake 2>/dev/null)
 ARCH ?= $(EAS_BOARD_ARCH)
-export ARCH
 
 # Forward TOOLCHAIN to CMake as -DEAS_TOOLCHAIN; empty for the default
 # (gcc) so plain "cmake -DBOARD=..." stays equivalent.
@@ -66,22 +59,16 @@ $(BUILD_DIR)/build.ninja: CMakeLists.txt Kconfig
 	@$(CMAKE) -B $(BUILD_DIR) -DBOARD=$(BOARD) -G $(GENERATOR) $(CMAKE_OPTS)
 
 menuconfig: $(BUILD_DIR)/build.ninja
-	@menuconfig $(ROOT)/Kconfig
-	@$(CMAKE) --build $(BUILD_DIR)
+	@$(CMAKE) --build $(BUILD_DIR) --target menuconfig
 
 guiconfig: $(BUILD_DIR)/build.ninja
-	@guiconfig $(ROOT)/Kconfig
-	@$(CMAKE) --build $(BUILD_DIR)
+	@$(CMAKE) --build $(BUILD_DIR) --target guiconfig
 
 defconfig: $(BUILD_DIR)/build.ninja
-	@defconfig --kconfig $(ROOT)/Kconfig \
-	    $(ROOT)/boards/$(BOARD)/$(BOARD)_defconfig
-	@$(CMAKE) --build $(BUILD_DIR)
+	@$(CMAKE) --build $(BUILD_DIR) --target defconfig
 
 savedefconfig: $(BUILD_DIR)/build.ninja
-	@savedefconfig --kconfig $(ROOT)/Kconfig \
-	    --out $(BUILD_DIR)/defconfig.out
-	@echo "Minimal config saved to $(BUILD_DIR)/defconfig.out"
+	@$(CMAKE) --build $(BUILD_DIR) --target savedefconfig
 
 # Host-side unit tests (native compiler, independent of BOARD).
 test:

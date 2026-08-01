@@ -69,6 +69,7 @@ project(eastra C ASM)
 
 include(eas)       # eas_library()
 include(${EAS_ROOT}/cmake/toolchains/flags.cmake)  # common compile/link flags (eas_common_*)
+include(${EAS_ROOT}/cmake/targets.cmake)  # menuconfig / defconfig / ... targets
 
 # ---- Include paths ----------------------------------------------------
 #
