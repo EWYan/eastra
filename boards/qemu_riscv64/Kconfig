@@ -14,18 +14,16 @@ menu "QEMU virt board"
 
 config RAM_BASE
 	hex "RAM base address"
-	default 0x80000000
 	help
 	  Physical address where QEMU loads the kernel with -kernel.
 	  The linker script places text/data/bss starting here.
 
 config RAM_SIZE
 	int "RAM size in bytes"
-	default 134217728
 	help
-	  Total RAM size in bytes.  Default 128 MB matches QEMU virt's
-	  -m 128M.  Used by both the linker script (LENGTH) and the
-	  board's memlayout header, so the two never disagree.
+	  Total RAM size in bytes.  QEMU virt's -m 128M gives 134217728.
+	  Used by both the linker script (LENGTH) and the board's
+	  memlayout header, so the two never disagree.
 
 config CLINT_BASE
 	hex "CLINT base address"
