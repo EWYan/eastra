@@ -40,3 +40,6 @@ config ARCH_RISCV64_MABI
 	help
 	  Data model / float ABI for the toolchain.  lp64 (soft-float) keeps
 	  the kernel free of FPU state save/restore.
+
+source "arch/riscv64/Kconfig.clint"
+source "arch/riscv64/Kconfig.plic"
