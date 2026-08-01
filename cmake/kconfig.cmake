@@ -108,12 +108,7 @@ endif()
 
 include(${EAS_KCONFIG_CMAKE})
 
-# Config-derived toolchain flags ----------------------------------------
-
-set(EAS_ARCH_CFLAGS "")
-if(CONFIG_ARCH_RISCV64_MARCH)
-    list(APPEND EAS_ARCH_CFLAGS -march=${CONFIG_ARCH_RISCV64_MARCH})
-endif()
-if(CONFIG_ARCH_RISCV64_MABI)
-    list(APPEND EAS_ARCH_CFLAGS -mabi=${CONFIG_ARCH_RISCV64_MABI})
-endif()
+# Architecture-specific compiler flags are derived from CONFIG_* in
+# arch/<arch>/arch.cmake (included via arch/CMakeLists.txt), not here --
+# Kconfig's job is to produce the configuration, not to assemble
+# toolchain flags.

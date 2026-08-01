@@ -52,31 +52,21 @@ list(APPEND CMAKE_MODULE_PATH ${EAS_ROOT}/cmake)
 
 set(ARCH ${EAS_BOARD_ARCH})
 
-include(kconfig)   # sets CONFIG_*, EAS_ARCH_CFLAGS (uses ARCH env var)
+include(kconfig)   # sets CONFIG_* (uses ARCH env var)
 include(eas)       # eas_library()
+include(compiler)  # common compile/link flags (eas_common_*, EAS_ARCH_*)
+# Arch-specific flags extend eas_common_* before any target is created
+# so every eas_library() and the kernel image inherit them uniformly.
+include(${EAS_ROOT}/arch/${CONFIG_ARCH}/arch.cmake)
 
-# ---- Global build settings -------------------------------------------
-
-set(CMAKE_C_STANDARD 11)
-set(CMAKE_C_STANDARD_REQUIRED ON)
-
-set(EAS_COMMON_FLAGS
-    -ffreestanding -fno-common -ffunction-sections -fdata-sections
-    -fno-omit-frame-pointer -Os -g -Wall -Wextra -Werror
-)
-set(EAS_COMMON_FLAGS ${EAS_COMMON_FLAGS} ${EAS_ARCH_CFLAGS})
-
-if(CONFIG_ARCH_RISCV64)
-    list(APPEND EAS_COMMON_FLAGS -mcmodel=medany -mno-relax)
-endif()
-
-add_compile_options(${EAS_COMMON_FLAGS})
-# CMAKE_EXPORT_COMPILE_COMMANDS must be set before targets are created.
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-add_compile_definitions(CONFIG_EAS_KCONFIG)
-
-# Shared include paths (interface target linked into every eas_library).
+# ---- Include paths ----------------------------------------------------
+#
+# eas_includes carries the shared include directories and is linked
+# (PUBLIC) into every eas_library().  It also pulls in the common
+# compile options via eas_common_compile, so each library inherits
+# freestanding/-Os/-Wall + arch flags without per-target boilerplate.
 add_library(eas_includes INTERFACE)
+target_link_libraries(eas_includes INTERFACE eas_common_compile)
 target_include_directories(eas_includes INTERFACE
     ${EAS_ROOT}/include
     ${EAS_ROOT}/kernel
@@ -113,10 +103,11 @@ add_custom_command(
     COMMENT "Preprocessing linker script"
 )
 
+# Linker-script-specific link flags.  The generic -nostdlib/-static/
+# --gc-sections flags live in cmake/compiler.cmake (eas_common_link);
+# only the script path and map output depend on files defined here.
 set(EAS_LINK_FLAGS
     -T ${EAS_LINKER_SCRIPT}
-    -nostdlib -static
-    -Wl,--gc-sections
     -Wl,-Map=${CMAKE_BINARY_DIR}/eastra.map
 )
 
@@ -155,6 +146,7 @@ else()
 endif()
 
 target_link_libraries(eastra.elf PRIVATE
+    eas_common_link
     -Wl,--start-group
     ${EAS_KERNEL_LIBS}
     -Wl,--end-group
@@ -162,8 +154,6 @@ target_link_libraries(eastra.elf PRIVATE
 )
 target_link_options(eastra.elf PRIVATE
     ${EAS_LINK_FLAGS}
-    ${EAS_ARCH_CFLAGS}
-    -mcmodel=medany -mno-relax
 )
 set_target_properties(eastra.elf PROPERTIES
     LINK_DEPENDS ${EAS_LINKER_SCRIPT}
