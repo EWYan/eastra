@@ -158,12 +158,10 @@ set_target_properties(kernel.elf PROPERTIES
     LINK_DEPENDS ${EAS_LINKER_SCRIPT}
 )
 
-# Disassembly / symbol dumps, mirroring the old Makefile.
+# Disassembly and sorted symbol table.
 add_custom_command(TARGET kernel.elf POST_BUILD
     COMMAND ${CMAKE_OBJDUMP} -D kernel.elf > kernel.asm
-    COMMAND ${CMAKE_OBJDUMP} -t kernel.elf > kernel.sym.raw
-    COMMAND sed -f ${EAS_ROOT}/cmake/symtab.sed kernel.sym.raw > kernel.sym
-    COMMAND ${CMAKE_COMMAND} -E rm -f kernel.sym.raw
+    COMMAND ${CMAKE_NM} -n kernel.elf > kernel.sym
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
     COMMENT "Generating kernel.asm / kernel.sym"
 )
