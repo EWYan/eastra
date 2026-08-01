@@ -17,7 +17,7 @@
 #     cmake --build build_host
 #     ctest --test-dir build_host --output-on-failure
 
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.24)
 
 set(EAS_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
 
@@ -136,17 +136,14 @@ add_executable(kernel.elf
     ${EAS_ROOT}/boards/${BOARD}/main.c
     ${EAS_LINKER_SCRIPT}
 )
-# Target-side tests register shell commands via a linker section, so
-# they must be whole-archived into the image.
-eas_whole_archive_flag(eas_test_target EAS_TEST_LINK)
 
 target_link_libraries(kernel.elf PRIVATE
-    -Wl,--start-group
-    eas_board eas_arch eas_kernel
-    eas_serial eas_console eas_shell
-    eas_heap eas_libc eas_utils
-    ${EAS_TEST_LINK}
-    -Wl,--end-group
+    $<LINK_GROUP:RESCAN,
+        eas_board eas_arch eas_kernel
+        eas_serial eas_console eas_shell
+        eas_heap eas_libc eas_utils
+        $<LINK_LIBRARY:WHOLE_ARCHIVE,eas_test_target>
+    >
     gcc
 )
 target_link_options(kernel.elf PRIVATE

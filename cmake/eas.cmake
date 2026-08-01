@@ -7,8 +7,7 @@
 # eas_library(<name>
 #     SOURCES s1 s2 ...
 #     [CONFIG <symbol>]        # library-level Kconfig guard
-#     [DEPENDS dep1 dep2 ...]
-#     [WHOLE_ARCHIVE])
+#     [DEPENDS dep1 dep2 ...])
 #
 # Creates a static library from SOURCES.  If CONFIG <symbol> is given
 # and CONFIG_<symbol> is not set, an empty INTERFACE library is
@@ -19,16 +18,16 @@
 # if() after eas_library() -- that is more readable than a parallel
 # CONFIGS list and is the standard CMake pattern.
 #
-# Example:
-#   eas_library(eas_kernel
-#       SOURCES init.c sched.c thread.c
-#       DEPENDS eas_heap
-#   )
-#   if(CONFIG_EAS_MALLOC_DEFAULT_HEAP)
-#       target_sources(eas_kernel PRIVATE mm.c)
-#   endif()
+# For --whole-archive linking of a library (e.g. one that registers
+# content via linker sections), use the $<LINK_LIBRARY:WHOLE_ARCHIVE>
+# generator expression in target_link_libraries():
+#
+#   target_link_libraries(app PRIVATE $<LINK_LIBRARY:WHOLE_ARCHIVE,lib>)
+#
+# This requires CMake >= 3.24 and removes the need for any custom
+# whole-archive helper.
 function(eas_library name)
-    cmake_parse_arguments(EAS_LIB "WHOLE_ARCHIVE" "CONFIG" "SOURCES;DEPENDS" ${ARGN})
+    cmake_parse_arguments(EAS_LIB "" "CONFIG" "SOURCES;DEPENDS" ${ARGN})
 
     if(NOT EAS_LIB_SOURCES)
         message(FATAL_ERROR "eas_library(${name}): no SOURCES given")
@@ -48,23 +47,5 @@ function(eas_library name)
     target_link_libraries(${name} PUBLIC eas_includes)
     if(EAS_LIB_DEPENDS)
         target_link_libraries(${name} PUBLIC ${EAS_LIB_DEPENDS})
-    endif()
-    if(EAS_LIB_WHOLE_ARCHIVE)
-        set_property(TARGET ${name} PROPERTY EAS_WHOLE_ARCHIVE TRUE)
-    endif()
-endfunction()
-
-# eas_whole_archive_flag(<target> <out_var>)
-#
-# Expands to the linker flags that force-embed <target>'s objects.
-# Usage:  target_link_libraries(app PRIVATE ${flags}).
-function(eas_whole_archive_flag target out_var)
-    get_property(_whole TARGET ${target} PROPERTY EAS_WHOLE_ARCHIVE)
-    if(_whole)
-        set(${out_var}
-            -Wl,--whole-archive $<TARGET_FILE:${target}> -Wl,--no-whole-archive
-            PARENT_SCOPE)
-    else()
-        set(${out_var} ${target} PARENT_SCOPE)
     endif()
 endfunction()
