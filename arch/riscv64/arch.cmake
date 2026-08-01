@@ -3,10 +3,18 @@
 #
 # RISC-V64 compiler / linker flags.
 #
-# Included from arch/CMakeLists.txt once CONFIG_* is available.  The
-# -march/-mabi values come from Kconfig (CONFIG_ARCH_RISCV64_MARCH /
-# _MABI) so they are user-tunable via menuconfig; -mcmodel=medany and
-# -mno-relax are fixed for the RV64 M-mode port.
+# Included by the top-level CMakeLists.txt (before any target) once
+# CONFIG_* is available.  The -march/-mabi values come from Kconfig
+# (CONFIG_ARCH_RISCV64_MARCH / _MABI) so they are user-tunable via
+# menuconfig; -mcmodel=medany and -mno-relax are fixed for the RV64
+# M-mode port.
+#
+# Compiler dispatch: -march/-mabi/-mcmodel=medany are accepted by both
+# GCC and Clang for RISC-V.  -mno-relax is GCC syntax; Clang's RISC-V
+# backend honours linker relaxation via -Wl,-mno-relax at link time
+# rather than as a compile flag, so it is split with generator
+# expressions.  If more flags diverge, add $<COMPILE_LANG_AND_ID:C,..>
+# branches here.
 #
 # Flags are appended to EAS_ARCH_CFLAGS / EAS_ARCH_LDFLAGS (defined by
 # cmake/compiler.cmake) and to the eas_common_compile / eas_common_link
@@ -15,21 +23,30 @@
 # arch knowledge.
 
 # march/mabi must appear on the link line too: the linker uses them to
-# select the correct multilib variant of libgcc (e.g. the soft-float
-# lp64 libgcc that provides __floatsidf / __subdf3). -mcmodel=medany
-# and -mno-relax are fixed for the RV64 M-mode port.
+# select the correct multilib variant of libgcc/compiler-rt (e.g. the
+# soft-float lp64 libgcc that provides __floatsidf / __subdf3).
 list(APPEND EAS_ARCH_CFLAGS
     -march=${CONFIG_ARCH_RISCV64_MARCH}
     -mabi=${CONFIG_ARCH_RISCV64_MABI}
     -mcmodel=medany
-    -mno-relax
 )
 list(APPEND EAS_ARCH_LDFLAGS
     -march=${CONFIG_ARCH_RISCV64_MARCH}
     -mabi=${CONFIG_ARCH_RISCV64_MABI}
     -mcmodel=medany
-    -mno-relax
 )
 
-target_compile_options(eas_common_compile INTERFACE ${EAS_ARCH_CFLAGS})
-target_link_options(eas_common_link INTERFACE ${EAS_ARCH_LDFLAGS})
+target_compile_options(eas_common_compile INTERFACE
+    ${EAS_ARCH_CFLAGS}
+    # -mno-relax: GCC compile flag.  Clang does not implement it as a
+    # compile option; relaxation is disabled at link time below.
+    $<$<COMPILE_LANG_AND_ID:C,GNU>:-mno-relax>
+)
+target_link_options(eas_common_link INTERFACE
+    ${EAS_ARCH_LDFLAGS}
+    # -mno-relax disables linker relaxation.  ld.bfd (GCC) and lld
+    # (Clang) both accept it; dispatch on the link language's compiler
+    # id so only the matching branch is emitted.
+    $<$<LINK_LANG_AND_ID:C,GNU>:-mno-relax>
+    $<$<LINK_LANG_AND_ID:C,Clang>:-mno-relax>
+)

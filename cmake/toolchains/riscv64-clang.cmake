@@ -1,0 +1,47 @@
+#
+# Copyright (c) 2026 eastra contributors
+#
+# Cross-compilation toolchain file for bare-metal RISC-V64 targets
+# using LLVM/Clang + lld.
+#
+# Select with -DEAS_BOARD_TOOLCHAIN=riscv64-clang (or pass
+# -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/riscv64-clang.cmake).
+#
+# Clang has no built-in notion of a target prefix like GCC's
+# riscv64-unknown-elf-, so the target triple and linker are specified
+# explicitly here.  compiler-rt supplies the soft-float helper
+# routines (__floatsidf / __subdf3 ...) that GCC's libgcc provides.
+
+set(CMAKE_SYSTEM_NAME Generic)
+set(CMAKE_SYSTEM_PROCESSOR riscv64)
+
+set(EAS_LLVM_TARGET triple riscv64-unknown-elf)
+
+find_program(CMAKE_C_COMPILER   clang  REQUIRED)
+find_program(CMAKE_ASM_COMPILER clang  REQUIRED)
+
+# Clang needs an explicit --target for cross-compilation; pass it via
+# the compiler launch flags so it applies to every invocation.
+set(CMAKE_C_COMPILER_TARGET   ${EAS_LLVM_TARGET})
+set(CMAKE_ASM_COMPILER_TARGET ${EAS_LLVM_TARGET})
+
+# Use lld (LLVM's linker) instead of the system ld.
+find_program(EAS_LLD ld.lld REQUIRED)
+set(CMAKE_LINKER_TYPE LLD CACHE STRING "Linker" FORCE)
+
+find_program(CMAKE_OBJCOPY llvm-objcopy REQUIRED)
+find_program(CMAKE_OBJDUMP llvm-objdump REQUIRED)
+find_program(CMAKE_NM      llvm-nm      REQUIRED)
+
+# Freestanding target: no host programs to run, static linking only.
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+
+# CMAKE_SYSTEM_NAME=Generic has no platform module, so the WHOLE_ARCHIVE
+# link feature used by the $<LINK_LIBRARY:WHOLE_ARCHIVE,...> generator
+# expression is not set up by default.  lld accepts the GNU ld syntax
+# (--whole-archive / --no-whole-archive), so reuse the same definition.
+set(CMAKE_LINK_LIBRARY_USING_WHOLE_ARCHIVE
+    "LINKER:--whole-archive"
+    "<LINK_ITEM>"
+    "LINKER:--no-whole-archive")
+set(CMAKE_LINK_LIBRARY_USING_WHOLE_ARCHIVE_SUPPORTED TRUE)

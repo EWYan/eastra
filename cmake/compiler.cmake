@@ -9,6 +9,14 @@
 # here -- they live in arch/<arch>/arch.cmake so that adding a new
 # architecture only touches that arch's directory.
 #
+# Compiler dispatch
+# -----------------
+# Flags that differ between GCC and Clang are expressed with
+# generator expressions keyed on CMAKE_C_COMPILER_ID, so adding a
+# compiler (or a flag that diverges) is a local change here.  Flags
+# that are spelt identically by both compilers are listed once as
+# plain options.
+#
 # Two interface targets carry the flags to consumers:
 #
 #   eas_common_compile  -- compile options + the CONFIG_EAS_KCONFIG
@@ -28,6 +36,10 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # ---- Compile options (freestanding C, size-optimised, strict) ----------
+#
+# The flags below are accepted verbatim by both GCC and Clang, so no
+# per-compiler dispatch is needed.  If a future flag diverges, wrap it
+# in $<COMPILE_LANG_AND_ID:C,GNU> / $<COMPILE_LANG_AND_ID:C,Clang>.
 add_library(eas_common_compile INTERFACE)
 target_compile_options(eas_common_compile INTERFACE
     -ffreestanding
@@ -43,20 +55,22 @@ target_compile_options(eas_common_compile INTERFACE
 )
 target_compile_definitions(eas_common_compile INTERFACE CONFIG_EAS_KCONFIG)
 
-# ---- Link options (bare-metal, section GC, map file) -------------------
+# ---- Link options (bare-metal, section GC) ----------------------------
 #
-# The linker-script and -Map path are filled in by the top-level
-# CMakeLists.txt via EAS_LINKER_SCRIPT / the build dir; the generic
-# flags that every link needs live here.
-set(EAS_LINK_FLAGS
+# -nostdlib/-static are understood by both gcc and clang drivers.
+# --gc-sections is accepted by both ld.bfd (GCC's default) and lld
+# (Clang's default for bare-metal), so it is shared.  The linker
+# script path and -Map output are added per-target by the top-level
+# CMakeLists.txt (EAS_LINK_FLAGS), as they depend on files defined
+# there.
+add_library(eas_common_link INTERFACE)
+target_link_options(eas_common_link INTERFACE
     -nostdlib
     -static
     -Wl,--gc-sections
 )
-add_library(eas_common_link INTERFACE)
-target_link_options(eas_common_link INTERFACE ${EAS_LINK_FLAGS})
 
-# Arch fragments append to these so the final link (kernel.elf) can
+# Arch fragments append to these so the final link (eastra.elf) can
 # pick up arch-specific link flags in one place.  They start empty and
 # are populated by arch/<arch>/arch.cmake.
 set(EAS_ARCH_CFLAGS "")

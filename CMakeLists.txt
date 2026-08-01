@@ -40,10 +40,19 @@ endif()
 include(${EAS_BOARD_CMAKE})
 
 # Select the toolchain: prefer an explicit -DCMAKE_TOOLCHAIN_FILE from
-# the user; otherwise derive it from the board declaration.
+# the user; otherwise derive it from the board declaration.  -DEAS_TOOLCHAIN
+# (e.g. "gcc", "clang") appends a suffix to EAS_BOARD_TOOLCHAIN so a board's
+# default (gcc) can be overridden without editing board.cmake, e.g.
+#   cmake -DBOARD=qemu_riscv64 -DEAS_TOOLCHAIN=clang
+# -> cmake/toolchains/riscv64-clang.cmake
 if(NOT CMAKE_TOOLCHAIN_FILE AND EAS_BOARD_TOOLCHAIN)
+    if(EAS_TOOLCHAIN)
+        set(_eas_toolchain ${EAS_BOARD_TOOLCHAIN}-${EAS_TOOLCHAIN})
+    else()
+        set(_eas_toolchain ${EAS_BOARD_TOOLCHAIN})
+    endif()
     set(CMAKE_TOOLCHAIN_FILE
-        ${EAS_ROOT}/cmake/toolchains/${EAS_BOARD_TOOLCHAIN}.cmake)
+        ${EAS_ROOT}/cmake/toolchains/${_eas_toolchain}.cmake)
 endif()
 
 project(eastra C ASM)
