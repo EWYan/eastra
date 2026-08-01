@@ -6,7 +6,4 @@ eas_library(eas_utils
     SOURCES
         ringbuf.c
         printk.c
-    CONFIGS
-        -
-        -
 )

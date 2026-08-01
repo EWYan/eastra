@@ -9,10 +9,4 @@ eas_library(eas_heap
         heap_free.c
         heap_extra.c
         heap_info.c
-    CONFIGS
-        -
-        -
-        -
-        -
-        -
 )

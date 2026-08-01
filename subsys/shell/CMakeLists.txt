@@ -5,8 +5,6 @@
 eas_library(eas_shell
     SOURCES
         shell.c
-    CONFIGS
-        EAS_SHELL
-    DEPENDS
-        eas_console
+    CONFIG EAS_SHELL
+    DEPENDS eas_console
 )
