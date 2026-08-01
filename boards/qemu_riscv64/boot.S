@@ -19,7 +19,7 @@
     .extern __global_pointer$
     .extern __bss_start__
     .extern __bss_end__
-    .extern __stack_top__
+    .extern __isr_stack_top__
     .extern g_trap_vector
     .extern qemu_system_init
     .extern qemu_main
@@ -49,7 +49,7 @@ _boot:
     csrw    mtvec, t0
 
     /* Boot / ISR stack. */
-    la      sp, __stack_top__
+    la      sp, __isr_stack_top__
 
     /* Clear BSS. */
     la      t0, __bss_start__

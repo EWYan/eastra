@@ -72,9 +72,9 @@ SECTIONS
 
     /* Boot / ISR stack, then the heap fills the rest of RAM. */
     . = ALIGN(16);
-    __stack_bottom__ = .;
+    __isr_stack_bottom__ = .;
     . += CONFIG_ISR_STACK_SIZE;
-    __stack_top__ = .;
+    __isr_stack_top__ = .;
 
     . = ALIGN(16);
     __heap_start__ = .;

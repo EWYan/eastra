@@ -10,7 +10,7 @@
  * any general-purpose registers, so we spill the full register set
  * (caller-saved + callee-saved + mepc + mstatus) onto the current
  * stack as a trap frame, switch to the dedicated ISR stack
- * (__stack_top__), call the C dispatcher, switch back, and restore +
+ * (__isr_stack_top__), call the C dispatcher, switch back, and restore +
  * mret.
  *
  * The trap frame stays on the interrupted stack so the existing
@@ -37,7 +37,7 @@
     .extern g_isr_nest_count
     .extern g_current_thread
     .extern g_switch_target
-    .extern __stack_top__
+    .extern __isr_stack_top__
 
     .text
     .align 2
@@ -119,7 +119,7 @@ g_trap_vector:
     la      s1, g_current_thread
     ld      t2, 0(s1)
     beqz    t2, 1f              /* boot: no switch */
-    la      sp, __stack_top__   /* else sp = ISR stack top */
+    la      sp, __isr_stack_top__   /* else sp = ISR stack top */
 1:
     call    riscv64_trap_handler
 
