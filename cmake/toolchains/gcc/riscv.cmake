@@ -4,7 +4,7 @@
 # Cross-compilation toolchain file for bare-metal RISC-V targets
 # using GNU GCC.  Selected automatically when BOARD is set (the
 # top-level CMakeLists.txt combines EAS_TOOLCHAIN=gcc with the board's
-# EAS_BOARD_ARCH to resolve cmake/toolchains/gcc/riscv.cmake).
+# ARCH to resolve cmake/toolchains/gcc/riscv.cmake).
 #
 # This file is loaded by project() -- possibly multiple times during
 # compiler detection -- so it must not create targets (add_library/

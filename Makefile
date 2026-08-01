@@ -34,9 +34,8 @@ CMAKE      := cmake
 # ARCH must be exported for the board.cmake include and kconfiglib's
 # $(ARCH) expansion.  It is derived from the board's board.cmake (the
 # same source CMake uses) so the two paths never disagree.
-EAS_BOARD_ARCH := $(shell awk '/^set.EAS_BOARD_ARCH/ { gsub(/[^a-z0-9_-]/, "", $$2); print $$2 }' \
+ARCH := $(shell awk '/^set.ARCH/ { gsub(/[^a-z0-9_-]/, "", $$2); print $$2 }' \
     $(ROOT)/boards/$(BOARD)/board.cmake 2>/dev/null)
-ARCH ?= $(EAS_BOARD_ARCH)
 
 # Forward TOOLCHAIN to CMake as -DEAS_TOOLCHAIN; empty for the default
 # (gcc) so plain "cmake -DBOARD=..." stays equivalent.

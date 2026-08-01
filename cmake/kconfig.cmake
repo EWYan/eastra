@@ -35,7 +35,7 @@ endif()
 # board Kconfig is parsed.
 if(NOT ARCH)
     message(FATAL_ERROR
-        "ARCH is not set.  boards/${BOARD}/board.cmake must set EAS_BOARD_ARCH.")
+        "ARCH is not set.  boards/${BOARD}/board.cmake must set ARCH.")
 endif()
 set(ENV{ARCH} ${ARCH})
 

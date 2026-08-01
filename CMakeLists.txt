@@ -30,7 +30,7 @@ if(NOT BOARD)
 endif()
 
 # Load the board fragment early -- before project() -- because it
-# declares EAS_BOARD_ARCH, which determines the cross toolchain.
+# declares ARCH, which determines the cross toolchain.
 set(EAS_BOARD_CMAKE ${EAS_ROOT}/boards/${BOARD}/board.cmake)
 if(NOT EXISTS ${EAS_BOARD_CMAKE})
     message(FATAL_ERROR
@@ -40,21 +40,21 @@ endif()
 include(${EAS_BOARD_CMAKE})
 
 # ARCH is needed by kconfig.cmake (exported as ARCH env var for
-# kconfiglib's $(ARCH) expansion) before project() runs, so set it now.
-set(ARCH ${EAS_BOARD_ARCH})
+# kconfiglib's $(ARCH) expansion) before project() runs, so it is set
+# in boards/${BOARD}/board.cmake (included above).
 
 # Select the toolchain: prefer an explicit -DCMAKE_TOOLCHAIN_FILE from
 # the user; otherwise derive it from the compiler (EAS_TOOLCHAIN, gcc
-# by default) and the board's architecture (EAS_BOARD_ARCH), giving a
+# by default) and the board's architecture (ARCH), giving a
 # file path of cmake/toolchains/<compiler>/<arch>.cmake.
 #   cmake -DBOARD=qemu_riscv64                       # gcc/riscv.cmake
 #   cmake -DBOARD=qemu_riscv64 -DEAS_TOOLCHAIN=clang # clang/riscv.cmake
 if(NOT EAS_TOOLCHAIN)
     set(EAS_TOOLCHAIN gcc)
 endif()
-if(NOT CMAKE_TOOLCHAIN_FILE AND EAS_BOARD_ARCH)
+if(NOT CMAKE_TOOLCHAIN_FILE AND ARCH)
     set(CMAKE_TOOLCHAIN_FILE
-        ${EAS_ROOT}/cmake/toolchains/${EAS_TOOLCHAIN}/${EAS_BOARD_ARCH}.cmake)
+        ${EAS_ROOT}/cmake/toolchains/${EAS_TOOLCHAIN}/${ARCH}.cmake)
 endif()
 
 list(APPEND CMAKE_MODULE_PATH ${EAS_ROOT}/cmake)
