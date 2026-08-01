@@ -177,22 +177,3 @@ add_custom_command(TARGET eastra.elf POST_BUILD
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
     COMMENT "Generating eastra.asm / eastra.sym"
 )
-
-# ---- Convenience targets ----------------------------------------------
-
-# Derive the QEMU binary name from the XLEN: qemu-system-riscv32 / riscv64.
-if(CONFIG_ARCH_RISCV_XLEN_32)
-    set(EAS_QEMU_SYSTEM qemu-system-riscv32)
-else()
-    set(EAS_QEMU_SYSTEM qemu-system-riscv64)
-endif()
-find_program(EAS_QEMU_PROGRAM ${EAS_QEMU_SYSTEM})
-if(EAS_QEMU_PROGRAM)
-    add_custom_target(qemu
-        COMMAND ${EAS_QEMU_PROGRAM} -machine virt -bios none
-                -kernel eastra.elf -m 128M -nographic -smp 1
-        DEPENDS eastra.elf
-        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
-        USES_TERMINAL
-    )
-endif()
