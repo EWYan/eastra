@@ -62,7 +62,7 @@ set(ARCH ${EAS_BOARD_ARCH})
 
 include(kconfig)   # sets CONFIG_* (uses ARCH env var)
 include(eas)       # eas_library()
-include(compiler)  # common compile/link flags (eas_common_*, EAS_ARCH_*)
+include(flags)     # common compile/link flags (eas_common_*, EAS_ARCH_*)
 # Arch-specific flags extend eas_common_* before any target is created
 # so every eas_library() and the kernel image inherit them uniformly.
 include(${EAS_ROOT}/arch/${CONFIG_ARCH}/arch.cmake)
@@ -112,7 +112,7 @@ add_custom_command(
 )
 
 # Linker-script-specific link flags.  The generic -nostdlib/-static/
-# --gc-sections flags live in cmake/compiler.cmake (eas_common_link);
+# --gc-sections flags live in cmake/flags.cmake (eas_common_link);
 # only the script path and map output depend on files defined here.
 set(EAS_LINK_FLAGS
     -T ${EAS_LINKER_SCRIPT}

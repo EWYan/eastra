@@ -11,10 +11,10 @@
 # These three flags are accepted by both GCC and Clang for RISC-V, so
 # they are shared here.  Compiler-specific arch differences (e.g.
 # -mno-relax, libgcc path resolution) live in
-# arch/riscv64/compilers/<CMAKE_C_COMPILER_ID>.cmake.
+# arch/riscv64/flags/<CMAKE_C_COMPILER_ID>.cmake.
 #
 # Flags are appended to EAS_ARCH_CFLAGS / EAS_ARCH_LDFLAGS (defined by
-# cmake/compiler.cmake) and to the eas_common_compile / eas_common_link
+# cmake/flags.cmake) and to the eas_common_compile / eas_common_link
 # interface targets, so every eas_library() and the kernel image pick
 # them up uniformly without the top-level CMakeLists.txt needing any
 # arch knowledge.
@@ -40,11 +40,11 @@ target_link_options(eas_common_link INTERFACE ${EAS_ARCH_LDFLAGS})
 
 # Dispatch to the compiler-specific arch flag file.
 set(_eas_arch_compiler_file
-    ${CMAKE_CURRENT_LIST_DIR}/compilers/${CMAKE_C_COMPILER_ID}.cmake)
+    ${CMAKE_CURRENT_LIST_DIR}/flags/${CMAKE_C_COMPILER_ID}.cmake)
 if(NOT EXISTS ${_eas_arch_compiler_file})
     message(FATAL_ERROR
-        "No arch compiler file for '${CMAKE_C_COMPILER_ID}'.\n"
-        "Create arch/riscv64/compilers/${CMAKE_C_COMPILER_ID}.cmake "
+        "No arch flag file for '${CMAKE_C_COMPILER_ID}'.\n"
+        "Create arch/riscv64/flags/${CMAKE_C_COMPILER_ID}.cmake "
         "(see GNU.cmake or Clang.cmake as a template).")
 endif()
 include(${_eas_arch_compiler_file})

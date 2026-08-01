@@ -3,7 +3,7 @@
 #
 # TASKING compile / link flags (placeholder).
 #
-# Included by cmake/compiler.cmake when CMAKE_C_COMPILER_ID is Tasking.
+# Included by cmake/flags.cmake when CMAKE_C_COMPILER_ID is Tasking.
 # The TASKING toolchain uses -- prefix syntax and different flag names
 # for many common concepts; fill in the equivalents below when adding
 # real TASKING support.
