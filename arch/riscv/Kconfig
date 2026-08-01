@@ -23,6 +23,7 @@ config ARCH_RISCV_M_MODE
 
 choice
 	prompt "RISC-V register width (XLEN)"
+	default ARCH_RISCV_XLEN_32 if BOARD_QEMU_RISCV32
 	default ARCH_RISCV_XLEN_64
 
 config ARCH_RISCV_XLEN_32
