@@ -27,7 +27,6 @@
 #include <eas/drivers/uart.h>
 #include <eas/drivers/uart_16550.h>
 #include <eas/irq.h>
-#include <memlayout.h>
 #include <plic.h>
 #include <riscv_irq.h>
 #include <sys_io.h>
@@ -87,8 +86,8 @@ struct uart_16550_data {
 static const struct uart_driver_ops uart_16550_driver_ops;
 
 static const struct uart_16550_config uart0_cfg = {
-    .base     = QEMU_RISCV_UART0_BASE,
-    .irq      = QEMU_RISCV_UART0_IRQ,
+    .base     = CONFIG_16550_UART0_BASE,
+    .irq      = CONFIG_16550_UART0_IRQ,
     .clk_hz   = CONFIG_16550_UART0_CLK_HZ,
     .baudrate = CONFIG_16550_UART0_BAUDRATE,
 };
@@ -291,11 +290,11 @@ void uart_16550_irq_register(void)
     if (dev->state != EAS_DEVICE_STATE_READY)
         return;
 
-    int kirq = eas_irq_from_plic(QEMU_RISCV_UART0_IRQ);
+    int kirq = eas_irq_from_plic(CONFIG_16550_UART0_IRQ);
     eas_irq_register(kirq, uart_16550_irq_entry, (void *)dev);
 
-    plic_set_priority(QEMU_RISCV_UART0_IRQ, 1);
-    plic_irq_enable(QEMU_RISCV_UART0_IRQ);
+    plic_set_priority(CONFIG_16550_UART0_IRQ, 1);
+    plic_irq_enable(CONFIG_16550_UART0_IRQ);
 }
 
 void arch_putc(char c)

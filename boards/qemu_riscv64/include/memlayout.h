@@ -13,7 +13,7 @@
  *   00001000  boot ROM (qemu -bios)
  *   02000000  CLINT (timer + IPI)
  *   0C000000  PLIC (external interrupts)
- *   10000000  NS16550A UART0
+ *   10000000  NS16550A UART0  (configured via drivers/serial/Kconfig.uart_16550)
  *   80000000  RAM start; -kernel loads here
  */
 
@@ -25,10 +25,6 @@
 /* RAM: QEMU loads the kernel here with -kernel. */
 #define QEMU_RISCV_RAM_BASE      CONFIG_RAM_BASE
 #define QEMU_RISCV_RAM_SIZE      CONFIG_RAM_SIZE
-
-/* NS16550A compatible UART. */
-#define QEMU_RISCV_UART0_BASE    CONFIG_QEMU_RISCV_UART0_BASE
-#define QEMU_RISCV_UART0_IRQ     CONFIG_BOARD_UART0_IRQ
 
 /* Core Local Interruptor: timer + software interrupts.
  * Generic names (CLINT_*) are used by the arch driver; the board

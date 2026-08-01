@@ -6,6 +6,18 @@
 
 if UART_16550
 
+config 16550_UART0_BASE
+	hex "UART0 base address"
+	help
+	  Base physical address of the NS16550A UART0 instance.
+
+config 16550_UART0_IRQ
+	int "PLIC source id for UART0"
+	help
+	  The PLIC source id assigned to the NS16550A UART0 on this board.
+	  Used by the console driver to register/enable the UART interrupt
+	  when interrupt-driven TX/RX is enabled.
+
 config 16550_UART0_CLK_HZ
 	int "UART0 input reference clock in Hz"
 	help

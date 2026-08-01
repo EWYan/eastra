@@ -38,11 +38,6 @@ config PLIC_BASE
 	  Base physical address of the Platform-Level Interrupt
 	  Controller (PLIC).
 
-config QEMU_RISCV_UART0_BASE
-	hex "UART0 base address"
-	help
-	  Base physical address of the NS16550A UART0.
-
 config CLINT_TIMER_INTERVAL
 	int "CLINT timer interval in cycles"
 	default 10000
@@ -59,13 +54,5 @@ config PLIC_IRQ_NUM
 	  Total number of external interrupt sources the PLIC exposes on
 	  this board.  QEMU virt has 53 sources (UART0 at source 10, etc.).
 	  Used to size the PLIC priority and enable-bit loops.
-
-config BOARD_UART0_IRQ
-	int "PLIC source id for UART0"
-	default 10
-	help
-	  The PLIC source id assigned to the NS16550A UART0 on this board.
-	  Used by the console driver to register/enable the UART interrupt
-	  when interrupt-driven TX/RX is enabled.
 
 endmenu
