@@ -77,7 +77,7 @@ add_executable(test_thread
     ${EAS_ROOT}/kernel/timer.c
     ${EAS_ROOT}/kernel/init.c
     ${EAS_ROOT}/kernel/irq.c
-    ${EAS_ROOT}/kernel/arch_stub.c
+    ${EAS_ROOT}/test/host/arch_stub.c
     ${EAS_ROOT}/kernel/sem.c
     ${EAS_ROOT}/lib/heap/heap_init.c
     ${EAS_ROOT}/lib/heap/heap_malloc.c
@@ -96,7 +96,7 @@ add_executable(test_sem
     ${EAS_ROOT}/kernel/timer.c
     ${EAS_ROOT}/kernel/init.c
     ${EAS_ROOT}/kernel/irq.c
-    ${EAS_ROOT}/kernel/arch_stub.c
+    ${EAS_ROOT}/test/host/arch_stub.c
     ${EAS_ROOT}/kernel/sem.c
     ${EAS_ROOT}/lib/heap/heap_init.c
     ${EAS_ROOT}/lib/heap/heap_malloc.c
@@ -115,7 +115,7 @@ add_executable(test_mutex
     ${EAS_ROOT}/kernel/timer.c
     ${EAS_ROOT}/kernel/init.c
     ${EAS_ROOT}/kernel/irq.c
-    ${EAS_ROOT}/kernel/arch_stub.c
+    ${EAS_ROOT}/test/host/arch_stub.c
     ${EAS_ROOT}/kernel/sem.c
     ${EAS_ROOT}/kernel/mutex.c
     ${EAS_ROOT}/lib/heap/heap_init.c
@@ -135,7 +135,7 @@ add_executable(test_event
     ${EAS_ROOT}/kernel/timer.c
     ${EAS_ROOT}/kernel/init.c
     ${EAS_ROOT}/kernel/irq.c
-    ${EAS_ROOT}/kernel/arch_stub.c
+    ${EAS_ROOT}/test/host/arch_stub.c
     ${EAS_ROOT}/kernel/sem.c
     ${EAS_ROOT}/kernel/mutex.c
     ${EAS_ROOT}/kernel/event.c
