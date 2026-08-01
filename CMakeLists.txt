@@ -47,8 +47,8 @@ set(ARCH ${EAS_BOARD_ARCH})
 # the user; otherwise derive it from the compiler (EAS_TOOLCHAIN, gcc
 # by default) and the board's architecture (EAS_BOARD_ARCH), giving a
 # file path of cmake/toolchains/<compiler>/<arch>.cmake.
-#   cmake -DBOARD=qemu_riscv64                       # gcc/riscv64.cmake
-#   cmake -DBOARD=qemu_riscv64 -DEAS_TOOLCHAIN=clang # clang/riscv64.cmake
+#   cmake -DBOARD=qemu_riscv64                       # gcc/riscv.cmake
+#   cmake -DBOARD=qemu_riscv64 -DEAS_TOOLCHAIN=clang # clang/riscv.cmake
 if(NOT EAS_TOOLCHAIN)
     set(EAS_TOOLCHAIN gcc)
 endif()
@@ -60,8 +60,8 @@ endif()
 list(APPEND CMAKE_MODULE_PATH ${EAS_ROOT}/cmake)
 
 # Run Kconfig before project() so CONFIG_* is available when the
-# toolchain file (riscv64.cmake) is loaded by project() -- this lets
-# arch flags that depend on CONFIG_ARCH_RISCV64_MARCH/_MABI live in the
+# toolchain file (riscv.cmake) is loaded by project() -- this lets
+# arch flags that depend on CONFIG_ARCH_RISCV_MARCH/_MABI live in the
 # toolchain file itself rather than a separate post-Kconfig fragment.
 include(kconfig)   # sets CONFIG_* (uses ARCH env var)
 
@@ -180,10 +180,16 @@ add_custom_command(TARGET eastra.elf POST_BUILD
 
 # ---- Convenience targets ----------------------------------------------
 
-find_program(QEMU_RISCV64 qemu-system-riscv64)
-if(QEMU_RISCV64)
+# Derive the QEMU binary name from the XLEN: qemu-system-riscv32 / riscv64.
+if(CONFIG_ARCH_RISCV_XLEN_32)
+    set(EAS_QEMU_SYSTEM qemu-system-riscv32)
+else()
+    set(EAS_QEMU_SYSTEM qemu-system-riscv64)
+endif()
+find_program(EAS_QEMU_PROGRAM ${EAS_QEMU_SYSTEM})
+if(EAS_QEMU_PROGRAM)
     add_custom_target(qemu
-        COMMAND ${QEMU_RISCV64} -machine virt -bios none
+        COMMAND ${EAS_QEMU_PROGRAM} -machine virt -bios none
                 -kernel eastra.elf -m 128M -nographic -smp 1
         DEPENDS eastra.elf
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}

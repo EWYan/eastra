@@ -1,5 +1,5 @@
 #
-# QEMU virt RISC-V64 board configuration
+# QEMU virt RISC-V (64-bit) board configuration
 #
 # For a description of the syntax of this configuration file,
 # see the Kconfig documentation.
@@ -8,7 +8,8 @@
 config BOARD_QEMU_RISCV64
 	bool
 	default y
-	select ARCH_RISCV64
+	select ARCH_RISCV
+	select ARCH_RISCV_XLEN_64
 
 menu "QEMU virt board"
 

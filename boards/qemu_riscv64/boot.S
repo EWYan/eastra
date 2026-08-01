@@ -12,6 +12,8 @@
  * followed by the C-level main.
  */
 
+#include "../../../arch/riscv/include/riscv_encoding.h"
+
     .section .text.boot
     .global _boot
     .type   _boot, @function
@@ -56,8 +58,8 @@ _boot:
     la      t1, __bss_end__
 1:
     bgeu    t0, t1, 2f
-    sd      zero, 0(t0)
-    addi    t0, t0, 8
+    REG_S   zero, 0(t0)
+    addi    t0, t0, SZREG
     j       1b
 2:
 

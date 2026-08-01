@@ -1,10 +1,10 @@
 #
 # Copyright (c) 2026 eastra contributors
 #
-# Cross-compilation toolchain file for bare-metal RISC-V64 targets
+# Cross-compilation toolchain file for bare-metal RISC-V targets
 # using GNU GCC.  Selected automatically when BOARD is set (the
 # top-level CMakeLists.txt combines EAS_TOOLCHAIN=gcc with the board's
-# EAS_BOARD_ARCH to resolve cmake/toolchains/gcc/riscv64.cmake).
+# EAS_BOARD_ARCH to resolve cmake/toolchains/gcc/riscv.cmake).
 #
 # This file is loaded by project() -- possibly multiple times during
 # compiler detection -- so it must not create targets (add_library/
@@ -14,12 +14,23 @@
 # eas_common_compile / eas_common_link INTERFACE targets later.
 #
 # -march/-mabi come from Kconfig (user-tunable via menuconfig);
-# -mcmodel=medany is fixed for the RV64 M-mode port.
+# -mcmodel=medany is fixed for the M-mode port.
 # -mno-relax is GCC-specific (accepted as both a compile and link flag,
 # unlike Clang).  GCC's own libgcc is found automatically by its driver.
+# The cross-compiler prefix (riscv32 / riscv64) is derived from XLEN.
 
 set(CMAKE_SYSTEM_NAME Generic)
-set(CMAKE_SYSTEM_PROCESSOR riscv64)
+
+# Derive the QEMU/system-processor bits from XLEN: riscv32 / riscv64.
+# The GCC bare-metal toolchain is multilib: a single riscv64-unknown-elf-gcc
+# driver builds both RV32 (with -march=rv32... -mabi=ilp32) and RV64, so the
+# cross prefix is always riscv64-unknown-elf- regardless of XLEN.
+if(CONFIG_ARCH_RISCV_XLEN_32)
+    set(_riscv_bits 32)
+else()
+    set(_riscv_bits 64)
+endif()
+set(CMAKE_SYSTEM_PROCESSOR riscv${_riscv_bits})
 
 set(CROSS_COMPILE riscv64-unknown-elf- CACHE STRING "Cross toolchain prefix")
 
@@ -43,19 +54,19 @@ set(CMAKE_LINK_LIBRARY_USING_WHOLE_ARCHIVE
     "LINKER:--no-whole-archive")
 set(CMAKE_LINK_LIBRARY_USING_WHOLE_ARCHIVE_SUPPORTED TRUE)
 
-# ---- Arch flags (RISC-V64) -------------------------------------------
+# ---- Arch flags (RISC-V) ---------------------------------------------
 # march/mabi must appear on the link line too: the linker uses them to
 # select the correct multilib variant of libgcc (e.g. the soft-float
-# lp64 libgcc that provides __floatsidf / __subdf3).
+# lp64/ilp32 libgcc that provides __floatsidf / __subdf3).
 list(APPEND EAS_ARCH_CFLAGS
-    -march=${CONFIG_ARCH_RISCV64_MARCH}
-    -mabi=${CONFIG_ARCH_RISCV64_MABI}
+    -march=${CONFIG_ARCH_RISCV_MARCH}
+    -mabi=${CONFIG_ARCH_RISCV_MABI}
     -mcmodel=medany
     -mno-relax
 )
 list(APPEND EAS_ARCH_LDFLAGS
-    -march=${CONFIG_ARCH_RISCV64_MARCH}
-    -mabi=${CONFIG_ARCH_RISCV64_MABI}
+    -march=${CONFIG_ARCH_RISCV_MARCH}
+    -mabi=${CONFIG_ARCH_RISCV_MABI}
     -mcmodel=medany
     -mno-relax
 )

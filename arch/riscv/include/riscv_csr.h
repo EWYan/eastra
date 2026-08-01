@@ -14,8 +14,8 @@
  * get the @c static inline functions.
  */
 
-#ifndef RISCV64_CSR_H
-#define RISCV64_CSR_H
+#ifndef RISCV_CSR_H
+#define RISCV_CSR_H
 
 #ifndef __ASSEMBLER__
 #include <stdint.h>
@@ -78,4 +78,4 @@ static inline unsigned long r_sp(void)
 
 #endif /* __ASSEMBLER__ */
 
-#endif /* RISCV64_CSR_H */
+#endif /* RISCV_CSR_H */

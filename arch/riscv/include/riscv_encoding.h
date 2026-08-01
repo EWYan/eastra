@@ -10,13 +10,43 @@
  * mie/mip bits, exception causes, and trap-related constants.  Values
  * follow the RISC-V privileged spec; the kernel runs in M-mode on this
  * port so the M-* encodings are the ones in active use.
+ *
+ * Width-dependent constants use the __riscv_xlen compiler builtin
+ * (32 or 64), selected automatically from -march at compile time.  This
+ * keeps a single source file valid for both RV32 and RV64.
  */
 
-#ifndef RISCV64_ENCODING_H
-#define RISCV64_ENCODING_H
+#ifndef RISCV_ENCODING_H
+#define RISCV_ENCODING_H
 
 #ifndef __ASSEMBLER__
 #include <stdint.h>
+#endif
+
+/* ---- Register-width abstractions -------------------------------------- *
+ * __riscv_xlen is a GCC/Clang builtin defined as the XLEN (32 or 64)
+ * implied by -march.  The following macros let assembly and C code use
+ * width-appropriate load/store mnemonics and sizes without #ifdef blocks.
+ */
+#ifndef __ASSEMBLER__
+/* In C: derive sizes from the builtin. */
+#define RISCV_XLEN      (__riscv_xlen)
+#define RISCV_REGSZ     (RISCV_XLEN / 8)
+#endif
+
+/* In assembly: REG_L/REG_S select ld/sd (RV64) or lw/sw (RV32).
+ * SZREG is the register size in bytes (8 or 4) for stride arithmetic.
+ * These mirror the Linux convention (arch/riscv/include/asm/asm.h). */
+#if __riscv_xlen == 64
+# define REG_L          ld
+# define REG_S          sd
+# define SZREG          8
+#elif __riscv_xlen == 32
+# define REG_L          lw
+# define REG_S          sw
+# define SZREG          4
+#else
+# error "Unsupported __riscv_xlen"
 #endif
 
 /* ---- mstatus bits --------------------------------------------------------*/
@@ -55,8 +85,9 @@
 #define CAUSE_SUPERVISOR_ECALL        0xa
 #define CAUSE_MACHINE_ECALL           0xb
 
-/* mcause top bit distinguishes interrupts (1) from exceptions (0). */
-#define MCAUSE_IRQ_BIT    (1UL << 63)
+/* mcause top bit distinguishes interrupts (1) from exceptions (0).
+ * The bit position is XLEN-1 (bit 63 on RV64, bit 31 on RV32). */
+#define MCAUSE_IRQ_BIT    (1UL << (RISCV_XLEN - 1))
 #define MCAUSE_CODE_MASK  (~MCAUSE_IRQ_BIT)
 
 /* Machine interrupt cause codes (low bits of mcause when IRQ_BIT set). */
@@ -64,4 +95,4 @@
 #define IRQ_M_TIMER     7
 #define IRQ_M_EXTERNAL  11
 
-#endif /* RISCV64_ENCODING_H */
+#endif /* RISCV_ENCODING_H */

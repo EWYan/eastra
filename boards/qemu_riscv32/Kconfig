@@ -1,0 +1,29 @@
+#
+# QEMU virt RISC-V (32-bit) board configuration
+#
+# For a description of the syntax of this configuration file,
+# see the Kconfig documentation.
+#
+
+config BOARD_QEMU_RISCV32
+	bool
+	default y
+	select ARCH_RISCV
+	select ARCH_RISCV_XLEN_32
+
+menu "QEMU virt board"
+
+config RAM_BASE
+	hex "RAM base address"
+	help
+	  Physical address where QEMU loads the kernel with -kernel.
+	  The linker script places text/data/bss starting here.
+
+config RAM_SIZE
+	int "RAM size in bytes"
+	help
+	  Total RAM size in bytes.  QEMU virt's -m 128M gives 134217728.
+	  Used by both the linker script (LENGTH) and the board's
+	  memlayout header, so the two never disagree.
+
+endmenu

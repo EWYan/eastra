@@ -4,7 +4,7 @@
 
 /**
  * @file
- * @brief RISC-V64 thread stack initialization
+ * @brief RISC-V thread stack initialization
  *
  * Builds the initial trap frame for a new thread so that the first
  * context switch (via the EAS_SYS_START / EAS_SYS_YIELD syscall) lands
@@ -55,23 +55,23 @@ void arch_stack_init(struct eas_thread *thread,
     /* Top of the stack region (full-descending). */
     reg_t *sp = (reg_t *)((char *)thread->stack_base + thread->stack_size);
 
-    /* 16-byte stack alignment per the RV64 LP64 ABI. */
+    /* 16-byte stack alignment per the RISC-V ABI (both ilp32 and lp64). */
     sp = (reg_t *)((uintptr_t)sp & ~(uintptr_t)0xF);
 
     /* Reserve the full trap frame. */
-    sp -= RV64_TF_SIZE / sizeof(reg_t);
+    sp -= RISCV_TF_SIZE / sizeof(reg_t);
 
     /* Zero-fill the frame for debuggability. */
-    for (unsigned int i = 0; i < RV64_TF_SIZE / sizeof(reg_t); i++)
+    for (unsigned int i = 0; i < RISCV_TF_SIZE / sizeof(reg_t); i++)
         sp[i] = 0;
 
     /* mepc -> trampoline; mstatus -> MPP=M, MPIE=1 (irqs enabled). */
-    sp[RV64_TF_MEPC    / sizeof(reg_t)] = (reg_t)(void *)riscv_thread_entry_trampoline;
-    sp[RV64_TF_MSTATUS / sizeof(reg_t)] = (reg_t)RISCV_MSTATUS_INITIAL;
+    sp[RISCV_TF_MEPC    / sizeof(reg_t)] = (reg_t)(void *)riscv_thread_entry_trampoline;
+    sp[RISCV_TF_MSTATUS / sizeof(reg_t)] = (reg_t)RISCV_MSTATUS_INITIAL;
 
     /* s0 = entry function, s1 = user argument. */
-    sp[RV64_TF_S0 / sizeof(reg_t)] = (reg_t)(void *)entry;
-    sp[RV64_TF_S1 / sizeof(reg_t)] = (reg_t)(void *)arg;
+    sp[RISCV_TF_S0 / sizeof(reg_t)] = (reg_t)(void *)entry;
+    sp[RISCV_TF_S1 / sizeof(reg_t)] = (reg_t)(void *)arg;
 
     eas_thread_sp_set(thread, sp);
 }

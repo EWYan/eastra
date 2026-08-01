@@ -4,7 +4,7 @@
 
 /**
  * @file
- * @brief RISC-V64 interrupt masking and ISR context tracking
+ * @brief RISC-V interrupt masking and ISR context tracking
  *
  * arch_irq_lock() / arch_irq_restore() / arch_irq_enabled() manipulate
  * the machine-mode global interrupt enable (mstatus.MIE).  The "key"

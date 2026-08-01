@@ -1,11 +1,11 @@
 #
 # Copyright (c) 2026 eastra contributors
 #
-# Cross-compilation toolchain file for bare-metal RISC-V64 targets
+# Cross-compilation toolchain file for bare-metal RISC-V targets
 # using LLVM/Clang + lld.
 #
 # Select with -DEAS_TOOLCHAIN=clang (or pass
-# -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/clang/riscv64.cmake).
+# -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/clang/riscv.cmake).
 #
 # This file is loaded by project() -- possibly multiple times during
 # compiler detection -- so it must not create targets (add_library/
@@ -22,14 +22,22 @@
 # the path is resolved in cmake/toolchains/clang/clang.cmake (after
 # Kconfig has fixed -march/-mabi) and passed on the link line.
 #
-# -march/-mabi come from Kconfig; -mcmodel=medany is fixed for the RV64
+# -march/-mabi come from Kconfig; -mcmodel=medany is fixed for the
 # M-mode port.  Clang does not accept -mno-relax as a compile option;
 # relaxation is disabled at link time via -mno-relax passed to lld.
+# The LLVM target triple (riscv32/riscv64) is derived from XLEN.
 
 set(CMAKE_SYSTEM_NAME Generic)
-set(CMAKE_SYSTEM_PROCESSOR riscv64)
 
-set(EAS_LLVM_TARGET riscv64-unknown-elf)
+# Derive the LLVM target triple from XLEN: riscv32- or riscv64-.
+if(CONFIG_ARCH_RISCV_XLEN_32)
+    set(_riscv_bits 32)
+else()
+    set(_riscv_bits 64)
+endif()
+set(CMAKE_SYSTEM_PROCESSOR riscv${_riscv_bits})
+
+set(EAS_LLVM_TARGET riscv${_riscv_bits}-unknown-elf)
 
 # The distro ships versioned binaries (clang-18, ld.lld-18, ...); no
 # unversioned symlinks exist, so search for the versioned names.
@@ -61,15 +69,15 @@ set(CMAKE_LINK_LIBRARY_USING_WHOLE_ARCHIVE
     "LINKER:--no-whole-archive")
 set(CMAKE_LINK_LIBRARY_USING_WHOLE_ARCHIVE_SUPPORTED TRUE)
 
-# ---- Arch flags (RISC-V64) -------------------------------------------
+# ---- Arch flags (RISC-V) ---------------------------------------------
 list(APPEND EAS_ARCH_CFLAGS
-    -march=${CONFIG_ARCH_RISCV64_MARCH}
-    -mabi=${CONFIG_ARCH_RISCV64_MABI}
+    -march=${CONFIG_ARCH_RISCV_MARCH}
+    -mabi=${CONFIG_ARCH_RISCV_MABI}
     -mcmodel=medany
 )
 list(APPEND EAS_ARCH_LDFLAGS
-    -march=${CONFIG_ARCH_RISCV64_MARCH}
-    -mabi=${CONFIG_ARCH_RISCV64_MABI}
+    -march=${CONFIG_ARCH_RISCV_MARCH}
+    -mabi=${CONFIG_ARCH_RISCV_MABI}
     -mcmodel=medany
     -mno-relax
 )

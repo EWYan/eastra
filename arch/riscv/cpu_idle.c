@@ -4,7 +4,7 @@
 
 /**
  * @file
- * @brief RISC-V64 CPU idle
+ * @brief RISC-V CPU idle
  *
  * arch_cpu_idle() is called by the idle thread when there is no ready
  * work.  It executes @c wfi so the hart halts until the next interrupt

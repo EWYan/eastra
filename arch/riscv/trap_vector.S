@@ -4,7 +4,7 @@
 
 /**
  * @file
- * @brief QEMU virt trap vector
+ * @brief RISC-V machine trap vector
  *
  * The machine trap vector (mtvec).  On entry the hardware has not saved
  * any general-purpose registers, so we spill the full register set
@@ -29,6 +29,9 @@
  * @c g_switch_target to the next thread (NULL means "stay on the
  * current thread").  If set, we store the current sp into
  * current->sp and load sp from switch_target->sp before restoring.
+ *
+ * Register save/restore uses REG_S/REG_L macros (sd/ld on RV64,
+ * sw/lw on RV32) so the same source serves both XLENs.
  */
 
 #include "include/riscv_encoding.h"
@@ -46,39 +49,39 @@
 
 g_trap_vector:
     /* Build the trap frame on the current stack. */
-    addi    sp, sp, -RV64_TF_SIZE
+    addi    sp, sp, -RISCV_TF_SIZE
 
     /* Caller-saved registers (ra + t0-t6 + a0-a7). */
-    sd      ra,  RV64_TF_RA(sp)
-    sd      t0,  RV64_TF_T0(sp)
-    sd      t1,  RV64_TF_T1(sp)
-    sd      t2,  RV64_TF_T2(sp)
-    sd      t3,  RV64_TF_T3(sp)
-    sd      t4,  RV64_TF_T4(sp)
-    sd      t5,  RV64_TF_T5(sp)
-    sd      t6,  RV64_TF_T6(sp)
-    sd      a0,  RV64_TF_A0(sp)
-    sd      a1,  RV64_TF_A1(sp)
-    sd      a2,  RV64_TF_A2(sp)
-    sd      a3,  RV64_TF_A3(sp)
-    sd      a4,  RV64_TF_A4(sp)
-    sd      a5,  RV64_TF_A5(sp)
-    sd      a6,  RV64_TF_A6(sp)
-    sd      a7,  RV64_TF_A7(sp)
+    REG_S   ra,  RISCV_TF_RA(sp)
+    REG_S   t0,  RISCV_TF_T0(sp)
+    REG_S   t1,  RISCV_TF_T1(sp)
+    REG_S   t2,  RISCV_TF_T2(sp)
+    REG_S   t3,  RISCV_TF_T3(sp)
+    REG_S   t4,  RISCV_TF_T4(sp)
+    REG_S   t5,  RISCV_TF_T5(sp)
+    REG_S   t6,  RISCV_TF_T6(sp)
+    REG_S   a0,  RISCV_TF_A0(sp)
+    REG_S   a1,  RISCV_TF_A1(sp)
+    REG_S   a2,  RISCV_TF_A2(sp)
+    REG_S   a3,  RISCV_TF_A3(sp)
+    REG_S   a4,  RISCV_TF_A4(sp)
+    REG_S   a5,  RISCV_TF_A5(sp)
+    REG_S   a6,  RISCV_TF_A6(sp)
+    REG_S   a7,  RISCV_TF_A7(sp)
 
     /* Callee-saved registers (s0-s11). */
-    sd      s0,  RV64_TF_S0(sp)
-    sd      s1,  RV64_TF_S1(sp)
-    sd      s2,  RV64_TF_S2(sp)
-    sd      s3,  RV64_TF_S3(sp)
-    sd      s4,  RV64_TF_S4(sp)
-    sd      s5,  RV64_TF_S5(sp)
-    sd      s6,  RV64_TF_S6(sp)
-    sd      s7,  RV64_TF_S7(sp)
-    sd      s8,  RV64_TF_S8(sp)
-    sd      s9,  RV64_TF_S9(sp)
-    sd      s10, RV64_TF_S10(sp)
-    sd      s11, RV64_TF_S11(sp)
+    REG_S   s0,  RISCV_TF_S0(sp)
+    REG_S   s1,  RISCV_TF_S1(sp)
+    REG_S   s2,  RISCV_TF_S2(sp)
+    REG_S   s3,  RISCV_TF_S3(sp)
+    REG_S   s4,  RISCV_TF_S4(sp)
+    REG_S   s5,  RISCV_TF_S5(sp)
+    REG_S   s6,  RISCV_TF_S6(sp)
+    REG_S   s7,  RISCV_TF_S7(sp)
+    REG_S   s8,  RISCV_TF_S8(sp)
+    REG_S   s9,  RISCV_TF_S9(sp)
+    REG_S   s10, RISCV_TF_S10(sp)
+    REG_S   s11, RISCV_TF_S11(sp)
 
     /* Save mepc and mstatus into the frame so a context switch can
      * restore them from the next thread's frame.  The handler may
@@ -86,8 +89,8 @@ g_trap_vector:
      * ecall instruction). */
     csrr    t0, mepc
     csrr    t1, mstatus
-    sd      t0, RV64_TF_MEPC(sp)
-    sd      t1, RV64_TF_MSTATUS(sp)
+    REG_S   t0, RISCV_TF_MEPC(sp)
+    REG_S   t1, RISCV_TF_MSTATUS(sp)
 
     /* Increment the ISR nesting depth so arch_in_isr() returns true. */
     la      t0, g_isr_nest_count
@@ -117,11 +120,11 @@ g_trap_vector:
     li      t2, 1
     bgt     t1, t2, 1f          /* nested: already on ISR stack */
     la      s1, g_current_thread
-    ld      t2, 0(s1)
+    REG_L   t2, 0(s1)
     beqz    t2, 1f              /* boot: no switch */
     la      sp, __isr_stack_top__   /* else sp = ISR stack top */
 1:
-    call    riscv64_trap_handler
+    call    riscv_trap_handler
 
     /* Back to the thread stack (trap frame). */
     mv      sp, s0
@@ -144,64 +147,64 @@ g_trap_vector:
      * load the new one.  s1 still holds &g_current_thread from the
      * entry (callee-saved across the call). */
     la      t0, g_switch_target
-    ld      t1, 0(t0)              /* t1 = g_switch_target */
+    REG_L   t1, 0(t0)              /* t1 = g_switch_target */
     beqz    t1, 2f                 /* no switch requested */
 
-    ld      t3, 0(s1)              /* t3 = g_current_thread */
+    REG_L   t3, 0(s1)              /* t3 = g_current_thread */
     beqz    t3, 1f                 /* first switch: no current to save */
 
-    sd      sp, EAS_THREAD_SP_OFFSET(t3)   /* current->sp = sp */
+    REG_S   sp, EAS_THREAD_SP_OFFSET(t3)   /* current->sp = sp */
 
 1:
     /* Update g_current_thread = g_switch_target. */
-    sd      t1, 0(s1)
+    REG_S   t1, 0(s1)
 
     /* Load new sp from g_switch_target->sp. */
-    ld      sp, EAS_THREAD_SP_OFFSET(t1)
+    REG_L   sp, EAS_THREAD_SP_OFFSET(t1)
 
     /* Clear g_switch_target. */
-    sd      zero, 0(t0)
+    REG_S   zero, 0(t0)
 
 2:
     /* Restore mepc and mstatus. */
-    ld      t0, RV64_TF_MEPC(sp)
-    ld      t1, RV64_TF_MSTATUS(sp)
+    REG_L   t0, RISCV_TF_MEPC(sp)
+    REG_L   t1, RISCV_TF_MSTATUS(sp)
     csrw    mepc, t0
     csrw    mstatus, t1
 
     /* Restore callee-saved registers. */
-    ld      s0,  RV64_TF_S0(sp)
-    ld      s1,  RV64_TF_S1(sp)
-    ld      s2,  RV64_TF_S2(sp)
-    ld      s3,  RV64_TF_S3(sp)
-    ld      s4,  RV64_TF_S4(sp)
-    ld      s5,  RV64_TF_S5(sp)
-    ld      s6,  RV64_TF_S6(sp)
-    ld      s7,  RV64_TF_S7(sp)
-    ld      s8,  RV64_TF_S8(sp)
-    ld      s9,  RV64_TF_S9(sp)
-    ld      s10, RV64_TF_S10(sp)
-    ld      s11, RV64_TF_S11(sp)
+    REG_L   s0,  RISCV_TF_S0(sp)
+    REG_L   s1,  RISCV_TF_S1(sp)
+    REG_L   s2,  RISCV_TF_S2(sp)
+    REG_L   s3,  RISCV_TF_S3(sp)
+    REG_L   s4,  RISCV_TF_S4(sp)
+    REG_L   s5,  RISCV_TF_S5(sp)
+    REG_L   s6,  RISCV_TF_S6(sp)
+    REG_L   s7,  RISCV_TF_S7(sp)
+    REG_L   s8,  RISCV_TF_S8(sp)
+    REG_L   s9,  RISCV_TF_S9(sp)
+    REG_L   s10, RISCV_TF_S10(sp)
+    REG_L   s11, RISCV_TF_S11(sp)
 
     /* Restore caller-saved registers. */
-    ld      ra,  RV64_TF_RA(sp)
-    ld      t0,  RV64_TF_T0(sp)
-    ld      t1,  RV64_TF_T1(sp)
-    ld      t2,  RV64_TF_T2(sp)
-    ld      t3,  RV64_TF_T3(sp)
-    ld      t4,  RV64_TF_T4(sp)
-    ld      t5,  RV64_TF_T5(sp)
-    ld      t6,  RV64_TF_T6(sp)
-    ld      a0,  RV64_TF_A0(sp)
-    ld      a1,  RV64_TF_A1(sp)
-    ld      a2,  RV64_TF_A2(sp)
-    ld      a3,  RV64_TF_A3(sp)
-    ld      a4,  RV64_TF_A4(sp)
-    ld      a5,  RV64_TF_A5(sp)
-    ld      a6,  RV64_TF_A6(sp)
-    ld      a7,  RV64_TF_A7(sp)
+    REG_L   ra,  RISCV_TF_RA(sp)
+    REG_L   t0,  RISCV_TF_T0(sp)
+    REG_L   t1,  RISCV_TF_T1(sp)
+    REG_L   t2,  RISCV_TF_T2(sp)
+    REG_L   t3,  RISCV_TF_T3(sp)
+    REG_L   t4,  RISCV_TF_T4(sp)
+    REG_L   t5,  RISCV_TF_T5(sp)
+    REG_L   t6,  RISCV_TF_T6(sp)
+    REG_L   a0,  RISCV_TF_A0(sp)
+    REG_L   a1,  RISCV_TF_A1(sp)
+    REG_L   a2,  RISCV_TF_A2(sp)
+    REG_L   a3,  RISCV_TF_A3(sp)
+    REG_L   a4,  RISCV_TF_A4(sp)
+    REG_L   a5,  RISCV_TF_A5(sp)
+    REG_L   a6,  RISCV_TF_A6(sp)
+    REG_L   a7,  RISCV_TF_A7(sp)
 
-    addi    sp, sp, RV64_TF_SIZE
+    addi    sp, sp, RISCV_TF_SIZE
     mret
     .size   g_trap_vector, .-g_trap_vector
 

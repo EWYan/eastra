@@ -16,7 +16,7 @@
 #
 # <srctree>       root of the source tree (where Kconfig lives)
 # <board>         board name (e.g. qemu_riscv64)
-# <arch>          arch directory name (e.g. riscv64)
+# <arch>          arch directory name (e.g. riscv)
 # <kconfig>       path to the root Kconfig
 # <dotconfig-in>  seed .config (may be empty / non-existent on first run)
 # <dotconfig-out> output .config path

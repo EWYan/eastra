@@ -4,7 +4,7 @@
 
 /**
  * @file
- * @brief RISC-V64 IRQ number mapping
+ * @brief RISC-V IRQ number mapping
  *
  * Maps the RISC-V machine-mode interrupt causes (timer, software,
  * external) and the PLIC's external IRQ sources into the kernel's flat
@@ -23,8 +23,8 @@
  * EAS_IRQ_RISCV_EXT_BASE to dispatch the per-source handler.
  */
 
-#ifndef RISCV64_IRQ_H
-#define RISCV64_IRQ_H
+#ifndef RISCV_IRQ_H
+#define RISCV_IRQ_H
 
 /*
  * Local interrupt cause indices (not the raw mcause values; these are
@@ -64,4 +64,4 @@ static inline unsigned int eas_irq_to_plic(int irq)
     return (unsigned int)(irq - EAS_IRQ_RISCV_EXT_BASE);
 }
 
-#endif /* RISCV64_IRQ_H */
+#endif /* RISCV_IRQ_H */

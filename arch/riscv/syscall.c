@@ -4,7 +4,7 @@
 
 /**
  * @file
- * @brief RISC-V64 syscall entry stubs
+ * @brief RISC-V syscall entry stubs
  *
  * arch_syscall_yield() and arch_syscall_start() are the user-side
  * wrappers that trap into the machine-mode trap handler via @c ecall.

@@ -1,0 +1,56 @@
+/*
+ * Copyright (c) 2026 eastra contributors
+ */
+
+/**
+ * @file
+ * @brief QEMU virt board initialization (RV32)
+ *
+ * Called from boot.S after BSS is cleared and the boot stack is set up.
+ * Initializes the console, PLIC, and kernel heap, then calls
+ * eas_kernel_init() so the clock subsystem registers its tick handler
+ * before the timer hardware is enabled.  Finally enables machine
+ * interrupts so the periodic tick starts flowing.
+ */
+
+#include <eas/config.h>
+#include "include/board.h"
+#include "include/clint.h"
+#include "include/plic.h"
+#include "include/riscv_csr.h"
+#include "include/riscv_encoding.h"
+
+#include <eas/console.h>
+#include <eas/drivers/uart_16550.h>
+#include <eas/mm.h>
+#include <eas/arch.h>
+#include <eas/kernel.h>
+
+void qemu_system_init(void)
+{
+    const struct device *uart_dev = uart_16550_init();
+    arch_putc('\n');
+    for (const char *p = "[eastra] qemu_riscv32 boot\n"; *p; p++)
+        arch_putc(*p);
+
+    plic_init();
+
+    /* Kernel heap over the RAM region carved out by the linker script. */
+    eas_malloc_init(__heap_start__,
+                    (size_t)(__heap_end__ - __heap_start__));
+
+    console_init(uart_dev);
+    uart_16550_irq_register();
+
+    /* Initialize the kernel: scheduler, clock (registers tick handler
+     * with the kernel IRQ table), etc.  Must happen before we enable
+     * the timer interrupt so the handler is in place. */
+    eas_kernel_init();
+
+    /* Program the first timer deadline and enable the timer + external
+     * interrupt sources. */
+    clint_timer_schedule(CONFIG_CLINT_TIMER_INTERVAL);
+    clint_timer_enable();
+    RISCV_CSR_SET(mie, MIE_MEIE);
+    RISCV_CSR_SET(mstatus, MSTATUS_MIE);
+}

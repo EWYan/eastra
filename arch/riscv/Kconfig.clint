@@ -4,7 +4,7 @@
 # RISC-V CLINT (Core Local Interruptor) configuration
 #
 
-if ARCH_RISCV64
+if ARCH_RISCV
 
 config CLINT_BASE
 	hex "CLINT base address"
@@ -19,4 +19,4 @@ config CLINT_TIMER_INTERVAL
 	  (10000 Hz).  Combined with CONFIG_TICKS_PER_SEC this
 	  determines the timer tick rate.
 
-endif # ARCH_RISCV64
+endif # ARCH_RISCV

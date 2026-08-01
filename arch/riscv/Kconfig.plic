@@ -4,7 +4,7 @@
 # RISC-V PLIC (Platform-Level Interrupt Controller) configuration
 #
 
-if ARCH_RISCV64
+if ARCH_RISCV
 
 config PLIC_BASE
 	hex "PLIC base address"
@@ -19,4 +19,4 @@ config PLIC_IRQ_NUM
 	  this board.  QEMU virt has 53 sources (UART0 at source 10, etc.).
 	  Used to size the PLIC priority and enable-bit loops.
 
-endif # ARCH_RISCV64
+endif # ARCH_RISCV

@@ -13,8 +13,8 @@
  * mtimecmp.
  */
 
-#ifndef RISCV64_CLINT_H
-#define RISCV64_CLINT_H
+#ifndef RISCV_CLINT_H
+#define RISCV_CLINT_H
 
 #include <stdint.h>
 #include <eas/config.h>
@@ -51,4 +51,4 @@ void clint_timer_enable(void);
  */
 void clint_timer_disable(void);
 
-#endif /* RISCV64_CLINT_H */
+#endif /* RISCV_CLINT_H */

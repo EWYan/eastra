@@ -11,8 +11,8 @@
  * touch.  Volatile-qualified pointer casts keep the access width.
  */
 
-#ifndef RISCV64_SYS_IO_H
-#define RISCV64_SYS_IO_H
+#ifndef RISCV_SYS_IO_H
+#define RISCV_SYS_IO_H
 
 #include <stdint.h>
 
@@ -68,4 +68,4 @@ static inline void sys_write64(uintptr_t addr, uint64_t v)
     *(volatile uint64_t *)addr = v;
 }
 
-#endif /* RISCV64_SYS_IO_H */
+#endif /* RISCV_SYS_IO_H */

@@ -4,7 +4,7 @@
 
 /**
  * @file
- * @brief QEMU virt trap dispatcher
+ * @brief RISC-V trap dispatcher
  *
  * Entered from g_trap_vector with the full register set already
  * spilled.  Reads mcause to distinguish interrupts from exceptions.
@@ -93,7 +93,7 @@ static const char *cause_name(unsigned long cause)
 static void print_hex(unsigned long val)
 {
     puts_console("0x");
-    for (int i = 60; i >= 0; i -= 4) {
+    for (int i = RISCV_XLEN - 4; i >= 0; i -= 4) {
         unsigned long d = (val >> i) & 0xF;
         putc_console((d < 10) ? ('0' + d) : ('a' + d - 10));
     }
@@ -113,12 +113,12 @@ static void print_hex(unsigned long val)
  */
 static void handle_syscall(unsigned long *frame)
 {
-    unsigned long nr = frame[RV64_TF_A7 / sizeof(unsigned long)];
-    unsigned long arg0 = frame[RV64_TF_A0 / sizeof(unsigned long)];
+    unsigned long nr = frame[RISCV_TF_A7 / sizeof(unsigned long)];
+    unsigned long arg0 = frame[RISCV_TF_A0 / sizeof(unsigned long)];
     struct eas_thread *next;
 
     /* Advance saved mepc past the ecall (4 bytes). */
-    frame[RV64_TF_MEPC / sizeof(unsigned long)] += 4;
+    frame[RISCV_TF_MEPC / sizeof(unsigned long)] += 4;
 
     switch (nr) {
     case EAS_SYS_YIELD:
@@ -139,7 +139,7 @@ static void handle_syscall(unsigned long *frame)
     }
 }
 
-void riscv64_trap_handler(unsigned long *frame)
+void riscv_trap_handler(unsigned long *frame)
 {
     unsigned long mcause = r_mcause();
     unsigned long code = mcause & MCAUSE_CODE_MASK;
@@ -178,4 +178,3 @@ void riscv64_trap_handler(unsigned long *frame)
     for (;;)
         arch_cpu_idle();
 }
-

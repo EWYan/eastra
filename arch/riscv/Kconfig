@@ -1,0 +1,71 @@
+#
+# RISC-V architecture configuration
+#
+# For a description of the syntax of this configuration file,
+# see the Kconfig documentation.
+#
+
+config ARCH_RISCV
+	bool
+	default y
+	help
+	  RISC-V machine-mode architecture port, covering both RV32 and
+	  RV64.  Selected automatically by boards that use this arch;
+	  the register width (XLEN) is chosen by the board via the
+	  ARCH_RISCV_XLEN_32 / ARCH_RISCV_XLEN_64 symbols below.
+
+config ARCH_RISCV_M_MODE
+	bool "Run kernel in Machine mode"
+	default y
+	help
+	  The port currently runs in M-mode only (no S-mode / SBI delegation).
+	  Leave enabled.
+
+choice
+	prompt "RISC-V register width (XLEN)"
+	default ARCH_RISCV_XLEN_64
+
+config ARCH_RISCV_XLEN_32
+	bool "RV32 (32-bit)"
+	help
+	  32-bit RISC-V (RV32).  The ABI is ilp32 (32-bit long/pointer).
+	  CLINT mtime/mtimecmp 64-bit registers are accessed via 32-bit
+	  safe read/write sequences.
+
+config ARCH_RISCV_XLEN_64
+	bool "RV64 (64-bit)"
+	help
+	  64-bit RISC-V (RV64).  The ABI is lp64 (64-bit long/pointer).
+	  CLINT mtime/mtimecmp are accessed with single 64-bit loads/stores.
+endchoice
+
+config ARCH_RISCV_XLEN
+	int
+	default 32 if ARCH_RISCV_XLEN_32
+	default 64 if ARCH_RISCV_XLEN_64
+	help
+	  Register width in bits (32 or 64).  Used by build-system logic
+	  that needs to know the XLEN at CMake level; C code should prefer
+	  the __riscv_xlen compiler builtin.
+
+config ARCH_RISCV_MARCH
+	string "GCC -march flag"
+	default "rv32imac_zicsr" if ARCH_RISCV_XLEN_32
+	default "rv64imac_zicsr" if ARCH_RISCV_XLEN_64
+	help
+	  Base ISA for the build.  Default rv{32,64}imac_zicsr matches the
+	  QEMU virt machine without floating point; the kernel does not use
+	  FP so the ABI is ilp32/lp64.  Newer binutils split the CSR
+	  instructions out of the base I set into the zicsr extension,
+	  hence the suffix.
+
+config ARCH_RISCV_MABI
+	string "GCC -mabi flag"
+	default "ilp32" if ARCH_RISCV_XLEN_32
+	default "lp64"  if ARCH_RISCV_XLEN_64
+	help
+	  Data model / float ABI for the toolchain.  ilp32/lp64 (soft-float)
+	  keeps the kernel free of FPU state save/restore.
+
+source "arch/riscv/Kconfig.clint"
+source "arch/riscv/Kconfig.plic"

@@ -12,5 +12,5 @@ eas_library(eas_arch
         irq.c
         syscall.c
         cpu_idle.c
-    CONFIG ARCH_RISCV64
+    CONFIG ARCH_RISCV
 )
