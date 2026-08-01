@@ -8,7 +8,7 @@
 #
 #   .config                        full configuration
 #   include/generated/autoconf.h   CONFIG_* macros for the compiler
-#   eas_kconfig.cmake              CONFIG_* / CONFIG_ARCH as CMake vars
+#   eas_kconfig.cmake              CONFIG_* as CMake vars
 #
 # Inputs:
 #   BOARD      board name (cache var or environment)

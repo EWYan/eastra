@@ -84,8 +84,8 @@ target_include_directories(eas_includes INTERFACE
     ${EAS_ROOT}/kernel
     ${EAS_ROOT}/lib/libc/eas/include
     ${CMAKE_BINARY_DIR}/include          # generated/autoconf.h
-    ${EAS_ROOT}/arch/${CONFIG_ARCH}
-    ${EAS_ROOT}/arch/${CONFIG_ARCH}/include
+    ${EAS_ROOT}/arch/${ARCH}
+    ${EAS_ROOT}/arch/${ARCH}/include
     ${EAS_ROOT}/boards/${BOARD}
     ${EAS_ROOT}/boards/${BOARD}/include
 )
