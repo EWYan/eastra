@@ -39,6 +39,10 @@ if(NOT EXISTS ${EAS_BOARD_CMAKE})
 endif()
 include(${EAS_BOARD_CMAKE})
 
+# ARCH is needed by kconfig.cmake (exported as ARCH env var for
+# kconfiglib's $(ARCH) expansion) before project() runs, so set it now.
+set(ARCH ${EAS_BOARD_ARCH})
+
 # Select the toolchain: prefer an explicit -DCMAKE_TOOLCHAIN_FILE from
 # the user; otherwise derive it from the compiler (EAS_TOOLCHAIN, gcc
 # by default) and the board's architecture (EAS_BOARD_ARCH), giving a
@@ -53,15 +57,18 @@ if(NOT CMAKE_TOOLCHAIN_FILE AND EAS_BOARD_ARCH)
         ${EAS_ROOT}/cmake/toolchains/${EAS_TOOLCHAIN}/${EAS_BOARD_ARCH}.cmake)
 endif()
 
-project(eastra C ASM)
-
 list(APPEND CMAKE_MODULE_PATH ${EAS_ROOT}/cmake)
 
-set(ARCH ${EAS_BOARD_ARCH})
-
+# Run Kconfig before project() so CONFIG_* is available when the
+# toolchain file (riscv64.cmake) is loaded by project() -- this lets
+# arch flags that depend on CONFIG_ARCH_RISCV64_MARCH/_MABI live in the
+# toolchain file itself rather than a separate post-Kconfig fragment.
 include(kconfig)   # sets CONFIG_* (uses ARCH env var)
+
+project(eastra C ASM)
+
 include(eas)       # eas_library()
-include(flags)     # common + arch compile/link flags (eas_common_*)
+include(flags)     # common compile/link flags (eas_common_*)
 
 # ---- Include paths ----------------------------------------------------
 #

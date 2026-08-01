@@ -7,13 +7,24 @@
 # Select with -DEAS_TOOLCHAIN=clang (or pass
 # -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/clang/riscv64.cmake).
 #
+# This file is loaded by project() -- possibly multiple times during
+# compiler detection -- so it must not create targets (add_library/
+# target_*).  Arch flags that depend on CONFIG_* (available because
+# Kconfig runs before project()) are accumulated in EAS_ARCH_CFLAGS /
+# EAS_ARCH_LDFLAGS here; cmake/flags.cmake applies them to the
+# eas_common_compile / eas_common_link INTERFACE targets later.
+#
 # Clang has no built-in notion of a target prefix like GCC's
 # riscv64-unknown-elf-, so the target triple and linker are specified
 # explicitly here.  Clang's own compiler-rt does not ship RISC-V
 # bare-metal builtins in this distro, so soft-float helper routines
 # (__floatsidf / __subdf3 ...) are taken from GCC's libgcc instead --
-# the path is resolved in cmake/toolchains/clang/riscv64_arch.cmake
-# (after Kconfig has fixed -march/-mabi) and passed on the link line.
+# the path is resolved in cmake/toolchains/clang/common.cmake (after
+# Kconfig has fixed -march/-mabi) and passed on the link line.
+#
+# -march/-mabi come from Kconfig; -mcmodel=medany is fixed for the RV64
+# M-mode port.  Clang does not accept -mno-relax as a compile option;
+# relaxation is disabled at link time via -mno-relax passed to lld.
 
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR riscv64)
@@ -49,3 +60,16 @@ set(CMAKE_LINK_LIBRARY_USING_WHOLE_ARCHIVE
     "<LINK_ITEM>"
     "LINKER:--no-whole-archive")
 set(CMAKE_LINK_LIBRARY_USING_WHOLE_ARCHIVE_SUPPORTED TRUE)
+
+# ---- Arch flags (RISC-V64) -------------------------------------------
+list(APPEND EAS_ARCH_CFLAGS
+    -march=${CONFIG_ARCH_RISCV64_MARCH}
+    -mabi=${CONFIG_ARCH_RISCV64_MABI}
+    -mcmodel=medany
+)
+list(APPEND EAS_ARCH_LDFLAGS
+    -march=${CONFIG_ARCH_RISCV64_MARCH}
+    -mabi=${CONFIG_ARCH_RISCV64_MABI}
+    -mcmodel=medany
+    -mno-relax
+)

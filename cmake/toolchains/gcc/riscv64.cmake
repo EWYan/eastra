@@ -6,6 +6,17 @@
 # top-level CMakeLists.txt combines EAS_TOOLCHAIN=gcc with the board's
 # EAS_BOARD_ARCH to resolve cmake/toolchains/gcc/riscv64.cmake).
 #
+# This file is loaded by project() -- possibly multiple times during
+# compiler detection -- so it must not create targets (add_library/
+# target_*).  Arch flags that depend on CONFIG_* (available because
+# Kconfig runs before project()) are accumulated in EAS_ARCH_CFLAGS /
+# EAS_ARCH_LDFLAGS here; cmake/flags.cmake applies them to the
+# eas_common_compile / eas_common_link INTERFACE targets later.
+#
+# -march/-mabi come from Kconfig (user-tunable via menuconfig);
+# -mcmodel=medany is fixed for the RV64 M-mode port.
+# -mno-relax is GCC-specific (accepted as both a compile and link flag,
+# unlike Clang).  GCC's own libgcc is found automatically by its driver.
 
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR riscv64)
@@ -31,3 +42,20 @@ set(CMAKE_LINK_LIBRARY_USING_WHOLE_ARCHIVE
     "<LINK_ITEM>"
     "LINKER:--no-whole-archive")
 set(CMAKE_LINK_LIBRARY_USING_WHOLE_ARCHIVE_SUPPORTED TRUE)
+
+# ---- Arch flags (RISC-V64) -------------------------------------------
+# march/mabi must appear on the link line too: the linker uses them to
+# select the correct multilib variant of libgcc (e.g. the soft-float
+# lp64 libgcc that provides __floatsidf / __subdf3).
+list(APPEND EAS_ARCH_CFLAGS
+    -march=${CONFIG_ARCH_RISCV64_MARCH}
+    -mabi=${CONFIG_ARCH_RISCV64_MABI}
+    -mcmodel=medany
+    -mno-relax
+)
+list(APPEND EAS_ARCH_LDFLAGS
+    -march=${CONFIG_ARCH_RISCV64_MARCH}
+    -mabi=${CONFIG_ARCH_RISCV64_MABI}
+    -mcmodel=medany
+    -mno-relax
+)
