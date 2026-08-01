@@ -5,7 +5,6 @@
 eas_library(eas_kernel
     SOURCES
         init.c
-        mm.c
         sched.c
         thread.c
         clock.c
@@ -14,15 +13,8 @@ eas_library(eas_kernel
         mutex.c
         event.c
         timer.c
-    CONFIGS
-        -
-        EAS_MALLOC_DEFAULT_HEAP
-        -
-        -
-        -
-        -
-        -
-        -
-        -
-        -
 )
+
+if(CONFIG_EAS_MALLOC_DEFAULT_HEAP)
+    target_sources(eas_kernel PRIVATE mm.c)
+endif()
