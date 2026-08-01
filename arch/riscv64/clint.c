@@ -54,5 +54,5 @@ void clint_timer_disable(void)
  */
 void eas_timer_rearm(void)
 {
-    clint_timer_schedule(CLINT_TIMER_INTERVAL);
+    clint_timer_schedule(CONFIG_CLINT_TIMER_INTERVAL);
 }

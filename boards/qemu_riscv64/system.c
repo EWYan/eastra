@@ -49,7 +49,7 @@ void qemu_system_init(void)
 
     /* Program the first timer deadline and enable the timer + external
      * interrupt sources. */
-    clint_timer_schedule(CLINT_TIMER_INTERVAL);
+    clint_timer_schedule(CONFIG_CLINT_TIMER_INTERVAL);
     clint_timer_enable();
     RISCV_CSR_SET(mie, MIE_MEIE);
     RISCV_CSR_SET(mstatus, MSTATUS_MIE);

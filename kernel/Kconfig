@@ -14,8 +14,9 @@ config TICKS_PER_SEC
 	  Frequency of the kernel tick. Together with
 	  CONFIG_CLINT_TIMER_INTERVAL this determines the timer
 	  interrupt rate: one interrupt fires every
-	  CLINT_TIMER_INTERVAL cycles and the software tick advances
-	  every (CLINT cycles / interval / TICKS_PER_SEC) interrupts.
+	  CONFIG_CLINT_TIMER_INTERVAL cycles and the software tick
+	  advances every (CLINT cycles / interval / TICKS_PER_SEC)
+	  interrupts.
 
 config THREAD_NAME_SIZE
 	int "Maximum thread name length (excluding NUL)"

@@ -28,9 +28,6 @@
 #define CLINT_MTIMECMP(hart)     (CLINT_BASE + 0x4000UL + 8UL * (hart))
 #define CLINT_MTIME              (CLINT_BASE + 0xBFF8UL)
 
-/** Tick interval in CLINT cycles (CONFIG_CLINT_TIMER_INTERVAL). */
-#define CLINT_TIMER_INTERVAL  CONFIG_CLINT_TIMER_INTERVAL
-
 /**
  * @brief Read the free-running mtime counter.
  */
