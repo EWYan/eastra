@@ -117,7 +117,7 @@ set(EAS_LINK_FLAGS
     -T ${EAS_LINKER_SCRIPT}
     -nostdlib -static
     -Wl,--gc-sections
-    -Wl,-Map=${CMAKE_BINARY_DIR}/kernel.map
+    -Wl,-Map=${CMAKE_BINARY_DIR}/eastra.map
 )
 
 # ---- Subdirectories ---------------------------------------------------
@@ -141,7 +141,7 @@ eas_kernel_libs(EAS_KERNEL_LIBS)
 
 # ---- Kernel image -----------------------------------------------------
 
-add_executable(kernel.elf
+add_executable(eastra.elf
     ${EAS_ROOT}/boards/${BOARD}/main.c
     ${EAS_LINKER_SCRIPT}
 )
@@ -154,27 +154,27 @@ else()
     set(EAS_EXT_LIBC "")
 endif()
 
-target_link_libraries(kernel.elf PRIVATE
+target_link_libraries(eastra.elf PRIVATE
     -Wl,--start-group
     ${EAS_KERNEL_LIBS}
     -Wl,--end-group
     gcc ${EAS_EXT_LIBC}
 )
-target_link_options(kernel.elf PRIVATE
+target_link_options(eastra.elf PRIVATE
     ${EAS_LINK_FLAGS}
     ${EAS_ARCH_CFLAGS}
     -mcmodel=medany -mno-relax
 )
-set_target_properties(kernel.elf PROPERTIES
+set_target_properties(eastra.elf PROPERTIES
     LINK_DEPENDS ${EAS_LINKER_SCRIPT}
 )
 
 # Disassembly and sorted symbol table.
-add_custom_command(TARGET kernel.elf POST_BUILD
-    COMMAND ${CMAKE_OBJDUMP} -D kernel.elf > kernel.asm
-    COMMAND ${CMAKE_NM} -n kernel.elf > kernel.sym
+add_custom_command(TARGET eastra.elf POST_BUILD
+    COMMAND ${CMAKE_OBJDUMP} -D eastra.elf > eastra.asm
+    COMMAND ${CMAKE_NM} -n eastra.elf > eastra.sym
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
-    COMMENT "Generating kernel.asm / kernel.sym"
+    COMMENT "Generating eastra.asm / eastra.sym"
 )
 
 # ---- Convenience targets ----------------------------------------------
@@ -183,8 +183,8 @@ find_program(QEMU_RISCV64 qemu-system-riscv64)
 if(QEMU_RISCV64)
     add_custom_target(qemu
         COMMAND ${QEMU_RISCV64} -machine virt -bios none
-                -kernel kernel.elf -m 128M -nographic -smp 1
-        DEPENDS kernel.elf
+                -kernel eastra.elf -m 128M -nographic -smp 1
+        DEPENDS eastra.elf
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
         USES_TERMINAL
     )

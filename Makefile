@@ -3,7 +3,7 @@
 #
 # Convenience wrapper around the CMake + Kconfig build.
 #
-#   make BOARD=qemu_riscv64            configure + build kernel.elf
+#   make BOARD=qemu_riscv64            configure + build eastra.elf
 #   make BOARD=qemu_riscv64 qemu       build and boot under QEMU
 #   make BOARD=qemu_riscv64 menuconfig edit configuration (kconfiglib)
 #   make BOARD=qemu_riscv64 clean
