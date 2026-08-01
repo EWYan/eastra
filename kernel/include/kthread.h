@@ -6,33 +6,17 @@
  * @file
  * @brief Kernel init internal interface (kernel-private)
  *
- * Scheduler internals (ready queue, pick_next) live in ksched.h.
- * Architecture porting interface lives in <eas/arch.h>.
+ * Deprecated forwarding shim: the eas_kernel_init() / eas_kernel_start()
+ * declarations have moved to the public header <eas/kernel.h>.
+ * Existing kernel-private callers may still include this file; new
+ * code (boards, tests, applications) should include <eas/kernel.h>
+ * directly.  Scheduler internals (ready queue, pick_next) live in
+ * ksched.h; the architecture porting interface lives in <eas/arch.h>.
  */
 
 #ifndef EAS_KERNEL_KTHREAD_H
 #define EAS_KERNEL_KTHREAD_H
 
-#include <eas/thread.h>
-
-/* ---- Kernel init --------------------------------------------------------*/
-
-/**
- * @brief Initialize kernel data structures.
- *
- * Calls per-subsystem init (e.g. ksched_init) and prepares the
- * scheduler for thread creation.  Called from arch boot code before
- * any thread is created.
- */
-void eas_kernel_init(void);
-
-/**
- * @brief Enter the scheduler and start the first thread.
- *
- * Picks the highest-priority ready thread and performs the first
- * context switch via @ref arch_syscall_start.  Never returns on
- * a real arch port.
- */
-void eas_kernel_start(void);
+#include <eas/kernel.h>
 
 #endif /* EAS_KERNEL_KTHREAD_H */

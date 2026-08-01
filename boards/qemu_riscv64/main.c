@@ -18,8 +18,7 @@
 #include <eas/thread.h>
 #include <eas/clock.h>
 #include <eas/arch.h>
-
-#include "../../kernel/include/kthread.h"
+#include <eas/kernel.h>
 
 static struct eas_thread g_main_thread;
 static char g_main_stack[CONFIG_MAIN_STACK_SIZE];

@@ -29,7 +29,7 @@
 #include <eas/semphore.h>
 #include <eas/thread.h>
 
-#include "../kernel/include/kthread.h"
+#include <eas/kernel.h>
 #include "../kernel/include/ksched.h"
 
 static struct eas_thread threads[4];

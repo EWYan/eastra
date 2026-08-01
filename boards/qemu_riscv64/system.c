@@ -24,7 +24,7 @@
 #include <eas/drivers/uart_16550.h>
 #include <eas/mm.h>
 #include <eas/arch.h>
-#include "../../../kernel/include/kthread.h"
+#include <eas/kernel.h>
 
 void qemu_system_init(void)
 {
