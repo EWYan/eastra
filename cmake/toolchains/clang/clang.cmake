@@ -34,10 +34,14 @@ target_link_options(eas_common_link INTERFACE
 # directory via the matching GCC cross-compiler (which shares the same
 # -march/-mabi) and add it to the link line.
 #
-# The GCC prefix is always riscv64-unknown-elf- because the bare-metal
-# GCC toolchain is multilib: a single driver serves both RV32 and RV64
-# (selected by -march/-mabi), so the libgcc multilib always matches.
-find_program(EAS_RISCV_GCC riscv64-unknown-elf-gcc REQUIRED)
+# Prefer the width-matching GCC prefix (riscv32/riscv64); fall back to
+# the multilib riscv64-unknown-elf-gcc if the dedicated one is absent.
+if(CONFIG_ARCH_RISCV_XLEN_32)
+    find_program(EAS_RISCV_GCC riscv32-unknown-elf-gcc)
+endif()
+if(NOT EAS_RISCV_GCC)
+    find_program(EAS_RISCV_GCC riscv64-unknown-elf-gcc REQUIRED)
+endif()
 execute_process(
     COMMAND ${EAS_RISCV_GCC}
             -march=${CONFIG_ARCH_RISCV_MARCH}
