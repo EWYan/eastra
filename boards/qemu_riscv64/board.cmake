@@ -8,10 +8,11 @@
 #                         used for add_subdirectory, include paths,
 #                         and exported as the ARCH env var for kconfiglib
 #
-#   EAS_BOARD_TOOLCHAIN   toolchain base name under cmake/toolchains/
-#                         (e.g. riscv64 -> riscv64.cmake for GCC).
-#                         Override the compiler with -DEAS_TOOLCHAIN=clang
-#                         to select riscv64-clang.cmake, or pass
+#   EAS_BOARD_TOOLCHAIN   architecture prefix for toolchain files under
+#                         cmake/toolchains/ (e.g. riscv64 ->
+#                         riscv64-gcc.cmake by default).  Override the
+#                         compiler with -DEAS_TOOLCHAIN=clang to select
+#                         riscv64-clang.cmake, or pass
 #                         -DCMAKE_TOOLCHAIN_FILE=... explicitly.
 #
 
