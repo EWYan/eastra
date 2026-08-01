@@ -4,34 +4,38 @@
 # Cross-compilation toolchain file for bare-metal RISC-V64 targets
 # using LLVM/Clang + lld.
 #
-# Select with -DEAS_BOARD_TOOLCHAIN=riscv64-clang (or pass
+# Select with -DEAS_TOOLCHAIN=clang (or pass
 # -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/riscv64-clang.cmake).
 #
 # Clang has no built-in notion of a target prefix like GCC's
 # riscv64-unknown-elf-, so the target triple and linker are specified
-# explicitly here.  compiler-rt supplies the soft-float helper
-# routines (__floatsidf / __subdf3 ...) that GCC's libgcc provides.
+# explicitly here.  Clang's own compiler-rt does not ship RISC-V
+# bare-metal builtins in this distro, so soft-float helper routines
+# (__floatsidf / __subdf3 ...) are taken from GCC's libgcc instead --
+# the path is resolved in arch/riscv64/arch.cmake (after Kconfig has
+# fixed -march/-mabi) and passed on the link line.
 
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR riscv64)
 
-set(EAS_LLVM_TARGET triple riscv64-unknown-elf)
+set(EAS_LLVM_TARGET riscv64-unknown-elf)
 
-find_program(CMAKE_C_COMPILER   clang  REQUIRED)
-find_program(CMAKE_ASM_COMPILER clang  REQUIRED)
+# The distro ships versioned binaries (clang-18, ld.lld-18, ...); no
+# unversioned symlinks exist, so search for the versioned names.
+find_program(CMAKE_C_COMPILER   clang-18 REQUIRED)
+find_program(CMAKE_ASM_COMPILER clang-18 REQUIRED)
 
-# Clang needs an explicit --target for cross-compilation; pass it via
-# the compiler launch flags so it applies to every invocation.
+# Clang needs an explicit --target for cross-compilation; CMake passes
+# CMAKE_C_COMPILER_TARGET to every compiler invocation.
 set(CMAKE_C_COMPILER_TARGET   ${EAS_LLVM_TARGET})
 set(CMAKE_ASM_COMPILER_TARGET ${EAS_LLVM_TARGET})
 
 # Use lld (LLVM's linker) instead of the system ld.
-find_program(EAS_LLD ld.lld REQUIRED)
 set(CMAKE_LINKER_TYPE LLD CACHE STRING "Linker" FORCE)
 
-find_program(CMAKE_OBJCOPY llvm-objcopy REQUIRED)
-find_program(CMAKE_OBJDUMP llvm-objdump REQUIRED)
-find_program(CMAKE_NM      llvm-nm      REQUIRED)
+find_program(CMAKE_OBJCOPY llvm-objcopy-18 REQUIRED)
+find_program(CMAKE_OBJDUMP llvm-objdump-18 REQUIRED)
+find_program(CMAKE_NM      llvm-nm-18      REQUIRED)
 
 # Freestanding target: no host programs to run, static linking only.
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)

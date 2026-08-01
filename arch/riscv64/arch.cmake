@@ -50,3 +50,25 @@ target_link_options(eas_common_link INTERFACE
     $<$<LINK_LANG_AND_ID:C,GNU>:-mno-relax>
     $<$<LINK_LANG_AND_ID:C,Clang>:-mno-relax>
 )
+
+# Clang's compiler-rt does not ship RISC-V bare-metal builtins in this
+# distro, so soft-float helper routines (__floatsidf / __subdf3 ...) are
+# taken from GCC's libgcc instead.  Resolve the multilib-specific libgcc
+# directory via the matching GCC cross-compiler (which shares the same
+# -march/-mabi) and add it to the link line.  GCC's own libgcc is found
+# automatically by its driver, so this only runs for Clang.
+if(CMAKE_C_COMPILER_ID STREQUAL "Clang")
+    find_program(EAS_RISCV64_GCC riscv64-unknown-elf-gcc REQUIRED)
+    execute_process(
+        COMMAND ${EAS_RISCV64_GCC}
+                -march=${CONFIG_ARCH_RISCV64_MARCH}
+                -mabi=${CONFIG_ARCH_RISCV64_MABI}
+                -print-libgcc-file-name
+        OUTPUT_VARIABLE _libgcc_path
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+    )
+    get_filename_component(_libgcc_dir "${_libgcc_path}" DIRECTORY)
+    target_link_options(eas_common_link INTERFACE
+        -L${_libgcc_dir}
+    )
+endif()
