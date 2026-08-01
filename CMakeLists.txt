@@ -122,13 +122,11 @@ set(EAS_LINK_FLAGS
 
 # ---- Subdirectories ---------------------------------------------------
 #
-# Each subdirectory appends its libraries to EAS_KERNEL_LIBS, which is
-# consumed by the kernel.elf link step below.  This avoids hardcoding
-# the library list in the top-level CMakeLists.txt -- adding a new
-# driver or subsystem only requires editing that subsystem's
-# CMakeLists.txt.
-
-set(EAS_KERNEL_LIBS "")
+# Each eas_library() call inside a subdirectory auto-registers itself
+# for linking into the kernel image (see eas_kernel_libs() in
+# cmake/eas.cmake), so subdirectory CMakeLists.txt never have to touch
+# EAS_KERNEL_LIBS -- adding a new driver or subsystem only requires a
+# eas_library() call in that subsystem's CMakeLists.txt.
 
 add_subdirectory(lib)
 add_subdirectory(kernel)
@@ -137,6 +135,9 @@ add_subdirectory(subsys)
 add_subdirectory(arch)
 add_subdirectory(boards)
 add_subdirectory(test)
+
+# Collect every library registered by eas_library() above.
+eas_kernel_libs(EAS_KERNEL_LIBS)
 
 # ---- Kernel image -----------------------------------------------------
 

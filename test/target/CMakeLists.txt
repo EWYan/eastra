@@ -3,8 +3,8 @@
 #
 
 # Target-side tests register shell commands via a linker section, so
-# they are linked with --whole-archive from the kernel image (see
-# $<LINK_LIBRARY:WHOLE_ARCHIVE,...> in the top-level CMakeLists.txt).
+# the library is linked with --whole-archive (WHOLE_ARCHIVE below) to
+# keep those sections from being garbage-collected out of the image.
 
 eas_library(eas_test_target
     SOURCES
@@ -16,4 +16,5 @@ eas_library(eas_test_target
         test_event.c
     CONFIG EAS_TEST
     DEPENDS eas_shell
+    WHOLE_ARCHIVE
 )
