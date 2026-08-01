@@ -34,8 +34,8 @@
  * sw/lw on RV32) so the same source serves both XLENs.
  */
 
-#include "include/riscv_encoding.h"
-#include "include/riscv_context.h"
+#include <riscv_encoding.h>
+#include <riscv_context.h>
 
     .extern g_isr_nest_count
     .extern g_current_thread

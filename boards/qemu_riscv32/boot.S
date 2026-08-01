@@ -12,7 +12,7 @@
  * followed by the C-level main.
  */
 
-#include "../../../arch/riscv/include/riscv_encoding.h"
+#include <riscv_encoding.h>
 
     .section .text.boot
     .global _boot
