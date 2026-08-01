@@ -10,7 +10,6 @@ eas_library(eas_board
 )
 target_include_directories(eas_board PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
-    ${EAS_ROOT}/arch/${ARCH}/include
 )
 
 # QEMU launch target.  The Makefile's 'qemu' recipe runs 'make all'

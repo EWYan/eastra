@@ -14,7 +14,4 @@ eas_library(eas_arch
         cpu_idle.c
     CONFIG ARCH_RISCV
 )
-target_include_directories(eas_arch PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-    ${EAS_ROOT}/kernel/include
-)
+target_include_directories(eas_arch PRIVATE ${EAS_ROOT}/kernel/include)
