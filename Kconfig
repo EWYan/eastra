@@ -18,7 +18,7 @@ osource "$(srctree)/boards/$(BOARD)/Kconfig"
 osource "$(srctree)/arch/$(ARCH)/Kconfig"
 
 source "kernel/Kconfig"
-source "drivers/Kconfig"
+source "drivers/serial/Kconfig"
 source "lib/Kconfig"
 source "subsys/Kconfig"
 source "test/Kconfig"

@@ -1,0 +1,28 @@
+#
+# Copyright (c) 2026 eastra contributors
+#
+# Driver configuration
+#
+
+menu "Drivers"
+
+config SERIAL
+	bool "Serial driver framework"
+	default y
+	help
+	  Generic UART abstraction (drivers/serial/uart.c).
+
+if SERIAL
+
+config UART_16550
+	bool "NS16550 UART driver"
+	default y
+	help
+	  Driver for the NS16550A-compatible UART, as found on the QEMU
+	  virt machine.
+
+source "drivers/serial/Kconfig.uart_16550"
+
+endif # SERIAL
+
+endmenu
