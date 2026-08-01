@@ -11,10 +11,10 @@
 #   eas_common_compile  -- compile options + CONFIG_KCONFIG define
 #   eas_common_link     -- link options
 #
-# Compiler-specific flags live in cmake/flags/<id>.cmake and are
+# Compiler-specific flags live in cmake/toolchains/flags/<id>.cmake and are
 # included here by CMAKE_C_COMPILER_ID (GNU, Clang, Tasking, ...).
 # This keeps each compiler's spelling in its own file; adding a new
-# compiler only requires adding one file under cmake/flags/.
+# compiler only requires adding one file under cmake/toolchains/flags/.
 #
 # Architecture-specific flags (march/mabi/-mcmodel/...) are NOT set
 # here -- they live in arch/<arch>/arch.cmake, which may further
@@ -43,11 +43,11 @@ if(NOT CMAKE_C_COMPILER_ID)
     message(FATAL_ERROR "CMAKE_C_COMPILER_ID is not set; project() must run first.")
 endif()
 
-set(_eas_compiler_file ${EAS_ROOT}/cmake/flags/${CMAKE_C_COMPILER_ID}.cmake)
+set(_eas_compiler_file ${EAS_ROOT}/cmake/toolchains/flags/${CMAKE_C_COMPILER_ID}.cmake)
 if(NOT EXISTS ${_eas_compiler_file})
     message(FATAL_ERROR
         "No flag file for compiler '${CMAKE_C_COMPILER_ID}'.\n"
-        "Create cmake/flags/${CMAKE_C_COMPILER_ID}.cmake (see gcc.cmake "
+        "Create cmake/toolchains/flags/${CMAKE_C_COMPILER_ID}.cmake (see gcc.cmake "
         "or clang.cmake as a template).")
 endif()
 include(${_eas_compiler_file})
