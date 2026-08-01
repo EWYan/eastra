@@ -1,0 +1,26 @@
+#
+# Copyright (c) 2026 eastra contributors
+#
+# Shell subsystem configuration
+#
+
+menu "Shell"
+
+config SHELL
+	bool "Interactive shell"
+	default y
+	select CONSOLE
+	help
+	  Interactive command shell on the console. Commands are
+	  registered into a dedicated linker section.
+
+config SHELL_STACK_SIZE
+	int "Shell thread stack size in bytes"
+	default 2048
+	depends on SHELL
+	help
+	  Stack for the shell task.  It reads a line, parses it, and runs
+	  the matching command, so it needs room for the command-line
+	  buffer and the command handler's locals.
+
+endmenu
