@@ -12,13 +12,59 @@
 #   ./test_ringbuf
 
 cmake_minimum_required(VERSION 3.13)
+
+# Repository root (one level above test/)
+set(EAS_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)
+
+# ---- Kconfig ---------------------------------------------------------
+# Generate include/generated/autoconf.h from test/host/host_defconfig
+# so the kernel/heap sources compiled here see the same CONFIG_* macros
+# as the target build.  No BOARD/ARCH is set: the root Kconfig's
+# osource lines for boards/ and arch/ become no-ops, leaving only the
+# kernel/lib/subsys/test symbols (all of which carry Kconfig defaults).
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+set(EAS_HOST_DOTCONFIG  ${CMAKE_BINARY_DIR}/.config)
+set(EAS_HOST_AUTOCONF_H ${CMAKE_BINARY_DIR}/include/generated/autoconf.h)
+set(EAS_HOST_DEFCONFIG  ${CMAKE_CURRENT_SOURCE_DIR}/host_defconfig)
+set(EAS_KCONFIG_SCRIPT  ${EAS_ROOT}/scripts/kconfig/run_kconfig.py)
+
+file(GLOB_RECURSE EAS_KCONFIG_FILES
+    ${EAS_ROOT}/Kconfig
+    ${EAS_ROOT}/*/Kconfig
+    ${EAS_ROOT}/*/*/Kconfig
+    ${EAS_ROOT}/*/*/*/Kconfig
+)
+
+add_custom_command(
+    OUTPUT ${EAS_HOST_AUTOCONF_H}
+    COMMAND ${Python3_EXECUTABLE} ${EAS_KCONFIG_SCRIPT}
+            ${EAS_ROOT} "" "" ${EAS_ROOT}/Kconfig
+            ${EAS_HOST_DEFCONFIG} ${EAS_HOST_DOTCONFIG}
+            ${EAS_HOST_AUTOCONF_H} ${CMAKE_BINARY_DIR}/eas_kconfig.cmake
+    DEPENDS ${EAS_KCONFIG_FILES} ${EAS_KCONFIG_SCRIPT} ${EAS_HOST_DEFCONFIG}
+    COMMENT "Kconfig (host tests): generating autoconf.h"
+)
+add_custom_target(eas_host_kconfig DEPENDS ${EAS_HOST_AUTOCONF_H})
+
+# First configure run: generate now so CONFIG_* is visible below.
+if(NOT EXISTS ${EAS_HOST_AUTOCONF_H})
+    execute_process(
+        COMMAND ${Python3_EXECUTABLE} ${EAS_KCONFIG_SCRIPT}
+                ${EAS_ROOT} "" "" ${EAS_ROOT}/Kconfig
+                ${EAS_HOST_DEFCONFIG} ${EAS_HOST_DOTCONFIG}
+                ${EAS_HOST_AUTOCONF_H} ${CMAKE_BINARY_DIR}/eas_kconfig.cmake
+        RESULT_VARIABLE _kconfig_rc
+    )
+    if(NOT _kconfig_rc EQUAL 0)
+        message(FATAL_ERROR "kconfiglib run failed")
+    endif()
+endif()
+
 project(eastra_tests C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
-
-# Repository root (one level above test/)
-set(EAS_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 
 add_compile_options(-Wall -Wextra -Werror -g -O0)
 
@@ -26,6 +72,7 @@ include_directories(
     ${EAS_ROOT}/include
     ${EAS_ROOT}/lib/libc/eas/include
     ${EAS_ROOT}/kernel
+    ${CMAKE_BINARY_DIR}/include          # generated/autoconf.h
 )
 
 enable_testing()
@@ -146,3 +193,10 @@ add_executable(test_event
     ${EAS_ROOT}/lib/heap/heap_info.c
 )
 add_test(NAME test_event COMMAND test_event)
+
+# Ensure the Kconfig-generated autoconf.h is built before any test
+# target compiles (the kernel/heap sources include <eas/config.h>).
+foreach(_t test_string test_heap test_ringbuf test_mlist test_dlist
+             test_slist test_thread test_sem test_mutex test_event)
+    add_dependencies(${_t} eas_host_kconfig)
+endforeach()

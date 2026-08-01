@@ -6,76 +6,15 @@
  * @file
  * @brief Build configuration wrapper
  *
- * When the project is built with Kconfig, <generated/autoconf.h> defines
- * CONFIG_* macros and is included automatically by the build system.
- * For host-side tests (or builds without Kconfig) we provide sensible
- * defaults here so the code compiles standalone.
+ * <generated/autoconf.h> is produced by kconfiglib from the active
+ * defconfig and defines all CONFIG_* macros consumed by the kernel,
+ * drivers, and tests.  The build system (target and host) always runs
+ * Kconfig before compiling, so no fallback defaults are needed here.
  */
 
 #ifndef EAS_CONFIG_H
 #define EAS_CONFIG_H
 
-#ifdef CONFIG_KCONFIG
 #include <generated/autoconf.h>
-#else
-
-/* Defaults for non-Kconfig builds (e.g. host tests). */
-#ifndef CONFIG_HEAP_MAX_REGIONS
-#define CONFIG_HEAP_MAX_REGIONS 1
-#endif
-
-#ifndef CONFIG_HEAP_MIN_SHIFT
-#define CONFIG_HEAP_MIN_SHIFT 5
-#endif
-
-#ifndef CONFIG_HEAP_MAX_SHIFT
-#define CONFIG_HEAP_MAX_SHIFT 22
-#endif
-
-#ifndef CONFIG_HEAP_VALIDATE
-#define CONFIG_HEAP_VALIDATE 0
-#endif
-
-#ifndef CONFIG_HEAP_STATS
-#define CONFIG_HEAP_STATS 1
-#endif
-
-#ifndef CONFIG_HEAP_FREE_CHECK
-#define CONFIG_HEAP_FREE_CHECK 0
-#endif
-
-#ifndef CONFIG_MALLOC_DEFAULT_HEAP
-#define CONFIG_MALLOC_DEFAULT_HEAP 1
-#endif
-
-#ifndef CONFIG_TICKS_PER_SEC
-#define CONFIG_TICKS_PER_SEC 1000
-#endif
-
-#ifndef CONFIG_THREAD_NAME_SIZE
-#define CONFIG_THREAD_NAME_SIZE 16
-#endif
-
-#ifndef CONFIG_IDLE_STACK_SIZE
-#define CONFIG_IDLE_STACK_SIZE 1024
-#endif
-
-#ifndef CONFIG_MAIN_STACK_SIZE
-#define CONFIG_MAIN_STACK_SIZE 4096
-#endif
-
-#ifndef CONFIG_ISR_STACK_SIZE
-#define CONFIG_ISR_STACK_SIZE 4096
-#endif
-
-#ifndef CONFIG_CONSOLE_RX_BUFSIZE
-#define CONFIG_CONSOLE_RX_BUFSIZE 128
-#endif
-
-#ifndef CONFIG_CONSOLE_TX_BUFSIZE
-#define CONFIG_CONSOLE_TX_BUFSIZE 128
-#endif
-
-#endif /* CONFIG_KCONFIG */
 
 #endif /* EAS_CONFIG_H */

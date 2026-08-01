@@ -8,7 +8,7 @@
 # populated CONFIG_*.  Creates two INTERFACE targets that carry flags
 # to every eas_library() and the kernel image:
 #
-#   eas_common_compile  -- compile options + CONFIG_KCONFIG define
+#   eas_common_compile  -- compile options
 #   eas_common_link     -- link options
 #
 # Compiler-specific flags live in cmake/toolchains/<toolchain>/<toolchain>.cmake
@@ -28,7 +28,6 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # ---- Interface targets (populated by <toolchain>/<toolchain>.cmake) ---
 add_library(eas_common_compile INTERFACE)
-target_compile_definitions(eas_common_compile INTERFACE CONFIG_KCONFIG)
 
 add_library(eas_common_link INTERFACE)
 

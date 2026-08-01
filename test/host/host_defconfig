@@ -1,0 +1,16 @@
+#
+# Copyright (c) 2026 eastra contributors
+#
+# Default configuration for host-side unit tests.
+#
+# The host tests compile the kernel + heap sources against the
+# generated autoconf.h; this defconfig seeds it.  All symbols not
+# listed here take their Kconfig defaults (see kernel/Kconfig,
+# lib/heap/Kconfig, etc.).
+#
+# No board or arch is selected -- host tests run natively and do not
+# touch board/arch-specific hardware (CLINT, PLIC, UART).
+#
+
+# Heap allocator
+CONFIG_HEAP_STATS=y
