@@ -17,8 +17,8 @@
 #include <eas/arch.h>
 #include <string.h>
 #include "eas/clock.h"
-#include "include/kthread.h"
-#include "include/ksched.h"
+#include "kthread.h"
+#include "ksched.h"
 
 /* ---- Public API ---------------------------------------------------------*/
 

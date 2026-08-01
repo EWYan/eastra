@@ -25,8 +25,8 @@
 
 #include <eas/config.h>
 #include <eas/arch.h>
-#include "include/riscv_csr.h"
-#include "include/riscv_encoding.h"
+#include "riscv_csr.h"
+#include "riscv_encoding.h"
 
 /*
  * Trap nesting depth.  Incremented by g_trap_vector on entry,

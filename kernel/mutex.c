@@ -26,7 +26,7 @@
 #include <eas/mlist.h>
 #include <eas/mutex.h>
 #include <eas/thread.h>
-#include <include/ksched.h>
+#include <ksched.h>
 
 /*
  * Raise the holder's effective priority to @p new_priority if it is

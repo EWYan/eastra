@@ -12,7 +12,7 @@
 
 #include <eas/config.h>
 #include "eas/shell.h"
-#include "include/board.h"
+#include "board.h"
 #include <eas/sys/printk.h>
 
 #include <eas/thread.h>

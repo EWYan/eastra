@@ -6,7 +6,7 @@
 
 #include <eas/arch.h>
 #include <eas/thread.h>
-#include "include/ksched.h"
+#include <ksched.h>
 
 /*
  * Host-side ISR state, controllable by tests via eas_host_set_isr().

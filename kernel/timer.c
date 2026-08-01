@@ -6,7 +6,7 @@
 #include <eas/mlist.h>
 #include "eas/clock.h"
 #include "eas/arch.h"
-#include "include/ktimer.h"
+#include "ktimer.h"
 
 static struct eas_mlist g_timer_list = EAS_MLIST_INIT(g_timer_list);
 

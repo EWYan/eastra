@@ -28,7 +28,7 @@
 #include <string.h>
 
 #include <eas/kernel.h>
-#include "../../kernel/include/ksched.h"
+#include <ksched.h>
 
 static int g_failures;
 

@@ -14,11 +14,11 @@
  */
 
 #include <eas/config.h>
-#include "include/board.h"
-#include "include/clint.h"
-#include "include/plic.h"
-#include "include/riscv_csr.h"
-#include "include/riscv_encoding.h"
+#include "board.h"
+#include "clint.h"
+#include "plic.h"
+#include "riscv_csr.h"
+#include "riscv_encoding.h"
 
 #include <eas/console.h>
 #include <eas/drivers/uart_16550.h>

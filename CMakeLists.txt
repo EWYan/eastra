@@ -81,13 +81,8 @@ add_library(eas_includes INTERFACE)
 target_link_libraries(eas_includes INTERFACE eas_common_compile)
 target_include_directories(eas_includes INTERFACE
     ${EAS_ROOT}/include
-    ${EAS_ROOT}/kernel
     ${EAS_ROOT}/lib/libc/eas/include
     ${CMAKE_BINARY_DIR}/include          # generated/autoconf.h
-    ${EAS_ROOT}/arch/${ARCH}
-    ${EAS_ROOT}/arch/${ARCH}/include
-    ${EAS_ROOT}/boards/${BOARD}
-    ${EAS_ROOT}/boards/${BOARD}/include
 )
 add_dependencies(eas_includes eas_kconfig)
 
@@ -147,6 +142,10 @@ eas_kernel_libs(EAS_KERNEL_LIBS)
 add_executable(eastra.elf
     ${EAS_ROOT}/boards/${BOARD}/main.c
     ${EAS_LINKER_SCRIPT}
+)
+target_include_directories(eastra.elf PRIVATE
+    ${EAS_ROOT}/boards/${BOARD}/include
+    ${EAS_ROOT}/arch/${ARCH}/include
 )
 
 # When the built-in libc is disabled (CONFIG_LIBC_EXTERNAL), link

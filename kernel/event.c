@@ -24,7 +24,7 @@
 #include <eas/event.h>
 #include <eas/mlist.h>
 #include <eas/thread.h>
-#include <include/ksched.h>
+#include <ksched.h>
 
 /*
  * Test whether @p current satisfies the wait condition described by

@@ -24,16 +24,15 @@
  */
 
 #include <eas/config.h>
-#include "include/board.h"
-#include "include/sys_io.h"
-#include "include/riscv_csr.h"
-#include "include/riscv_encoding.h"
-#include "include/riscv_irq.h"
-#include "include/riscv_context.h"
+#include "sys_io.h"
+#include "riscv_csr.h"
+#include "riscv_encoding.h"
+#include "riscv_irq.h"
+#include "riscv_context.h"
 #include <eas/arch.h>
 #include <eas/irq.h>
 #include <eas/syscall.h>
-#include "include/ksched.h"
+#include "ksched.h"
 
 static inline void puts_console(const char *s)
 {

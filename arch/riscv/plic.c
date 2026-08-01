@@ -14,10 +14,10 @@
  */
 
 #include <eas/config.h>
-#include "include/plic.h"
-#include "include/sys_io.h"
-#include "include/riscv_csr.h"
-#include "include/riscv_irq.h"
+#include "plic.h"
+#include "sys_io.h"
+#include "riscv_csr.h"
+#include "riscv_irq.h"
 
 #include <eas/irq.h>
 

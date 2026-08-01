@@ -8,6 +8,10 @@ eas_library(eas_board
         system.c
     CONFIG BOARD_QEMU_RISCV32
 )
+target_include_directories(eas_board PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${EAS_ROOT}/arch/${ARCH}/include
+)
 
 # QEMU launch target.  The Makefile's 'qemu' recipe runs 'make all'
 # first, so eastra.elf is already built by the time this runs.

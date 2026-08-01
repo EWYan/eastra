@@ -33,7 +33,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "../../kernel/include/ksched.h"
+#include <ksched.h>
 
 static int g_failures;
 

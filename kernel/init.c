@@ -13,9 +13,9 @@
 #include <eas/config.h>
 #include <eas/thread.h>
 #include <eas/arch.h>
-#include "include/kthread.h"
-#include "include/ksched.h"
-#include "include/kclock.h"
+#include "kthread.h"
+#include "ksched.h"
+#include "kclock.h"
 
 /* ---- Init ---------------------------------------------------------------*/
 

@@ -20,8 +20,8 @@
 #include <eas/clock.h>
 #include <eas/irq.h>
 #include <stddef.h>
-#include "include/kclock.h"
-#include "include/ktimer.h"
+#include "kclock.h"
+#include "ktimer.h"
 
 /* ---- Tick counter --------------------------------------------------------*/
 

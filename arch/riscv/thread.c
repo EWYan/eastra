@@ -19,9 +19,9 @@
 #include <eas/config.h>
 #include <eas/thread.h>
 #include <eas/arch.h>
-#include "include/riscv_context.h"
-#include "include/riscv_csr.h"
-#include "include/riscv_encoding.h"
+#include "riscv_context.h"
+#include "riscv_csr.h"
+#include "riscv_encoding.h"
 
 typedef unsigned long reg_t;
 

@@ -18,3 +18,4 @@ eas_library(eas_test_target
     DEPENDS eas_shell
     WHOLE_ARCHIVE
 )
+target_include_directories(eas_test_target PRIVATE ${EAS_ROOT}/kernel/include)

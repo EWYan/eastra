@@ -20,15 +20,15 @@
  */
 
 #include <eas/config.h>
-#include "include/clint.h"
-#include "include/sys_io.h"
-#include "include/riscv_csr.h"
-#include "include/riscv_encoding.h"
+#include "clint.h"
+#include "sys_io.h"
+#include "riscv_csr.h"
+#include "riscv_encoding.h"
 
 /* The kernel clock ISR calls eas_timer_rearm() after eas_tick_inc().
  * Supply the board's implementation here so the weak default in
  * kernel/clock.c is overridden. */
-#include "include/kclock.h"
+#include "kclock.h"
 
 #if RISCV_XLEN == 32
 
