@@ -55,6 +55,9 @@ endif
 
 all: $(BUILD_DIR)/build.ninja
 	@$(CMAKE) --build $(BUILD_DIR)
+	@if [ -f $(BUILD_DIR)/compile_commands.json ]; then \
+	    cp $(BUILD_DIR)/compile_commands.json $(ROOT)/compile_commands.json; \
+	fi
 
 qemu: all
 	@$(CMAKE) --build $(BUILD_DIR) --target qemu
