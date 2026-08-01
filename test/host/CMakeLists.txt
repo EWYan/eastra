@@ -72,6 +72,7 @@ include_directories(
     ${EAS_ROOT}/include
     ${EAS_ROOT}/lib/libc/eas/include
     ${EAS_ROOT}/kernel/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_BINARY_DIR}/include          # generated/autoconf.h
 )
 

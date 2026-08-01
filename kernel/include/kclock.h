@@ -12,7 +12,7 @@
  * timer driver) to schedule the next deadline.
  *
  * EAS_CLOCK_IRQ is the IRQ number the clock subsystem registers
- * against; it is defined by the architecture in <eas/arch_irq.h>
+ * against; it is defined by the architecture's <arch_irq.h>
  * (included via the build's arch include path).
  */
 
@@ -21,7 +21,7 @@
 
 #include <eas/clock.h>
 #include <eas/irq.h>
-#include <eas/arch_irq.h>
+#include <arch_irq.h>
 
 /**
  * @brief Advance the tick counter by @p ticks.

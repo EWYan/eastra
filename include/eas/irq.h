@@ -8,7 +8,7 @@
  *
  * A single flat IRQ number space managed by the kernel.  Each arch port
  * maps its hardware interrupt sources (timer, software, external, etc.)
- * into this space via constants defined in <eas/arch_irq.h>.  Drivers
+ * into this space via constants defined in <arch_irq.h>.  Drivers
  * and kernel subsystems register handlers with eas_irq_register(); the
  * arch trap entry calls eas_irq_dispatch() for every interrupt.
  *
@@ -21,7 +21,7 @@
  *   0 .. EAS_IRQ_ARCH_BASE-1            reserved / kernel-internal
  *   EAS_IRQ_ARCH_BASE .. EAS_NR_IRQS-1  arch-defined (timer, ext, PLIC, ...)
  *
- * The arch layer's <eas/arch_irq.h> defines EAS_IRQ_ARCH_BASE and the
+ * The arch layer's <arch_irq.h> defines EAS_IRQ_ARCH_BASE and the
  * individual IRQ source numbers within the arch range.
  */
 
