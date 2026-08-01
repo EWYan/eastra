@@ -28,9 +28,14 @@
  * implied by -march.  The following macros let assembly and C code use
  * width-appropriate load/store mnemonics and sizes without #ifdef blocks.
  */
-#ifndef __ASSEMBLER__
-/* In C: derive sizes from the builtin. */
+
+/* RISCV_XLEN is usable in both C and assembly preprocessor checks.
+ * In C it evaluates to the __riscv_xlen builtin expression; in assembly
+ * (cpp) it likewise works since cpp sees the builtin. */
 #define RISCV_XLEN      (__riscv_xlen)
+
+#ifndef __ASSEMBLER__
+/* In C: also expose the register size in bytes. */
 #define RISCV_REGSZ     (RISCV_XLEN / 8)
 #endif
 
