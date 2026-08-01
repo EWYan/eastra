@@ -9,7 +9,15 @@
  * The machine trap vector (mtvec).  On entry the hardware has not saved
  * any general-purpose registers, so we spill the full register set
  * (caller-saved + callee-saved + mepc + mstatus) onto the current
- * stack as a trap frame, call the C dispatcher, and restore + mret.
+ * stack as a trap frame, switch to the dedicated ISR stack
+ * (__stack_top__), call the C dispatcher, switch back, and restore +
+ * mret.
+ *
+ * The trap frame stays on the interrupted stack so the existing
+ * context-switch logic (which saves/restores sp via thread->sp) is
+ * unchanged; only the C handler runs on the ISR stack.  s0 (already
+ * spilled to the frame, callee-saved) carries the thread sp across the
+ * call.
  *
  * Saving the full set (not just caller-saved) is required because a
  * trap may trigger a context switch (via the EAS_SYS_YIELD /
@@ -29,6 +37,7 @@
     .extern g_isr_nest_count
     .extern g_current_thread
     .extern g_switch_target
+    .extern __stack_top__
 
     .text
     .align 2
@@ -87,15 +96,43 @@ g_trap_vector:
     sw      t1, 0(t0)
 
     /* Pass the frame pointer (sp) to the C handler so it can modify
-     * saved mepc/mstatus in place. */
+     * saved mepc/mstatus in place.  Stash the thread sp in s0
+     * (callee-saved, already spilled to the frame) so it survives the
+     * call -- a0 is caller-saved and clobbered by the handler. */
     mv      a0, sp
+    mv      s0, sp
+
+    /* Switch to the dedicated ISR stack unless we're still in the
+     * boot phase (g_current_thread == NULL) or already on it
+     * (nested trap, nest_count > 1).  During boot we run on the
+     * boot/ISR stack already; the first context switch (EAS_SYS_START)
+     * sets g_current_thread, so every subsequent trap switches to
+     * the dedicated ISR stack.  Nested traps continue stacking frames
+     * on the ISR stack below the outer handler's frame, so sp must
+     * not be reset to the top.
+     *
+     * Cache the g_current_thread address in s1 (callee-saved, already
+     * spilled to the frame) for reuse in the context-switch path
+     * below, avoiding a second la. */
+    li      t2, 1
+    bgt     t1, t2, 1f          /* nested: already on ISR stack */
+    la      s1, g_current_thread
+    ld      t2, 0(s1)
+    beqz    t2, 1f              /* boot: no switch */
+    la      sp, __stack_top__   /* else sp = ISR stack top */
+1:
     call    riscv64_trap_handler
+
+    /* Back to the thread stack (trap frame). */
+    mv      sp, s0
 
     /* Decrement the ISR nesting depth before returning. */
     la      t0, g_isr_nest_count
     lw      t1, 0(t0)
     addi    t1, t1, -1
     sw      t1, 0(t0)
+
+    bnez    t1, 2f              /* still nested: skip context switch */
 
     /* If the handler requested a context switch, g_switch_target is
      * non-NULL.  Save the current sp into g_current_thread->sp and
@@ -104,20 +141,20 @@ g_trap_vector:
      *
      * On the very first switch (EAS_SYS_START) g_current_thread is
      * NULL, so there is nowhere to save the current sp -- we just
-     * load the new one. */
+     * load the new one.  s1 still holds &g_current_thread from the
+     * entry (callee-saved across the call). */
     la      t0, g_switch_target
     ld      t1, 0(t0)              /* t1 = g_switch_target */
     beqz    t1, 2f                 /* no switch requested */
 
-    la      t2, g_current_thread
-    ld      t3, 0(t2)              /* t3 = g_current_thread */
+    ld      t3, 0(s1)              /* t3 = g_current_thread */
     beqz    t3, 1f                 /* first switch: no current to save */
 
     sd      sp, EAS_THREAD_SP_OFFSET(t3)   /* current->sp = sp */
 
 1:
     /* Update g_current_thread = g_switch_target. */
-    sd      t1, 0(t2)
+    sd      t1, 0(s1)
 
     /* Load new sp from g_switch_target->sp. */
     ld      sp, EAS_THREAD_SP_OFFSET(t1)

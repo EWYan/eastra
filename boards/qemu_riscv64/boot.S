@@ -48,7 +48,7 @@ _boot:
     la      t0, g_trap_vector
     csrw    mtvec, t0
 
-    /* Boot / system stack. */
+    /* Boot / ISR stack. */
     la      sp, __stack_top__
 
     /* Clear BSS. */
