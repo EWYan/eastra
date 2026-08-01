@@ -19,15 +19,7 @@
 
 cmake_minimum_required(VERSION 3.16)
 
-if(BOARD)
-    set(CMAKE_TOOLCHAIN_FILE
-        ${CMAKE_CURRENT_SOURCE_DIR}/cmake/toolchain-riscv64.cmake)
-endif()
-
-project(eastra C ASM)
-
 set(EAS_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
-list(APPEND CMAKE_MODULE_PATH ${EAS_ROOT}/cmake)
 
 if(NOT BOARD)
     message(FATAL_ERROR
@@ -37,17 +29,27 @@ if(NOT BOARD)
         "  cmake -B build_host -S test/host")
 endif()
 
-# The board fragment sets EAS_BOARD_ARCH (the arch directory name) and
-# any board-specific CMake tweaks.  It is included before kconfig.cmake
-# so that ARCH is available both as a CMake variable and as an env var
-# exported to kconfiglib.
+# Load the board fragment early -- before project() -- because it
+# declares EAS_BOARD_TOOLCHAIN, which determines the cross toolchain.
 set(EAS_BOARD_CMAKE ${EAS_ROOT}/boards/${BOARD}/board.cmake)
 if(NOT EXISTS ${EAS_BOARD_CMAKE})
     message(FATAL_ERROR
         "boards/${BOARD}/board.cmake is missing.\n"
-        "Every board must declare its architecture via EAS_BOARD_ARCH.")
+        "Every board must declare its architecture and toolchain.")
 endif()
 include(${EAS_BOARD_CMAKE})
+
+# Select the toolchain: prefer an explicit -DCMAKE_TOOLCHAIN_FILE from
+# the user; otherwise derive it from the board declaration.
+if(NOT CMAKE_TOOLCHAIN_FILE AND EAS_BOARD_TOOLCHAIN)
+    set(CMAKE_TOOLCHAIN_FILE
+        ${EAS_ROOT}/cmake/toolchain-${EAS_BOARD_TOOLCHAIN}.cmake)
+endif()
+
+project(eastra C ASM)
+
+list(APPEND CMAKE_MODULE_PATH ${EAS_ROOT}/cmake)
+
 set(ARCH ${EAS_BOARD_ARCH})
 
 include(kconfig)   # sets CONFIG_*, EAS_ARCH_CFLAGS (uses ARCH env var)

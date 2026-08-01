@@ -2,9 +2,16 @@
 # Copyright (c) 2026 eastra contributors
 #
 # Per-board CMake fragment, included by the top-level CMakeLists.txt
-# before Kconfig runs.  Declares the architecture directory this board
-# maps to, so that ARCH can be exported as an environment variable for
-# kconfiglib (which expands $(ARCH) in source paths at parse time).
+# before Kconfig runs.  Declares board-level properties:
+#
+#   EAS_BOARD_ARCH        architecture directory (e.g. riscv64),
+#                         used for add_subdirectory, include paths,
+#                         and exported as the ARCH env var for kconfiglib
+#
+#   EAS_BOARD_TOOLCHAIN   toolchain file under cmake/ (e.g. riscv64),
+#                         selected unless the user passes
+#                         -DCMAKE_TOOLCHAIN_FILE=... explicitly
 #
 
-set(EAS_BOARD_ARCH riscv64)
+set(EAS_BOARD_ARCH        riscv64)
+set(EAS_BOARD_TOOLCHAIN   riscv64)
