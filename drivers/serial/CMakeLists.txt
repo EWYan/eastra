@@ -5,9 +5,9 @@
 eas_library(eas_serial
     SOURCES
         uart.c
-    CONFIG EAS_SERIAL
+    CONFIG SERIAL
 )
 
-if(CONFIG_EAS_UART_16550)
+if(CONFIG_UART_16550)
     target_sources(eas_serial PRIVATE uart_16550.c)
 endif()

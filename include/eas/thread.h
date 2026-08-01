@@ -62,7 +62,7 @@ typedef void (*eas_thread_entry_t)(void *arg);
 struct eas_thread {
     uint8_t  sched_priority;
     uint8_t  init_priority;
-    char     name[CONFIG_EAS_THREAD_NAME_SIZE + 1];
+    char     name[CONFIG_THREAD_NAME_SIZE + 1];
     void    *stack_base;
     size_t   stack_size;
     void    *sp;                    /* saved stack pointer (arch-owned) */

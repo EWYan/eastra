@@ -71,7 +71,7 @@ struct eas_heap_info {
  * @brief Initialize a heap over one or more memory regions.
  *
  * The heap descriptor @p heap must already exist (static or dynamically
- * allocated).  Up to CONFIG_EAS_HEAP_MAX_REGIONS regions may be registered via
+ * allocated).  Up to CONFIG_HEAP_MAX_REGIONS regions may be registered via
  * repeated calls to eas_heap_add_region(); this call finalizes setup.
  *
  * @param heap   Heap descriptor pointer.

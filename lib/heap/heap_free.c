@@ -69,7 +69,7 @@ void eas_heap_free(struct eas_heap *heap, void *ptr)
     struct eas_heap_allocnode *hdr =
         (struct eas_heap_allocnode *)((char *)ptr - EAS_HEAP_HDR_SIZE);
 
-#if CONFIG_EAS_HEAP_FREE_CHECK
+#if CONFIG_HEAP_FREE_CHECK
     if (!eas_heap_addr_in_region(impl, hdr))
         return;
 
@@ -77,7 +77,7 @@ void eas_heap_free(struct eas_heap *heap, void *ptr)
         return;                               /* double free guard */
 #endif
 
-#if CONFIG_EAS_HEAP_STATS
+#if CONFIG_HEAP_STATS
     size_t freed_size = EAS_HEAP_NODE_SIZE(hdr);
     impl->used -= freed_size;
     impl->nalloc--;

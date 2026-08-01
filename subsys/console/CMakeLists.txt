@@ -6,6 +6,6 @@ eas_library(eas_console
     SOURCES
         console.c
         stream.c
-    CONFIG EAS_CONSOLE
+    CONFIG CONSOLE
     DEPENDS eas_serial
 )

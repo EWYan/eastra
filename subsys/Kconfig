@@ -6,25 +6,25 @@
 
 menu "Subsystems"
 
-config EAS_CONSOLE
+config CONSOLE
 	bool "Console"
 	default y
-	select EAS_SERIAL
+	select SERIAL
 	help
 	  Console layer with buffered stream I/O over the board UART.
 
-config EAS_SHELL
+config SHELL
 	bool "Interactive shell"
 	default y
-	select EAS_CONSOLE
+	select CONSOLE
 	help
 	  Interactive command shell on the console. Commands are
 	  registered into a dedicated linker section.
 
-config EAS_SHELL_STACK_SIZE
+config SHELL_STACK_SIZE
 	int "Shell thread stack size in bytes"
 	default 2048
-	depends on EAS_SHELL
+	depends on SHELL
 	help
 	  Stack for the shell task.  It reads a line, parses it, and runs
 	  the matching command, so it needs room for the command-line
@@ -33,11 +33,11 @@ config EAS_SHELL_STACK_SIZE
 config CONSOLE_RX_BUFSIZE
 	int "Console RX ring buffer size"
 	default 128
-	depends on EAS_CONSOLE
+	depends on CONSOLE
 
 config CONSOLE_TX_BUFSIZE
 	int "Console TX ring buffer size"
 	default 128
-	depends on EAS_CONSOLE
+	depends on CONSOLE
 
 endmenu

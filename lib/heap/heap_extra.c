@@ -84,7 +84,7 @@ void *eas_heap_realloc(struct eas_heap *heap, void *ptr, size_t bytes)
                 (after->preceding & EAS_HEAP_PREVFREE_BIT);
         }
 
-#if CONFIG_EAS_HEAP_STATS
+#if CONFIG_HEAP_STATS
         impl->used += (merged - (old_usable + EAS_HEAP_HDR_SIZE));
         if (impl->used > impl->max_used)
             impl->max_used = impl->used;

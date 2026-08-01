@@ -49,7 +49,7 @@ int eas_heap_add_region(struct eas_heap *heap, void *start, size_t size)
             eas_heap_bucket_init(&impl->buckets[i]);
 
         impl->nregions = 0;
-#if CONFIG_EAS_HEAP_STATS
+#if CONFIG_HEAP_STATS
         impl->total = 0;
         impl->used = 0;
         impl->max_used = 0;
@@ -59,7 +59,7 @@ int eas_heap_add_region(struct eas_heap *heap, void *start, size_t size)
         aligned += eas_heap_align_up(sizeof(struct eas_heap_impl));
     }
 
-    if (impl->nregions >= CONFIG_EAS_HEAP_MAX_REGIONS)
+    if (impl->nregions >= CONFIG_HEAP_MAX_REGIONS)
         return -ENOSPC;
 
     usable = end - aligned;
@@ -91,7 +91,7 @@ int eas_heap_add_region(struct eas_heap *heap, void *start, size_t size)
     impl->regions[rgn].end = tail;
     impl->nregions++;
 
-#if CONFIG_EAS_HEAP_STATS
+#if CONFIG_HEAP_STATS
     impl->total += first_size;
 #endif
 

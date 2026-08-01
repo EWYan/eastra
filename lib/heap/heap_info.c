@@ -16,7 +16,7 @@ int eas_heap_info_get(struct eas_heap *heap, struct eas_heap_info *info)
         return -EINVAL;
     struct eas_heap_impl *impl = heap->impl;
 
-#if CONFIG_EAS_HEAP_STATS
+#if CONFIG_HEAP_STATS
     info->total    = impl->total;
     info->used     = impl->used;
     info->max_used = impl->max_used;
@@ -49,7 +49,7 @@ bool eas_heap_validate(struct eas_heap *heap)
     if (heap == NULL || heap->impl == NULL)
         return false;
 
-#if !CONFIG_EAS_HEAP_VALIDATE
+#if !CONFIG_HEAP_VALIDATE
     return true;
 #else
     struct eas_heap_impl *impl = heap->impl;

@@ -22,7 +22,7 @@ ENTRY(_boot)
 
 MEMORY
 {
-    RAM (rwxa) : ORIGIN = CONFIG_EAS_RAM_BASE, LENGTH = CONFIG_EAS_RAM_SIZE
+    RAM (rwxa) : ORIGIN = CONFIG_RAM_BASE, LENGTH = CONFIG_RAM_SIZE
 }
 
 /* Split the single physical RAM into two program headers so that no
@@ -39,7 +39,7 @@ PHDRS
 
 SECTIONS
 {
-    . = CONFIG_EAS_RAM_BASE;
+    . = CONFIG_RAM_BASE;
 
     .text : {
         KEEP(*(.text.boot))
@@ -73,7 +73,7 @@ SECTIONS
     /* Boot / ISR stack, then the heap fills the rest of RAM. */
     . = ALIGN(16);
     __stack_bottom__ = .;
-    . += CONFIG_EAS_ISR_STACK_SIZE;
+    . += CONFIG_ISR_STACK_SIZE;
     __stack_top__ = .;
 
     . = ALIGN(16);

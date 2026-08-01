@@ -15,6 +15,6 @@ eas_library(eas_kernel
         timer.c
 )
 
-if(CONFIG_EAS_MALLOC_DEFAULT_HEAP)
+if(CONFIG_MALLOC_DEFAULT_HEAP)
     target_sources(eas_kernel PRIVATE mm.c)
 endif()

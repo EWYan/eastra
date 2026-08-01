@@ -65,16 +65,16 @@ static inline uintptr_t eas_heap_align_up_ptr(uintptr_t p)
  * On 64-bit: sizeof(freenode) = 8+8+8+8 = 32 bytes, so MIN_SHIFT = 5.
  * On 32-bit: sizeof(freenode) = 4+4+4+4 = 16 bytes, but 32 still works.
  */
-#define EAS_HEAP_MIN_CHUNK (1UL << CONFIG_EAS_HEAP_MIN_SHIFT)
+#define EAS_HEAP_MIN_CHUNK (1UL << CONFIG_HEAP_MIN_SHIFT)
 
 /**
  * Largest chunk that lives in a bucket.  Larger allocations scan the final
  * bucket linearly (rare).
  */
-#define EAS_HEAP_MAX_CHUNK (1UL << CONFIG_EAS_HEAP_MAX_SHIFT)
+#define EAS_HEAP_MAX_CHUNK (1UL << CONFIG_HEAP_MAX_SHIFT)
 
 /** Number of size-class buckets. */
-#define EAS_HEAP_NBUCKETS (CONFIG_EAS_HEAP_MAX_SHIFT - CONFIG_EAS_HEAP_MIN_SHIFT + 1U)
+#define EAS_HEAP_NBUCKETS (CONFIG_HEAP_MAX_SHIFT - CONFIG_HEAP_MIN_SHIFT + 1U)
 
 /* Bit encoding in size/preceding fields ------------------------------------*/
 
@@ -172,10 +172,10 @@ struct eas_heap_impl {
     struct eas_heap_freenode buckets[EAS_HEAP_NBUCKETS];
 
     /** Registered memory regions. */
-    struct eas_heap_region regions[CONFIG_EAS_HEAP_MAX_REGIONS];
+    struct eas_heap_region regions[CONFIG_HEAP_MAX_REGIONS];
     int nregions;
 
-#if CONFIG_EAS_HEAP_STATS
+#if CONFIG_HEAP_STATS
     /** Running stats (updated lock-free-safe under caller locking). */
     size_t total;
     size_t used;
@@ -197,14 +197,14 @@ static inline int eas_heap_size2bucket(size_t size)
     if (size >= EAS_HEAP_MAX_CHUNK)
         return EAS_HEAP_NBUCKETS - 1;
 
-    /* floor(log2(size)) - CONFIG_EAS_HEAP_MIN_SHIFT */
-    int shift = CONFIG_EAS_HEAP_MIN_SHIFT;
-    size_t v = size >> CONFIG_EAS_HEAP_MIN_SHIFT;
+    /* floor(log2(size)) - CONFIG_HEAP_MIN_SHIFT */
+    int shift = CONFIG_HEAP_MIN_SHIFT;
+    size_t v = size >> CONFIG_HEAP_MIN_SHIFT;
     while (v > 1U) {
         v >>= 1;
         shift++;
     }
-    return shift - CONFIG_EAS_HEAP_MIN_SHIFT;
+    return shift - CONFIG_HEAP_MIN_SHIFT;
 }
 
 /* Bucket list primitives (circular doubly-linked via freenode.prev/next) --*/

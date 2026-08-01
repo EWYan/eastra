@@ -145,9 +145,9 @@ add_executable(eastra.elf
     ${EAS_LINKER_SCRIPT}
 )
 
-# When the built-in libc is disabled (CONFIG_EAS_LIBC_EXTERNAL), link
+# When the built-in libc is disabled (CONFIG_LIBC_EXTERNAL), link
 # the toolchain-provided C library (newlib/picolibc) for string/mem.
-if(CONFIG_EAS_LIBC_EXTERNAL)
+if(CONFIG_LIBC_EXTERNAL)
     set(EAS_EXT_LIBC c)
 else()
     set(EAS_EXT_LIBC "")

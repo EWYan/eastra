@@ -14,7 +14,7 @@ eas_library(eas_test_target
         test_sched.c
         test_mutex.c
         test_event.c
-    CONFIG EAS_TEST
+    CONFIG TEST
     DEPENDS eas_shell
     WHOLE_ARCHIVE
 )

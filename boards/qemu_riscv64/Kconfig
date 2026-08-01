@@ -12,14 +12,14 @@ config BOARD_QEMU_RISCV64
 
 menu "QEMU virt board"
 
-config EAS_RAM_BASE
+config RAM_BASE
 	hex "RAM base address"
 	default 0x80000000
 	help
 	  Physical address where QEMU loads the kernel with -kernel.
 	  The linker script places text/data/bss starting here.
 
-config EAS_RAM_SIZE
+config RAM_SIZE
 	int "RAM size in bytes"
 	default 134217728
 	help
@@ -27,16 +27,16 @@ config EAS_RAM_SIZE
 	  -m 128M.  Used by both the linker script (LENGTH) and the
 	  board's memlayout header, so the two never disagree.
 
-config EAS_CLINT_TIMER_INTERVAL
+config CLINT_TIMER_INTERVAL
 	int "CLINT timer interval in cycles"
 	default 10000
 	help
 	  Number of CLINT mtime cycles between timer interrupts.  QEMU's
 	  virt machine runs mtime at 10 MHz, so 10000 gives a 10 kHz tick
-	  (10000 Hz).  Combined with CONFIG_EAS_TICKS_PER_SEC this
+	  (10000 Hz).  Combined with CONFIG_TICKS_PER_SEC this
 	  determines the timer tick rate.
 
-config EAS_PLIC_IRQ_NUM
+config PLIC_IRQ_NUM
 	int "Number of PLIC interrupt sources"
 	default 53
 	help
@@ -44,7 +44,7 @@ config EAS_PLIC_IRQ_NUM
 	  this board.  QEMU virt has 53 sources (UART0 at source 10, etc.).
 	  Used to size the PLIC priority and enable-bit loops.
 
-config EAS_BOARD_UART0_IRQ
+config BOARD_UART0_IRQ
 	int "PLIC source id for UART0"
 	default 10
 	help

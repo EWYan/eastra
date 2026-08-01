@@ -33,7 +33,7 @@ static void test_basic_alloc_free(void)
     eas_heap_info_get(&heap, &info);
     printf("  after malloc(100): used=%zu nalloc=%zu\n",
            info.used, info.nalloc);
-#if CONFIG_EAS_HEAP_STATS
+#if CONFIG_HEAP_STATS
     assert(info.nalloc == 1);
 #endif
 
@@ -44,7 +44,7 @@ static void test_basic_alloc_free(void)
     eas_heap_info_get(&heap, &info);
     printf("  after free:        used=%zu nalloc=%zu\n",
            info.used, info.nalloc);
-#if CONFIG_EAS_HEAP_STATS
+#if CONFIG_HEAP_STATS
     assert(info.nalloc == 0);
     assert(info.used == 0);
 #endif
@@ -97,7 +97,7 @@ static void test_coalesce(void)
     eas_heap_info_get(&heap, &info2);
     printf("  used=%zu (expect 0), nfree=%zu (expect 1)\n",
            info2.used, info2.nfree);
-#if CONFIG_EAS_HEAP_STATS
+#if CONFIG_HEAP_STATS
     assert(info2.used == 0);
 #endif
     assert(info2.nfree == 1);   /* everything coalesced into one free chunk */
@@ -145,7 +145,7 @@ static void test_exhaustion(void)
 
     struct eas_heap_info info;
     eas_heap_info_get(&heap, &info);
-#if CONFIG_EAS_HEAP_STATS
+#if CONFIG_HEAP_STATS
     assert(info.used == 0);
 #endif
     assert(info.nfree == 1);

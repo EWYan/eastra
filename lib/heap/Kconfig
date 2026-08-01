@@ -7,7 +7,7 @@
 
 menu "Heap allocator"
 
-config EAS_HEAP_MAX_REGIONS
+config HEAP_MAX_REGIONS
 	int "Maximum number of memory regions per heap"
 	default 1
 	range 1 16
@@ -18,7 +18,7 @@ config EAS_HEAP_MAX_REGIONS
 	  the number of physically separate RAM areas your platform exposes
 	  (e.g. SRAM + SDRAM = 2).
 
-config EAS_HEAP_MIN_SHIFT
+config HEAP_MIN_SHIFT
 	int "Log2 of minimum chunk size (including header)"
 	default 5
 	range 4 7
@@ -30,19 +30,19 @@ config EAS_HEAP_MIN_SHIFT
 	  per-chunk metadata overhead at the cost of more internal
 	  fragmentation for tiny allocations.
 
-config EAS_HEAP_MAX_SHIFT
+config HEAP_MAX_SHIFT
 	int "Log2 of largest chunk size handled by size-class buckets"
 	default 22
 	range 15 30
 	help
 	  Chunks larger than (1 << this value) are placed in the final
 	  bucket and scanned linearly. The number of buckets is
-	  (CONFIG_EAS_HEAP_MAX_SHIFT - CONFIG_EAS_HEAP_MIN_SHIFT + 1); each bucket costs
+	  (CONFIG_HEAP_MAX_SHIFT - CONFIG_HEAP_MIN_SHIFT + 1); each bucket costs
 	  16 bytes of metadata on 32-bit / 32 bytes on 64-bit. Default 22
 	  (= 4 MB) is suitable for most embedded heaps; raise it for large
 	  SDRAM-backed heaps.
 
-config EAS_HEAP_VALIDATE
+config HEAP_VALIDATE
 	bool "Enable heap integrity validation"
 	default n
 	help
@@ -51,7 +51,7 @@ config EAS_HEAP_VALIDATE
 	  debugging; the walk is O(n). When disabled, the function still
 	  exists but returns true without checking.
 
-config EAS_HEAP_STATS
+config HEAP_STATS
 	bool "Track heap runtime statistics"
 	default y
 	help
@@ -59,7 +59,7 @@ config EAS_HEAP_STATS
 	  exposes them via eas_heap_info_get(). The overhead is a few
 	  arithmetic instructions per alloc/free; safe to leave on.
 
-config EAS_HEAP_FREE_CHECK
+config HEAP_FREE_CHECK
 	bool "Validate pointer on free"
 	default n
 	help
@@ -68,7 +68,7 @@ config EAS_HEAP_FREE_CHECK
 	  guard). Adds a few comparisons to eas_heap_free(); useful for
 	  catching application bugs at a small runtime cost.
 
-config EAS_MALLOC_DEFAULT_HEAP
+config MALLOC_DEFAULT_HEAP
 	bool "Provide eas_malloc/free convenience layer over a default heap"
 	default y
 	help

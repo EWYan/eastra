@@ -3,9 +3,9 @@
 #
 
 menu "BRT libc string"
-	depends on EAS_LIBC_EAS
+	depends on LIBC_EAS
 
-config EAS_LIBC_ARCH_MEMOPS
+config LIBC_ARCH_MEMOPS
 	bool "Use architecture-optimized mem* implementations"
 	default n
 	help
@@ -16,7 +16,7 @@ config EAS_LIBC_ARCH_MEMOPS
 	  assembly) versions.  Leave disabled to use the portable
 	  word-width-optimized C versions.
 
-config EAS_LIBC_STRING_OPTIMIZE_SIZE
+config LIBC_STRING_OPTIMIZE_SIZE
 	bool "Optimize string functions for size"
 	default n
 	help

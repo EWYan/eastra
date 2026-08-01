@@ -22,7 +22,7 @@
 #include "../../kernel/include/kthread.h"
 
 static struct eas_thread g_main_thread;
-static char g_main_stack[CONFIG_EAS_MAIN_STACK_SIZE];
+static char g_main_stack[CONFIG_MAIN_STACK_SIZE];
 
 static void main_entry(void *arg)
 {

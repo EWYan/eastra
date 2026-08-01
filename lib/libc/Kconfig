@@ -2,7 +2,7 @@
 # BRT C library selection
 #
 
-config EAS_LIBC_COMMON
+config LIBC_COMMON
 	bool
 	default y
 	help
@@ -11,18 +11,18 @@ config EAS_LIBC_COMMON
 
 choice
 	prompt "C library implementation"
-	default EAS_LIBC_EAS
+	default LIBC_EAS
 
-config EAS_LIBC_EAS
+config LIBC_EAS
 	bool "BRT built-in libc"
-	select EAS_LIBC_COMMON
+	select LIBC_COMMON
 	help
 	  Use the minimal freestanding C library shipped with BRT.
 	  Provides just enough of <string.h> and friends for the kernel
 	  and drivers to compile without an external libc.  Suitable for
 	  resource-constrained bare-metal targets.
 
-config EAS_LIBC_EXTERNAL
+config LIBC_EXTERNAL
 	bool "External libc (newlib/picolibc/host)"
 	help
 	  Do not build any built-in libc; rely on the toolchain-provided
@@ -31,6 +31,6 @@ config EAS_LIBC_EXTERNAL
 
 endchoice
 
-# Built-in libc tuning.  Sourced only when EAS_LIBC_EAS is selected;
-# the file's own menu also depends on EAS_LIBC_EAS for safety.
+# Built-in libc tuning.  Sourced only when LIBC_EAS is selected;
+# the file's own menu also depends on LIBC_EAS for safety.
 osource "lib/libc/eas/Kconfig"

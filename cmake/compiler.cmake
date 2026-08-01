@@ -19,7 +19,7 @@
 #
 # Two interface targets carry the flags to consumers:
 #
-#   eas_common_compile  -- compile options + the CONFIG_EAS_KCONFIG
+#   eas_common_compile  -- compile options + the CONFIG_KCONFIG
 #                          definition, applied to every eas_library()
 #                          via the eas_includes link below.
 #   eas_common_link     -- link options shared by every executable
@@ -53,7 +53,7 @@ target_compile_options(eas_common_compile INTERFACE
     -Wextra
     -Werror
 )
-target_compile_definitions(eas_common_compile INTERFACE CONFIG_EAS_KCONFIG)
+target_compile_definitions(eas_common_compile INTERFACE CONFIG_KCONFIG)
 
 # ---- Link options (bare-metal, section GC) ----------------------------
 #

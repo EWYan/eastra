@@ -22,7 +22,7 @@
 #define QEMU_RISCV_NHARTS        1
 
 /** System (boot / ISR) stack size in bytes. */
-#define QEMU_RISCV_SYS_STACK_SIZE  CONFIG_EAS_ISR_STACK_SIZE
+#define QEMU_RISCV_SYS_STACK_SIZE  CONFIG_ISR_STACK_SIZE
 
 /** Heap region: starts at the end of the kernel image (provided by the
  * linker script as __heap_start__) and runs to the top of RAM. */

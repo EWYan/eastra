@@ -120,7 +120,7 @@ void *eas_heap_malloc(struct eas_heap *heap, size_t bytes)
     struct eas_heap_allocnode *alloc =
         eas_heap_carve(impl, node, need);
 
-#if CONFIG_EAS_HEAP_STATS
+#if CONFIG_HEAP_STATS
     impl->used += EAS_HEAP_NODE_SIZE(alloc);
     if (impl->used > impl->max_used)
         impl->max_used = impl->used;
@@ -209,7 +209,7 @@ void *eas_heap_aligned_alloc(struct eas_heap *heap, size_t align, size_t bytes)
     eas_heap_bucket_insert(impl, bidx,
                            (struct eas_heap_freenode *)orig_hdr);
 
-#if CONFIG_EAS_HEAP_STATS
+#if CONFIG_HEAP_STATS
     /* eas_heap_malloc counted orig_size as used; the front slack is now
      * free, so adjust.  nalloc is unchanged: one live allocation (new). */
     impl->used -= front_size;

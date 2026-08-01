@@ -1,11 +1,11 @@
 #
 # Copyright (c) 2026 eastra contributors
 #
-# Target-side tests are configured via CONFIG_EAS_TEST in kernel/Kconfig.
+# Target-side tests are configured via CONFIG_TEST in kernel/Kconfig.
 # This file only exists so the root Kconfig can source test/Kconfig
 # unconditionally.
 
-if EAS_TEST
+if TEST
 
 comment "Target tests enabled (shell commands test_*)"
 

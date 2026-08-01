@@ -50,7 +50,7 @@ struct eas_thread *g_switch_target;
 /* ---- Idle thread --------------------------------------------------------*/
 
 static struct eas_thread g_idle_tcb;
-static char g_idle_stack[CONFIG_EAS_IDLE_STACK_SIZE];
+static char g_idle_stack[CONFIG_IDLE_STACK_SIZE];
 
 static void idle_entry(void *arg)
 {

@@ -9,14 +9,14 @@
 eas_library(eas_libc
     SOURCES
         source/string/str.c
-    CONFIG EAS_LIBC_EAS
+    CONFIG LIBC_EAS
 )
 
 # Architecture-optimized mem* implementations replace the generic C
-# versions in mem.c when CONFIG_EAS_LIBC_ARCH_MEMOPS is enabled; the
+# versions in mem.c when CONFIG_LIBC_ARCH_MEMOPS is enabled; the
 # arch layer is then expected to provide memset/memcpy/memmove/
 # memcmp/memchr (e.g. from arch/<arch>/libc/).  When disabled (the
 # default) the portable word-width-optimized C versions are used.
-if(CONFIG_EAS_LIBC_EAS AND NOT CONFIG_EAS_LIBC_ARCH_MEMOPS)
+if(CONFIG_LIBC_EAS AND NOT CONFIG_LIBC_ARCH_MEMOPS)
     target_sources(eas_libc PRIVATE source/string/mem.c)
 endif()

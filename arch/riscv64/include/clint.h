@@ -20,8 +20,8 @@
 #include <eas/config.h>
 #include "memlayout.h"
 
-/** Tick interval in CLINT cycles (CONFIG_EAS_CLINT_TIMER_INTERVAL). */
-#define CLINT_TIMER_INTERVAL  CONFIG_EAS_CLINT_TIMER_INTERVAL
+/** Tick interval in CLINT cycles (CONFIG_CLINT_TIMER_INTERVAL). */
+#define CLINT_TIMER_INTERVAL  CONFIG_CLINT_TIMER_INTERVAL
 
 /**
  * @brief Read the free-running mtime counter.

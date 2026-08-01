@@ -67,8 +67,8 @@ struct eas_thread *eas_thread_create(struct eas_thread *storage,
     eas_mlist_init(&t->mutex_list);
 
     if (name != NULL) {
-        strncpy(t->name, name, CONFIG_EAS_THREAD_NAME_SIZE);
-        t->name[CONFIG_EAS_THREAD_NAME_SIZE] = '\0';
+        strncpy(t->name, name, CONFIG_THREAD_NAME_SIZE);
+        t->name[CONFIG_THREAD_NAME_SIZE] = '\0';
     } else {
         t->name[0] = '\0';
     }
@@ -115,8 +115,8 @@ void eas_thread_set_name(struct eas_thread *thread, const char *name)
         thread->name[0] = '\0';
         return;
     }
-    strncpy(thread->name, name, CONFIG_EAS_THREAD_NAME_SIZE);
-    thread->name[CONFIG_EAS_THREAD_NAME_SIZE] = '\0';
+    strncpy(thread->name, name, CONFIG_THREAD_NAME_SIZE);
+    thread->name[CONFIG_THREAD_NAME_SIZE] = '\0';
 }
 
 const char *eas_thread_get_name(struct eas_thread *thread)

@@ -23,12 +23,12 @@
 #include <eas/config.h>
 
 /* RAM: QEMU loads the kernel here with -kernel. */
-#define QEMU_RISCV_RAM_BASE      CONFIG_EAS_RAM_BASE
-#define QEMU_RISCV_RAM_SIZE      CONFIG_EAS_RAM_SIZE
+#define QEMU_RISCV_RAM_BASE      CONFIG_RAM_BASE
+#define QEMU_RISCV_RAM_SIZE      CONFIG_RAM_SIZE
 
 /* NS16550A compatible UART. */
 #define QEMU_RISCV_UART0_BASE    0x10000000UL
-#define QEMU_RISCV_UART0_IRQ     CONFIG_EAS_BOARD_UART0_IRQ
+#define QEMU_RISCV_UART0_IRQ     CONFIG_BOARD_UART0_IRQ
 
 /* Core Local Interruptor: timer + software interrupts.
  * Generic names (CLINT_*) are used by the arch driver; the board
@@ -42,6 +42,6 @@
  * Generic names (PLIC_*) are used by the arch driver; the board
  * supplies the QEMU-specific base address here. */
 #define PLIC_BASE                0x0C000000UL
-#define PLIC_IRQ_NUM             CONFIG_EAS_PLIC_IRQ_NUM
+#define PLIC_IRQ_NUM             CONFIG_PLIC_IRQ_NUM
 
 #endif /* EAS_BOARD_QEMU_RISCV64_MEMLAYOUT_H */

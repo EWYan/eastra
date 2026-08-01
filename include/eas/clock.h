@@ -27,7 +27,7 @@ typedef uint32_t eas_tick_t;
 #define CLOCK_EXPIRED(tick1, tick2) ((int32_t)((tick2) - (tick1)) >= 0)
 
 /** Ticks per second, set by Kconfig. */
-#define EAS_TICKS_PER_SEC CONFIG_EAS_TICKS_PER_SEC
+#define EAS_TICKS_PER_SEC CONFIG_TICKS_PER_SEC
 
 /** Milliseconds per tick (rounded down). */
 #define EAS_MS_PER_TICK   (1000U / EAS_TICKS_PER_SEC)

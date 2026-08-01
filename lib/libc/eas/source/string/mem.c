@@ -8,7 +8,7 @@
  *
  * Word-width optimized implementation.  Uses @c uintptr_t as the native
  * word type, so it auto-adapts to 32-bit and 64-bit targets.  When
- * CONFIG_EAS_LIBC_ARCH_MEMOPS is enabled, the build system should
+ * CONFIG_LIBC_ARCH_MEMOPS is enabled, the build system should
  * exclude this file and supply architecture-specific versions instead.
  *
  * Every function carries eas_no_builtin() to prevent GCC's loop pattern
