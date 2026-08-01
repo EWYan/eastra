@@ -1,3 +1,4 @@
+#include "test_host.h"
 /*
  * Copyright (c) 2026 eastra contributors
  *
@@ -36,12 +37,7 @@
 
 static struct eas_thread threads[4];
 static char stacks[4][4096];
-static bool in_isr;
 
-bool arch_in_isr(void)
-{
-    return in_isr;
-}
 
 static void worker(void *arg)
 {
@@ -192,10 +188,10 @@ static void test_wait_rejected_in_isr(void)
     eas_event_init(&e);
     e.event_flag = 0x1;
 
-    in_isr = true;
+    eas_host_set_isr(true);
     int ret = eas_event_wait(&e, 0x1, EAS_EVENT_OR, NULL,
                              EAS_EVENT_WAIT_FOREVER);
-    in_isr = false;
+    eas_host_set_isr(false);
 
     assert(ret == EINVAL);
     assert(e.event_flag == 0x1);

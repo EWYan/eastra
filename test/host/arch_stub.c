@@ -2,11 +2,24 @@
  * Copyright (c) 2026 eastra contributors
  */
 
+#include <stdbool.h>
+
 #include <eas/arch.h>
 #include <eas/thread.h>
 #include "include/ksched.h"
 
-__attribute__((weak))
+/*
+ * Host-side ISR state, controllable by tests via eas_host_set_isr().
+ * The real target port reads a hardware nesting counter; on the host
+ * we just flip this bool.
+ */
+static bool g_host_in_isr;
+
+void eas_host_set_isr(bool in_isr)
+{
+    g_host_in_isr = in_isr;
+}
+
 void arch_syscall_yield(void)
 {
     ksched_resched();
@@ -16,13 +29,11 @@ void arch_syscall_yield(void)
     }
 }
 
-__attribute__((weak))
 void arch_syscall_start(struct eas_thread *thread)
 {
     g_current_thread = thread;
 }
 
-__attribute__((weak))
 void arch_stack_init(struct eas_thread *thread,
                      void (*entry)(void *arg),
                      void *arg)
@@ -32,31 +43,26 @@ void arch_stack_init(struct eas_thread *thread,
     eas_thread_sp_set(thread, (char *)thread->stack_base + thread->stack_size);
 }
 
-__attribute__((weak))
 unsigned int arch_irq_lock(void)
 {
     return 0;
 }
 
-__attribute__((weak))
 void arch_irq_restore(unsigned int key)
 {
     (void)key;
 }
 
-__attribute__((weak))
 bool arch_irq_enabled(void)
 {
     return true;
 }
 
-__attribute__((weak))
 void arch_cpu_idle(void)
 {
 }
 
-__attribute__((weak))
 bool arch_in_isr(void)
 {
-    return false;
+    return g_host_in_isr;
 }

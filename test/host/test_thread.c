@@ -1,3 +1,4 @@
+#include "test_host.h"
 #include <assert.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -12,12 +13,7 @@
 
 static struct eas_thread threads[3];
 static char stacks[3][4096];
-static bool in_isr;
 
-bool arch_in_isr(void)
-{
-    return in_isr;
-}
 
 static void worker(void *arg)
 {
@@ -117,9 +113,9 @@ static void test_sleep_rejected_in_isr(struct eas_thread *current)
 {
     eas_tick_t expire_ticks = current->expire_ticks;
 
-    in_isr = true;
+    eas_host_set_isr(true);
     eas_thread_sleep(10);
-    in_isr = false;
+    eas_host_set_isr(false);
 
     assert(g_current_thread == current);
     assert(ksched_thread_is_ready(current));
