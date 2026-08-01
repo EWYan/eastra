@@ -23,8 +23,8 @@
 #include <eas/config.h>
 
 /* RAM: QEMU loads the kernel here with -kernel. */
-#define QEMU_RISCV_RAM_BASE      0x80000000UL
-#define QEMU_RISCV_RAM_SIZE      (128UL * 1024 * 1024)
+#define QEMU_RISCV_RAM_BASE      CONFIG_EAS_RAM_BASE
+#define QEMU_RISCV_RAM_SIZE      CONFIG_EAS_RAM_SIZE
 
 /* NS16550A compatible UART. */
 #define QEMU_RISCV_UART0_BASE    0x10000000UL

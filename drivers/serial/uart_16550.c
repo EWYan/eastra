@@ -89,8 +89,8 @@ static const struct uart_driver_ops uart_16550_driver_ops;
 static const struct uart_16550_config uart0_cfg = {
     .base     = QEMU_RISCV_UART0_BASE,
     .irq      = QEMU_RISCV_UART0_IRQ,
-    .clk_hz   = 3686400u,
-    .baudrate = 38400u,
+    .clk_hz   = CONFIG_EAS_UART0_CLK_HZ,
+    .baudrate = CONFIG_EAS_UART0_BAUDRATE,
 };
 
 static struct uart_16550_data uart0_data;

@@ -21,6 +21,15 @@ config EAS_SHELL
 	  Interactive command shell on the console. Commands are
 	  registered into a dedicated linker section.
 
+config EAS_SHELL_STACK_SIZE
+	int "Shell thread stack size in bytes"
+	default 2048
+	depends on EAS_SHELL
+	help
+	  Stack for the shell task.  It reads a line, parses it, and runs
+	  the matching command, so it needs room for the command-line
+	  buffer and the command handler's locals.
+
 config CONSOLE_RX_BUFSIZE
 	int "Console RX ring buffer size"
 	default 128

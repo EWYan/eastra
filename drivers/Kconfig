@@ -21,6 +21,25 @@ config EAS_UART_16550
 	  Driver for the NS16550A-compatible UART, as found on the QEMU
 	  virt machine.
 
+if EAS_UART_16550
+
+config EAS_UART0_CLK_HZ
+	int "UART0 input reference clock in Hz"
+	default 3686400
+	help
+	  Frequency of the reference clock feeding the NS16550A baud
+	  generator.  QEMU virt emulates 3.6864 MHz.  Used together with
+	  CONFIG_EAS_UART0_BAUDRATE to program the divisor latch.
+
+config EAS_UART0_BAUDRATE
+	int "UART0 baud rate"
+	default 38400
+	help
+	  Baud rate for the console UART.  Common values: 9600, 38400,
+	  115200.  The actual rate is clk_hz / (16 * divisor).
+
+endif # EAS_UART_16550
+
 endif # EAS_SERIAL
 
 endmenu

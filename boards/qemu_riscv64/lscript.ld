@@ -22,7 +22,7 @@ ENTRY(_boot)
 
 MEMORY
 {
-    RAM (rwxa) : ORIGIN = 0x80000000, LENGTH = 128M
+    RAM (rwxa) : ORIGIN = CONFIG_EAS_RAM_BASE, LENGTH = CONFIG_EAS_RAM_SIZE
 }
 
 /* Split the single physical RAM into two program headers so that no
@@ -39,7 +39,7 @@ PHDRS
 
 SECTIONS
 {
-    . = 0x80000000;
+    . = CONFIG_EAS_RAM_BASE;
 
     .text : {
         KEEP(*(.text.boot))
