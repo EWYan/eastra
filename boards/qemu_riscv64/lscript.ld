@@ -10,9 +10,12 @@
  * script places text/rodata/data/bss contiguously starting there, and
  * carves out the boot stack and the kernel heap from the remaining RAM.
  *
- * This file is a CMake template: configure_file() substitutes the
- * @...@ variables from the Kconfig-generated values.
+ * This file is run through the C preprocessor (gcc -E -P) at build
+ * time.  CONFIG_* macros are injected via -imacros autoconf.h, so the
+ * script can use #include / #ifdef / CONFIG_* directly.
  */
+
+#include <generated/autoconf.h>
 
 OUTPUT_ARCH("riscv")
 ENTRY(_boot)
@@ -58,7 +61,7 @@ SECTIONS
     /* Boot / ISR stack, then the heap fills the rest of RAM. */
     . = ALIGN(16);
     __stack_bottom__ = .;
-    . += @CONFIG_EAS_ISR_STACK_SIZE@;
+    . += CONFIG_EAS_ISR_STACK_SIZE;
     __stack_top__ = .;
 
     . = ALIGN(16);

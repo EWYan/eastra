@@ -89,9 +89,27 @@ add_dependencies(eas_includes eas_kconfig)
 
 # ---- Linker script ----------------------------------------------------
 
-set(EAS_LINKER_SCRIPT_IN ${EAS_ROOT}/boards/${BOARD}/lscript.ld.in)
+# The linker script is run through the C preprocessor (gcc -E -P) at
+# build time.  CONFIG_* macros are injected via -imacros autoconf.h,
+# so the script can use #include / #ifdef / CONFIG_* directly -- no
+# CMake @VAR@ substitution needed.  This mirrors how Zephyr and Linux
+# handle their linker scripts.
+set(EAS_LINKER_SCRIPT_SRC ${EAS_ROOT}/boards/${BOARD}/lscript.ld)
 set(EAS_LINKER_SCRIPT    ${CMAKE_BINARY_DIR}/lscript.ld)
-configure_file(${EAS_LINKER_SCRIPT_IN} ${EAS_LINKER_SCRIPT} @ONLY)
+
+add_custom_command(
+    OUTPUT ${EAS_LINKER_SCRIPT}
+    COMMAND ${CMAKE_C_COMPILER}
+            -x assembler-with-cpp
+            -E -P
+            -imacros ${EAS_AUTOCONF_H}
+            -I${CMAKE_BINARY_DIR}/include
+            -DLINKER_SCRIPT
+            ${EAS_LINKER_SCRIPT_SRC}
+            -o ${EAS_LINKER_SCRIPT}
+    DEPENDS ${EAS_LINKER_SCRIPT_SRC} ${EAS_AUTOCONF_H}
+    COMMENT "Preprocessing linker script"
+)
 
 set(EAS_LINK_FLAGS
     -T ${EAS_LINKER_SCRIPT}
@@ -114,6 +132,7 @@ add_subdirectory(test)
 
 add_executable(kernel.elf
     ${EAS_ROOT}/boards/${BOARD}/main.c
+    ${EAS_LINKER_SCRIPT}
 )
 # Target-side tests register shell commands via a linker section, so
 # they must be whole-archived into the image.
