@@ -10,7 +10,7 @@
 # compiler detection -- so it must not create targets (add_library/
 # target_*).  Arch flags that depend on CONFIG_* (available because
 # Kconfig runs before project()) are accumulated in EAS_ARCH_CFLAGS /
-# EAS_ARCH_LDFLAGS here; cmake/flags.cmake applies them to the
+# EAS_ARCH_LDFLAGS here; cmake/toolchain_flags.cmake applies them to the
 # eas_common_compile / eas_common_link INTERFACE targets later.
 #
 # -march/-mabi come from Kconfig (user-tunable via menuconfig);

@@ -68,7 +68,7 @@ include(kconfig)   # sets CONFIG_* (uses ARCH env var)
 project(eastra C ASM)
 
 include(eas)       # eas_library()
-include(flags)     # common compile/link flags (eas_common_*)
+include(toolchain_flags)  # common compile/link flags (eas_common_*)
 
 # ---- Include paths ----------------------------------------------------
 #
@@ -115,7 +115,7 @@ add_custom_command(
 )
 
 # Linker-script-specific link flags.  The generic -nostdlib/-static/
-# --gc-sections flags live in cmake/flags.cmake (eas_common_link);
+# --gc-sections flags live in cmake/toolchain_flags.cmake (eas_common_link);
 # only the script path and map output depend on files defined here.
 set(EAS_LINK_FLAGS
     -T ${EAS_LINKER_SCRIPT}

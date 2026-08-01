@@ -3,11 +3,11 @@
 #
 # LLVM Clang compile / link flags.
 #
-# Included by cmake/flags.cmake when EAS_TOOLCHAIN is clang.
+# Included by cmake/toolchain_flags.cmake when EAS_TOOLCHAIN is clang.
 # Clang accepts most GCC flag spellings (-ffreestanding, -Os, -Wall,
 # -ffunction-sections, ...), so the shared set is nearly identical;
 # differences are noted inline.  Appends to the eas_common_compile /
-# eas_common_link INTERFACE targets created by flags.cmake.
+# eas_common_link INTERFACE targets created by toolchain_flags.cmake.
 
 target_compile_options(eas_common_compile INTERFACE
     -ffreestanding
