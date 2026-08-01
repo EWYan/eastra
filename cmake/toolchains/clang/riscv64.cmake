@@ -11,7 +11,7 @@
 # compiler detection -- so it must not create targets (add_library/
 # target_*).  Arch flags that depend on CONFIG_* (available because
 # Kconfig runs before project()) are accumulated in EAS_ARCH_CFLAGS /
-# EAS_ARCH_LDFLAGS here; cmake/toolchain_flags.cmake applies them to the
+# EAS_ARCH_LDFLAGS here; cmake/toolchains/flags.cmake applies them to the
 # eas_common_compile / eas_common_link INTERFACE targets later.
 #
 # Clang has no built-in notion of a target prefix like GCC's
@@ -19,7 +19,7 @@
 # explicitly here.  Clang's own compiler-rt does not ship RISC-V
 # bare-metal builtins in this distro, so soft-float helper routines
 # (__floatsidf / __subdf3 ...) are taken from GCC's libgcc instead --
-# the path is resolved in cmake/toolchains/clang/common.cmake (after
+# the path is resolved in cmake/toolchains/clang/clang.cmake (after
 # Kconfig has fixed -march/-mabi) and passed on the link line.
 #
 # -march/-mabi come from Kconfig; -mcmodel=medany is fixed for the RV64

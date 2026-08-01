@@ -3,9 +3,9 @@
 #
 # GNU GCC compile / link flags.
 #
-# Included by cmake/toolchain_flags.cmake when EAS_TOOLCHAIN is gcc.
+# Included by cmake/toolchains/flags.cmake when EAS_TOOLCHAIN is gcc.
 # Appends GCC-specific options to the eas_common_compile /
-# eas_common_link INTERFACE targets created by toolchain_flags.cmake.
+# eas_common_link INTERFACE targets created by flags.cmake.
 
 target_compile_options(eas_common_compile INTERFACE
     -ffreestanding

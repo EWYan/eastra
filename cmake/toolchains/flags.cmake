@@ -11,7 +11,7 @@
 #   eas_common_compile  -- compile options + CONFIG_KCONFIG define
 #   eas_common_link     -- link options
 #
-# Compiler-specific flags live in cmake/toolchains/<toolchain>/common.cmake
+# Compiler-specific flags live in cmake/toolchains/<toolchain>/<toolchain>.cmake
 # and are included here by EAS_TOOLCHAIN (gcc, clang, ...).
 #
 # Architecture-specific flags (march/mabi/-mcmodel/...) are accumulated
@@ -26,7 +26,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 # CMAKE_EXPORT_COMPILE_COMMANDS must be set before targets are created.
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# ---- Interface targets (populated by <toolchain>/common.cmake) --------
+# ---- Interface targets (populated by <toolchain>/<toolchain>.cmake) ---
 add_library(eas_common_compile INTERFACE)
 target_compile_definitions(eas_common_compile INTERFACE CONFIG_KCONFIG)
 
@@ -49,12 +49,12 @@ if(NOT EAS_TOOLCHAIN)
     message(FATAL_ERROR "EAS_TOOLCHAIN is not set; the top-level CMakeLists.txt must set it.")
 endif()
 
-set(_eas_common_file ${EAS_ROOT}/cmake/toolchains/${EAS_TOOLCHAIN}/common.cmake)
+set(_eas_common_file ${EAS_ROOT}/cmake/toolchains/${EAS_TOOLCHAIN}/${EAS_TOOLCHAIN}.cmake)
 if(NOT EXISTS ${_eas_common_file})
     message(FATAL_ERROR
-        "No common flag file for toolchain '${EAS_TOOLCHAIN}'.\n"
-        "Create cmake/toolchains/${EAS_TOOLCHAIN}/common.cmake "
-        "(see gcc/common.cmake or clang/common.cmake as a template).")
+        "No flag file for toolchain '${EAS_TOOLCHAIN}'.\n"
+        "Create cmake/toolchains/${EAS_TOOLCHAIN}/${EAS_TOOLCHAIN}.cmake "
+        "(see gcc/gcc.cmake or clang/clang.cmake as a template).")
 endif()
 include(${_eas_common_file})
 
