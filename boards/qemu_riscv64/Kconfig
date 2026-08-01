@@ -27,6 +27,22 @@ config RAM_SIZE
 	  -m 128M.  Used by both the linker script (LENGTH) and the
 	  board's memlayout header, so the two never disagree.
 
+config CLINT_BASE
+	hex "CLINT base address"
+	help
+	  Base physical address of the Core Local Interruptor (CLINT).
+
+config PLIC_BASE
+	hex "PLIC base address"
+	help
+	  Base physical address of the Platform-Level Interrupt
+	  Controller (PLIC).
+
+config QEMU_RISCV_UART0_BASE
+	hex "UART0 base address"
+	help
+	  Base physical address of the NS16550A UART0.
+
 config CLINT_TIMER_INTERVAL
 	int "CLINT timer interval in cycles"
 	default 10000
