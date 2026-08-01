@@ -5,15 +5,15 @@
 # using LLVM/Clang + lld.
 #
 # Select with -DEAS_TOOLCHAIN=clang (or pass
-# -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/riscv64-clang.cmake).
+# -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/clang/riscv64.cmake).
 #
 # Clang has no built-in notion of a target prefix like GCC's
 # riscv64-unknown-elf-, so the target triple and linker are specified
 # explicitly here.  Clang's own compiler-rt does not ship RISC-V
 # bare-metal builtins in this distro, so soft-float helper routines
 # (__floatsidf / __subdf3 ...) are taken from GCC's libgcc instead --
-# the path is resolved in arch/riscv64/arch.cmake (after Kconfig has
-# fixed -march/-mabi) and passed on the link line.
+# the path is resolved in cmake/toolchains/clang/riscv64_arch.cmake
+# (after Kconfig has fixed -march/-mabi) and passed on the link line.
 
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR riscv64)

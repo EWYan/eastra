@@ -30,28 +30,27 @@ if(NOT BOARD)
 endif()
 
 # Load the board fragment early -- before project() -- because it
-# declares EAS_BOARD_TOOLCHAIN, which determines the cross toolchain.
+# declares EAS_BOARD_ARCH, which determines the cross toolchain.
 set(EAS_BOARD_CMAKE ${EAS_ROOT}/boards/${BOARD}/board.cmake)
 if(NOT EXISTS ${EAS_BOARD_CMAKE})
     message(FATAL_ERROR
         "boards/${BOARD}/board.cmake is missing.\n"
-        "Every board must declare its architecture and toolchain.")
+        "Every board must declare its architecture.")
 endif()
 include(${EAS_BOARD_CMAKE})
 
 # Select the toolchain: prefer an explicit -DCMAKE_TOOLCHAIN_FILE from
-# the user; otherwise derive it from the board declaration.  The board
-# sets EAS_BOARD_TOOLCHAIN to the architecture prefix (e.g. riscv64);
-# -DEAS_TOOLCHAIN selects the compiler (gcc/clang, defaults to gcc),
-# giving a file name of <arch>-<compiler>.cmake under cmake/toolchains/.
-#   cmake -DBOARD=qemu_riscv64                       # riscv64-gcc.cmake
-#   cmake -DBOARD=qemu_riscv64 -DEAS_TOOLCHAIN=clang # riscv64-clang.cmake
-if(NOT CMAKE_TOOLCHAIN_FILE AND EAS_BOARD_TOOLCHAIN)
-    if(NOT EAS_TOOLCHAIN)
-        set(EAS_TOOLCHAIN gcc)
-    endif()
+# the user; otherwise derive it from the compiler (EAS_TOOLCHAIN, gcc
+# by default) and the board's architecture (EAS_BOARD_ARCH), giving a
+# file path of cmake/toolchains/<compiler>/<arch>.cmake.
+#   cmake -DBOARD=qemu_riscv64                       # gcc/riscv64.cmake
+#   cmake -DBOARD=qemu_riscv64 -DEAS_TOOLCHAIN=clang # clang/riscv64.cmake
+if(NOT EAS_TOOLCHAIN)
+    set(EAS_TOOLCHAIN gcc)
+endif()
+if(NOT CMAKE_TOOLCHAIN_FILE AND EAS_BOARD_ARCH)
     set(CMAKE_TOOLCHAIN_FILE
-        ${EAS_ROOT}/cmake/toolchains/${EAS_BOARD_TOOLCHAIN}-${EAS_TOOLCHAIN}.cmake)
+        ${EAS_ROOT}/cmake/toolchains/${EAS_TOOLCHAIN}/${EAS_BOARD_ARCH}.cmake)
 endif()
 
 project(eastra C ASM)
@@ -62,10 +61,7 @@ set(ARCH ${EAS_BOARD_ARCH})
 
 include(kconfig)   # sets CONFIG_* (uses ARCH env var)
 include(eas)       # eas_library()
-include(flags)     # common compile/link flags (eas_common_*, EAS_ARCH_*)
-# Arch-specific flags extend eas_common_* before any target is created
-# so every eas_library() and the kernel image inherit them uniformly.
-include(${EAS_ROOT}/arch/${CONFIG_ARCH}/arch.cmake)
+include(flags)     # common + arch compile/link flags (eas_common_*)
 
 # ---- Include paths ----------------------------------------------------
 #

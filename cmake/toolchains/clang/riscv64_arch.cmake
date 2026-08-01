@@ -3,12 +3,31 @@
 #
 # RISC-V64 arch flags for LLVM Clang.
 #
-# Included by arch/riscv64/arch.cmake when CMAKE_C_COMPILER_ID is Clang.
-# Clang does not accept -mno-relax as a compile option; relaxation is
-# disabled at link time via -mno-relax passed to lld.
+# Included by cmake/flags.cmake after Kconfig has populated CONFIG_*
+# (so -march/-mabi are available) and after the Clang common flags.
+#
+# -march/-mabi/-mcmodel are shared with the GCC port but live here
+# per-compiler for self-containment.  Clang does not accept -mno-relax
+# as a compile option; relaxation is disabled at link time via
+# -mno-relax passed to lld.
+#
+# Clang's compiler-rt does not ship RISC-V bare-metal builtins in this
+# distro, so soft-float helper routines (__floatsidf / __subdf3 ...) are
+# taken from GCC's libgcc instead.  Resolve the multilib-specific libgcc
+# directory via the matching GCC cross-compiler (which shares the same
+# -march/-mabi) and add it to the link line.
 
-# -mno-relax as a link flag only (Clang compile side does not accept it).
-list(APPEND EAS_ARCH_LDFLAGS -mno-relax)
+list(APPEND EAS_ARCH_CFLAGS
+    -march=${CONFIG_ARCH_RISCV64_MARCH}
+    -mabi=${CONFIG_ARCH_RISCV64_MABI}
+    -mcmodel=medany
+)
+list(APPEND EAS_ARCH_LDFLAGS
+    -march=${CONFIG_ARCH_RISCV64_MARCH}
+    -mabi=${CONFIG_ARCH_RISCV64_MABI}
+    -mcmodel=medany
+    -mno-relax
+)
 
 target_compile_options(eas_common_compile INTERFACE ${EAS_ARCH_CFLAGS})
 target_link_options(eas_common_link INTERFACE ${EAS_ARCH_LDFLAGS})

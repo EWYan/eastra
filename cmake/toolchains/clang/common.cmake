@@ -3,7 +3,7 @@
 #
 # LLVM Clang compile / link flags.
 #
-# Included by cmake/flags.cmake when CMAKE_C_COMPILER_ID is Clang.
+# Included by cmake/flags.cmake when EAS_TOOLCHAIN is clang.
 # Clang accepts most GCC flag spellings (-ffreestanding, -Os, -Wall,
 # -ffunction-sections, ...), so the shared set is nearly identical;
 # differences are noted inline.  Appends to the eas_common_compile /

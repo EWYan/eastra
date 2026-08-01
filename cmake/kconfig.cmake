@@ -109,6 +109,6 @@ endif()
 include(${EAS_KCONFIG_CMAKE})
 
 # Architecture-specific compiler flags are derived from CONFIG_* in
-# arch/<arch>/arch.cmake (included via arch/CMakeLists.txt), not here --
-# Kconfig's job is to produce the configuration, not to assemble
-# toolchain flags.
+# cmake/toolchains/<toolchain>/<arch>_arch.cmake (included by
+# cmake/flags.cmake), not here -- Kconfig's job is to produce the
+# configuration, not to assemble toolchain flags.

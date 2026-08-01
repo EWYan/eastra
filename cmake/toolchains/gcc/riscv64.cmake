@@ -1,8 +1,10 @@
 #
 # Copyright (c) 2026 eastra contributors
 #
-# Cross-compilation toolchain file for bare-metal targets.
-# Selected automatically when BOARD is set.
+# Cross-compilation toolchain file for bare-metal RISC-V64 targets
+# using GNU GCC.  Selected automatically when BOARD is set (the
+# top-level CMakeLists.txt combines EAS_TOOLCHAIN=gcc with the board's
+# EAS_BOARD_ARCH to resolve cmake/toolchains/gcc/riscv64.cmake).
 #
 
 set(CMAKE_SYSTEM_NAME Generic)
