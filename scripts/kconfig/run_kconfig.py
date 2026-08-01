@@ -62,8 +62,11 @@ def main():
     # kconfiglib rewrites .config / autoconf.h unconditionally, which
     # would make ninja think the build is dirty on every run.  Write
     # through a temp file and only replace the destination when the
-    # content actually changed.
-    _write_via_temp(kconf.write_config, config_out)
+    # content actually changed.  save_old=False on write_config
+    # suppresses the <path>.old backup that kconfiglib would otherwise
+    # leave next to the temp file (and thus leak into the build tree).
+    _write_via_temp(
+        lambda p: kconf.write_config(p, save_old=False), config_out)
     _write_via_temp(kconf.write_autoconf, header_path)
 
     # Export the configuration as CMake variables.

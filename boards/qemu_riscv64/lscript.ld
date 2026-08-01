@@ -22,7 +22,19 @@ ENTRY(_boot)
 
 MEMORY
 {
-    RAM (rwx) : ORIGIN = 0x80000000, LENGTH = 128M
+    RAM (rwxa) : ORIGIN = 0x80000000, LENGTH = 128M
+}
+
+/* Split the single physical RAM into two program headers so that no
+ * LOAD segment carries both write and execute permission (which ld
+ * warns about).  text+rodata go into a read+execute PT_LOAD, data+bss
+ * into a read+write PT_LOAD.  On bare-metal M-mode there is no MMU,
+ * so both are still backed by the same physical RAM; this only
+ * affects the ELF program headers, not the runtime mapping. */
+PHDRS
+{
+    text PT_LOAD FLAGS(5);   /* R + X */
+    data PT_LOAD FLAGS(6);   /* R + W */
 }
 
 SECTIONS
@@ -33,12 +45,12 @@ SECTIONS
         KEEP(*(.text.boot))
         *(.text .text.*)
         PROVIDE(etext = .);
-    } > RAM
+    } > RAM :text
 
     .rodata : ALIGN(16) {
         *(.srodata .srodata.*)
         *(.rodata .rodata.*)
-    } > RAM
+    } > RAM :text
 
     .data : ALIGN(16) {
         . = ALIGN(16);
@@ -48,7 +60,7 @@ SECTIONS
         __eas_shell_cmd_end__ = .;
         *(.sdata .sdata.*)
         *(.data .data.*)
-    } > RAM
+    } > RAM :data
 
     .bss (NOLOAD) : ALIGN(16) {
         __bss_start__ = .;
@@ -56,7 +68,7 @@ SECTIONS
         *(.bss .bss.*)
         *(COMMON)
         __bss_end__ = .;
-    } > RAM
+    } > RAM :data
 
     /* Boot / ISR stack, then the heap fills the rest of RAM. */
     . = ALIGN(16);

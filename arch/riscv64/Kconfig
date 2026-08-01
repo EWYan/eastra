@@ -1,9 +1,9 @@
 #
- # RISC-V64 architecture configuration
- #
- # For a description of the syntax of this configuration file,
- # see the Kconfig documentation.
- #
+# RISC-V64 architecture configuration
+#
+# For a description of the syntax of this configuration file,
+# see the Kconfig documentation.
+#
 
 config ARCH_RISCV64
 	bool

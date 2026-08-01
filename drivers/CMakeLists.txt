@@ -4,5 +4,5 @@
 
 add_subdirectory(serial)
 
-add_library(eas_drivers INTERFACE)
-target_link_libraries(eas_drivers INTERFACE eas_serial)
+list(APPEND EAS_KERNEL_LIBS eas_serial)
+set(EAS_KERNEL_LIBS ${EAS_KERNEL_LIBS} PARENT_SCOPE)

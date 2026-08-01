@@ -14,21 +14,18 @@ set(CMAKE_C_COMPILER   ${CROSS_COMPILE}gcc)
 set(CMAKE_ASM_COMPILER ${CROSS_COMPILE}gcc)
 set(CMAKE_OBJCOPY      ${CROSS_COMPILE}objcopy)
 set(CMAKE_OBJDUMP      ${CROSS_COMPILE}objdump)
+set(CMAKE_NM           ${CROSS_COMPILE}nm)
 
 # Freestanding target: no host programs to run, static linking only.
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 
-# CMAKE_SYSTEM_NAME=Generic has no platform module, so the
-# WHOLE_ARCHIVE and RESCAN link features used by $<LINK_LIBRARY> and
-# $<LINK_GROUP> generator expressions are not set up by default.
-# Define them here (same as Platform/Linux.cmake).
+# CMAKE_SYSTEM_NAME=Generic has no platform module, so the WHOLE_ARCHIVE
+# link feature used by the $<LINK_LIBRARY:WHOLE_ARCHIVE,...> generator
+# expression is not set up by default.  Define it here (same as
+# Platform/Linux.cmake) so that test/target's linker-section registrations
+# are not garbage-collected out of the kernel image.
 set(CMAKE_LINK_LIBRARY_USING_WHOLE_ARCHIVE
     "LINKER:--whole-archive"
     "<LINK_ITEM>"
     "LINKER:--no-whole-archive")
 set(CMAKE_LINK_LIBRARY_USING_WHOLE_ARCHIVE_SUPPORTED TRUE)
-
-set(CMAKE_LINK_GROUP_USING_RESCAN
-    "LINKER:--start-group"
-    "LINKER:--end-group")
-set(CMAKE_LINK_GROUP_USING_RESCAN_SUPPORTED TRUE)

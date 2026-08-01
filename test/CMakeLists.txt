@@ -4,5 +4,7 @@
 
 add_subdirectory(target)
 
-add_library(eas_test INTERFACE)
-target_link_libraries(eas_test INTERFACE eas_test_target)
+# eas_test_target registers shell commands via linker sections; it must
+# be whole-archived, so it is wrapped in $<LINK_LIBRARY> here.
+list(APPEND EAS_KERNEL_LIBS $<LINK_LIBRARY:WHOLE_ARCHIVE,eas_test_target>)
+set(EAS_KERNEL_LIBS ${EAS_KERNEL_LIBS} PARENT_SCOPE)

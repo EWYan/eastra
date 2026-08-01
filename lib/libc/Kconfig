@@ -30,3 +30,7 @@ config EAS_LIBC_EXTERNAL
 	  must link the external libc.
 
 endchoice
+
+# Built-in libc tuning.  Sourced only when EAS_LIBC_EAS is selected;
+# the file's own menu also depends on EAS_LIBC_EAS for safety.
+osource "lib/libc/eas/Kconfig"

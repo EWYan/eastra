@@ -121,6 +121,14 @@ set(EAS_LINK_FLAGS
 )
 
 # ---- Subdirectories ---------------------------------------------------
+#
+# Each subdirectory appends its libraries to EAS_KERNEL_LIBS, which is
+# consumed by the kernel.elf link step below.  This avoids hardcoding
+# the library list in the top-level CMakeLists.txt -- adding a new
+# driver or subsystem only requires editing that subsystem's
+# CMakeLists.txt.
+
+set(EAS_KERNEL_LIBS "")
 
 add_subdirectory(lib)
 add_subdirectory(kernel)
@@ -137,14 +145,19 @@ add_executable(kernel.elf
     ${EAS_LINKER_SCRIPT}
 )
 
+# When the built-in libc is disabled (CONFIG_EAS_LIBC_EXTERNAL), link
+# the toolchain-provided C library (newlib/picolibc) for string/mem.
+if(CONFIG_EAS_LIBC_EXTERNAL)
+    set(EAS_EXT_LIBC c)
+else()
+    set(EAS_EXT_LIBC "")
+endif()
+
 target_link_libraries(kernel.elf PRIVATE
-    $<LINK_GROUP:RESCAN,
-        eas_board eas_arch eas_kernel
-        eas_serial eas_console eas_shell
-        eas_heap eas_libc eas_utils
-        $<LINK_LIBRARY:WHOLE_ARCHIVE,eas_test_target>
-    >
-    gcc
+    -Wl,--start-group
+    ${EAS_KERNEL_LIBS}
+    -Wl,--end-group
+    gcc ${EAS_EXT_LIBC}
 )
 target_link_options(kernel.elf PRIVATE
     ${EAS_LINK_FLAGS}

@@ -14,6 +14,14 @@
 # created instead so that downstream target_link_libraries() still
 # works.
 #
+# DEPENDS records a build-order dependency only (add_dependencies):
+# all kernel libraries are linked together inside one
+# -Wl,--start-group ... --end-group in the top-level CMakeLists.txt,
+# which resolves inter-library references, so DEPENDS does not need
+# to add link dependencies (doing so would duplicate libraries on the
+# link line).  Shared include paths come from the eas_includes
+# interface target linked into every eas_library.
+#
 # For per-source Kconfig gating, use target_sources() with a plain
 # if() after eas_library() -- that is more readable than a parallel
 # CONFIGS list and is the standard CMake pattern.
@@ -37,15 +45,12 @@ function(eas_library name)
     # config symbol is not set, so links against ${name} still resolve.
     if(EAS_LIB_CONFIG AND NOT CONFIG_${EAS_LIB_CONFIG})
         add_library(${name} INTERFACE)
-        if(EAS_LIB_DEPENDS)
-            target_link_libraries(${name} INTERFACE ${EAS_LIB_DEPENDS})
-        endif()
         return()
     endif()
 
     add_library(${name} STATIC ${EAS_LIB_SOURCES})
     target_link_libraries(${name} PUBLIC eas_includes)
     if(EAS_LIB_DEPENDS)
-        target_link_libraries(${name} PUBLIC ${EAS_LIB_DEPENDS})
+        add_dependencies(${name} ${EAS_LIB_DEPENDS})
     endif()
 endfunction()

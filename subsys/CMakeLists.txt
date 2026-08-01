@@ -5,5 +5,5 @@
 add_subdirectory(console)
 add_subdirectory(shell)
 
-add_library(eas_subsys INTERFACE)
-target_link_libraries(eas_subsys INTERFACE eas_console eas_shell)
+list(APPEND EAS_KERNEL_LIBS eas_console eas_shell)
+set(EAS_KERNEL_LIBS ${EAS_KERNEL_LIBS} PARENT_SCOPE)
