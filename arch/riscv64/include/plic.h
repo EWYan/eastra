@@ -18,7 +18,15 @@
 #define RISCV64_PLIC_H
 
 #include <stdint.h>
-#include "memlayout.h"
+#include <eas/config.h>
+
+/*
+ * Platform-Level Interrupt Controller.
+ * PLIC_BASE and PLIC_IRQ_NUM are board-specific (CONFIG_PLIC_BASE /
+ * CONFIG_PLIC_IRQ_NUM).
+ */
+#define PLIC_BASE                CONFIG_PLIC_BASE
+#define PLIC_IRQ_NUM             CONFIG_PLIC_IRQ_NUM
 
 /* PLIC MMIO register offsets from PLIC_BASE. */
 #define PLIC_PRIORITY(hart)        (PLIC_BASE + 0x0UL)
