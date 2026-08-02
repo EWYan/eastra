@@ -22,8 +22,7 @@
 /* Definition for the extern declared in test/test_assert.h. */
 int TEST_FAILURES;
 
-static void test_kernel_cmd(struct eas_shell_cmd *self,
-                            uint32_t argc, char *argv[])
+static void test_kernel_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 {
     (void)self;
     (void)argc;
@@ -45,5 +44,4 @@ static void test_kernel_cmd(struct eas_shell_cmd *self,
         printk("\n[test_kernel] %d FAILURE(S)\n", TEST_FAILURES);
 }
 
-EAS_SHELL_CMD_ADD(test_kernel, test_kernel_cmd,
-                  "run all kernel tests on target");
+EAS_SHELL_CMD_ADD(test_kernel, test_kernel_cmd, "run all kernel tests on target");

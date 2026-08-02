@@ -11,10 +11,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-
-int eas_sem_init(struct eas_sem *sem,
-                 unsigned int initial_count,
-                 unsigned int limit)
+int eas_sem_init(struct eas_sem *sem, unsigned int initial_count, unsigned int limit)
 {
     eas_mlist_init(&sem->waiters);
     sem->count = initial_count;
@@ -28,9 +25,9 @@ int eas_sem_take(struct eas_sem *sem, eas_tick_t timeout)
     if (arch_in_isr()) {
         return EINVAL;
     }
-    bool wakeup = false;
+    bool wakeup            = false;
     struct eas_thread *cur = g_current_thread;
-    eas_tick_t pre_ticks = eas_tick_get();
+    eas_tick_t pre_ticks   = eas_tick_get();
 
     for (;;) {
         unsigned int key = arch_irq_lock();
@@ -70,10 +67,10 @@ int eas_sem_take(struct eas_sem *sem, eas_tick_t timeout)
 
 static int eas_sem_give_internal(struct eas_sem *sem, bool give_all)
 {
-    bool switch_required = false;
-    unsigned int key = arch_irq_lock();
+    bool switch_required        = false;
+    unsigned int key            = arch_irq_lock();
     struct eas_mlist *wait_list = &sem->waiters;
-    if(sem->count == sem->limit) {
+    if (sem->count == sem->limit) {
         arch_irq_restore(key);
         return EINVAL;
     }
@@ -88,9 +85,8 @@ static int eas_sem_give_internal(struct eas_sem *sem, bool give_all)
         struct eas_mlist_node *pos;
         struct eas_mlist_node *tmp;
         eas_mlist_for_each_safe(wait_list, pos, tmp) {
-            struct eas_thread *thread =
-                eas_mlist_entry(pos, struct eas_thread, wait_node);
-            switch_required = ksched_wakeup(thread);
+            struct eas_thread *thread = eas_mlist_entry(pos, struct eas_thread, wait_node);
+            switch_required           = ksched_wakeup(thread);
         }
     } else {
         struct eas_thread *thread =

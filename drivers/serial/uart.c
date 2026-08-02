@@ -38,8 +38,7 @@ int uart_poll_recv(const struct device *dev, unsigned char *c)
     return ops->poll_recv(dev, c);
 }
 
-int uart_irq_sendbuf(const struct device *dev,
-                     const uint8_t *tx, int size)
+int uart_irq_sendbuf(const struct device *dev, const uint8_t *tx, int size)
 {
     const struct uart_driver_ops *ops = uart_ops(dev);
 
@@ -50,8 +49,7 @@ int uart_irq_sendbuf(const struct device *dev,
     return ops->irq_sendbuf(dev, tx, size);
 }
 
-int uart_irq_recvbuf(const struct device *dev,
-                     uint8_t *rx, int size)
+int uart_irq_recvbuf(const struct device *dev, uint8_t *rx, int size)
 {
     const struct uart_driver_ops *ops = uart_ops(dev);
 
@@ -104,8 +102,7 @@ void uart_irq_update(const struct device *dev)
         ops->irq_update(dev);
 }
 
-int uart_irq_callback_set(const struct device *dev,
-                          uart_irq_callback_t cb, void *user_data)
+int uart_irq_callback_set(const struct device *dev, uart_irq_callback_t cb, void *user_data)
 {
     const struct uart_driver_ops *ops = uart_ops(dev);
 

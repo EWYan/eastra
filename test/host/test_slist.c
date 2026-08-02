@@ -51,8 +51,7 @@ static void test_append_prepend(void)
     assert(eas_slist_entry(n, struct item, node)->v == 2);
     assert(eas_slist_peek_next(n) == NULL);
 
-    assert(eas_slist_entry(eas_slist_peek_tail(&list),
-                           struct item, node)->v == 2);
+    assert(eas_slist_entry(eas_slist_peek_tail(&list), struct item, node)->v == 2);
 
     printf("  append/prepend OK\n");
 }
@@ -80,8 +79,7 @@ static void test_insert_after(void)
     /* Insert at the tail via insert_after */
     struct item d = {4, {0}};
     eas_slist_insert_after(&c.node, &d.node);
-    assert(eas_slist_entry(eas_slist_peek_tail(&list),
-                           struct item, node)->v == 4);
+    assert(eas_slist_entry(eas_slist_peek_tail(&list), struct item, node)->v == 4);
 
     printf("  insert_after OK\n");
 }

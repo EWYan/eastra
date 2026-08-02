@@ -31,19 +31,17 @@ static void test_basic_alloc_free(void)
 
     struct eas_heap_info info;
     eas_heap_info_get(&heap, &info);
-    printf("  after malloc(100): used=%zu nalloc=%zu\n",
-           info.used, info.nalloc);
+    printf("  after malloc(100): used=%zu nalloc=%zu\n", info.used, info.nalloc);
 #if CONFIG_HEAP_STATS
     assert(info.nalloc == 1);
 #endif
 
-    memset(p, 0xAB, 100);    /* should not crash */
+    memset(p, 0xAB, 100); /* should not crash */
 
     eas_heap_free(&heap, p);
 
     eas_heap_info_get(&heap, &info);
-    printf("  after free:        used=%zu nalloc=%zu\n",
-           info.used, info.nalloc);
+    printf("  after free:        used=%zu nalloc=%zu\n", info.used, info.nalloc);
 #if CONFIG_HEAP_STATS
     assert(info.nalloc == 0);
     assert(info.used == 0);
@@ -95,12 +93,11 @@ static void test_coalesce(void)
 
     struct eas_heap_info info2;
     eas_heap_info_get(&heap, &info2);
-    printf("  used=%zu (expect 0), nfree=%zu (expect 1)\n",
-           info2.used, info2.nfree);
+    printf("  used=%zu (expect 0), nfree=%zu (expect 1)\n", info2.used, info2.nfree);
 #if CONFIG_HEAP_STATS
     assert(info2.used == 0);
 #endif
-    assert(info2.nfree == 1);   /* everything coalesced into one free chunk */
+    assert(info2.nfree == 1); /* everything coalesced into one free chunk */
 
     assert(eas_heap_validate(&heap));
     printf("  OK\n");

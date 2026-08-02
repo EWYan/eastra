@@ -35,14 +35,14 @@ extern "C" {
 #endif
 
 /** Optional runtime state bits stored in @c device.state. */
-#define EAS_DEVICE_STATE_READY    (1u << 0)
+#define EAS_DEVICE_STATE_READY (1u << 0)
 
 struct device {
-    const char *name;    /**< Human-readable identifier, e.g. "uart0". */
-    const void *config;  /**< Driver-private immutable hw descriptor.  */
-    const void *api;     /**< Driver-private ops table (subsystem-typed). */
-    void       *data;    /**< Driver-private mutable runtime state.    */
-    uint8_t     state;   /**< EAS_DEVICE_STATE_* bits.                 */
+    const char *name;   /**< Human-readable identifier, e.g. "uart0". */
+    const void *config; /**< Driver-private immutable hw descriptor.  */
+    const void *api;    /**< Driver-private ops table (subsystem-typed). */
+    void *data;         /**< Driver-private mutable runtime state.    */
+    uint8_t state;      /**< EAS_DEVICE_STATE_* bits.                 */
 };
 
 #ifdef __cplusplus

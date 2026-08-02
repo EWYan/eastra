@@ -25,17 +25,17 @@
  * PLIC_BASE and PLIC_IRQ_NUM are board-specific (CONFIG_PLIC_BASE /
  * CONFIG_PLIC_IRQ_NUM).
  */
-#define PLIC_BASE                CONFIG_PLIC_BASE
-#define PLIC_IRQ_NUM             CONFIG_PLIC_IRQ_NUM
+#define PLIC_BASE    CONFIG_PLIC_BASE
+#define PLIC_IRQ_NUM CONFIG_PLIC_IRQ_NUM
 
 /* PLIC MMIO register offsets from PLIC_BASE. */
-#define PLIC_PRIORITY(hart)        (PLIC_BASE + 0x0UL)
-#define PLIC_PENDING               (PLIC_BASE + 0x1000UL)
-#define PLIC_MENABLE(hart)         (PLIC_BASE + 0x2000UL + (hart) * 0x100UL)
-#define PLIC_MTHRESHOLD(hart)      (PLIC_BASE + 0x200000UL + (hart) * 0x2000UL)
-#define PLIC_MCLAIM(hart)          (PLIC_BASE + 0x200004UL + (hart) * 0x2000UL)
+#define PLIC_PRIORITY(hart)   (PLIC_BASE + 0x0UL)
+#define PLIC_PENDING          (PLIC_BASE + 0x1000UL)
+#define PLIC_MENABLE(hart)    (PLIC_BASE + 0x2000UL + (hart) * 0x100UL)
+#define PLIC_MTHRESHOLD(hart) (PLIC_BASE + 0x200000UL + (hart) * 0x2000UL)
+#define PLIC_MCLAIM(hart)     (PLIC_BASE + 0x200004UL + (hart) * 0x2000UL)
 
-#define PLIC_MAX_PRIORITY          10
+#define PLIC_MAX_PRIORITY 10
 
 /**
  * @brief Initialize the PLIC: disable and de-prioritize all sources,

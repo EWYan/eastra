@@ -79,21 +79,21 @@ static inline uintptr_t eas_heap_align_up_ptr(uintptr_t p)
 /* Bit encoding in size/preceding fields ------------------------------------*/
 
 /** Bit 0 of `size`: chunk is allocated. */
-#define EAS_HEAP_ALLOC_BIT     0x1UL
+#define EAS_HEAP_ALLOC_BIT 0x1UL
 /** Bit 0 of `preceding`: previous physical chunk is free. */
-#define EAS_HEAP_PREVFREE_BIT  0x1UL
+#define EAS_HEAP_PREVFREE_BIT 0x1UL
 /** Mask of stolen bits in `size`. */
-#define EAS_HEAP_SIZE_MASK     (~EAS_HEAP_ALLOC_BIT)
+#define EAS_HEAP_SIZE_MASK (~EAS_HEAP_ALLOC_BIT)
 
 /** Return real size (header-inclusive) from a node pointer. */
-#define EAS_HEAP_NODE_SIZE(n)   ((n)->size & EAS_HEAP_SIZE_MASK)
+#define EAS_HEAP_NODE_SIZE(n) ((n)->size & EAS_HEAP_SIZE_MASK)
 /** Return real preceding offset from a node pointer. */
-#define EAS_HEAP_NODE_PREV(n)   ((n)->preceding & EAS_HEAP_SIZE_MASK)
+#define EAS_HEAP_NODE_PREV(n) ((n)->preceding & EAS_HEAP_SIZE_MASK)
 /** Predicates. */
-#define EAS_HEAP_NODE_IS_ALLOC(n)  (((n)->size & EAS_HEAP_ALLOC_BIT) != 0)
-#define EAS_HEAP_NODE_IS_FREE(n)   (((n)->size & EAS_HEAP_ALLOC_BIT) == 0)
-#define EAS_HEAP_PREV_IS_FREE(n)   (((n)->preceding & EAS_HEAP_PREVFREE_BIT) != 0)
-#define EAS_HEAP_PREV_IS_ALLOC(n)  (((n)->preceding & EAS_HEAP_PREVFREE_BIT) == 0)
+#define EAS_HEAP_NODE_IS_ALLOC(n) (((n)->size & EAS_HEAP_ALLOC_BIT) != 0)
+#define EAS_HEAP_NODE_IS_FREE(n)  (((n)->size & EAS_HEAP_ALLOC_BIT) == 0)
+#define EAS_HEAP_PREV_IS_FREE(n)  (((n)->preceding & EAS_HEAP_PREVFREE_BIT) != 0)
+#define EAS_HEAP_PREV_IS_ALLOC(n) (((n)->preceding & EAS_HEAP_PREVFREE_BIT) == 0)
 
 /* Chunk headers ------------------------------------------------------------*/
 
@@ -105,8 +105,8 @@ static inline uintptr_t eas_heap_align_up_ptr(uintptr_t p)
  * For an allocated chunk, this header is the only overhead.
  */
 struct eas_heap_allocnode {
-    size_t preceding;    /**< Prev chunk size | PREV_FREE flag */
-    size_t size;         /**< This chunk size | ALLOC flag */
+    size_t preceding; /**< Prev chunk size | PREV_FREE flag */
+    size_t size;      /**< This chunk size | ALLOC flag */
 };
 
 /**
@@ -115,17 +115,16 @@ struct eas_heap_allocnode {
 struct eas_heap_freenode {
     size_t preceding;
     size_t size;
-    struct eas_heap_freenode *prev;  /**< prev in bucket (older-smaller) */
-    struct eas_heap_freenode *next;  /**< next in bucket */
+    struct eas_heap_freenode *prev; /**< prev in bucket (older-smaller) */
+    struct eas_heap_freenode *next; /**< next in bucket */
 };
 
 /* Compile-time sanity: a free node must fit in the minimum chunk. */
 _Static_assert(sizeof(struct eas_heap_freenode) <= EAS_HEAP_MIN_CHUNK,
-              "eas_heap_freenode too large for EAS_HEAP_MIN_CHUNK");
+               "eas_heap_freenode too large for EAS_HEAP_MIN_CHUNK");
 _Static_assert((EAS_HEAP_ALIGN & EAS_HEAP_ALIGN_MASK) == 0,
-              "EAS_HEAP_ALIGN must be a power of two");
-_Static_assert(EAS_HEAP_ALIGN >= sizeof(void *),
-              "EAS_HEAP_ALIGN must be >= pointer size");
+               "EAS_HEAP_ALIGN must be a power of two");
+_Static_assert(EAS_HEAP_ALIGN >= sizeof(void *), "EAS_HEAP_ALIGN must be >= pointer size");
 
 /** Header size in bytes (= 2 * sizeof(size_t)). */
 #define EAS_HEAP_HDR_SIZE (sizeof(struct eas_heap_allocnode))
@@ -156,8 +155,8 @@ _Static_assert(EAS_HEAP_ALIGN >= sizeof(void *),
  */
 
 struct eas_heap_region {
-    struct eas_heap_allocnode *start;   /**< First chunk in this region */
-    struct eas_heap_allocnode *end;     /**< Tail sentinel chunk */
+    struct eas_heap_allocnode *start; /**< First chunk in this region */
+    struct eas_heap_allocnode *end;   /**< Tail sentinel chunk */
 };
 
 /**
@@ -199,7 +198,7 @@ static inline int eas_heap_size2bucket(size_t size)
 
     /* floor(log2(size)) - CONFIG_HEAP_MIN_SHIFT */
     int shift = CONFIG_HEAP_MIN_SHIFT;
-    size_t v = size >> CONFIG_HEAP_MIN_SHIFT;
+    size_t v  = size >> CONFIG_HEAP_MIN_SHIFT;
     while (v > 1U) {
         v >>= 1;
         shift++;
@@ -225,17 +224,16 @@ static inline void eas_heap_bucket_insert(struct eas_heap_impl *impl, int bidx,
                                           struct eas_heap_freenode *node)
 {
     struct eas_heap_freenode *sent = &impl->buckets[bidx];
-    struct eas_heap_freenode *cur = sent->next;
+    struct eas_heap_freenode *cur  = sent->next;
 
     /* find first node whose size >= node's size */
-    while (cur != sent &&
-           EAS_HEAP_NODE_SIZE(cur) < EAS_HEAP_NODE_SIZE(node))
+    while (cur != sent && EAS_HEAP_NODE_SIZE(cur) < EAS_HEAP_NODE_SIZE(node))
         cur = cur->next;
 
-    node->prev = cur->prev;
-    node->next = cur;
+    node->prev      = cur->prev;
+    node->next      = cur;
     cur->prev->next = node;
-    cur->prev = node;
+    cur->prev       = node;
 }
 
 /** Remove @p node from its bucket (caller ensures it's linked). */
@@ -243,30 +241,29 @@ static inline void eas_heap_bucket_remove(struct eas_heap_freenode *node)
 {
     node->prev->next = node->next;
     node->next->prev = node->prev;
-    node->prev = NULL;
-    node->next = NULL;
+    node->prev       = NULL;
+    node->next       = NULL;
 }
 
 /* Physical neighbor helpers ------------------------------------------------*/
 
 /** Get the physically following chunk, or NULL if @p node is the tail. */
-static inline struct eas_heap_allocnode *
-eas_heap_phys_next(struct eas_heap_impl *impl, struct eas_heap_allocnode *node)
+static inline struct eas_heap_allocnode *eas_heap_phys_next(struct eas_heap_impl *impl,
+                                                            struct eas_heap_allocnode *node)
 {
     char *next = (char *)node + EAS_HEAP_NODE_SIZE(node);
     for (int i = 0; i < impl->nregions; i++) {
         if (next == (char *)impl->regions[i].end)
-            return NULL;                 /* hit tail sentinel */
+            return NULL; /* hit tail sentinel */
     }
     return (struct eas_heap_allocnode *)next;
 }
 
 /** Get the physically preceding chunk, or NULL if @p node is region head. */
-static inline struct eas_heap_allocnode *
-eas_heap_phys_prev(struct eas_heap_allocnode *node)
+static inline struct eas_heap_allocnode *eas_heap_phys_prev(struct eas_heap_allocnode *node)
 {
     if (EAS_HEAP_NODE_PREV(node) == 0)
-        return NULL;                     /* no predecessor (region head) */
+        return NULL; /* no predecessor (region head) */
     return (struct eas_heap_allocnode *)((char *)node - EAS_HEAP_NODE_PREV(node));
 }
 
@@ -275,7 +272,7 @@ static inline bool eas_heap_addr_in_region(struct eas_heap_impl *impl, void *add
 {
     for (int i = 0; i < impl->nregions; i++) {
         if ((char *)addr >= (char *)impl->regions[i].start &&
-            (char *)addr <  (char *)impl->regions[i].end)
+            (char *)addr < (char *)impl->regions[i].end)
             return true;
     }
     return false;

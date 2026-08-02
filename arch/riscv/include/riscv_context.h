@@ -48,57 +48,57 @@
 #include <eas/thread.h>
 #endif
 
-#include "riscv_encoding.h"   /* RISCV_REGSZ, SZREG */
+#include "riscv_encoding.h" /* RISCV_REGSZ, SZREG */
 
 /* Number of caller-saved registers spilled: ra + t0..t6 + a0..a7 = 16 */
-#define RISCV_NCALLER  16
+#define RISCV_NCALLER 16
 /* Number of callee-saved registers spilled: s0..s11 = 12 */
-#define RISCV_NCALLEE  12
+#define RISCV_NCALLEE 12
 
 #ifndef __ASSEMBLER__
 /* In C: RISCV_REGSZ is __riscv_xlen / 8 (8 or 4). */
-#define RISCV_REG_SIZE  RISCV_REGSZ
+#define RISCV_REG_SIZE RISCV_REGSZ
 #else
 /* In assembly: SZREG is the assembler-side equivalent (8 or 4). */
-#define RISCV_REG_SIZE  SZREG
+#define RISCV_REG_SIZE SZREG
 #endif
 
 /* Offsets within the trap frame (bytes from the low end of the frame).
  * mstatus and mepc sit at the bottom (lowest addresses).  Each slot is
  * one RISCV_REG_SIZE, so the offsets scale with XLEN. */
-#define RISCV_TF_MSTATUS  (0  * RISCV_REG_SIZE)
-#define RISCV_TF_MEPC     (1  * RISCV_REG_SIZE)
-#define RISCV_TF_S0       (2  * RISCV_REG_SIZE)
-#define RISCV_TF_S1       (3  * RISCV_REG_SIZE)
-#define RISCV_TF_S2       (4  * RISCV_REG_SIZE)
-#define RISCV_TF_S3       (5  * RISCV_REG_SIZE)
-#define RISCV_TF_S4       (6  * RISCV_REG_SIZE)
-#define RISCV_TF_S5       (7  * RISCV_REG_SIZE)
-#define RISCV_TF_S6       (8  * RISCV_REG_SIZE)
-#define RISCV_TF_S7       (9  * RISCV_REG_SIZE)
-#define RISCV_TF_S8       (10 * RISCV_REG_SIZE)
-#define RISCV_TF_S9       (11 * RISCV_REG_SIZE)
-#define RISCV_TF_S10      (12 * RISCV_REG_SIZE)
-#define RISCV_TF_S11      (13 * RISCV_REG_SIZE)
-#define RISCV_TF_RA       (14 * RISCV_REG_SIZE)
-#define RISCV_TF_T0       (15 * RISCV_REG_SIZE)
-#define RISCV_TF_T1       (16 * RISCV_REG_SIZE)
-#define RISCV_TF_T2       (17 * RISCV_REG_SIZE)
-#define RISCV_TF_T3       (18 * RISCV_REG_SIZE)
-#define RISCV_TF_T4       (19 * RISCV_REG_SIZE)
-#define RISCV_TF_T5       (20 * RISCV_REG_SIZE)
-#define RISCV_TF_T6       (21 * RISCV_REG_SIZE)
-#define RISCV_TF_A0       (22 * RISCV_REG_SIZE)
-#define RISCV_TF_A1       (23 * RISCV_REG_SIZE)
-#define RISCV_TF_A2       (24 * RISCV_REG_SIZE)
-#define RISCV_TF_A3       (25 * RISCV_REG_SIZE)
-#define RISCV_TF_A4       (26 * RISCV_REG_SIZE)
-#define RISCV_TF_A5       (27 * RISCV_REG_SIZE)
-#define RISCV_TF_A6       (28 * RISCV_REG_SIZE)
-#define RISCV_TF_A7       (29 * RISCV_REG_SIZE)
+#define RISCV_TF_MSTATUS (0 * RISCV_REG_SIZE)
+#define RISCV_TF_MEPC    (1 * RISCV_REG_SIZE)
+#define RISCV_TF_S0      (2 * RISCV_REG_SIZE)
+#define RISCV_TF_S1      (3 * RISCV_REG_SIZE)
+#define RISCV_TF_S2      (4 * RISCV_REG_SIZE)
+#define RISCV_TF_S3      (5 * RISCV_REG_SIZE)
+#define RISCV_TF_S4      (6 * RISCV_REG_SIZE)
+#define RISCV_TF_S5      (7 * RISCV_REG_SIZE)
+#define RISCV_TF_S6      (8 * RISCV_REG_SIZE)
+#define RISCV_TF_S7      (9 * RISCV_REG_SIZE)
+#define RISCV_TF_S8      (10 * RISCV_REG_SIZE)
+#define RISCV_TF_S9      (11 * RISCV_REG_SIZE)
+#define RISCV_TF_S10     (12 * RISCV_REG_SIZE)
+#define RISCV_TF_S11     (13 * RISCV_REG_SIZE)
+#define RISCV_TF_RA      (14 * RISCV_REG_SIZE)
+#define RISCV_TF_T0      (15 * RISCV_REG_SIZE)
+#define RISCV_TF_T1      (16 * RISCV_REG_SIZE)
+#define RISCV_TF_T2      (17 * RISCV_REG_SIZE)
+#define RISCV_TF_T3      (18 * RISCV_REG_SIZE)
+#define RISCV_TF_T4      (19 * RISCV_REG_SIZE)
+#define RISCV_TF_T5      (20 * RISCV_REG_SIZE)
+#define RISCV_TF_T6      (21 * RISCV_REG_SIZE)
+#define RISCV_TF_A0      (22 * RISCV_REG_SIZE)
+#define RISCV_TF_A1      (23 * RISCV_REG_SIZE)
+#define RISCV_TF_A2      (24 * RISCV_REG_SIZE)
+#define RISCV_TF_A3      (25 * RISCV_REG_SIZE)
+#define RISCV_TF_A4      (26 * RISCV_REG_SIZE)
+#define RISCV_TF_A5      (27 * RISCV_REG_SIZE)
+#define RISCV_TF_A6      (28 * RISCV_REG_SIZE)
+#define RISCV_TF_A7      (29 * RISCV_REG_SIZE)
 
 /* Total trap frame size: 2 (mstatus+mepc) + 12 callee + 16 caller = 30 regs */
-#define RISCV_TF_SIZE  (30 * RISCV_REG_SIZE)
+#define RISCV_TF_SIZE (30 * RISCV_REG_SIZE)
 
 /* Byte offset of the sp field within struct eas_thread, used by the
  * assembly trap handler to load/store the saved stack pointer.
@@ -108,9 +108,9 @@
  * The offset differs between RV32 and RV64 because the struct fields
  * before sp (pointers, size_t) change width with the ABI. */
 #if RISCV_XLEN == 32
-# define EAS_THREAD_SP_OFFSET  28
+#define EAS_THREAD_SP_OFFSET 28
 #else
-# define EAS_THREAD_SP_OFFSET  40
+#define EAS_THREAD_SP_OFFSET 40
 #endif
 
 #ifndef __ASSEMBLER__

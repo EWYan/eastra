@@ -38,7 +38,6 @@
 static struct eas_thread threads[4];
 static char stacks[4][4096];
 
-
 static void worker(void *arg)
 {
     (void)arg;
@@ -47,10 +46,9 @@ static void worker(void *arg)
 /* Stage a thread as if it had blocked on the event: pulled off the
  * ready queue and appended to the waiters list, with its wait
  * parameters recorded on the thread. */
-static void stage_waiter(struct eas_thread *t, struct eas_event *e,
-                         uint32_t bits, uint8_t option)
+static void stage_waiter(struct eas_thread *t, struct eas_event *e, uint32_t bits, uint8_t option)
 {
-    t->event_flags = bits;
+    t->event_flags  = bits;
     t->event_option = option;
     eas_mlist_remove(&t->state_node);
     eas_mlist_append(&e->waiters, &t->wait_node);
@@ -105,12 +103,10 @@ static void test_wait_or_matches_any(void)
     e.event_flag = 0x2;
 
     /* OR: any of 0x1|0x2 set -> matches immediately. */
-    assert(eas_event_wait(&e, 0x1 | 0x2, EAS_EVENT_OR, NULL,
-                          EAS_EVENT_NO_WAIT) == 0);
+    assert(eas_event_wait(&e, 0x1 | 0x2, EAS_EVENT_OR, NULL, EAS_EVENT_NO_WAIT) == 0);
 
     /* OR with none set -> no match. */
-    assert(eas_event_wait(&e, 0x4, EAS_EVENT_OR, NULL,
-                          EAS_EVENT_NO_WAIT) == EINVAL);
+    assert(eas_event_wait(&e, 0x4, EAS_EVENT_OR, NULL, EAS_EVENT_NO_WAIT) == EINVAL);
 
     puts("  wait OR matches any OK");
 }
@@ -122,13 +118,11 @@ static void test_wait_and_requires_all(void)
     e.event_flag = 0x3;
 
     /* AND: all of 0x1|0x2 set -> matches. */
-    assert(eas_event_wait(&e, 0x1 | 0x2, EAS_EVENT_AND, NULL,
-                          EAS_EVENT_NO_WAIT) == 0);
+    assert(eas_event_wait(&e, 0x1 | 0x2, EAS_EVENT_AND, NULL, EAS_EVENT_NO_WAIT) == 0);
 
     /* AND with partial bits -> no match. */
     e.event_flag = 0x1;
-    assert(eas_event_wait(&e, 0x1 | 0x2, EAS_EVENT_AND, NULL,
-                          EAS_EVENT_NO_WAIT) == EINVAL);
+    assert(eas_event_wait(&e, 0x1 | 0x2, EAS_EVENT_AND, NULL, EAS_EVENT_NO_WAIT) == EINVAL);
 
     puts("  wait AND requires all OK");
 }
@@ -140,14 +134,13 @@ static void test_wait_clear_consumes_bits(void)
     e.event_flag = 0x3;
 
     /* OR|CLEAR: match any, then clear the matched bits. */
-    assert(eas_event_wait(&e, 0x2, EAS_EVENT_OR | EAS_EVENT_CLEAR,
-                          NULL, EAS_EVENT_NO_WAIT) == 0);
+    assert(eas_event_wait(&e, 0x2, EAS_EVENT_OR | EAS_EVENT_CLEAR, NULL, EAS_EVENT_NO_WAIT) == 0);
     assert(e.event_flag == 0x1);
 
     /* AND|CLEAR: match all, then clear them. */
     e.event_flag = 0x7;
-    assert(eas_event_wait(&e, 0x1 | 0x4, EAS_EVENT_AND | EAS_EVENT_CLEAR,
-                          NULL, EAS_EVENT_NO_WAIT) == 0);
+    assert(eas_event_wait(&e, 0x1 | 0x4, EAS_EVENT_AND | EAS_EVENT_CLEAR, NULL,
+                          EAS_EVENT_NO_WAIT) == 0);
     assert(e.event_flag == 0x2);
 
     puts("  wait CLEAR consumes bits OK");
@@ -160,8 +153,7 @@ static void test_wait_current_event_reports_flags(void)
     e.event_flag = 0xAB;
 
     uint32_t cur = 0;
-    assert(eas_event_wait(&e, 0x2, EAS_EVENT_OR, &cur,
-                          EAS_EVENT_NO_WAIT) == 0);
+    assert(eas_event_wait(&e, 0x2, EAS_EVENT_OR, &cur, EAS_EVENT_NO_WAIT) == 0);
     assert(cur == 0xAB);
 
     puts("  wait current_event reports flags OK");
@@ -173,8 +165,7 @@ static void test_wait_no_wait_when_unsatisfied(void)
     eas_event_init(&e);
     e.event_flag = 0;
 
-    int ret = eas_event_wait(&e, 0x1, EAS_EVENT_OR, NULL,
-                             EAS_EVENT_NO_WAIT);
+    int ret = eas_event_wait(&e, 0x1, EAS_EVENT_OR, NULL, EAS_EVENT_NO_WAIT);
     assert(ret == EINVAL);
     assert(e.event_flag == 0);
     assert(eas_mlist_is_empty(&e.waiters));
@@ -189,8 +180,7 @@ static void test_wait_rejected_in_isr(void)
     e.event_flag = 0x1;
 
     eas_host_set_isr(true);
-    int ret = eas_event_wait(&e, 0x1, EAS_EVENT_OR, NULL,
-                             EAS_EVENT_WAIT_FOREVER);
+    int ret = eas_event_wait(&e, 0x1, EAS_EVENT_OR, NULL, EAS_EVENT_WAIT_FOREVER);
     eas_host_set_isr(false);
 
     assert(ret == EINVAL);
@@ -263,14 +253,14 @@ int main(void)
 {
     eas_kernel_init();
 
-    struct eas_thread *low    = eas_thread_create(
-        &threads[0], "low",    10, stacks[0], sizeof(stacks[0]), worker, NULL);
-    struct eas_thread *high   = eas_thread_create(
-        &threads[1], "high",   30, stacks[1], sizeof(stacks[1]), worker, NULL);
-    struct eas_thread *medium = eas_thread_create(
-        &threads[2], "medium", 20, stacks[2], sizeof(stacks[2]), worker, NULL);
-    struct eas_thread *extra  = eas_thread_create(
-        &threads[3], "extra",  5,  stacks[3], sizeof(stacks[3]), worker, NULL);
+    struct eas_thread *low =
+        eas_thread_create(&threads[0], "low", 10, stacks[0], sizeof(stacks[0]), worker, NULL);
+    struct eas_thread *high =
+        eas_thread_create(&threads[1], "high", 30, stacks[1], sizeof(stacks[1]), worker, NULL);
+    struct eas_thread *medium =
+        eas_thread_create(&threads[2], "medium", 20, stacks[2], sizeof(stacks[2]), worker, NULL);
+    struct eas_thread *extra =
+        eas_thread_create(&threads[3], "extra", 5, stacks[3], sizeof(stacks[3]), worker, NULL);
 
     assert(low != NULL);
     assert(high != NULL);

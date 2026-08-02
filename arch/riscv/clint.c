@@ -57,12 +57,12 @@ uint64_t clint_mtime_get(void)
 void clint_timer_schedule(uint64_t interval)
 {
     unsigned long hart = r_mhartid();
-    uintptr_t cmp = CLINT_MTIMECMP(hart);
-    uint64_t now = clint_mtime_get();
-    uint64_t deadline = now + interval;
+    uintptr_t cmp      = CLINT_MTIMECMP(hart);
+    uint64_t now       = clint_mtime_get();
+    uint64_t deadline  = now + interval;
 
     sys_write32(cmp + 4, 0xFFFFFFFF);
-    sys_write32(cmp,     (uint32_t)deadline);
+    sys_write32(cmp, (uint32_t)deadline);
     sys_write32(cmp + 4, (uint32_t)(deadline >> 32));
 }
 
@@ -76,7 +76,7 @@ uint64_t clint_mtime_get(void)
 void clint_timer_schedule(uint64_t interval)
 {
     unsigned long hart = r_mhartid();
-    uint64_t now = clint_mtime_get();
+    uint64_t now       = clint_mtime_get();
     sys_write64(CLINT_MTIMECMP(hart), now + interval);
 }
 

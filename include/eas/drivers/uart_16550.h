@@ -48,7 +48,6 @@ const struct device *uart_16550_init(void);
  */
 void uart_16550_irq_register(void);
 
-
 #ifdef __cplusplus
 }
 #endif

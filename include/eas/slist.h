@@ -35,15 +35,19 @@ struct eas_slist {
     struct eas_slist_node *head;
 };
 
-#define eas_slist_entry(ptr, type, member) \
-    ((type *)((uintptr_t)(ptr) - offsetof(type, member)))
+#define eas_slist_entry(ptr, type, member) ((type *)((uintptr_t)(ptr) - offsetof(type, member)))
 
-#define EAS_SLIST_INIT(name) { NULL }
+#define EAS_SLIST_INIT(name) \
+    {                        \
+        NULL                 \
+    }
 
-#define EAS_SLIST_DECLARE(name) \
-    struct eas_slist name = EAS_SLIST_INIT(name)
+#define EAS_SLIST_DECLARE(name) struct eas_slist name = EAS_SLIST_INIT(name)
 
-#define EAS_SLIST_NODE_INIT(name) { NULL }
+#define EAS_SLIST_NODE_INIT(name) \
+    {                             \
+        NULL                      \
+    }
 
 static inline void eas_slist_init(struct eas_slist *list)
 {
@@ -80,15 +84,13 @@ static inline struct eas_slist_node *eas_slist_peek_next(const struct eas_slist_
     return node->next;
 }
 
-static inline void eas_slist_prepend(struct eas_slist *list,
-                                     struct eas_slist_node *node)
+static inline void eas_slist_prepend(struct eas_slist *list, struct eas_slist_node *node)
 {
     node->next = list->head;
     list->head = node;
 }
 
-static inline void eas_slist_append(struct eas_slist *list,
-                                    struct eas_slist_node *node)
+static inline void eas_slist_append(struct eas_slist *list, struct eas_slist_node *node)
 {
     node->next = NULL;
     if (list->head == NULL) {
@@ -101,10 +103,9 @@ static inline void eas_slist_append(struct eas_slist *list,
     pos->next = node;
 }
 
-static inline void eas_slist_insert_after(struct eas_slist_node *after,
-                                          struct eas_slist_node *node)
+static inline void eas_slist_insert_after(struct eas_slist_node *after, struct eas_slist_node *node)
 {
-    node->next = after->next;
+    node->next  = after->next;
     after->next = node;
 }
 
@@ -124,8 +125,7 @@ static inline struct eas_slist_node *eas_slist_remove_head(struct eas_slist *lis
  * O(N) because the previous node has to be located by walking the list.
  * Returns true if the node was found and removed, false otherwise.
  */
-static inline bool eas_slist_remove(struct eas_slist *list,
-                                    struct eas_slist_node *node)
+static inline bool eas_slist_remove(struct eas_slist *list, struct eas_slist_node *node)
 {
     struct eas_slist_node *prev = NULL;
     struct eas_slist_node *pos;
@@ -154,32 +154,26 @@ static inline unsigned int eas_slist_length(const struct eas_slist *list)
 }
 
 #define eas_slist_for_each(list, node) \
-    for ((node) = (list)->head; \
-         (node) != NULL; \
-         (node) = (node)->next)
+    for ((node) = (list)->head; (node) != NULL; (node) = (node)->next)
 
-#define eas_slist_for_each_safe(list, node, tmp) \
-    for ((node) = (list)->head, \
-         (tmp) = ((node) != NULL) ? (node)->next : NULL; \
-         (node) != NULL; \
-         (node) = (tmp), \
-         (tmp) = ((node) != NULL) ? (node)->next : NULL)
+#define eas_slist_for_each_safe(list, node, tmp)                                                \
+    for ((node) = (list)->head, (tmp) = ((node) != NULL) ? (node)->next : NULL; (node) != NULL; \
+         (node) = (tmp), (tmp) = ((node) != NULL) ? (node)->next : NULL)
 
-#define eas_slist_for_each_entry(list, entry, type, member) \
-    for ((entry) = ((list)->head != NULL) ? \
-                    eas_slist_entry((list)->head, type, member) : NULL; \
-         (entry) != NULL; \
-         (entry) = ((entry)->member.next != NULL) ? \
-                    eas_slist_entry((entry)->member.next, type, member) : NULL)
+#define eas_slist_for_each_entry(list, entry, type, member)                                     \
+    for ((entry) = ((list)->head != NULL) ? eas_slist_entry((list)->head, type, member) : NULL; \
+         (entry) != NULL; (entry) = ((entry)->member.next != NULL)                              \
+                                        ? eas_slist_entry((entry)->member.next, type, member)   \
+                                        : NULL)
 
-#define eas_slist_for_each_entry_safe(list, entry, tmp, type, member) \
-    for ((entry) = ((list)->head != NULL) ? \
-                    eas_slist_entry((list)->head, type, member) : NULL, \
-         (tmp) = ((entry) != NULL && (entry)->member.next != NULL) ? \
-                    eas_slist_entry((entry)->member.next, type, member) : NULL; \
-         (entry) != NULL; \
-         (entry) = (tmp), \
-         (tmp) = ((entry) != NULL && (entry)->member.next != NULL) ? \
-                    eas_slist_entry((entry)->member.next, type, member) : NULL)
+#define eas_slist_for_each_entry_safe(list, entry, tmp, type, member)                           \
+    for ((entry) = ((list)->head != NULL) ? eas_slist_entry((list)->head, type, member) : NULL, \
+        (tmp)    = ((entry) != NULL && (entry)->member.next != NULL)                            \
+                       ? eas_slist_entry((entry)->member.next, type, member)                    \
+                       : NULL;                                                                  \
+         (entry) != NULL;                                                                       \
+         (entry) = (tmp), (tmp) = ((entry) != NULL && (entry)->member.next != NULL)             \
+                                      ? eas_slist_entry((entry)->member.next, type, member)     \
+                                      : NULL)
 
 #endif /* EAS_SLIST_H */

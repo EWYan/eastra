@@ -26,14 +26,13 @@ extern "C" {
 struct eas_shell_cmd;
 
 /** Command entry-point signature. */
-typedef void (*eas_shell_cmd_fn)(struct eas_shell_cmd *cmd,
-                                 uint32_t argc, char *argv[]);
+typedef void (*eas_shell_cmd_fn)(struct eas_shell_cmd *cmd, uint32_t argc, char *argv[]);
 
 /** Descriptor emitted by @ref EAS_SHELL_CMD_ADD. */
 struct eas_shell_cmd {
-    const char        *name;
-    eas_shell_cmd_fn   entry;
-    const char        *info;
+    const char *name;
+    eas_shell_cmd_fn entry;
+    const char *info;
 };
 
 /**
@@ -46,12 +45,12 @@ struct eas_shell_cmd {
  * @param _fn    Command entry function.
  * @param _info  Short help string.
  */
-#define EAS_SHELL_CMD_ADD(_name, _fn, _info)                                \
-    __attribute__((used, section(".eas.shell.cmd." #_name)))                \
-    static const struct eas_shell_cmd __eas_shell_cmd_##_name = {           \
-        .name  = #_name,                                                    \
-        .entry = (_fn),                                                     \
-        .info  = (_info),                                                   \
+#define EAS_SHELL_CMD_ADD(_name, _fn, _info)                                                   \
+    __attribute__((used, section(".eas.shell.cmd." #_name))) static const struct eas_shell_cmd \
+        __eas_shell_cmd_##_name = {                                                            \
+            .name  = #_name,                                                                   \
+            .entry = (_fn),                                                                    \
+            .info  = (_info),                                                                  \
     }
 
 /**

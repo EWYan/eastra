@@ -41,11 +41,11 @@ extern "C" {
  * board may override this via Kconfig / -D if it needs more.
  */
 #ifndef CONFIG_NR_IRQS
-#define CONFIG_NR_IRQS  64
+#define CONFIG_NR_IRQS 64
 #endif
 
 /** Total number of IRQ slots. */
-#define EAS_NR_IRQS  CONFIG_NR_IRQS
+#define EAS_NR_IRQS CONFIG_NR_IRQS
 
 /**
  * @brief Interrupt service routine signature.

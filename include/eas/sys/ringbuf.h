@@ -34,14 +34,11 @@ void ringbuf_move_tail(struct ringbuf *ringbuf, size_t size);
 
 void ringbuf_move_head(struct ringbuf *ringbuf, size_t size);
 
-bool ringbuf_is_less_or_equal(const struct ringbuf *ringbuf,
-                                 size_t left, size_t right);
+bool ringbuf_is_less_or_equal(const struct ringbuf *ringbuf, size_t left, size_t right);
 
-size_t ringbuf_add_data(struct ringbuf *ringbuf, size_t offset,
-                           const void *data, size_t size);
+size_t ringbuf_add_data(struct ringbuf *ringbuf, size_t offset, const void *data, size_t size);
 
-size_t ringbuf_get_data(struct ringbuf *ringbuf, size_t offset,
-                           void *data, size_t size, bool peek);
+size_t ringbuf_get_data(struct ringbuf *ringbuf, size_t offset, void *data, size_t size, bool peek);
 
 size_t ringbuf_trim(struct ringbuf *ringbuf, size_t size);
 

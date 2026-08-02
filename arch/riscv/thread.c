@@ -37,20 +37,15 @@ typedef unsigned long reg_t;
  * state; the body is simple enough that no compiler-generated prologue
  * is wanted.
  */
-__attribute__((naked))
-void riscv_thread_entry_trampoline(void)
+__attribute__((naked)) void riscv_thread_entry_trampoline(void)
 {
-    __asm__ volatile (
-        "mv     a0, s1          \n"   /* a0 = user arg (s1)            */
-        "jalr   s0              \n"   /* call entry (s0)               */
-        "1:  wfi                \n"   /* entry returned: idle forever  */
-        "    j    1b            \n"
-    );
+    __asm__ volatile("mv     a0, s1          \n" /* a0 = user arg (s1)            */
+                     "jalr   s0              \n" /* call entry (s0)               */
+                     "1:  wfi                \n" /* entry returned: idle forever  */
+                     "    j    1b            \n");
 }
 
-void arch_stack_init(struct eas_thread *thread,
-                     void (*entry)(void *arg),
-                     void *arg)
+void arch_stack_init(struct eas_thread *thread, void (*entry)(void *arg), void *arg)
 {
     /* Top of the stack region (full-descending). */
     reg_t *sp = (reg_t *)((char *)thread->stack_base + thread->stack_size);
@@ -66,7 +61,7 @@ void arch_stack_init(struct eas_thread *thread,
         sp[i] = 0;
 
     /* mepc -> trampoline; mstatus -> MPP=M, MPIE=1 (irqs enabled). */
-    sp[RISCV_TF_MEPC    / sizeof(reg_t)] = (reg_t)(void *)riscv_thread_entry_trampoline;
+    sp[RISCV_TF_MEPC / sizeof(reg_t)]    = (reg_t)(void *)riscv_thread_entry_trampoline;
     sp[RISCV_TF_MSTATUS / sizeof(reg_t)] = (reg_t)RISCV_MSTATUS_INITIAL;
 
     /* s0 = entry function, s1 = user argument. */
@@ -75,4 +70,3 @@ void arch_stack_init(struct eas_thread *thread,
 
     eas_thread_sp_set(thread, sp);
 }
-

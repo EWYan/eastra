@@ -28,17 +28,16 @@ typedef uintptr_t eas_mem_word_t;
 #define EAS_MEM_WORD_MASK  (EAS_MEM_WORD_BYTES - 1U)
 
 #if EAS_MEM_WORD_WIDTH >= 32
-#  define EAS_MEM_WORD_HAS_32 1
+#define EAS_MEM_WORD_HAS_32 1
 #endif
 #if EAS_MEM_WORD_WIDTH >= 64
-#  define EAS_MEM_WORD_HAS_64 1
+#define EAS_MEM_WORD_HAS_64 1
 #endif
 
-eas_no_builtin("memset")
-void *memset(void *s, int c, size_t n)
+eas_no_builtin("memset") void *memset(void *s, int c, size_t n)
 {
-    unsigned char *d = (unsigned char *)s;
-    unsigned char  byte = (unsigned char)c;
+    unsigned char *d   = (unsigned char *)s;
+    unsigned char byte = (unsigned char)c;
 
     /* Byte fill until word-aligned (or done). */
     while (n != 0 && ((uintptr_t)d & EAS_MEM_WORD_MASK) != 0) {
@@ -49,7 +48,7 @@ void *memset(void *s, int c, size_t n)
     /* Word fill as long as possible. */
     if (n >= EAS_MEM_WORD_BYTES) {
         eas_mem_word_t *dw = (eas_mem_word_t *)d;
-        eas_mem_word_t  wv = (eas_mem_word_t)byte;
+        eas_mem_word_t wv  = (eas_mem_word_t)byte;
 
         wv |= wv << 8;
 #ifdef EAS_MEM_WORD_HAS_32
@@ -76,17 +75,16 @@ void *memset(void *s, int c, size_t n)
     return s;
 }
 
-eas_no_builtin("memcpy")
-void *memcpy(void *eas_restrict dst, const void *eas_restrict src, size_t n)
+eas_no_builtin("memcpy") void *memcpy(void *eas_restrict dst, const void *eas_restrict src,
+                                      size_t n)
 {
-    unsigned char       *d = (unsigned char *)dst;
+    unsigned char *d       = (unsigned char *)dst;
     const unsigned char *s = (const unsigned char *)src;
 
     /* Use word copy only when source and destination have identical
      * alignment; otherwise a word access could fault on strict-alignment
      * architectures. */
     if ((((uintptr_t)d ^ (uintptr_t)s) & EAS_MEM_WORD_MASK) == 0) {
-
         /* Align the destination. */
         while (n != 0 && ((uintptr_t)d & EAS_MEM_WORD_MASK) != 0) {
             *d++ = *s++;
@@ -95,7 +93,7 @@ void *memcpy(void *eas_restrict dst, const void *eas_restrict src, size_t n)
 
         /* Word copy. */
         if (n >= EAS_MEM_WORD_BYTES) {
-            eas_mem_word_t       *dw = (eas_mem_word_t *)d;
+            eas_mem_word_t *dw       = (eas_mem_word_t *)d;
             const eas_mem_word_t *sw = (const eas_mem_word_t *)s;
 
             do {
@@ -117,10 +115,9 @@ void *memcpy(void *eas_restrict dst, const void *eas_restrict src, size_t n)
     return dst;
 }
 
-eas_no_builtin("memmove")
-void *memmove(void *dst, const void *src, size_t n)
+eas_no_builtin("memmove") void *memmove(void *dst, const void *src, size_t n)
 {
-    unsigned char       *d = (unsigned char *)dst;
+    unsigned char *d       = (unsigned char *)dst;
     const unsigned char *s = (const unsigned char *)src;
 
     if (d == s || n == 0)
@@ -143,8 +140,7 @@ void *memmove(void *dst, const void *src, size_t n)
     return dst;
 }
 
-eas_no_builtin("memcmp")
-int memcmp(const void *s1, const void *s2, size_t n)
+eas_no_builtin("memcmp") int memcmp(const void *s1, const void *s2, size_t n)
 {
     const unsigned char *a = (const unsigned char *)s1;
     const unsigned char *b = (const unsigned char *)s2;
@@ -159,11 +155,10 @@ int memcmp(const void *s1, const void *s2, size_t n)
     return 0;
 }
 
-eas_no_builtin("memchr")
-void *memchr(const void *s, int c, size_t n)
+eas_no_builtin("memchr") void *memchr(const void *s, int c, size_t n)
 {
     const unsigned char *p = (const unsigned char *)s;
-    unsigned char        byte = (unsigned char)c;
+    unsigned char byte     = (unsigned char)c;
 
     while (n != 0) {
         if (*p == byte)

@@ -15,8 +15,7 @@
 #include <eas/compiler.h>
 #include <string.h>
 
-eas_no_builtin("strlen")
-size_t strlen(const char *s)
+eas_no_builtin("strlen") size_t strlen(const char *s)
 {
     size_t n = 0;
     while (*s++ != '\0')
@@ -24,8 +23,7 @@ size_t strlen(const char *s)
     return n;
 }
 
-eas_no_builtin("strcpy")
-char *strcpy(char *eas_restrict dst, const char *eas_restrict src)
+eas_no_builtin("strcpy") char *strcpy(char *eas_restrict dst, const char *eas_restrict src)
 {
     char *d = dst;
     while ((*d++ = *src++) != '\0')
@@ -33,8 +31,8 @@ char *strcpy(char *eas_restrict dst, const char *eas_restrict src)
     return dst;
 }
 
-eas_no_builtin("strncpy")
-char *strncpy(char *eas_restrict dst, const char *eas_restrict src, size_t n)
+eas_no_builtin("strncpy") char *strncpy(char *eas_restrict dst, const char *eas_restrict src,
+                                        size_t n)
 {
     char *d = dst;
     while (n != 0 && *src != '\0') {
@@ -48,8 +46,7 @@ char *strncpy(char *eas_restrict dst, const char *eas_restrict src, size_t n)
     return dst;
 }
 
-eas_no_builtin("strcmp")
-int strcmp(const char *s1, const char *s2)
+eas_no_builtin("strcmp") int strcmp(const char *s1, const char *s2)
 {
     while (*s1 != '\0' && *s1 == *s2) {
         s1++;
@@ -58,8 +55,7 @@ int strcmp(const char *s1, const char *s2)
     return (int)(unsigned char)*s1 - (int)(unsigned char)*s2;
 }
 
-eas_no_builtin("strncmp")
-int strncmp(const char *s1, const char *s2, size_t n)
+eas_no_builtin("strncmp") int strncmp(const char *s1, const char *s2, size_t n)
 {
     while (n != 0 && *s1 != '\0' && *s1 == *s2) {
         s1++;
@@ -71,8 +67,7 @@ int strncmp(const char *s1, const char *s2, size_t n)
     return (int)(unsigned char)*s1 - (int)(unsigned char)*s2;
 }
 
-eas_no_builtin("strchr")
-char *strchr(const char *s, int c)
+eas_no_builtin("strchr") char *strchr(const char *s, int c)
 {
     char ch = (char)c;
     for (;; s++) {
@@ -83,10 +78,9 @@ char *strchr(const char *s, int c)
     }
 }
 
-eas_no_builtin("strrchr")
-char *strrchr(const char *s, int c)
+eas_no_builtin("strrchr") char *strrchr(const char *s, int c)
 {
-    char ch = (char)c;
+    char ch           = (char)c;
     const char *match = NULL;
     for (;;) {
         if (*s == ch)
@@ -98,8 +92,7 @@ char *strrchr(const char *s, int c)
     return (char *)match;
 }
 
-eas_no_builtin("strcat")
-char *strcat(char *eas_restrict dst, const char *eas_restrict src)
+eas_no_builtin("strcat") char *strcat(char *eas_restrict dst, const char *eas_restrict src)
 {
     char *d = dst + strlen(dst);
     while ((*d++ = *src++) != '\0')
@@ -107,8 +100,8 @@ char *strcat(char *eas_restrict dst, const char *eas_restrict src)
     return dst;
 }
 
-eas_no_builtin("strncat")
-char *strncat(char *eas_restrict dst, const char *eas_restrict src, size_t n)
+eas_no_builtin("strncat") char *strncat(char *eas_restrict dst, const char *eas_restrict src,
+                                        size_t n)
 {
     char *d = dst + strlen(dst);
     while (n != 0 && *src != '\0') {

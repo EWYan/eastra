@@ -30,15 +30,13 @@ typedef uint32_t eas_tick_t;
 #define EAS_TICKS_PER_SEC CONFIG_TICKS_PER_SEC
 
 /** Milliseconds per tick (rounded down). */
-#define EAS_MS_PER_TICK   (1000U / EAS_TICKS_PER_SEC)
+#define EAS_MS_PER_TICK (1000U / EAS_TICKS_PER_SEC)
 
 /** Convert milliseconds to ticks (round up). */
-#define EAS_MS_TO_TICKS(ms) \
-    ((eas_tick_t)(((uint64_t)(ms) * EAS_TICKS_PER_SEC + 999U) / 1000U))
+#define EAS_MS_TO_TICKS(ms) ((eas_tick_t)(((uint64_t)(ms) * EAS_TICKS_PER_SEC + 999U) / 1000U))
 
 /** Convert ticks to milliseconds (round down). */
-#define EAS_TICKS_TO_MS(t) \
-    ((uint32_t)((eas_tick_t)(t) * 1000U / EAS_TICKS_PER_SEC))
+#define EAS_TICKS_TO_MS(t) ((uint32_t)((eas_tick_t)(t) * 1000U / EAS_TICKS_PER_SEC))
 
 /**
  * @brief Get the monotonic tick count since boot.

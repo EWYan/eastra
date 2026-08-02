@@ -31,7 +31,6 @@ struct uart_stream {
     struct ringbuf rx_ringbuf;
 };
 
-
 int stream_init(struct uart_stream *stream, const struct device *uart_dev);
 
 ssize_t stream_write(struct uart_stream *stream, const void *buf, size_t size);

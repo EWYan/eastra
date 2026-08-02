@@ -47,7 +47,7 @@ static void test_malloc_zero_returns_null(void)
 {
     void *p = eas_malloc(0);
     TEST_ASSERT_NULL(p, "malloc(0) did not return NULL");
-    eas_free(NULL);  /* must be a no-op */
+    eas_free(NULL); /* must be a no-op */
     printk("  malloc(0) / free(NULL) OK\n");
 }
 
@@ -60,7 +60,10 @@ static void test_calloc_zeroes(void)
 
     bool all_zero = true;
     for (int i = 0; i < 128; i++) {
-        if (p[i] != 0) { all_zero = false; break; }
+        if (p[i] != 0) {
+            all_zero = false;
+            break;
+        }
     }
     TEST_ASSERT_TRUE(all_zero, "calloc memory not zeroed");
 
@@ -90,14 +93,18 @@ static void test_realloc_grow_preserves_data(void)
 {
     unsigned char *p = eas_malloc(16);
     TEST_ASSERT_NOT_NULL(p, "malloc(16) returned NULL");
-    for (int i = 0; i < 16; i++) p[i] = (unsigned char)i;
+    for (int i = 0; i < 16; i++)
+        p[i] = (unsigned char)i;
 
     unsigned char *q = eas_realloc(p, 128);
     TEST_ASSERT_NOT_NULL(q, "realloc(16 -> 128) returned NULL");
 
     bool ok = true;
     for (int i = 0; i < 16; i++) {
-        if (q[i] != (unsigned char)i) { ok = false; break; }
+        if (q[i] != (unsigned char)i) {
+            ok = false;
+            break;
+        }
     }
     TEST_ASSERT_TRUE(ok, "realloc grow did not preserve first 16 bytes");
 
@@ -109,14 +116,18 @@ static void test_realloc_shrink(void)
 {
     unsigned char *p = eas_malloc(256);
     TEST_ASSERT_NOT_NULL(p, "malloc(256) returned NULL");
-    for (int i = 0; i < 256; i++) p[i] = (unsigned char)i;
+    for (int i = 0; i < 256; i++)
+        p[i] = (unsigned char)i;
 
     unsigned char *q = eas_realloc(p, 32);
     TEST_ASSERT_NOT_NULL(q, "realloc(256 -> 32) returned NULL");
 
     bool ok = true;
     for (int i = 0; i < 32; i++) {
-        if (q[i] != (unsigned char)i) { ok = false; break; }
+        if (q[i] != (unsigned char)i) {
+            ok = false;
+            break;
+        }
     }
     TEST_ASSERT_TRUE(ok, "realloc shrink did not preserve first 32 bytes");
 
@@ -146,16 +157,13 @@ static void test_aligned_alloc(void)
      * allocated chunk and the leading slack is returned to the free
      * list, so the pointer stays free-able.
      */
-    static const size_t aligns[] = {
-        EAS_HEAP_ALIGN, 32, 64, 128, 256, 512, 1024, 2048, 4096
-    };
+    static const size_t aligns[] = {EAS_HEAP_ALIGN, 32, 64, 128, 256, 512, 1024, 2048, 4096};
 
     for (size_t i = 0; i < sizeof(aligns) / sizeof(aligns[0]); i++) {
         size_t a = aligns[i];
-        void *p = eas_aligned_alloc(a, 100);
+        void *p  = eas_aligned_alloc(a, 100);
         TEST_ASSERT_NOT_NULL(p, "aligned_alloc returned NULL");
-        TEST_ASSERT_EQ((uintptr_t)p & (a - 1), 0,
-                       "aligned_alloc returned misaligned pointer");
+        TEST_ASSERT_EQ((uintptr_t)p & (a - 1), 0, "aligned_alloc returned misaligned pointer");
         /* Exercise the returned pointer so a stale-header bug in free
          * surfaces as a crash rather than silently passing. */
         memset(p, 0x5A, 100);
@@ -165,8 +173,7 @@ static void test_aligned_alloc(void)
     /* align == 0 is documented as "natural alignment". */
     void *p = eas_aligned_alloc(0, 64);
     TEST_ASSERT_NOT_NULL(p, "aligned_alloc(0,...) returned NULL");
-    TEST_ASSERT_EQ((uintptr_t)p & (EAS_HEAP_ALIGN - 1), 0,
-                   "aligned_alloc(0,...) misaligned");
+    TEST_ASSERT_EQ((uintptr_t)p & (EAS_HEAP_ALIGN - 1), 0, "aligned_alloc(0,...) misaligned");
     eas_free(p);
 
     printk("  aligned_alloc OK\n");
@@ -182,9 +189,8 @@ static void test_malloc_info_sane(void)
     TEST_ASSERT_GT(info.total, 0, "info.total is zero");
     TEST_ASSERT_GE(info.max_used, info.used, "max_used < used");
 
-    printk("  malloc_info: total=%d used=%d max_used=%d nalloc=%d\n",
-           (int)info.total, (int)info.used,
-           (int)info.max_used, (int)info.nalloc);
+    printk("  malloc_info: total=%d used=%d max_used=%d nalloc=%d\n", (int)info.total,
+           (int)info.used, (int)info.max_used, (int)info.nalloc);
     printk("  malloc_info OK\n");
 }
 
@@ -197,29 +203,31 @@ static void test_repeated_alloc_free_no_leak(void)
 
     for (int i = 0; i < 100; i++) {
         void *p = eas_malloc(64);
-        if (p == NULL) { TEST_FAILURES++; break; }
+        if (p == NULL) {
+            TEST_FAILURES++;
+            break;
+        }
         eas_free(p);
     }
 
     eas_malloc_info(&after);
     /* used must return to the same value; max_used may have grown. */
-    TEST_ASSERT_EQ(after.used, before.used,
-                   "repeated alloc/free leaked (used changed)");
+    TEST_ASSERT_EQ(after.used, before.used, "repeated alloc/free leaked (used changed)");
 
     printk("  repeated alloc/free no leak OK "
            "(used=%d before=%d max_used=%d)\n",
-           (int)after.used, (int)before.used,
-           (int)after.max_used);
+           (int)after.used, (int)before.used, (int)after.max_used);
 }
 
 /* ---- fragmentation stress ---------------------------------------------- */
 
 static void test_mixed_sizes(void)
 {
-    enum { N = 16 };
+    enum {
+        N = 16
+    };
     void *ptrs[N];
-    size_t sizes[N] = { 24, 128, 7, 256, 64, 1024, 3, 512,
-                        96, 32, 2048, 16, 8, 4096, 48, 200 };
+    size_t sizes[N] = {24, 128, 7, 256, 64, 1024, 3, 512, 96, 32, 2048, 16, 8, 4096, 48, 200};
 
     for (int i = 0; i < N; i++) {
         ptrs[i] = eas_malloc(sizes[i]);
@@ -235,7 +243,8 @@ static void test_mixed_sizes(void)
         TEST_ASSERT_NOT_NULL(ptrs[i], "mixed: realloc returned NULL");
     }
     for (int i = 0; i < N; i++) {
-        if (ptrs[i] != NULL) eas_free(ptrs[i]);
+        if (ptrs[i] != NULL)
+            eas_free(ptrs[i]);
     }
 
     printk("  mixed sizes OK\n");

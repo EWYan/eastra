@@ -33,52 +33,52 @@
 
 /* ---------------- 16550 register map (byte offsets) ---------------- */
 
-#define REG_RHR         0    /* R:  receive holding                     */
-#define REG_THR         0    /* W:  transmit holding                    */
-#define REG_DLL         0    /* RW: divisor latch LSB (LCR.DLAB=1)      */
-#define REG_IER         1    /* RW: interrupt enable                    */
-#define REG_DLM         1    /* RW: divisor latch MSB (LCR.DLAB=1)      */
-#define REG_IIR         2    /* R:  interrupt identification            */
-#define REG_FCR         2    /* W:  FIFO control                        */
-#define REG_LCR         3    /* RW: line control                        */
-#define REG_MCR         4    /* RW: modem control                       */
-#define REG_LSR         5    /* R:  line status                         */
+#define REG_RHR 0 /* R:  receive holding                     */
+#define REG_THR 0 /* W:  transmit holding                    */
+#define REG_DLL 0 /* RW: divisor latch LSB (LCR.DLAB=1)      */
+#define REG_IER 1 /* RW: interrupt enable                    */
+#define REG_DLM 1 /* RW: divisor latch MSB (LCR.DLAB=1)      */
+#define REG_IIR 2 /* R:  interrupt identification            */
+#define REG_FCR 2 /* W:  FIFO control                        */
+#define REG_LCR 3 /* RW: line control                        */
+#define REG_MCR 4 /* RW: modem control                       */
+#define REG_LSR 5 /* R:  line status                         */
 
-#define IER_RX_ENABLE   (1u << 0)
-#define IER_TX_ENABLE   (1u << 1)
+#define IER_RX_ENABLE (1u << 0)
+#define IER_TX_ENABLE (1u << 1)
 
 #define FCR_FIFO_ENABLE (1u << 0)
 #define FCR_FIFO_CLEAR  (3u << 1)
 
-#define IIR_NO_INT      (1u << 0)          /* 1 = no pending IRQ         */
+#define IIR_NO_INT      (1u << 0) /* 1 = no pending IRQ         */
 #define IIR_ID_MASK     0x0eu
 #define IIR_ID_RX_DATA  0x04u
 #define IIR_ID_RX_TIMO  0x0cu
 #define IIR_ID_TX_EMPTY 0x02u
 
-#define LCR_EIGHT_BITS  (3u << 0)
-#define LCR_BAUD_LATCH  (1u << 7)
+#define LCR_EIGHT_BITS (3u << 0)
+#define LCR_BAUD_LATCH (1u << 7)
 
-#define MCR_DTR_RTS     0x03u
-#define MCR_OUT2        (1u << 3)   /* gate INTR to the IRQ line */
+#define MCR_DTR_RTS 0x03u
+#define MCR_OUT2    (1u << 3) /* gate INTR to the IRQ line */
 
-#define LSR_RX_READY    (1u << 0)
-#define LSR_TX_IDLE     (1u << 5)
+#define LSR_RX_READY (1u << 0)
+#define LSR_TX_IDLE  (1u << 5)
 
 /* ---------------- per-instance descriptors ------------------------ */
 
 /** Compile-time hardware descriptor for a 16550 instance. */
 struct uart_16550_config {
-    uintptr_t base;     /**< MMIO base address                    */
-    unsigned  irq;      /**< IRQ line (0 if unused)               */
-    uint32_t  clk_hz;   /**< Input reference clock                */
-    uint32_t  baudrate; /**< Target line rate                     */
+    uintptr_t base;    /**< MMIO base address                    */
+    unsigned irq;      /**< IRQ line (0 if unused)               */
+    uint32_t clk_hz;   /**< Input reference clock                */
+    uint32_t baudrate; /**< Target line rate                     */
 };
 
 /** Runtime state for a 16550 instance. */
 struct uart_16550_data {
     uart_irq_callback_t cb;
-    void               *user_data;
+    void *user_data;
 };
 
 /* ---------------- Console UART0 (NS16550A @ QEMU virt) ------------ */
@@ -129,12 +129,11 @@ static inline void wr(const struct device *dev, unsigned reg, uint8_t v)
 
 const struct device *uart_16550_init(void)
 {
-    const struct device *dev = &g_uart0;
+    const struct device *dev            = &g_uart0;
     const struct uart_16550_config *cfg = cfg_of(dev);
     uint32_t divisor;
 
-    if (cfg == NULL || cfg->base == 0 ||
-        cfg->clk_hz == 0 || cfg->baudrate == 0)
+    if (cfg == NULL || cfg->base == 0 || cfg->clk_hz == 0 || cfg->baudrate == 0)
         return NULL;
 
     /* Divisor = clk / (16 * baud); rounded. */
@@ -179,8 +178,7 @@ static int uart_16550_poll_recv(const struct device *dev, unsigned char *c)
     return 0;
 }
 
-static int uart_16550_irq_sendbuf(const struct device *dev,
-                                  const uint8_t *tx, int size)
+static int uart_16550_irq_sendbuf(const struct device *dev, const uint8_t *tx, int size)
 {
     int i;
     for (i = 0; i < size; i++) {
@@ -191,8 +189,7 @@ static int uart_16550_irq_sendbuf(const struct device *dev,
     return i;
 }
 
-static int uart_16550_irq_recvbuf(const struct device *dev,
-                                  uint8_t *rx, int size)
+static int uart_16550_irq_recvbuf(const struct device *dev, uint8_t *rx, int size)
 {
     int i;
     for (i = 0; i < size; i++) {
@@ -206,7 +203,7 @@ static int uart_16550_irq_recvbuf(const struct device *dev,
 static void uart_16550_irq_tx_enable(const struct device *dev, bool enable)
 {
     uint8_t ier = rd(dev, REG_IER);
-    ier = enable ? (ier | IER_TX_ENABLE) : (ier & ~IER_TX_ENABLE);
+    ier         = enable ? (ier | IER_TX_ENABLE) : (ier & ~IER_TX_ENABLE);
     wr(dev, REG_IER, ier);
 }
 
@@ -218,7 +215,7 @@ static int uart_16550_irq_tx_ready(const struct device *dev)
 static void uart_16550_irq_rx_enable(const struct device *dev, bool enable)
 {
     uint8_t ier = rd(dev, REG_IER);
-    ier = enable ? (ier | IER_RX_ENABLE) : (ier & ~IER_RX_ENABLE);
+    ier         = enable ? (ier | IER_RX_ENABLE) : (ier & ~IER_RX_ENABLE);
     wr(dev, REG_IER, ier);
 }
 
@@ -235,13 +232,13 @@ static void uart_16550_irq_update(const struct device *dev)
     (void)rd(dev, REG_IIR);
 }
 
-static int uart_16550_irq_callback_set(const struct device *dev,
-                                       uart_irq_callback_t cb, void *user_data)
+static int uart_16550_irq_callback_set(const struct device *dev, uart_irq_callback_t cb,
+                                       void *user_data)
 {
     struct uart_16550_data *d = data_of(dev);
     if (d == NULL)
         return -ENOSYS;
-    d->cb = cb;
+    d->cb        = cb;
     d->user_data = user_data;
     return 0;
 }

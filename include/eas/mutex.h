@@ -28,16 +28,16 @@ extern "C" {
 #endif
 
 #define EAS_MUTEX_NO_WAIT      ((eas_tick_t)0)
-#define EAS_MUTEX_WAIT_FOREVER ((eas_tick_t)-1)
+#define EAS_MUTEX_WAIT_FOREVER ((eas_tick_t) - 1)
 
 struct eas_thread;
 
 struct eas_mutex {
-    struct eas_mlist waiters;           /**< Threads blocked on this mutex */
-    struct eas_thread *holder;          /**< Owning thread (NULL when free) */
-    uint32_t lock_count;                /**< Recursive lock depth */
-    uint8_t  max_priority;              /**< Highest priority among waiters (0 if none) */
-    struct eas_mlist_node list_node;    /**< Link in holder->mutex_list */
+    struct eas_mlist waiters;        /**< Threads blocked on this mutex */
+    struct eas_thread *holder;       /**< Owning thread (NULL when free) */
+    uint32_t lock_count;             /**< Recursive lock depth */
+    uint8_t max_priority;            /**< Highest priority among waiters (0 if none) */
+    struct eas_mlist_node list_node; /**< Link in holder->mutex_list */
 };
 
 /**

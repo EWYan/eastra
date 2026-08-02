@@ -27,7 +27,7 @@ extern "C" {
 #endif
 
 #define EAS_EVENT_NO_WAIT      ((eas_tick_t)0)
-#define EAS_EVENT_WAIT_FOREVER ((eas_tick_t)-1)
+#define EAS_EVENT_WAIT_FOREVER ((eas_tick_t) - 1)
 
 /* Option bits for eas_event_wait() / eas_event_set().
  *
@@ -38,13 +38,13 @@ extern "C" {
  * The AND/OR and CLEAR selectors live in separate bit groups so they
  * can be combined, e.g. EAS_EVENT_AND | EAS_EVENT_CLEAR.
  */
-#define EAS_EVENT_AND    0x02u
-#define EAS_EVENT_OR     0x00u
-#define EAS_EVENT_CLEAR  0x01u
+#define EAS_EVENT_AND   0x02u
+#define EAS_EVENT_OR    0x00u
+#define EAS_EVENT_CLEAR 0x01u
 
 struct eas_event {
-    struct eas_mlist waiters;   /**< Threads blocked on this event */
-    uint32_t event_flag;        /**< Current flag word */
+    struct eas_mlist waiters; /**< Threads blocked on this event */
+    uint32_t event_flag;      /**< Current flag word */
 };
 
 /**
@@ -73,11 +73,8 @@ int eas_event_init(struct eas_event *event);
  * @return 0 on success, EINVAL on bad use (ISR / NO_WAIT miss),
  *         ETIMEDOUT on timeout.
  */
-int eas_event_wait(struct eas_event *event,
-                   uint32_t event_bits,
-                   uint8_t option,
-                   uint32_t *current_event,
-                   eas_tick_t timeout);
+int eas_event_wait(struct eas_event *event, uint32_t event_bits, uint8_t option,
+                   uint32_t *current_event, eas_tick_t timeout);
 
 /**
  * @brief Set bits and wake satisfied waiters.

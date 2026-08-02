@@ -26,7 +26,7 @@ int eas_heap_add_region(struct eas_heap *heap, void *start, size_t size)
 
     /* Align the start address up and the end address down. */
     uintptr_t aligned = eas_heap_align_up_ptr((uintptr_t)start);
-    uintptr_t end = eas_heap_align_down((uintptr_t)start + size);
+    uintptr_t end     = eas_heap_align_down((uintptr_t)start + size);
 
     if (end <= aligned)
         return -EINVAL;
@@ -34,8 +34,7 @@ int eas_heap_add_region(struct eas_heap *heap, void *start, size_t size)
     size_t usable = end - aligned;
 
     /* Need room for at least: impl header + one free chunk + tail sentinel. */
-    if (usable < sizeof(struct eas_heap_impl) +
-                 EAS_HEAP_MIN_CHUNK + EAS_HEAP_HDR_SIZE)
+    if (usable < sizeof(struct eas_heap_impl) + EAS_HEAP_MIN_CHUNK + EAS_HEAP_HDR_SIZE)
         return -EINVAL;
 
     /* Carve the heap state from the head of the (first) region.  The
@@ -50,10 +49,10 @@ int eas_heap_add_region(struct eas_heap *heap, void *start, size_t size)
 
         impl->nregions = 0;
 #if CONFIG_HEAP_STATS
-        impl->total = 0;
-        impl->used = 0;
+        impl->total    = 0;
+        impl->used     = 0;
         impl->max_used = 0;
-        impl->nalloc = 0;
+        impl->nalloc   = 0;
 #endif
         heap->impl = impl;
         aligned += eas_heap_align_up(sizeof(struct eas_heap_impl));
@@ -69,26 +68,24 @@ int eas_heap_add_region(struct eas_heap *heap, void *start, size_t size)
     int rgn = impl->nregions;
 
     /* First chunk: a single free chunk spanning most of the region. */
-    struct eas_heap_allocnode *first =
-        (struct eas_heap_allocnode *)aligned;
+    struct eas_heap_allocnode *first = (struct eas_heap_allocnode *)aligned;
 
     /* Tail sentinel sits at the end; it is a minimal allocated chunk. */
-    struct eas_heap_allocnode *tail =
-        (struct eas_heap_allocnode *)(end - EAS_HEAP_HDR_SIZE);
+    struct eas_heap_allocnode *tail = (struct eas_heap_allocnode *)(end - EAS_HEAP_HDR_SIZE);
 
     size_t first_size = (char *)tail - (char *)first;
 
     /* Set up the first (free) chunk. */
-    first->preceding = 0;                       /* no physical predecessor */
-    first->size = first_size;                   /* free, so no ALLOC bit */
+    first->preceding = 0;          /* no physical predecessor */
+    first->size      = first_size; /* free, so no ALLOC bit */
 
     /* Set up the tail sentinel (allocated, min size). */
     tail->preceding = first_size | EAS_HEAP_PREVFREE_BIT;
-    tail->size = EAS_HEAP_HDR_SIZE | EAS_HEAP_ALLOC_BIT;
+    tail->size      = EAS_HEAP_HDR_SIZE | EAS_HEAP_ALLOC_BIT;
 
     /* Record region boundaries. */
     impl->regions[rgn].start = first;
-    impl->regions[rgn].end = tail;
+    impl->regions[rgn].end   = tail;
     impl->nregions++;
 
 #if CONFIG_HEAP_STATS

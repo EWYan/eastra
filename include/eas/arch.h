@@ -90,9 +90,7 @@ void arch_syscall_start(struct eas_thread *thread);
  * The arch layer is expected to populate the thread's saved stack
  * pointer itself by calling @ref eas_thread_sp_set.
  */
-void arch_stack_init(struct eas_thread *thread,
-                         void (*entry)(void *arg),
-                         void *arg);
+void arch_stack_init(struct eas_thread *thread, void (*entry)(void *arg), void *arg);
 
 /* ---- Interrupt / critical-section control -------------------------------*/
 

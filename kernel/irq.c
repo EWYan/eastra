@@ -23,7 +23,7 @@
 
 struct eas_irq_slot {
     eas_irq_handler_t handler;
-    void             *arg;
+    void *arg;
 };
 
 static struct eas_irq_slot g_irq_table[EAS_NR_IRQS];
@@ -34,7 +34,7 @@ int eas_irq_register(int irq, eas_irq_handler_t handler, void *arg)
         return -1;
 
     g_irq_table[irq].handler = handler;
-    g_irq_table[irq].arg = arg;
+    g_irq_table[irq].arg     = arg;
     return 0;
 }
 

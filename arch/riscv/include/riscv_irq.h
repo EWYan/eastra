@@ -31,9 +31,9 @@
  * compact indices into the kernel IRQ table for the three machine-mode
  * local interrupts the port cares about).
  */
-#define EAS_IRQ_RISCV_M_SOFTWARE   0
-#define EAS_IRQ_RISCV_M_TIMER      1
-#define EAS_IRQ_RISCV_M_EXTERNAL   2
+#define EAS_IRQ_RISCV_M_SOFTWARE 0
+#define EAS_IRQ_RISCV_M_TIMER    1
+#define EAS_IRQ_RISCV_M_EXTERNAL 2
 
 /*
  * PLIC external source IRQs start here.  PLIC source id 0 means "no
@@ -41,7 +41,7 @@
  * to kernel IRQ (EAS_IRQ_RISCV_EXT_BASE + X).  Leave a gap (3..15) for
  * future local interrupt causes.
  */
-#define EAS_IRQ_RISCV_EXT_BASE    16
+#define EAS_IRQ_RISCV_EXT_BASE 16
 
 /**
  * @brief Translate a PLIC source id to a kernel IRQ number.

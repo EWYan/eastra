@@ -45,7 +45,7 @@ static void sleep_worker(void *arg)
     ctx->start = eas_tick_get();
     eas_thread_sleep(50);
     ctx->elapsed = eas_tick_get() - ctx->start;
-    ctx->done = 1;
+    ctx->done    = 1;
 
     for (;;)
         eas_thread_sleep(1000);
@@ -56,8 +56,7 @@ static void test_sleep_wakes_after_duration(void)
     static struct sleep_ctx ctx;
 
     memset(&ctx, 0, sizeof(ctx));
-    eas_thread_create(&sleep_test_thread, "sleep_t", 5,
-                      sleep_test_stack, sizeof(sleep_test_stack),
+    eas_thread_create(&sleep_test_thread, "sleep_t", 5, sleep_test_stack, sizeof(sleep_test_stack),
                       sleep_worker, &ctx);
 
     /* Wait for the worker to report done (it sleeps 50ms). */
@@ -70,8 +69,8 @@ static void test_sleep_wakes_after_duration(void)
     TEST_ASSERT_TRUE(ctx.done, "sleep worker did not wake within 200ms");
     TEST_ASSERT_GE(ctx.elapsed, min_ticks, "sleep woke too early");
 
-    printk("  sleep wakes after duration: elapsed=%d ticks (min %d)\n",
-           (int)ctx.elapsed, (int)min_ticks);
+    printk("  sleep wakes after duration: elapsed=%d ticks (min %d)\n", (int)ctx.elapsed,
+           (int)min_ticks);
 
     ksched_remove_from_ready(&sleep_test_thread);
 }
@@ -104,8 +103,8 @@ struct prio_ctx {
 static void prio_worker(void *arg)
 {
     struct prio_ctx *ctx = arg;
-    int slot = ctx->idx++;
-    ctx->order[slot] = (int)(eas_thread_current() - prio_threads);
+    int slot             = ctx->idx++;
+    ctx->order[slot]     = (int)(eas_thread_current() - prio_threads);
 
     for (;;)
         eas_thread_sleep(1000);
@@ -119,14 +118,11 @@ static void test_priority_ordering(void)
 
     /* Create low (10), high (30), medium (20) -- creation order is
      * deliberately scrambled; the scheduler must run high first. */
-    eas_thread_create(&prio_threads[2], "p_low",    10,
-                      prio_stacks[2], sizeof(prio_stacks[2]),
+    eas_thread_create(&prio_threads[2], "p_low", 10, prio_stacks[2], sizeof(prio_stacks[2]),
                       prio_worker, &ctx);
-    eas_thread_create(&prio_threads[0], "p_high",   30,
-                      prio_stacks[0], sizeof(prio_stacks[0]),
+    eas_thread_create(&prio_threads[0], "p_high", 30, prio_stacks[0], sizeof(prio_stacks[0]),
                       prio_worker, &ctx);
-    eas_thread_create(&prio_threads[1], "p_medium", 20,
-                      prio_stacks[1], sizeof(prio_stacks[1]),
+    eas_thread_create(&prio_threads[1], "p_medium", 20, prio_stacks[1], sizeof(prio_stacks[1]),
                       prio_worker, &ctx);
 
     /* Let them run one round each. */
@@ -136,8 +132,7 @@ static void test_priority_ordering(void)
     TEST_ASSERT_EQ(ctx.order[1], 1, "medium-priority did not run second");
     TEST_ASSERT_EQ(ctx.order[2], 2, "low-priority did not run third");
 
-    printk("  priority ordering: %d %d %d\n",
-           ctx.order[0], ctx.order[1], ctx.order[2]);
+    printk("  priority ordering: %d %d %d\n", ctx.order[0], ctx.order[1], ctx.order[2]);
 
     for (int i = 0; i < 3; i++)
         ksched_remove_from_ready(&prio_threads[i]);

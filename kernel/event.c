@@ -48,11 +48,8 @@ int eas_event_init(struct eas_event *event)
     return 0;
 }
 
-int eas_event_wait(struct eas_event *event,
-                   uint32_t event_bits,
-                   uint8_t option,
-                   uint32_t *current_event,
-                   eas_tick_t timeout)
+int eas_event_wait(struct eas_event *event, uint32_t event_bits, uint8_t option,
+                   uint32_t *current_event, eas_tick_t timeout)
 {
     if (event == NULL)
         return EINVAL;
@@ -60,8 +57,8 @@ int eas_event_wait(struct eas_event *event,
         return EINVAL;
 
     struct eas_thread *cur = g_current_thread;
-    bool wakeup = false;
-    eas_tick_t pre_ticks = eas_tick_get();
+    bool wakeup            = false;
+    eas_tick_t pre_ticks   = eas_tick_get();
 
     for (;;) {
         unsigned int key = arch_irq_lock();
@@ -91,7 +88,7 @@ int eas_event_wait(struct eas_event *event,
 
         /* Stash the wait parameters on the thread so eas_event_set()
          * can re-check the condition when bits are raised. */
-        cur->event_flags = event_bits;
+        cur->event_flags  = event_bits;
         cur->event_option = option;
 
         eas_mlist_remove(&cur->state_node);
@@ -112,7 +109,7 @@ int eas_event_set(struct eas_event *event, uint32_t event_bits, uint8_t option)
         return -EINVAL;
 
     bool switch_required = false;
-    unsigned int key = arch_irq_lock();
+    unsigned int key     = arch_irq_lock();
 
     /* Update the flag word.  EAS_EVENT_AND clears bits (ANDs the
      * complement); EAS_EVENT_OR sets bits. */
@@ -129,11 +126,9 @@ int eas_event_set(struct eas_event *event, uint32_t event_bits, uint8_t option)
         struct eas_mlist_node *pos;
         struct eas_mlist_node *tmp;
         eas_mlist_for_each_safe(&event->waiters, pos, tmp) {
-            struct eas_thread *t =
-                eas_mlist_entry(pos, struct eas_thread, wait_node);
+            struct eas_thread *t = eas_mlist_entry(pos, struct eas_thread, wait_node);
 
-            if (!event_match(event->event_flag, t->event_flags,
-                             t->event_option))
+            if (!event_match(event->event_flag, t->event_flags, t->event_option))
                 continue;
 
             if (ksched_wakeup(t))

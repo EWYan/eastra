@@ -34,11 +34,10 @@ static const char g_digits_upper[] = "0123456789ABCDEF";
  * digit last).  Returns the number of digits written.  @p upper selects
  * uppercase hex letters.  @p base must be 8, 10 or 16.
  */
-static size_t fmt_uint(char *buf, size_t bufsz,
-                       uint64_t value, unsigned int base, bool upper)
+static size_t fmt_uint(char *buf, size_t bufsz, uint64_t value, unsigned int base, bool upper)
 {
     const char *digits = upper ? g_digits_upper : g_digits_lower;
-    size_t n = 0;
+    size_t n           = 0;
 
     do {
         if (n >= bufsz)
@@ -49,8 +48,8 @@ static size_t fmt_uint(char *buf, size_t bufsz,
 
     /* reverse in place */
     for (size_t i = 0; i < n / 2; i++) {
-        char tmp = buf[i];
-        buf[i] = buf[n - 1 - i];
+        char tmp       = buf[i];
+        buf[i]         = buf[n - 1 - i];
         buf[n - 1 - i] = tmp;
     }
     return n;
@@ -64,13 +63,13 @@ static size_t fmt_uint(char *buf, size_t bufsz,
  *   left_align - pad on the right after the number
  *   sign       - '\0' = none, otherwise emitted before the number ('-' or '+')
  */
-static void emit_number(uint64_t value, unsigned int base, bool upper,
-                        int width, bool zero_pad, bool left_align, char sign)
+static void emit_number(uint64_t value, unsigned int base, bool upper, int width, bool zero_pad,
+                        bool left_align, char sign)
 {
     char buf[32];
     size_t ndigits = fmt_uint(buf, sizeof(buf), value, base, upper);
 
-    size_t prefix_len = (sign != '\0') ? 1 : 0;
+    size_t prefix_len  = (sign != '\0') ? 1 : 0;
     size_t content_len = prefix_len + ndigits;
 
     if (left_align) {
@@ -148,28 +147,38 @@ static void emit_string(const char *s, int width, bool left_align, int precision
  * printk is recognised; unsupported flags fall back to sensible defaults.
  */
 struct fmt_spec {
-    int      width;         /* minimum field width, 0 if none            */
-    int      precision;     /* digits after point (or max str chars), -1 */
-    bool     has_precision; /* explicit precision was given               */
-    bool     zero_pad;      /* '0' flag                                   */
-    bool     left_align;    /* '-' flag                                   */
-    bool     plus;          /* '+' flag (force sign for signed)           */
-    bool     space;         /* ' ' flag (space for positive signed)       */
-    bool     alt;           /* '#' flag (0x prefix for hex / dp for float)*/
-    char     length;        /* 'h','l','L','z','j', or '\0'               */
-    int      length2;       /* second char for 'll'/'hh' (0 if none)      */
-    char     conv;          /* conversion character                       */
+    int width;          /* minimum field width, 0 if none            */
+    int precision;      /* digits after point (or max str chars), -1 */
+    bool has_precision; /* explicit precision was given               */
+    bool zero_pad;      /* '0' flag                                   */
+    bool left_align;    /* '-' flag                                   */
+    bool plus;          /* '+' flag (force sign for signed)           */
+    bool space;         /* ' ' flag (space for positive signed)       */
+    bool alt;           /* '#' flag (0x prefix for hex / dp for float)*/
+    char length;        /* 'h','l','L','z','j', or '\0'               */
+    int length2;        /* second char for 'll'/'hh' (0 if none)      */
+    char conv;          /* conversion character                       */
 };
 
 static const char *parse_flags(const char *fmt, struct fmt_spec *s)
 {
     for (;; fmt++) {
         switch (*fmt) {
-        case '-': s->left_align = true; continue;
-        case '0': s->zero_pad   = true; continue;
-        case '+': s->plus       = true; continue;
-        case ' ': s->space      = true; continue;
-        case '#': s->alt        = true; continue;
+        case '-':
+            s->left_align = true;
+            continue;
+        case '0':
+            s->zero_pad = true;
+            continue;
+        case '+':
+            s->plus = true;
+            continue;
+        case ' ':
+            s->space = true;
+            continue;
+        case '#':
+            s->alt = true;
+            continue;
         }
         break;
     }
@@ -190,10 +199,14 @@ static const char *parse_width(const char *fmt, struct fmt_spec *s)
 static const char *parse_length(const char *fmt, struct fmt_spec *s)
 {
     switch (*fmt) {
-    case 'h': case 'l': case 'L': case 'z': case 'j': case 't':
+    case 'h':
+    case 'l':
+    case 'L':
+    case 'z':
+    case 'j':
+    case 't':
         s->length = *fmt++;
-        if ((s->length == 'l' && *fmt == 'l') ||
-            (s->length == 'h' && *fmt == 'h'))
+        if ((s->length == 'l' && *fmt == 'l') || (s->length == 'h' && *fmt == 'h'))
             s->length2 = *fmt++;
         break;
     }
@@ -211,24 +224,24 @@ static const char *parse_precision(const char *fmt, struct fmt_spec *s)
         p = p * 10 + (*fmt - '0');
         fmt++;
     }
-    s->precision = p;
+    s->precision     = p;
     s->has_precision = true;
     return fmt;
 }
 
 static const char *parse_spec(const char *fmt, struct fmt_spec *s)
 {
-    s->width = 0;
-    s->precision = -1;
+    s->width         = 0;
+    s->precision     = -1;
     s->has_precision = false;
-    s->zero_pad = false;
-    s->left_align = false;
-    s->plus = false;
-    s->space = false;
-    s->alt = false;
-    s->length = '\0';
-    s->length2 = 0;
-    s->conv = '\0';
+    s->zero_pad      = false;
+    s->left_align    = false;
+    s->plus          = false;
+    s->space         = false;
+    s->alt           = false;
+    s->length        = '\0';
+    s->length2       = 0;
+    s->conv          = '\0';
 
     fmt = parse_flags(fmt, s);
     fmt = parse_width(fmt, s);
@@ -247,31 +260,21 @@ static const char *parse_spec(const char *fmt, struct fmt_spec *s)
  * these are macros that expand inline at the call site, operating on
  * the caller's va_list directly.
  */
-#define ARG_SIGNED(args, s)                                              \
-    ((s)->length == 'l'                                                  \
-         ? ((s)->length2 == 'l'                                          \
-                ? (int64_t)va_arg(args, long long)                       \
-                : (int64_t)va_arg(args, long))                           \
-     : (s)->length == 'z'                                                \
-         ? (int64_t)va_arg(args, ptrdiff_t)                              \
-     : (s)->length == 'j'                                                \
-         ? (int64_t)va_arg(args, intmax_t)                               \
-     : (s)->length == 't'                                                \
-         ? (int64_t)va_arg(args, ptrdiff_t)                              \
-         : (int64_t)va_arg(args, int))
+#define ARG_SIGNED(args, s)                                                                       \
+    ((s)->length == 'l'                                                                           \
+         ? ((s)->length2 == 'l' ? (int64_t)va_arg(args, long long) : (int64_t)va_arg(args, long)) \
+     : (s)->length == 'z' ? (int64_t)va_arg(args, ptrdiff_t)                                      \
+     : (s)->length == 'j' ? (int64_t)va_arg(args, intmax_t)                                       \
+     : (s)->length == 't' ? (int64_t)va_arg(args, ptrdiff_t)                                      \
+                          : (int64_t)va_arg(args, int))
 
-#define ARG_UNSIGNED(args, s)                                            \
-    ((s)->length == 'l'                                                  \
-         ? ((s)->length2 == 'l'                                          \
-                ? (uint64_t)va_arg(args, unsigned long long)             \
-                : (uint64_t)va_arg(args, unsigned long))                 \
-     : (s)->length == 'z'                                                \
-         ? (uint64_t)va_arg(args, size_t)                                \
-     : (s)->length == 'j'                                                \
-         ? (uint64_t)va_arg(args, uintmax_t)                             \
-     : (s)->length == 't'                                                \
-         ? (uint64_t)va_arg(args, ptrdiff_t)                             \
-         : (uint64_t)va_arg(args, unsigned int))
+#define ARG_UNSIGNED(args, s)                                                                 \
+    ((s)->length == 'l'   ? ((s)->length2 == 'l' ? (uint64_t)va_arg(args, unsigned long long) \
+                                                 : (uint64_t)va_arg(args, unsigned long))     \
+     : (s)->length == 'z' ? (uint64_t)va_arg(args, size_t)                                    \
+     : (s)->length == 'j' ? (uint64_t)va_arg(args, uintmax_t)                                 \
+     : (s)->length == 't' ? (uint64_t)va_arg(args, ptrdiff_t)                                 \
+                          : (uint64_t)va_arg(args, unsigned int))
 
 static void emit_hex_prefix(bool upper)
 {
@@ -297,31 +300,40 @@ static void emit_hex_prefix(bool upper)
  * finite double into @p buf, returning the number of bytes written.
  * @p conv selects fixed ('f'/'F'), exponential ('e'/'E') or compact
  * ('g'/'G') style. */
-static size_t fmt_double_body(char *buf, size_t bufsz, double v,
-                              char conv, int prec, bool alt)
+static size_t fmt_double_body(char *buf, size_t bufsz, double v, char conv, int prec, bool alt)
 {
     size_t len = 0;
     bool upper = (conv == 'F' || conv == 'E' || conv == 'G');
 
     /* Decimal exponent estimation via scaling. */
     int exp10 = 0;
-    double t = v;
+    double t  = v;
     if (t != 0.0) {
-        if (t >= 10.0) { while (t >= 10.0) { t /= 10.0; exp10++; } }
-        else if (t < 1.0) { while (t < 1.0) { t *= 10.0; exp10--; } }
+        if (t >= 10.0) {
+            while (t >= 10.0) {
+                t /= 10.0;
+                exp10++;
+            }
+        } else if (t < 1.0) {
+            while (t < 1.0) {
+                t *= 10.0;
+                exp10--;
+            }
+        }
     }
 
     bool use_exp;
     if (conv == 'e' || conv == 'E') {
         use_exp = true;
     } else if (conv == 'g' || conv == 'G') {
-        int gp = (prec == 0) ? 1 : prec;
+        int gp  = (prec == 0) ? 1 : prec;
         use_exp = (exp10 < -4 || exp10 >= gp);
         /* %g's precision counts significant digits.  For %e style that
          * is digits-after-point = gp-1; for %f style it is gp-1-exp10
          * (exp10 may be negative, increasing the fractional width). */
         prec = use_exp ? gp - 1 : gp - 1 - exp10;
-        if (prec < 0) prec = 0;
+        if (prec < 0)
+            prec = 0;
         /* %g strips trailing zeros in the fractional part (and the
          * dangling '.') unless '#' (alt) keeps them. */
     } else {
@@ -331,25 +343,38 @@ static size_t fmt_double_body(char *buf, size_t bufsz, double v,
     if (use_exp) {
         /* Normalised value lives in [1,10); lead digit then fraction. */
         int lead = (int)t;
-        if (lead < 0) lead = 0;
-        if (lead > 9) lead = 9;
-        buf[len++] = (char)('0' + lead);
+        if (lead < 0)
+            lead = 0;
+        if (lead > 9)
+            lead = 9;
+        buf[len++]  = (char)('0' + lead);
         double frac = t - lead;
         if (prec > 0 || alt) {
-            if (len < bufsz) buf[len++] = '.';
+            if (len < bufsz)
+                buf[len++] = '.';
             for (int i = 0; i < prec && len < bufsz; i++) {
                 frac *= 10.0;
                 int d = (int)frac;
-                if (d < 0) d = 0;
-                if (d > 9) d = 9;
+                if (d < 0)
+                    d = 0;
+                if (d > 9)
+                    d = 9;
                 buf[len++] = (char)('0' + d);
                 frac -= d;
             }
         }
-        if (len < bufsz) buf[len++] = upper ? 'E' : 'e';
-        if (exp10 < 0) { if (len < bufsz) buf[len++] = '-'; exp10 = -exp10; }
-        else           { if (len < bufsz) buf[len++] = '+'; }
-        if (exp10 < 10 && len < bufsz) buf[len++] = '0';
+        if (len < bufsz)
+            buf[len++] = upper ? 'E' : 'e';
+        if (exp10 < 0) {
+            if (len < bufsz)
+                buf[len++] = '-';
+            exp10 = -exp10;
+        } else {
+            if (len < bufsz)
+                buf[len++] = '+';
+        }
+        if (exp10 < 10 && len < bufsz)
+            buf[len++] = '0';
         char eb[8];
         size_t en = fmt_uint(eb, sizeof(eb), (uint64_t)exp10, 10, false);
         for (size_t i = 0; i < en && len < bufsz; i++)
@@ -363,12 +388,15 @@ static size_t fmt_double_body(char *buf, size_t bufsz, double v,
             buf[len++] = ibuf[i];
         double frac = v - (double)i64;
         if (prec > 0 || alt) {
-            if (len < bufsz) buf[len++] = '.';
+            if (len < bufsz)
+                buf[len++] = '.';
             for (int i = 0; i < prec && len < bufsz; i++) {
                 frac *= 10.0;
                 int d = (int)frac;
-                if (d < 0) d = 0;
-                if (d > 9) d = 9;
+                if (d < 0)
+                    d = 0;
+                if (d > 9)
+                    d = 9;
                 buf[len++] = (char)('0' + d);
                 frac -= d;
             }
@@ -381,15 +409,18 @@ static size_t fmt_double_body(char *buf, size_t bufsz, double v,
     if ((conv == 'g' || conv == 'G') && !alt) {
         long dot = -1;
         for (long i = (long)len - 1; i >= 0; i--) {
-            if (buf[i] == '.') { dot = i; break; }
+            if (buf[i] == '.') {
+                dot = i;
+                break;
+            }
             if (buf[i] < '0' || buf[i] > '9')
-                break;   /* hit sign/exp/non-digit: stop */
+                break; /* hit sign/exp/non-digit: stop */
         }
         if (dot >= 0) {
             while ((long)len > dot + 1 && buf[len - 1] == '0')
                 len--;
             if ((long)len == dot + 1)
-                len--;   /* dangling '.' */
+                len--; /* dangling '.' */
         }
     }
 
@@ -403,7 +434,10 @@ static size_t fmt_double_body(char *buf, size_t bufsz, double v,
 static void emit_double(double v, char conv, const struct fmt_spec *s)
 {
     bool negative = false;
-    if (v < 0.0) { negative = true; v = -v; }
+    if (v < 0.0) {
+        negative = true;
+        v        = -v;
+    }
 
     /* inf / nan detection without libm (v != v is NaN). */
     bool is_nan = (v != v);
@@ -411,28 +445,41 @@ static void emit_double(double v, char conv, const struct fmt_spec *s)
 
     if (is_nan || is_inf) {
         const char *p;
-        if (is_nan) p = (conv == 'F' || conv == 'E' || conv == 'G') ? "NAN" : "nan";
-        else        p = (conv == 'F' || conv == 'E' || conv == 'G') ? "INF" : "inf";
+        if (is_nan)
+            p = (conv == 'F' || conv == 'E' || conv == 'G') ? "NAN" : "nan";
+        else
+            p = (conv == 'F' || conv == 'E' || conv == 'G') ? "INF" : "inf";
         /* Render with sign for inf. */
         char sign = negative ? '-' : (s->plus ? '+' : (s->space ? ' ' : '\0'));
         char tmp[8];
         size_t tl = 0;
-        if (sign) tmp[tl++] = sign;
-        for (size_t i = 0; p[i]; i++) tmp[tl++] = p[i];
+        if (sign)
+            tmp[tl++] = sign;
+        for (size_t i = 0; p[i]; i++)
+            tmp[tl++] = p[i];
         /* width/align */
         int cl = (int)tl;
         if (s->left_align) {
-            for (size_t i = 0; i < tl; i++) emit_char((unsigned char)tmp[i]);
-            while (cl < s->width) { emit_char(' '); cl++; }
+            for (size_t i = 0; i < tl; i++)
+                emit_char((unsigned char)tmp[i]);
+            while (cl < s->width) {
+                emit_char(' ');
+                cl++;
+            }
         } else {
-            while (cl < s->width) { emit_char(' '); cl++; }
-            for (size_t i = 0; i < tl; i++) emit_char((unsigned char)tmp[i]);
+            while (cl < s->width) {
+                emit_char(' ');
+                cl++;
+            }
+            for (size_t i = 0; i < tl; i++)
+                emit_char((unsigned char)tmp[i]);
         }
         return;
     }
 
     int prec = s->has_precision ? s->precision : 6;
-    if (prec > EAS_MAX_PREC) prec = EAS_MAX_PREC;
+    if (prec > EAS_MAX_PREC)
+        prec = EAS_MAX_PREC;
 
     char sign = negative ? '-' : (s->plus ? '+' : (s->space ? ' ' : '\0'));
 
@@ -440,22 +487,36 @@ static void emit_double(double v, char conv, const struct fmt_spec *s)
     size_t blen = 0;
     if (sign)
         buf[blen++] = sign;
-    blen += fmt_double_body(buf + blen, sizeof(buf) - blen, v,
-                            conv, prec, s->alt);
+    blen += fmt_double_body(buf + blen, sizeof(buf) - blen, v, conv, prec, s->alt);
 
     int content_len = (int)blen;
     if (s->left_align) {
-        for (size_t i = 0; i < blen; i++) emit_char((unsigned char)buf[i]);
-        while (content_len < s->width) { emit_char(' '); content_len++; }
+        for (size_t i = 0; i < blen; i++)
+            emit_char((unsigned char)buf[i]);
+        while (content_len < s->width) {
+            emit_char(' ');
+            content_len++;
+        }
     } else if (s->zero_pad) {
         /* emit sign first, then zeros, then body. */
         size_t idx = 0;
-        if (sign) { emit_char((unsigned char)buf[0]); idx = 1; }
-        while (content_len < s->width) { emit_char('0'); content_len++; }
-        for (; idx < blen; idx++) emit_char((unsigned char)buf[idx]);
+        if (sign) {
+            emit_char((unsigned char)buf[0]);
+            idx = 1;
+        }
+        while (content_len < s->width) {
+            emit_char('0');
+            content_len++;
+        }
+        for (; idx < blen; idx++)
+            emit_char((unsigned char)buf[idx]);
     } else {
-        while (content_len < s->width) { emit_char(' '); content_len++; }
-        for (size_t i = 0; i < blen; i++) emit_char((unsigned char)buf[i]);
+        while (content_len < s->width) {
+            emit_char(' ');
+            content_len++;
+        }
+        for (size_t i = 0; i < blen; i++)
+            emit_char((unsigned char)buf[i]);
     }
 }
 
@@ -490,20 +551,20 @@ void vprintk(const char *format, va_list args)
             uint64_t mag;
             if (v < 0) {
                 sign = '-';
-                mag = (uint64_t)(-v);
+                mag  = (uint64_t)(-v);
             } else {
-                if (s.plus)  sign = '+';
-                else if (s.space) sign = ' ';
+                if (s.plus)
+                    sign = '+';
+                else if (s.space)
+                    sign = ' ';
                 mag = (uint64_t)v;
             }
-            emit_number(mag, 10, false, s.width,
-                        s.zero_pad, s.left_align, sign);
+            emit_number(mag, 10, false, s.width, s.zero_pad, s.left_align, sign);
             break;
         }
         case 'u': {
             uint64_t v = ARG_UNSIGNED(args, &s);
-            emit_number(v, 10, false, s.width,
-                        s.zero_pad, s.left_align, '\0');
+            emit_number(v, 10, false, s.width, s.zero_pad, s.left_align, '\0');
             break;
         }
         case 'x':
@@ -512,16 +573,14 @@ void vprintk(const char *format, va_list args)
             bool upper = (s.conv == 'X');
             if (s.alt && v != 0)
                 emit_hex_prefix(upper);
-            emit_number(v, 16, upper, s.width,
-                        s.zero_pad, s.left_align, '\0');
+            emit_number(v, 16, upper, s.width, s.zero_pad, s.left_align, '\0');
             break;
         }
         case 'o': {
             uint64_t v = ARG_UNSIGNED(args, &s);
             if (s.alt && v != 0)
                 emit_char('0');
-            emit_number(v, 8, false, s.width,
-                        s.zero_pad, s.left_align, '\0');
+            emit_number(v, 8, false, s.width, s.zero_pad, s.left_align, '\0');
             break;
         }
         case 'p': {

@@ -20,23 +20,21 @@ int eas_heap_info_get(struct eas_heap *heap, struct eas_heap_info *info)
     info->total    = impl->total;
     info->used     = impl->used;
     info->max_used = impl->max_used;
-    info->free     = (impl->total > impl->used) ?
-                        impl->total - impl->used : 0;
+    info->free     = (impl->total > impl->used) ? impl->total - impl->used : 0;
     info->nalloc   = impl->nalloc;
 #else
-    info->total = 0;
-    info->used = 0;
+    info->total    = 0;
+    info->used     = 0;
     info->max_used = 0;
-    info->free = 0;
-    info->nalloc = 0;
+    info->free     = 0;
+    info->nalloc   = 0;
 #endif
 
     /* Count free chunks by walking all buckets. */
     size_t nfree = 0;
     for (unsigned int i = 0; i < EAS_HEAP_NBUCKETS; i++) {
         struct eas_heap_freenode *sent = &impl->buckets[i];
-        for (struct eas_heap_freenode *cur = sent->next; cur != sent;
-             cur = cur->next)
+        for (struct eas_heap_freenode *cur = sent->next; cur != sent; cur = cur->next)
             nfree++;
     }
     info->nfree = nfree;
@@ -58,7 +56,7 @@ bool eas_heap_validate(struct eas_heap *heap)
     for (int r = 0; r < impl->nregions; r++) {
         struct eas_heap_allocnode *node = impl->regions[r].start;
         struct eas_heap_allocnode *prev = NULL;
-        size_t prev_size = 0;
+        size_t prev_size                = 0;
 
         while (node != NULL) {
             size_t sz = EAS_HEAP_NODE_SIZE(node);
@@ -81,9 +79,9 @@ bool eas_heap_validate(struct eas_heap *heap)
                     goto fail;
             }
 
-            prev = node;
+            prev      = node;
             prev_size = sz;
-            node = eas_heap_phys_next(impl, node);
+            node      = eas_heap_phys_next(impl, node);
         }
     }
 

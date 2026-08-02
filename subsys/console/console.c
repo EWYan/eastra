@@ -36,13 +36,11 @@ int console_init(const struct device *uart_dev)
     if (ret != 0)
         return ret;
 
-    ret = stream_set_txbuf(&console_stream,
-                            console_txbuf, sizeof(console_txbuf));
+    ret = stream_set_txbuf(&console_stream, console_txbuf, sizeof(console_txbuf));
     if (ret != 0)
         return ret;
 
-    ret = stream_set_rxbuf(&console_stream,
-                            console_rxbuf, sizeof(console_rxbuf));
+    ret = stream_set_rxbuf(&console_stream, console_rxbuf, sizeof(console_rxbuf));
     if (ret != 0)
         return ret;
 

@@ -36,19 +36,24 @@ struct eas_dlist_node {
 };
 
 struct eas_dlist {
-    struct eas_dlist_node head;             /* 哨兵节点 */
+    struct eas_dlist_node head; /* 哨兵节点 */
 };
 
-#define eas_dlist_entry(ptr, type, member) \
-    ((type *)((uintptr_t)(ptr) - offsetof(type, member)))
+#define eas_dlist_entry(ptr, type, member) ((type *)((uintptr_t)(ptr) - offsetof(type, member)))
 
-#define EAS_DLIST_INIT(name) \
-    { { &(name).head, &(name).head } }
+#define EAS_DLIST_INIT(name)           \
+    {                                  \
+        {                              \
+            &(name).head, &(name).head \
+        }                              \
+    }
 
-#define EAS_DLIST_DECLARE(name) \
-    struct eas_dlist name = EAS_DLIST_INIT(name)
+#define EAS_DLIST_DECLARE(name) struct eas_dlist name = EAS_DLIST_INIT(name)
 
-#define EAS_DLIST_NODE_INIT(name) { NULL, NULL }
+#define EAS_DLIST_NODE_INIT(name) \
+    {                             \
+        NULL, NULL                \
+    }
 
 static inline void eas_dlist_init(struct eas_dlist *list)
 {
@@ -84,8 +89,7 @@ static inline struct eas_dlist_node *eas_dlist_peek_tail(struct eas_dlist *list)
     return (last == &list->head) ? NULL : last;
 }
 
-static inline void eas_dlist_add(struct eas_dlist_node *node,
-                                 struct eas_dlist_node *prev,
+static inline void eas_dlist_add(struct eas_dlist_node *node, struct eas_dlist_node *prev,
                                  struct eas_dlist_node *next)
 {
     node->prev = prev;
@@ -94,20 +98,17 @@ static inline void eas_dlist_add(struct eas_dlist_node *node,
     next->prev = node;
 }
 
-static inline void eas_dlist_append(struct eas_dlist *list,
-                                    struct eas_dlist_node *node)
+static inline void eas_dlist_append(struct eas_dlist *list, struct eas_dlist_node *node)
 {
     eas_dlist_add(node, list->head.prev, &list->head);
 }
 
-static inline void eas_dlist_prepend(struct eas_dlist *list,
-                                     struct eas_dlist_node *node)
+static inline void eas_dlist_prepend(struct eas_dlist *list, struct eas_dlist_node *node)
 {
     eas_dlist_add(node, &list->head, list->head.next);
 }
 
-static inline void eas_dlist_insert_after(struct eas_dlist_node *after,
-                                          struct eas_dlist_node *node)
+static inline void eas_dlist_insert_after(struct eas_dlist_node *after, struct eas_dlist_node *node)
 {
     eas_dlist_add(node, after, after->next);
 }
@@ -122,8 +123,8 @@ static inline void eas_dlist_remove(struct eas_dlist_node *node)
 {
     node->prev->next = node->next;
     node->next->prev = node->prev;
-    node->prev = NULL;
-    node->next = NULL;
+    node->prev       = NULL;
+    node->next       = NULL;
 }
 
 static inline struct eas_dlist_node *eas_dlist_remove_head(struct eas_dlist *list)
@@ -152,27 +153,21 @@ static inline unsigned int eas_dlist_length(const struct eas_dlist *list)
 }
 
 #define eas_dlist_for_each(list, node) \
-    for ((node) = (list)->head.next; \
-         (node) != &(list)->head; \
-         (node) = (node)->next)
+    for ((node) = (list)->head.next; (node) != &(list)->head; (node) = (node)->next)
 
-#define eas_dlist_for_each_safe(list, node, tmp) \
-    for ((node) = (list)->head.next, \
-         (tmp) = (node)->next; \
-         (node) != &(list)->head; \
-         (node) = (tmp), \
-         (tmp) = (node)->next)
+#define eas_dlist_for_each_safe(list, node, tmp)                                    \
+    for ((node) = (list)->head.next, (tmp) = (node)->next; (node) != &(list)->head; \
+         (node) = (tmp), (tmp) = (node)->next)
 
-#define eas_dlist_for_each_entry(list, entry, type, member) \
+#define eas_dlist_for_each_entry(list, entry, type, member)          \
     for ((entry) = eas_dlist_entry((list)->head.next, type, member); \
-         &(entry)->member != &(list)->head; \
+         &(entry)->member != &(list)->head;                          \
          (entry) = eas_dlist_entry((entry)->member.next, type, member))
 
-#define eas_dlist_for_each_entry_safe(list, entry, tmp, type, member) \
-    for ((entry) = eas_dlist_entry((list)->head.next, type, member), \
-         (tmp) = eas_dlist_entry((entry)->member.next, type, member); \
-         &(entry)->member != &(list)->head; \
-         (entry) = (tmp), \
-         (tmp) = eas_dlist_entry((entry)->member.next, type, member))
+#define eas_dlist_for_each_entry_safe(list, entry, tmp, type, member)   \
+    for ((entry) = eas_dlist_entry((list)->head.next, type, member),    \
+        (tmp)    = eas_dlist_entry((entry)->member.next, type, member); \
+         &(entry)->member != &(list)->head;                             \
+         (entry) = (tmp), (tmp) = eas_dlist_entry((entry)->member.next, type, member))
 
 #endif /* EAS_DLIST_H */

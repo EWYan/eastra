@@ -35,8 +35,7 @@ void eas_board_init(void)
     plic_init();
 
     /* Kernel heap over the RAM region carved out by the linker script. */
-    eas_malloc_init(__heap_start__,
-                    (size_t)(__heap_end__ - __heap_start__));
+    eas_malloc_init(__heap_start__, (size_t)(__heap_end__ - __heap_start__));
 
     console_init(uart_dev);
     uart_16550_irq_register();

@@ -19,18 +19,23 @@
 static void test_memset(void)
 {
     unsigned char buf[256];
-    for (int i = 0; i < 256; i++) buf[i] = 0xAA;
+    for (int i = 0; i < 256; i++)
+        buf[i] = 0xAA;
 
     memset(buf, 0, 256);
-    for (int i = 0; i < 256; i++) assert(buf[i] == 0);
+    for (int i = 0; i < 256; i++)
+        assert(buf[i] == 0);
 
     memset(buf, 0xFF, 128);
-    for (int i = 0; i < 128; i++) assert(buf[i] == 0xFF);
-    for (int i = 128; i < 256; i++) assert(buf[i] == 0);
+    for (int i = 0; i < 128; i++)
+        assert(buf[i] == 0xFF);
+    for (int i = 128; i < 256; i++)
+        assert(buf[i] == 0);
 
     memset(buf + 1, 0x42, 7);
     assert(buf[0] == 0xFF);
-    for (int i = 1; i < 8; i++) assert(buf[i] == 0x42);
+    for (int i = 1; i < 8; i++)
+        assert(buf[i] == 0x42);
     assert(buf[8] == 0xFF);
 
     printf("  memset OK\n");
@@ -39,13 +44,16 @@ static void test_memset(void)
 static void test_memcpy(void)
 {
     unsigned char src[300], dst[300];
-    for (int i = 0; i < 300; i++) src[i] = (unsigned char)i;
+    for (int i = 0; i < 300; i++)
+        src[i] = (unsigned char)i;
 
     memcpy(dst, src, 300);
-    for (int i = 0; i < 300; i++) assert(dst[i] == src[i]);
+    for (int i = 0; i < 300; i++)
+        assert(dst[i] == src[i]);
 
     memcpy(dst + 3, src + 1, 257);
-    for (int i = 0; i < 257; i++) assert(dst[3 + i] == src[1 + i]);
+    for (int i = 0; i < 257; i++)
+        assert(dst[3 + i] == src[1 + i]);
 
     printf("  memcpy OK\n");
 }
@@ -53,16 +61,20 @@ static void test_memcpy(void)
 static void test_memmove(void)
 {
     unsigned char buf[100];
-    for (int i = 0; i < 100; i++) buf[i] = (unsigned char)i;
+    for (int i = 0; i < 100; i++)
+        buf[i] = (unsigned char)i;
 
     /* Forward overlap: dst > src, must copy backwards. */
     memmove(buf + 10, buf, 50);
-    for (int i = 0; i < 50; i++) assert(buf[10 + i] == (unsigned char)i);
+    for (int i = 0; i < 50; i++)
+        assert(buf[10 + i] == (unsigned char)i);
 
     /* Backward overlap: dst < src. */
-    for (int i = 0; i < 100; i++) buf[i] = (unsigned char)i;
+    for (int i = 0; i < 100; i++)
+        buf[i] = (unsigned char)i;
     memmove(buf, buf + 10, 50);
-    for (int i = 0; i < 50; i++) assert(buf[i] == (unsigned char)(i + 10));
+    for (int i = 0; i < 50; i++)
+        assert(buf[i] == (unsigned char)(i + 10));
 
     printf("  memmove OK\n");
 }
@@ -108,8 +120,7 @@ static void test_strcpy_strncpy(void)
     assert(strcmp(buf, "hello") == 0);
 
     strncpy(buf, "hi", 5);
-    assert(buf[0] == 'h' && buf[1] == 'i' && buf[2] == '\0' &&
-           buf[3] == '\0' && buf[4] == '\0');
+    assert(buf[0] == 'h' && buf[1] == 'i' && buf[2] == '\0' && buf[3] == '\0' && buf[4] == '\0');
 
     strncpy(buf, "world", sizeof(buf));
     assert(buf[0] == 'w' && buf[1] == 'o' && buf[2] == 'r');

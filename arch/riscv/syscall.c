@@ -22,12 +22,12 @@
 void arch_syscall_yield(void)
 {
     register unsigned long a7 __asm__("a7") = EAS_SYS_YIELD;
-    __asm__ volatile ("ecall" : : "r"(a7) : "memory");
+    __asm__ volatile("ecall" : : "r"(a7) : "memory");
 }
 
 void arch_syscall_start(struct eas_thread *thread)
 {
     register unsigned long a0 __asm__("a0") = (unsigned long)thread;
     register unsigned long a7 __asm__("a7") = EAS_SYS_START;
-    __asm__ volatile ("ecall" : : "r"(a0), "r"(a7) : "memory");
+    __asm__ volatile("ecall" : : "r"(a0), "r"(a7) : "memory");
 }

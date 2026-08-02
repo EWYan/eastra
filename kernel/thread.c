@@ -22,12 +22,8 @@
 
 /* ---- Public API ---------------------------------------------------------*/
 
-struct eas_thread *eas_thread_create(struct eas_thread *storage,
-                                     const char *name,
-                                     int priority,
-                                     void *stack,
-                                     size_t stack_size,
-                                     eas_thread_entry_t entry,
+struct eas_thread *eas_thread_create(struct eas_thread *storage, const char *name, int priority,
+                                     void *stack, size_t stack_size, eas_thread_entry_t entry,
                                      void *arg)
 {
     struct eas_thread *t;
@@ -61,7 +57,7 @@ struct eas_thread *eas_thread_create(struct eas_thread *storage,
     t->stack_size     = stack_size;
     t->entry          = entry;
     t->arg            = arg;
-    
+
     eas_mlist_node_init(&t->state_node);
     eas_mlist_node_init(&t->wait_node);
     eas_mlist_init(&t->mutex_list);
@@ -168,7 +164,7 @@ void eas_thread_sleep(uint32_t ms)
         return;
     }
 
-    unsigned int key = arch_irq_lock();
+    unsigned int key           = arch_irq_lock();
     struct eas_thread *current = g_current_thread;
 
     ksched_remove_from_ready(current);

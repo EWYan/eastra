@@ -44,8 +44,8 @@ static void test_init_set_wait_or(void)
     TEST_ASSERT_EQ(e.event_flag, 0x2, "flag != 0x2 after set");
 
     uint32_t cur = 0;
-    TEST_ASSERT_EQ(eas_event_wait(&e, 0x2, EAS_EVENT_OR, &cur,
-                              EAS_EVENT_NO_WAIT), 0, "wait OR failed");
+    TEST_ASSERT_EQ(eas_event_wait(&e, 0x2, EAS_EVENT_OR, &cur, EAS_EVENT_NO_WAIT), 0,
+                   "wait OR failed");
     TEST_ASSERT_EQ(cur, 0x2, "current_event != 0x2");
 
     printk("  init/set/wait OR OK\n");
@@ -57,13 +57,12 @@ static void test_wait_and(void)
     eas_event_init(&e);
     e.event_flag = 0x3;
 
-    TEST_ASSERT_EQ(eas_event_wait(&e, 0x1 | 0x2, EAS_EVENT_AND, NULL,
-                              EAS_EVENT_NO_WAIT), 0, "wait AND failed");
+    TEST_ASSERT_EQ(eas_event_wait(&e, 0x1 | 0x2, EAS_EVENT_AND, NULL, EAS_EVENT_NO_WAIT), 0,
+                   "wait AND failed");
 
     e.event_flag = 0x1;
-    TEST_ASSERT_EQ(eas_event_wait(&e, 0x1 | 0x2, EAS_EVENT_AND, NULL,
-                              EAS_EVENT_NO_WAIT), EINVAL,
-               "wait AND partial should fail");
+    TEST_ASSERT_EQ(eas_event_wait(&e, 0x1 | 0x2, EAS_EVENT_AND, NULL, EAS_EVENT_NO_WAIT), EINVAL,
+                   "wait AND partial should fail");
 
     printk("  wait AND OK\n");
 }
@@ -74,15 +73,14 @@ static void test_wait_clear(void)
     eas_event_init(&e);
     e.event_flag = 0x7;
 
-    TEST_ASSERT_EQ(eas_event_wait(&e, 0x2, EAS_EVENT_OR | EAS_EVENT_CLEAR,
-                              NULL, EAS_EVENT_NO_WAIT), 0,
-               "wait OR|CLEAR failed");
+    TEST_ASSERT_EQ(eas_event_wait(&e, 0x2, EAS_EVENT_OR | EAS_EVENT_CLEAR, NULL, EAS_EVENT_NO_WAIT),
+                   0, "wait OR|CLEAR failed");
     TEST_ASSERT_EQ(e.event_flag, 0x5, "flag not cleared after OR|CLEAR");
 
     e.event_flag = 0x7;
-    TEST_ASSERT_EQ(eas_event_wait(&e, 0x1 | 0x4, EAS_EVENT_AND | EAS_EVENT_CLEAR,
-                              NULL, EAS_EVENT_NO_WAIT), 0,
-               "wait AND|CLEAR failed");
+    TEST_ASSERT_EQ(
+        eas_event_wait(&e, 0x1 | 0x4, EAS_EVENT_AND | EAS_EVENT_CLEAR, NULL, EAS_EVENT_NO_WAIT), 0,
+        "wait AND|CLEAR failed");
     TEST_ASSERT_EQ(e.event_flag, 0x2, "flag not cleared after AND|CLEAR");
 
     printk("  wait CLEAR OK\n");
@@ -91,17 +89,16 @@ static void test_wait_clear(void)
 /* ---- blocking hand-off -------------------------------------------------- */
 
 static struct eas_event handoff_ev;
-static struct eas_thread  setter_thread;
-static char               setter_stack[2048];
-static struct eas_thread  waiter_thread;
-static char               waiter_stack[2048];
-static volatile int       waiter_done;
+static struct eas_thread setter_thread;
+static char setter_stack[2048];
+static struct eas_thread waiter_thread;
+static char waiter_stack[2048];
+static volatile int waiter_done;
 
 static void waiter_worker(void *arg)
 {
     (void)arg;
-    int ret = eas_event_wait(&handoff_ev, 0x1, EAS_EVENT_OR, NULL,
-                             EAS_EVENT_WAIT_FOREVER);
+    int ret     = eas_event_wait(&handoff_ev, 0x1, EAS_EVENT_OR, NULL, EAS_EVENT_WAIT_FOREVER);
     waiter_done = (ret == 0) ? 1 : -1;
     for (;;)
         eas_thread_sleep(1000);
@@ -121,12 +118,10 @@ static void test_blocking_wait_and_set(void)
     waiter_done = 0;
     eas_event_init(&handoff_ev);
 
-    eas_thread_create(&waiter_thread, "ev_w", 20,
-                      waiter_stack, sizeof(waiter_stack),
-                      waiter_worker, NULL);
-    eas_thread_create(&setter_thread, "ev_s", 15,
-                      setter_stack, sizeof(setter_stack),
-                      setter_worker, NULL);
+    eas_thread_create(&waiter_thread, "ev_w", 20, waiter_stack, sizeof(waiter_stack), waiter_worker,
+                      NULL);
+    eas_thread_create(&setter_thread, "ev_s", 15, setter_stack, sizeof(setter_stack), setter_worker,
+                      NULL);
 
     eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(300);
     while (!waiter_done && (int32_t)(eas_tick_get() - deadline) < 0)
@@ -143,17 +138,16 @@ static void test_blocking_wait_and_set(void)
 
 static struct eas_event multi_ev;
 static struct eas_thread multi_waiters[3];
-static char              multi_stacks[3][2048];
+static char multi_stacks[3][2048];
 static struct eas_thread multi_setter;
-static char              multi_setter_stack[2048];
-static volatile int      multi_done[3];
+static char multi_setter_stack[2048];
+static volatile int multi_done[3];
 
 static void multi_waiter_worker(void *arg)
 {
-    int idx = (int)(intptr_t)arg;
-    uint32_t bits = (idx == 0) ? 0x1 : (idx == 1 ? 0x2 : 0x4);
-    int ret = eas_event_wait(&multi_ev, bits, EAS_EVENT_OR, NULL,
-                             EAS_EVENT_WAIT_FOREVER);
+    int idx         = (int)(intptr_t)arg;
+    uint32_t bits   = (idx == 0) ? 0x1 : (idx == 1 ? 0x2 : 0x4);
+    int ret         = eas_event_wait(&multi_ev, bits, EAS_EVENT_OR, NULL, EAS_EVENT_WAIT_FOREVER);
     multi_done[idx] = (ret == 0) ? 1 : -1;
     for (;;)
         eas_thread_sleep(1000);
@@ -176,11 +170,9 @@ static void test_multiple_waiters(void)
     eas_event_init(&multi_ev);
 
     for (int i = 0; i < 3; i++)
-        eas_thread_create(&multi_waiters[i], "ev_m", 20,
-                          multi_stacks[i], sizeof(multi_stacks[i]),
+        eas_thread_create(&multi_waiters[i], "ev_m", 20, multi_stacks[i], sizeof(multi_stacks[i]),
                           multi_waiter_worker, (void *)(intptr_t)i);
-    eas_thread_create(&multi_setter, "ev_ms", 15,
-                      multi_setter_stack, sizeof(multi_setter_stack),
+    eas_thread_create(&multi_setter, "ev_ms", 15, multi_setter_stack, sizeof(multi_setter_stack),
                       multi_setter_worker, NULL);
 
     eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(300);
@@ -202,14 +194,13 @@ static void test_multiple_waiters(void)
 
 static struct eas_event timeout_ev;
 static struct eas_thread timeout_thread;
-static char              timeout_stack[2048];
-static volatile int      timeout_ret;
+static char timeout_stack[2048];
+static volatile int timeout_ret;
 
 static void timeout_worker(void *arg)
 {
     (void)arg;
-    timeout_ret = eas_event_wait(&timeout_ev, 0x1, EAS_EVENT_OR, NULL,
-                                 EAS_MS_TO_TICKS(50));
+    timeout_ret = eas_event_wait(&timeout_ev, 0x1, EAS_EVENT_OR, NULL, EAS_MS_TO_TICKS(50));
     for (;;)
         eas_thread_sleep(1000);
 }
@@ -219,8 +210,7 @@ static void test_wait_timeout(void)
     timeout_ret = 0;
     eas_event_init(&timeout_ev);
 
-    eas_thread_create(&timeout_thread, "ev_t", 20,
-                      timeout_stack, sizeof(timeout_stack),
+    eas_thread_create(&timeout_thread, "ev_t", 20, timeout_stack, sizeof(timeout_stack),
                       timeout_worker, NULL);
 
     /* Nobody sets the bit; the waiter must time out. */

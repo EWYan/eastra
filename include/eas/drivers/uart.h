@@ -37,8 +37,7 @@ extern "C" {
 #endif
 
 /** Interrupt callback signature. */
-typedef void (*uart_irq_callback_t)(const struct device *dev,
-                                    void *user_data);
+typedef void (*uart_irq_callback_t)(const struct device *dev, void *user_data);
 
 /**
  * Driver ops table.  All members except @c poll_send are optional; the
@@ -49,24 +48,21 @@ struct uart_driver_ops {
     void (*poll_send)(const struct device *dev, unsigned char c);
 
     /** Non-blocking one-byte read.  Returns 0 on success, -1 if empty. */
-    int  (*poll_recv)(const struct device *dev, unsigned char *c);
+    int (*poll_recv)(const struct device *dev, unsigned char *c);
 
     /* ---- interrupt driven ---- */
-    int  (*irq_sendbuf)(const struct device *dev,
-                        const uint8_t *tx, int size);
-    int  (*irq_recvbuf)(const struct device *dev,
-                        uint8_t *rx, int size);
+    int (*irq_sendbuf)(const struct device *dev, const uint8_t *tx, int size);
+    int (*irq_recvbuf)(const struct device *dev, uint8_t *rx, int size);
 
     void (*irq_tx_enable)(const struct device *dev, bool enable);
-    int  (*irq_tx_ready)(const struct device *dev);
+    int (*irq_tx_ready)(const struct device *dev);
 
     void (*irq_rx_enable)(const struct device *dev, bool enable);
-    int  (*irq_rx_ready)(const struct device *dev);
+    int (*irq_rx_ready)(const struct device *dev);
 
     void (*irq_update)(const struct device *dev);
 
-    int  (*irq_callback_set)(const struct device *dev,
-                             uart_irq_callback_t cb, void *user_data);
+    int (*irq_callback_set)(const struct device *dev, uart_irq_callback_t cb, void *user_data);
 };
 
 /**
@@ -74,8 +70,7 @@ struct uart_driver_ops {
  *
  * Returns @c NULL when @p dev is @c NULL or has no ops installed.
  */
-static inline const struct uart_driver_ops *
-uart_ops(const struct device *dev)
+static inline const struct uart_driver_ops *uart_ops(const struct device *dev)
 {
     return dev ? (const struct uart_driver_ops *)dev->api : NULL;
 }
@@ -95,28 +90,24 @@ void uart_poll_send(const struct device *dev, unsigned char c);
  * @return 0 if a byte was stored in @p c, -1 if the RX FIFO was empty,
  *         -ENOSYS if the driver does not support polled input.
  */
-int  uart_poll_recv(const struct device *dev, unsigned char *c);
+int uart_poll_recv(const struct device *dev, unsigned char *c);
 
 /* ------------------------------------------------------------------ *
  *  Interrupt-driven / FIFO API (optional)
  * ------------------------------------------------------------------ */
 
-int  uart_irq_sendbuf(const struct device *dev,
-                      const uint8_t *tx, int size);
-int  uart_irq_recvbuf(const struct device *dev,
-                      uint8_t *rx, int size);
+int uart_irq_sendbuf(const struct device *dev, const uint8_t *tx, int size);
+int uart_irq_recvbuf(const struct device *dev, uint8_t *rx, int size);
 
 void uart_irq_tx_enable(const struct device *dev, bool enable);
-int  uart_irq_tx_ready(const struct device *dev);
+int uart_irq_tx_ready(const struct device *dev);
 
 void uart_irq_rx_enable(const struct device *dev, bool enable);
-int  uart_irq_rx_ready(const struct device *dev);
+int uart_irq_rx_ready(const struct device *dev);
 
 void uart_irq_update(const struct device *dev);
 
-int  uart_irq_callback_set(const struct device *dev,
-                           uart_irq_callback_t cb,
-                           void *user_data);
+int uart_irq_callback_set(const struct device *dev, uart_irq_callback_t cb, void *user_data);
 
 #ifdef __cplusplus
 }

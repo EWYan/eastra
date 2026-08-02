@@ -13,6 +13,6 @@
 #ifndef EAS_ARCH_IRQ_H
 #define EAS_ARCH_IRQ_H
 
-#define EAS_CLOCK_IRQ  0
+#define EAS_CLOCK_IRQ 0
 
 #endif

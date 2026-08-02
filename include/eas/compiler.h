@@ -30,13 +30,11 @@
  * the @c -ffreestanding flag in the build system instead.
  */
 #if defined(__clang__)
-#  define eas_no_builtin(fn) __attribute__((no_builtin(fn)))
-#elif defined(__GNUC__) && \
-    ((__GNUC__ > 4) || (__GNUC__ == 4 && __GNUC_MINOR__ >= 6))
-#  define eas_no_builtin(fn) \
-      __attribute__((__optimize__("-fno-tree-loop-distribute-patterns")))
+#define eas_no_builtin(fn) __attribute__((no_builtin(fn)))
+#elif defined(__GNUC__) && ((__GNUC__ > 4) || (__GNUC__ == 4 && __GNUC_MINOR__ >= 6))
+#define eas_no_builtin(fn) __attribute__((__optimize__("-fno-tree-loop-distribute-patterns")))
 #else
-#  define eas_no_builtin(fn)
+#define eas_no_builtin(fn)
 #endif
 
 /**
@@ -46,11 +44,11 @@
  * prototypes to match <string.h> semantics.
  */
 #if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 199901L
-#  define eas_restrict restrict
+#define eas_restrict restrict
 #elif defined(__GNUC__)
-#  define eas_restrict __restrict__
+#define eas_restrict __restrict__
 #else
-#  define eas_restrict
+#define eas_restrict
 #endif
 
 #endif /* EAS_COMPILER_H */

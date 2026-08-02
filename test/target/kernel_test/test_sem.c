@@ -145,12 +145,10 @@ static void test_blocking_take_and_give(void)
     memset(&ctx, 0, sizeof(ctx));
     eas_sem_init(&ctx.sem, 0, 10);
 
-    eas_thread_create(&sem_consumer_thread, "sem_c", 5,
-                      sem_consumer_stack, sizeof(sem_consumer_stack),
-                      consumer_worker, &ctx);
-    eas_thread_create(&sem_producer_thread, "sem_p", 6,
-                      sem_producer_stack, sizeof(sem_producer_stack),
-                      producer_worker, &ctx);
+    eas_thread_create(&sem_consumer_thread, "sem_c", 5, sem_consumer_stack,
+                      sizeof(sem_consumer_stack), consumer_worker, &ctx);
+    eas_thread_create(&sem_producer_thread, "sem_p", 6, sem_producer_stack,
+                      sizeof(sem_producer_stack), producer_worker, &ctx);
 
     /* Wait up to 200ms for the producer to give and consumer to wake. */
     eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(200);

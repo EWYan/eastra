@@ -20,6 +20,6 @@
 
 #include <riscv_irq.h>
 
-#define EAS_CLOCK_IRQ  EAS_IRQ_RISCV_M_TIMER
+#define EAS_CLOCK_IRQ EAS_IRQ_RISCV_M_TIMER
 
 #endif /* EAS_ARCH_IRQ_H */

@@ -56,8 +56,8 @@ void plic_irq_enable(uint32_t irq)
     if (irq >= PLIC_IRQ_NUM)
         return;
     unsigned long hart = r_mhartid();
-    uintptr_t en_reg = PLIC_MENABLE(hart) + 4 * (irq / 32);
-    uint32_t bit = 1U << (irq % 32);
+    uintptr_t en_reg   = PLIC_MENABLE(hart) + 4 * (irq / 32);
+    uint32_t bit       = 1U << (irq % 32);
     sys_write32(en_reg, sys_read32(en_reg) | bit);
 }
 
@@ -66,8 +66,8 @@ void plic_irq_disable(uint32_t irq)
     if (irq >= PLIC_IRQ_NUM)
         return;
     unsigned long hart = r_mhartid();
-    uintptr_t en_reg = PLIC_MENABLE(hart) + 4 * (irq / 32);
-    uint32_t bit = 1U << (irq % 32);
+    uintptr_t en_reg   = PLIC_MENABLE(hart) + 4 * (irq / 32);
+    uint32_t bit       = 1U << (irq % 32);
     sys_write32(en_reg, sys_read32(en_reg) & ~bit);
 }
 

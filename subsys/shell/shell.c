@@ -25,10 +25,10 @@
 
 #include <eas/shell.h>
 
-#define EAS_SHELL_TASK_PRIORITY   10
-#define EAS_SHELL_STACK_SIZE      CONFIG_SHELL_STACK_SIZE
-#define EAS_SHELL_CMDLINE_SIZE    128
-#define EAS_SHELL_MAX_ARGC        10
+#define EAS_SHELL_TASK_PRIORITY 10
+#define EAS_SHELL_STACK_SIZE    CONFIG_SHELL_STACK_SIZE
+#define EAS_SHELL_CMDLINE_SIZE  128
+#define EAS_SHELL_MAX_ARGC      10
 
 extern const struct eas_shell_cmd __eas_shell_cmd_start__[];
 extern const struct eas_shell_cmd __eas_shell_cmd_end__[];
@@ -94,8 +94,7 @@ static int shell_get_cmdline(char *buf, int size)
     return len;
 }
 
-static uint32_t shell_parse_cmdline(char *cmd_line, char *argv[],
-                                        uint32_t count)
+static uint32_t shell_parse_cmdline(char *cmd_line, char *argv[], uint32_t count)
 {
     uint32_t s = 0, e = 0;
     uint32_t argc = 0;
@@ -116,7 +115,7 @@ static uint32_t shell_parse_cmdline(char *cmd_line, char *argv[],
 
         argv[argc++] = &cmd_line[s];
         cmd_line[e]  = '\0';
-        s = e + 1;
+        s            = e + 1;
     }
 
     return argc;
@@ -157,8 +156,7 @@ static void shell_entry(void *arg)
     printk("shell: input closed, exiting\n");
 }
 
-static void shell_cmd_help(struct eas_shell_cmd *self,
-                               uint32_t argc, char *argv[])
+static void shell_cmd_help(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 {
     const struct eas_shell_cmd *cmd;
 
@@ -174,7 +172,6 @@ EAS_SHELL_CMD_ADD(help, shell_cmd_help, "list registered commands");
 
 void eas_shell_init(void)
 {
-    eas_thread_create(&eas_shell_thread, "shell", EAS_SHELL_TASK_PRIORITY,
-                      eas_shell_stack, sizeof(eas_shell_stack),
-                      shell_entry, NULL);
+    eas_thread_create(&eas_shell_thread, "shell", EAS_SHELL_TASK_PRIORITY, eas_shell_stack,
+                      sizeof(eas_shell_stack), shell_entry, NULL);
 }

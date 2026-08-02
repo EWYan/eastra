@@ -91,12 +91,12 @@ static void test_unlock_by_non_holder(void)
 /* ---- blocking hand-off -------------------------------------------------- */
 
 static struct eas_mutex handoff_mutex;
-static struct eas_thread  holder_thread;
-static char               holder_stack[2048];
-static struct eas_thread  blocker_thread;
-static char               blocker_stack[2048];
-static volatile int       holder_ran;
-static volatile int       blocker_ran;
+static struct eas_thread holder_thread;
+static char holder_stack[2048];
+static struct eas_thread blocker_thread;
+static char blocker_stack[2048];
+static volatile int holder_ran;
+static volatile int blocker_ran;
 
 static void holder_worker(void *arg)
 {
@@ -124,15 +124,13 @@ static void blocker_worker(void *arg)
 
 static void test_blocking_handoff(void)
 {
-    holder_ran = 0;
+    holder_ran  = 0;
     blocker_ran = 0;
     eas_mutex_init(&handoff_mutex);
 
-    eas_thread_create(&holder_thread, "mtx_h", 10,
-                      holder_stack, sizeof(holder_stack),
+    eas_thread_create(&holder_thread, "mtx_h", 10, holder_stack, sizeof(holder_stack),
                       holder_worker, NULL);
-    eas_thread_create(&blocker_thread, "mtx_b", 20,
-                      blocker_stack, sizeof(blocker_stack),
+    eas_thread_create(&blocker_thread, "mtx_b", 20, blocker_stack, sizeof(blocker_stack),
                       blocker_worker, NULL);
 
     eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(300);
@@ -150,12 +148,12 @@ static void test_blocking_handoff(void)
 /* ---- priority inheritance ----------------------------------------------- */
 
 static struct eas_mutex pi_mutex;
-static struct eas_thread  pi_low_thread;
-static char               pi_low_stack[2048];
-static struct eas_thread  pi_high_thread;
-static char               pi_high_stack[2048];
-static volatile int       pi_low_boosted;
-static volatile int       pi_high_done;
+static struct eas_thread pi_low_thread;
+static char pi_low_stack[2048];
+static struct eas_thread pi_high_thread;
+static char pi_high_stack[2048];
+static volatile int pi_low_boosted;
+static volatile int pi_high_done;
 
 static void pi_low_worker(void *arg)
 {
@@ -190,28 +188,25 @@ static void pi_high_worker(void *arg)
 static void test_priority_inheritance(void)
 {
     pi_low_boosted = 0;
-    pi_high_done = 0;
+    pi_high_done   = 0;
     eas_mutex_init(&pi_mutex);
 
     /* Low priority 10 holds; high priority 30 blocks -> low boosted to 30. */
-    eas_thread_create(&pi_low_thread, "pi_low", 10,
-                      pi_low_stack, sizeof(pi_low_stack),
+    eas_thread_create(&pi_low_thread, "pi_low", 10, pi_low_stack, sizeof(pi_low_stack),
                       pi_low_worker, NULL);
-    eas_thread_create(&pi_high_thread, "pi_high", 30,
-                      pi_high_stack, sizeof(pi_high_stack),
+    eas_thread_create(&pi_high_thread, "pi_high", 30, pi_high_stack, sizeof(pi_high_stack),
                       pi_high_worker, NULL);
 
     eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(300);
     while (!pi_high_done && (int32_t)(eas_tick_get() - deadline) < 0)
         eas_thread_sleep(10);
 
-    TEST_ASSERT_EQ(pi_low_boosted, 30,
-               "holder not boosted to high priority (got)");
+    TEST_ASSERT_EQ(pi_low_boosted, 30, "holder not boosted to high priority (got)");
     TEST_ASSERT_TRUE(pi_high_done, "high-priority thread never acquired");
 
     /* After release, low thread's priority should be back to 10. */
     TEST_ASSERT_EQ(eas_thread_get_priority(&pi_low_thread), 10,
-               "holder priority not restored after unlock");
+                   "holder priority not restored after unlock");
 
     ksched_remove_from_ready(&pi_low_thread);
     ksched_remove_from_ready(&pi_high_thread);

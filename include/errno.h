@@ -24,23 +24,23 @@
 #endif
 
 #ifndef EINVAL
-#define EINVAL  22
+#define EINVAL 22
 #endif
 
 #ifndef ENOMEM
-#define ENOMEM  12
+#define ENOMEM 12
 #endif
 
 #ifndef ENOSPC
-#define ENOSPC  28
+#define ENOSPC 28
 #endif
 
 #ifndef ETIMEDOUT
-#define ETIMEDOUT  110
+#define ETIMEDOUT 110
 #endif
 
 #ifndef ENOSYS
-#define ENOSYS  38
+#define ENOSYS 38
 #endif
 
 #ifndef ENOTSUP
@@ -48,11 +48,11 @@
 #endif
 
 #ifndef EBUSY
-#define EBUSY   16
+#define EBUSY 16
 #endif
 
 #ifndef EIO
-#define EIO     5
+#define EIO 5
 #endif
 
 #endif /* __ASSEMBLER__ */

@@ -25,7 +25,7 @@ void arch_syscall_yield(void)
     ksched_resched();
     if (g_switch_target != NULL) {
         g_current_thread = g_switch_target;
-        g_switch_target = NULL;
+        g_switch_target  = NULL;
     }
 }
 
@@ -34,9 +34,7 @@ void arch_syscall_start(struct eas_thread *thread)
     g_current_thread = thread;
 }
 
-void arch_stack_init(struct eas_thread *thread,
-                     void (*entry)(void *arg),
-                     void *arg)
+void arch_stack_init(struct eas_thread *thread, void (*entry)(void *arg), void *arg)
 {
     (void)entry;
     (void)arg;
@@ -59,8 +57,7 @@ bool arch_irq_enabled(void)
 }
 
 void arch_cpu_idle(void)
-{
-}
+{}
 
 bool arch_in_isr(void)
 {

@@ -24,9 +24,9 @@
  * CLINT_BASE is board-specific (CONFIG_CLINT_BASE); the register
  * offsets below are fixed by the CLINT spec, not tunable.
  */
-#define CLINT_BASE               CONFIG_CLINT_BASE
-#define CLINT_MTIMECMP(hart)     (CLINT_BASE + 0x4000UL + 8UL * (hart))
-#define CLINT_MTIME              (CLINT_BASE + 0xBFF8UL)
+#define CLINT_BASE           CONFIG_CLINT_BASE
+#define CLINT_MTIMECMP(hart) (CLINT_BASE + 0x4000UL + 8UL * (hart))
+#define CLINT_MTIME          (CLINT_BASE + 0xBFF8UL)
 
 /**
  * @brief Read the free-running mtime counter.

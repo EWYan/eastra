@@ -54,17 +54,17 @@ extern "C" {
  * value (it is a single pointer) and never needs its full layout.
  */
 struct eas_heap {
-    struct eas_heap_impl *impl;   /**< Opaque allocator state. */
+    struct eas_heap_impl *impl; /**< Opaque allocator state. */
 };
 
 /** Heap statistics snapshot. */
 struct eas_heap_info {
-    size_t total;        /**< Total bytes managed by the heap. */
-    size_t used;         /**< Current bytes allocated (incl. metadata). */
-    size_t max_used;     /**< Historical peak of `used`. */
-    size_t free;         /**< Current free bytes. */
-    size_t nalloc;       /**< Live allocation count. */
-    size_t nfree;        /**< Free chunk count. */
+    size_t total;    /**< Total bytes managed by the heap. */
+    size_t used;     /**< Current bytes allocated (incl. metadata). */
+    size_t max_used; /**< Historical peak of `used`. */
+    size_t free;     /**< Current free bytes. */
+    size_t nalloc;   /**< Live allocation count. */
+    size_t nfree;    /**< Free chunk count. */
 };
 
 /**

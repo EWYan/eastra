@@ -51,8 +51,7 @@ static void test_append_prepend(void)
     n = n->next;
     assert(eas_mlist_entry(n, struct item, node)->v == 2);
 
-    assert(eas_mlist_entry(eas_mlist_peek_tail(&list),
-                          struct item, node)->v == 2);
+    assert(eas_mlist_entry(eas_mlist_peek_tail(&list), struct item, node)->v == 2);
 
     printf("  append/prepend OK\n");
 }

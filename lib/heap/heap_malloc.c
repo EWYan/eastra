@@ -27,28 +27,26 @@
  * leftover (if any) to the free list.  Returns a pointer to the now-
  * allocated chunk (== @p node).
  */
-static struct eas_heap_allocnode *
-eas_heap_carve(struct eas_heap_impl *impl, struct eas_heap_freenode *node,
-               size_t need)
+static struct eas_heap_allocnode *eas_heap_carve(struct eas_heap_impl *impl,
+                                                 struct eas_heap_freenode *node, size_t need)
 {
     size_t node_size = EAS_HEAP_NODE_SIZE(node);
-    size_t remain = node_size - need;
+    size_t remain    = node_size - need;
 
     /* Unlink the node from its current bucket. */
     eas_heap_bucket_remove(node);
 
     if (remain >= EAS_HEAP_MIN_CHUNK) {
         /* Split: create a new free chunk from the remainder. */
-        struct eas_heap_freenode *split =
-            (struct eas_heap_freenode *)((char *)node + need);
+        struct eas_heap_freenode *split = (struct eas_heap_freenode *)((char *)node + need);
 
         split->preceding = need | EAS_HEAP_PREVFREE_BIT;
         /* Will become free; ALLOC bit clear.  But first update `node`. */
 
-        node->size = need;                       /* allocated, bit clear now */
+        node->size = need; /* allocated, bit clear now */
 
-        split->size = remain;                    /* free */
-        int bidx = eas_heap_size2bucket(remain);
+        split->size = remain; /* free */
+        int bidx    = eas_heap_size2bucket(remain);
         eas_heap_bucket_insert(impl, bidx, split);
 
         /* The chunk after `split` (if any) must learn that its predecessor
@@ -59,20 +57,18 @@ eas_heap_carve(struct eas_heap_impl *impl, struct eas_heap_freenode *node,
             /* Clear PREV_FREE bit of the following chunk. */
             after_split->preceding &= ~EAS_HEAP_PREVFREE_BIT;
             /* And set its `preceding` size field. */
-            after_split->preceding = remain |
-                (after_split->preceding & EAS_HEAP_PREVFREE_BIT);
+            after_split->preceding = remain | (after_split->preceding & EAS_HEAP_PREVFREE_BIT);
         }
     } else {
         /* No split: allocate the whole chunk (internal fragmentation). */
-        node->size = node_size;                  /* allocated, bit clear */
+        node->size = node_size; /* allocated, bit clear */
     }
 
     /* Mark node allocated. */
     node->size |= EAS_HEAP_ALLOC_BIT;
 
     /* Tell the following physical chunk its predecessor is now allocated. */
-    struct eas_heap_allocnode *next =
-        eas_heap_phys_next(impl, (struct eas_heap_allocnode *)node);
+    struct eas_heap_allocnode *next = eas_heap_phys_next(impl, (struct eas_heap_allocnode *)node);
     if (next != NULL)
         next->preceding &= ~EAS_HEAP_PREVFREE_BIT;
 
@@ -90,13 +86,12 @@ void *eas_heap_malloc(struct eas_heap *heap, size_t bytes)
     if (need < EAS_HEAP_MIN_CHUNK)
         need = EAS_HEAP_MIN_CHUNK;
 
-    int bidx = eas_heap_size2bucket(need);
+    int bidx                       = eas_heap_size2bucket(need);
     struct eas_heap_freenode *node = NULL;
 
     /* (1) Best-fit search within the target bucket. */
     struct eas_heap_freenode *sent = &impl->buckets[bidx];
-    for (struct eas_heap_freenode *cur = sent->next; cur != sent;
-         cur = cur->next) {
+    for (struct eas_heap_freenode *cur = sent->next; cur != sent; cur = cur->next) {
         if (EAS_HEAP_NODE_SIZE(cur) >= need) {
             node = cur;
             break;
@@ -117,8 +112,7 @@ void *eas_heap_malloc(struct eas_heap *heap, size_t bytes)
         return NULL;
     }
 
-    struct eas_heap_allocnode *alloc =
-        eas_heap_carve(impl, node, need);
+    struct eas_heap_allocnode *alloc = eas_heap_carve(impl, node, need);
 
 #if CONFIG_HEAP_STATS
     impl->used += EAS_HEAP_NODE_SIZE(alloc);
@@ -139,9 +133,9 @@ void *eas_heap_aligned_alloc(struct eas_heap *heap, size_t align, size_t bytes)
     if (align == 0)
         align = EAS_HEAP_ALIGN;
     if ((align & (align - 1)) != 0)
-        return NULL;                            /* must be power of two */
+        return NULL; /* must be power of two */
     if (align <= EAS_HEAP_ALIGN)
-        return eas_heap_malloc(heap, bytes);    /* natural alignment suffices */
+        return eas_heap_malloc(heap, bytes); /* natural alignment suffices */
 
     /*
      * Over-allocate so the aligned user pointer can be carved out as
@@ -165,10 +159,10 @@ void *eas_heap_aligned_alloc(struct eas_heap *heap, size_t align, size_t bytes)
         return NULL;
 
     uintptr_t user = (uintptr_t)raw;
-    user = (user + (align - 1)) & ~((uintptr_t)align - 1);
+    user           = (user + (align - 1)) & ~((uintptr_t)align - 1);
 
     if ((void *)user == raw)
-        return raw;                             /* already aligned */
+        return raw; /* already aligned */
 
     struct eas_heap_allocnode *orig_hdr =
         (struct eas_heap_allocnode *)((char *)raw - EAS_HEAP_HDR_SIZE);
@@ -178,8 +172,8 @@ void *eas_heap_aligned_alloc(struct eas_heap *heap, size_t align, size_t bytes)
     if (front_size < EAS_HEAP_MIN_CHUNK) {
         /* Leading slack too small for a standalone free chunk; advance
          * to the next aligned boundary so the front chunk is valid. */
-        user       += align;
-        front_size  = (size_t)((char *)user - (char *)raw);
+        user += align;
+        front_size = (size_t)((char *)user - (char *)raw);
     }
 
     struct eas_heap_allocnode *new_hdr =
@@ -187,7 +181,7 @@ void *eas_heap_aligned_alloc(struct eas_heap *heap, size_t align, size_t bytes)
     size_t new_size = orig_size - front_size;
 
     /* Front chunk: becomes free, keeps its original `preceding`. */
-    orig_hdr->size = front_size;                /* ALLOC bit clear */
+    orig_hdr->size = front_size; /* ALLOC bit clear */
 
     /* Tail chunk: allocated, its physical predecessor (front) is free. */
     new_hdr->preceding = front_size | EAS_HEAP_PREVFREE_BIT;
@@ -198,16 +192,14 @@ void *eas_heap_aligned_alloc(struct eas_heap *heap, size_t align, size_t bytes)
      * `after` is either a real chunk or the region tail sentinel -- both
      * are valid allocnodes, so a raw pointer write is safe (mirrors
      * eas_heap_carve's split-tail update). */
-    struct eas_heap_allocnode *after =
-        (struct eas_heap_allocnode *)((char *)new_hdr + new_size);
-    after->preceding = new_size | (after->preceding & EAS_HEAP_PREVFREE_BIT);
+    struct eas_heap_allocnode *after = (struct eas_heap_allocnode *)((char *)new_hdr + new_size);
+    after->preceding                 = new_size | (after->preceding & EAS_HEAP_PREVFREE_BIT);
 
     /* Return the front slack to the free list.  Coalescing with the
      * front chunk's physical predecessor is deferred to a later free
      * of that neighbour (or of new_hdr); bounded temporary fragmentation. */
     int bidx = eas_heap_size2bucket(front_size);
-    eas_heap_bucket_insert(impl, bidx,
-                           (struct eas_heap_freenode *)orig_hdr);
+    eas_heap_bucket_insert(impl, bidx, (struct eas_heap_freenode *)orig_hdr);
 
 #if CONFIG_HEAP_STATS
     /* eas_heap_malloc counted orig_size as used; the front slack is now
