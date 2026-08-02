@@ -4,17 +4,16 @@
 
 /**
  * @file
- * @brief Target-side thread / scheduler tests (shell command)
+ * @brief Target-side thread / scheduler tests (part of test_kernel)
  *
- * Runs on the real qemu_riscv64 board under the live scheduler and
- * timer.  Invoked from the shell as "test_thread".
+ * Runs on the real board under the live scheduler and timer.  Invoked
+ * as part of the "test_kernel" shell command.
  *
  * Unlike the host test (which drives the clock manually and inspects
  * scheduler state directly), this version creates worker threads that
  * observe and record outcomes, then prints PASS / FAIL lines.
  */
 
-#include <eas/shell.h>
 #include <eas/thread.h>
 #include <eas/clock.h>
 #include <eas/sys/printk.h>
@@ -26,15 +25,7 @@
 #include <eas/kernel.h>
 #include <ksched.h>
 
-static int g_failures;
-
-#define TEST_CHECK(cond, msg)                                  \
-    do {                                                       \
-        if (!(cond)) {                                         \
-            printk("  FAIL: %s\n", msg);                       \
-            g_failures++;                                      \
-        }                                                      \
-    } while (0)
+#include "test_kernel.h"
 
 /* ---- sleep wakes after the requested duration -------------------------- */
 
@@ -153,16 +144,10 @@ static void test_priority_ordering(void)
         ksched_remove_from_ready(&prio_threads[i]);
 }
 
-/* ---- shell entry ------------------------------------------------------- */
+/* ---- suite entry ------------------------------------------------------- */
 
-static void test_thread_cmd(struct eas_shell_cmd *self,
-                            uint32_t argc, char *argv[])
+void test_thread_run(void)
 {
-    (void)self;
-    (void)argc;
-    (void)argv;
-
-    g_failures = 0;
     printk("\n[test_thread] running...\n");
 
     test_sleep_wakes_after_duration();
@@ -174,6 +159,3 @@ static void test_thread_cmd(struct eas_shell_cmd *self,
     else
         printk("[test_thread] %d FAILURE(S)\n", g_failures);
 }
-
-EAS_SHELL_CMD_ADD(test_thread, test_thread_cmd,
-                  "run thread/scheduler tests on target");

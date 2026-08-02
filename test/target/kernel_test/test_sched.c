@@ -4,11 +4,11 @@
 
 /**
  * @file
- * @brief Target-side scheduler API tests (shell command)
+ * @brief Target-side scheduler API tests (part of test_kernel)
  *
- * Runs on the real qemu_riscv64 board under the live scheduler.
- * Invoked from the shell as "test_sched".  Exercises the public
- * scheduler API declared in <eas/sched.h>:
+ * Runs on the real board under the live scheduler.  Invoked as part
+ * of the "test_kernel" shell command.  Exercises the public scheduler
+ * API declared in <eas/sched.h>:
  *
  *   - eas_sched_lock / eas_sched_unlock  (nestable preemption gate)
  *   - eas_sched_locked                   (state query)
@@ -24,7 +24,6 @@
  * after recording so it can be torn down with ksched_remove_from_ready.
  */
 
-#include <eas/shell.h>
 #include <eas/thread.h>
 #include <eas/clock.h>
 #include <eas/sched.h>
@@ -35,15 +34,7 @@
 
 #include <ksched.h>
 
-static int g_failures;
-
-#define TEST_CHECK(cond, msg)                                  \
-    do {                                                       \
-        if (!(cond)) {                                         \
-            printk("  FAIL: %s\n", msg);                       \
-            g_failures++;                                      \
-        }                                                      \
-    } while (0)
+#include "test_kernel.h"
 
 /* Shared worker pool.  Each sub-test reuses one slot and resets the
  * context between runs; only one sub-test is active at a time, so a
@@ -258,16 +249,10 @@ static void test_nested_unlock_only_reschedules_at_zero(void)
     ksched_remove_from_ready(&g_worker);
 }
 
-/* ---- shell entry ------------------------------------------------------- */
+/* ---- suite entry ------------------------------------------------------- */
 
-static void test_sched_cmd(struct eas_shell_cmd *self,
-                           uint32_t argc, char *argv[])
+void test_sched_run(void)
 {
-    (void)self;
-    (void)argc;
-    (void)argv;
-
-    g_failures = 0;
     printk("\n[test_sched] running...\n");
 
     test_lock_unlock_state();
@@ -281,6 +266,3 @@ static void test_sched_cmd(struct eas_shell_cmd *self,
     else
         printk("[test_sched] %d FAILURE(S)\n", g_failures);
 }
-
-EAS_SHELL_CMD_ADD(test_sched, test_sched_cmd,
-                  "run scheduler API tests on target");

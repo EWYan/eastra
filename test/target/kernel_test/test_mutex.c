@@ -4,10 +4,10 @@
 
 /**
  * @file
- * @brief Target-side mutex tests (shell command)
+ * @brief Target-side mutex tests (part of test_kernel)
  *
- * Runs on the real qemu_riscv64 board.  Invoked from the shell as
- * "test_mutex".  Exercises the @c eas_mutex API with real threads:
+ * Runs on the real board.  Invoked as part of the "test_kernel" shell
+ * command.  Exercises the @c eas_mutex API with real threads:
  *
  *   - init / lock / unlock
  *   - recursive lock by the holder
@@ -24,22 +24,13 @@
 #include <eas/clock.h>
 #include <eas/mutex.h>
 #include <eas/sched.h>
-#include <eas/shell.h>
 #include <eas/sys/printk.h>
 #include <eas/thread.h>
 
 #include <eas/kernel.h>
 #include <ksched.h>
 
-static int g_failures;
-
-#define TEST_CHECK(cond, msg)                                  \
-    do {                                                       \
-        if (!(cond)) {                                         \
-            printk("  FAIL: %s\n", msg);                       \
-            g_failures++;                                      \
-        }                                                      \
-    } while (0)
+#include "test_kernel.h"
 
 /* ---- non-blocking tests ------------------------------------------------- */
 
@@ -227,16 +218,10 @@ static void test_priority_inheritance(void)
     printk("  priority inheritance OK\n");
 }
 
-/* ---- shell entry ------------------------------------------------------- */
+/* ---- suite entry ------------------------------------------------------- */
 
-static void test_mutex_cmd(struct eas_shell_cmd *self,
-                           uint32_t argc, char *argv[])
+void test_mutex_run(void)
 {
-    (void)self;
-    (void)argc;
-    (void)argv;
-
-    g_failures = 0;
     printk("\n[test_mutex] running...\n");
 
     test_init_and_lock_unlock();
@@ -250,6 +235,3 @@ static void test_mutex_cmd(struct eas_shell_cmd *self,
     else
         printk("[test_mutex] %d FAILURE(S)\n", g_failures);
 }
-
-EAS_SHELL_CMD_ADD(test_mutex, test_mutex_cmd,
-                  "run mutex tests on target");

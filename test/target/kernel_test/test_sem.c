@@ -4,10 +4,10 @@
 
 /**
  * @file
- * @brief Target-side semaphore tests (shell command)
+ * @brief Target-side semaphore tests (part of test_kernel)
  *
- * Runs on the real qemu_riscv64 board.  Invoked from the shell as
- * "test_sem".
+ * Runs on the real board.  Invoked as part of the "test_kernel" shell
+ * command.
  *
  * Most of the non-blocking paths (init, take with count, give, limit)
  * work identically on host and target.  The ISR-rejection and
@@ -17,7 +17,6 @@
  *   - Blocking is tested with real producer/consumer threads.
  */
 
-#include <eas/shell.h>
 #include <eas/thread.h>
 #include <eas/clock.h>
 #include <eas/semphore.h>
@@ -30,15 +29,7 @@
 #include <eas/kernel.h>
 #include <ksched.h>
 
-static int g_failures;
-
-#define TEST_CHECK(cond, msg)                                  \
-    do {                                                       \
-        if (!(cond)) {                                         \
-            printk("  FAIL: %s\n", msg);                       \
-            g_failures++;                                      \
-        }                                                      \
-    } while (0)
+#include "test_kernel.h"
 
 /* ---- non-blocking tests (same as host) --------------------------------- */
 
@@ -175,16 +166,10 @@ static void test_blocking_take_and_give(void)
     ksched_remove_from_ready(&sem_producer_thread);
 }
 
-/* ---- shell entry ------------------------------------------------------- */
+/* ---- suite entry ------------------------------------------------------- */
 
-static void test_sem_cmd(struct eas_shell_cmd *self,
-                         uint32_t argc, char *argv[])
+void test_sem_run(void)
 {
-    (void)self;
-    (void)argc;
-    (void)argv;
-
-    g_failures = 0;
     printk("\n[test_sem] running...\n");
 
     test_init_sets_count_and_limit();
@@ -199,6 +184,3 @@ static void test_sem_cmd(struct eas_shell_cmd *self,
     else
         printk("[test_sem] %d FAILURE(S)\n", g_failures);
 }
-
-EAS_SHELL_CMD_ADD(test_sem, test_sem_cmd,
-                  "run semaphore tests on target");

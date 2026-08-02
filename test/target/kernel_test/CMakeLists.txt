@@ -1,0 +1,28 @@
+#
+# Copyright (c) 2026 eastra contributors
+#
+# Target-side kernel tests.
+#
+# The test suites are gathered under the single "test_kernel" shell
+# command (test_kernel.c registers it).  The library is linked with
+# --whole-archive (WHOLE_ARCHIVE below) because the shell command is
+# registered via a linker section with no symbol reference pointing at
+# these objects, so --gc-sections would otherwise drop them.
+
+eas_library(eas_test_target
+    SOURCES
+        test_kernel.c
+        test_thread.c
+        test_sem.c
+        test_mm.c
+        test_sched.c
+        test_mutex.c
+        test_event.c
+    CONFIG TEST
+    DEPENDS eas_shell
+    WHOLE_ARCHIVE
+)
+target_include_directories(eas_test_target PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${EAS_ROOT}/kernel/include
+)

@@ -4,10 +4,10 @@
 
 /**
  * @file
- * @brief Target-side default-heap tests (shell command)
+ * @brief Target-side default-heap tests (part of test_kernel)
  *
- * Runs on the real qemu_riscv64 board.  Invoked from the shell as
- * "test_mm".  Exercises the @c eas_malloc family declared in
+ * Runs on the real board.  Invoked as part of the "test_kernel" shell
+ * command.  Exercises the @c eas_malloc family declared in
  * <eas/mm.h> against the default heap set up by the board init.
  *
  * Coverage:
@@ -24,18 +24,9 @@
 #include <string.h>
 
 #include <eas/mm.h>
-#include <eas/shell.h>
 #include <eas/sys/printk.h>
 
-static int g_failures;
-
-#define TEST_CHECK(cond, msg)                                  \
-    do {                                                       \
-        if (!(cond)) {                                         \
-            printk("  FAIL: %s\n", msg);                       \
-            g_failures++;                                      \
-        }                                                      \
-    } while (0)
+#include "test_kernel.h"
 
 /* ---- basic malloc / free ----------------------------------------------- */
 
@@ -250,16 +241,10 @@ static void test_mixed_sizes(void)
     printk("  mixed sizes OK\n");
 }
 
-/* ---- shell entry ------------------------------------------------------- */
+/* ---- suite entry ------------------------------------------------------- */
 
-static void test_mm_cmd(struct eas_shell_cmd *self,
-                        uint32_t argc, char *argv[])
+void test_mm_run(void)
 {
-    (void)self;
-    (void)argc;
-    (void)argv;
-
-    g_failures = 0;
     printk("\n[test_mm] running...\n");
 
     test_malloc_free_basic();
@@ -280,6 +265,3 @@ static void test_mm_cmd(struct eas_shell_cmd *self,
     else
         printk("[test_mm] %d FAILURE(S)\n", g_failures);
 }
-
-EAS_SHELL_CMD_ADD(test_mm, test_mm_cmd,
-                  "run default-heap (eas_malloc) tests on target");

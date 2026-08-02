@@ -4,10 +4,10 @@
 
 /**
  * @file
- * @brief Target-side event-group tests (shell command)
+ * @brief Target-side event-group tests (part of test_kernel)
  *
- * Runs on the real qemu_riscv64 board.  Invoked as "test_event".
- * Exercises eas_event with real threads:
+ * Runs on the real board.  Invoked as part of the "test_kernel" shell
+ * command.  Exercises eas_event with real threads:
  *
  *   - init / set / wait (OR and AND)
  *   - CLEAR consumes matched bits
@@ -24,22 +24,13 @@
 #include <eas/clock.h>
 #include <eas/event.h>
 #include <eas/sched.h>
-#include <eas/shell.h>
 #include <eas/sys/printk.h>
 #include <eas/thread.h>
 
 #include <eas/kernel.h>
 #include <ksched.h>
 
-static int g_failures;
-
-#define TEST_CHECK(cond, msg)                                  \
-    do {                                                       \
-        if (!(cond)) {                                         \
-            printk("  FAIL: %s\n", msg);                       \
-            g_failures++;                                      \
-        }                                                      \
-    } while (0)
+#include "test_kernel.h"
 
 /* ---- non-blocking tests ------------------------------------------------- */
 
@@ -243,16 +234,10 @@ static void test_wait_timeout(void)
     printk("  wait timeout OK\n");
 }
 
-/* ---- shell entry ------------------------------------------------------- */
+/* ---- suite entry ------------------------------------------------------- */
 
-static void test_event_cmd(struct eas_shell_cmd *self,
-                           uint32_t argc, char *argv[])
+void test_event_run(void)
 {
-    (void)self;
-    (void)argc;
-    (void)argv;
-
-    g_failures = 0;
     printk("\n[test_event] running...\n");
 
     test_init_set_wait_or();
@@ -267,6 +252,3 @@ static void test_event_cmd(struct eas_shell_cmd *self,
     else
         printk("[test_event] %d FAILURE(S)\n", g_failures);
 }
-
-EAS_SHELL_CMD_ADD(test_event, test_event_cmd,
-                  "run event-group tests on target");
