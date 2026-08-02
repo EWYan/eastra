@@ -28,6 +28,13 @@
 #define CLINT_MTIMECMP(hart) (CLINT_BASE + 0x4000UL + 8UL * (hart))
 #define CLINT_MTIME          (CLINT_BASE + 0xBFF8UL)
 
+/*
+ * Per-tick mtimecmp interval, derived from the SoC's mtime frequency
+ * and the configured tick rate so the timer fires exactly
+ * CONFIG_TICKS_PER_SEC times per second.
+ */
+#define CLINT_TICK_INTERVAL (CONFIG_CLINT_MTIME_HZ / CONFIG_TICKS_PER_SEC)
+
 /**
  * @brief Read the free-running mtime counter.
  */

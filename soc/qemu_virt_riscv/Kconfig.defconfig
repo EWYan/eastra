@@ -19,8 +19,8 @@ if SOC_QEMU_VIRT_RISCV
 config CLINT_BASE
 	default 0x02000000
 
-config CLINT_TIMER_INTERVAL
-	default 10000
+config CLINT_MTIME_HZ
+	default 10000000
 
 # ---- PLIC (external interrupts) -------------------------------------
 

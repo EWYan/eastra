@@ -11,12 +11,13 @@ config CLINT_BASE
 	help
 	  Base physical address of the Core Local Interruptor (CLINT).
 
-config CLINT_TIMER_INTERVAL
-	int "CLINT timer interval in cycles"
+config CLINT_MTIME_HZ
+	int "CLINT mtime counter frequency in Hz"
 	help
-	  Number of CLINT mtime cycles between timer interrupts.  QEMU's
-	  virt machine runs mtime at 10 MHz, so 10000 gives a 10 kHz tick
-	  (10000 Hz).  Combined with CONFIG_TICKS_PER_SEC this
-	  determines the timer tick rate.
+	  Frequency of the CLINT's free-running mtime counter, in Hz.
+	  The per-tick mtimecmp interval is derived from this and
+	  CONFIG_TICKS_PER_SEC as (CLINT_MTIME_HZ / TICKS_PER_SEC), so
+	  the timer fires exactly TICKS_PER_SEC times per second.  Set
+	  by the SoC Kconfig (e.g. QEMU virt uses 10 MHz).
 
 endif # ARCH_RISCV
