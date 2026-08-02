@@ -28,7 +28,7 @@
 # -Wl,--start-group ... --end-group in the top-level CMakeLists.txt,
 # which resolves inter-library references, so DEPENDS does not need
 # to add link dependencies (doing so would duplicate libraries on the
-# link line).  Shared include paths come from the eas_includes
+# link line).  Shared include paths come from the eas_include_flags
 # interface target linked into every eas_library.
 #
 # For per-source Kconfig gating, use target_sources() with a plain
@@ -51,7 +51,7 @@ function(eas_library name)
     endif()
 
     add_library(${name} STATIC ${EAS_LIB_SOURCES})
-    target_link_libraries(${name} PUBLIC eas_includes)
+    target_link_libraries(${name} PUBLIC eas_include_flags eas_compile_flags)
     if(EAS_LIB_DEPENDS)
         add_dependencies(${name} ${EAS_LIB_DEPENDS})
     endif()

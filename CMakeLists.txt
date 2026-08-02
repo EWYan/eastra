@@ -80,22 +80,6 @@ include(eas)       # eas_library()
 include(${EAS_ROOT}/cmake/toolchains/flags.cmake)  # compile/link flags (eas_compile_flags / eas_link_flags)
 include(${EAS_ROOT}/cmake/targets.cmake)  # menuconfig / defconfig / ... targets
 
-# ---- Include paths ----------------------------------------------------
-#
-# eas_includes carries the shared include directories and is linked
-# (PUBLIC) into every eas_library().  It also pulls in the common
-# compile options via eas_compile_flags, so each library inherits
-# freestanding/-Os/-Wall + arch flags without per-target boilerplate.
-add_library(eas_includes INTERFACE)
-target_link_libraries(eas_includes INTERFACE eas_compile_flags)
-target_include_directories(eas_includes INTERFACE
-    ${EAS_ROOT}/include
-    ${EAS_ROOT}/lib/libc/eas/include
-    ${EAS_ROOT}/arch/${ARCH}/include
-    ${CMAKE_BINARY_DIR}/include          # generated/autoconf.h
-)
-add_dependencies(eas_includes eas_kconfig)
-
 # ---- Linker script ----------------------------------------------------
 
 # The linker script is run through the C preprocessor (gcc -E -P) at

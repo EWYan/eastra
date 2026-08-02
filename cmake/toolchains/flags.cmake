@@ -5,11 +5,12 @@
 #
 # Included once from the top-level CMakeLists.txt, after project() has
 # identified the compiler (CMAKE_C_COMPILER_ID) and after Kconfig has
-# populated CONFIG_*.  Creates two INTERFACE targets that carry flags
+# populated CONFIG_*.  Creates three INTERFACE targets that carry flags
 # to every eas_library() and the kernel image:
 #
-#   eas_compile_flags  -- compile options
-#   eas_link_flags     -- link options
+#   eas_include_flags  -- header search paths (-I)
+#   eas_compile_flags  -- compile options (-Os, -Wall, arch flags, ...)
+#   eas_link_flags     -- link options (-nostdlib, --gc-sections, ...)
 #
 # Compiler-specific flags live in cmake/toolchains/<toolchain>/<toolchain>.cmake
 # and are included here by EAS_TOOLCHAIN (gcc, clang, ...).
@@ -27,9 +28,19 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # ---- Interface targets (populated by <toolchain>/<toolchain>.cmake) ---
+add_library(eas_include_flags INTERFACE)
 add_library(eas_compile_flags INTERFACE)
-
 add_library(eas_link_flags INTERFACE)
+
+# ---- Include paths ------------------------------------------------------
+# Shared header search paths consumed by every eas_library().
+target_include_directories(eas_include_flags INTERFACE
+    ${EAS_ROOT}/include
+    ${EAS_ROOT}/lib/libc/eas/include
+    ${EAS_ROOT}/arch/${ARCH}/include
+    ${CMAKE_BINARY_DIR}/include          # generated/autoconf.h
+)
+add_dependencies(eas_include_flags eas_kconfig)
 
 # Populated by the toolchain file (<toolchain>/<arch>.cmake); starts
 # empty if the toolchain file set none.
