@@ -11,7 +11,7 @@
 # compiler detection -- so it must not create targets (add_library/
 # target_*).  Arch flags that depend on CONFIG_* (available because
 # Kconfig runs before project()) are accumulated in EAS_ARCH_CFLAGS /
-# EAS_ARCH_LDFLAGS here; cmake/toolchains/flags.cmake applies them to the
+# EAS_ARCH_LDFLAGS here; cmake/flags.cmake applies them to the
 # eas_compile_flags / eas_link_flags INTERFACE targets later.
 #
 # Clang has no built-in notion of a target prefix like GCC's

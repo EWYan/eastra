@@ -101,11 +101,11 @@ add_custom_command(
 )
 
 include(eas)       # eas_library()
-include(${EAS_ROOT}/cmake/toolchains/flags.cmake)  # compile/link flags (eas_compile_flags / eas_link_flags)
-include(${EAS_ROOT}/cmake/targets.cmake)  # menuconfig / defconfig / ... targets
+include(flags)  # compile/link flags (eas_compile_flags / eas_link_flags)
+include(targets)  # menuconfig / defconfig / ... targets
 
 # Linker-script-specific link flags.  The generic -nostdlib/-static/
-# --gc-sections flags live in cmake/toolchains/flags.cmake (eas_link_flags);
+# --gc-sections flags live in cmake/flags.cmake (eas_link_flags);
 # only the script path and map output are specific to the ELF target.
 
 # ---- Subdirectories ---------------------------------------------------
