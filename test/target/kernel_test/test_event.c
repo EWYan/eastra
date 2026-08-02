@@ -37,16 +37,16 @@
 static void test_init_set_wait_or(void)
 {
     struct eas_event e;
-    TEST_CHECK(eas_event_init(&e) == 0, "init failed");
-    TEST_CHECK(e.event_flag == 0, "init flag nonzero");
+    TEST_ASSERT_EQ(eas_event_init(&e), 0, "init failed");
+    TEST_ASSERT_EQ(e.event_flag, 0, "init flag nonzero");
 
-    TEST_CHECK(eas_event_set(&e, 0x2, EAS_EVENT_OR) == 0, "set failed");
-    TEST_CHECK(e.event_flag == 0x2, "flag != 0x2 after set");
+    TEST_ASSERT_EQ(eas_event_set(&e, 0x2, EAS_EVENT_OR), 0, "set failed");
+    TEST_ASSERT_EQ(e.event_flag, 0x2, "flag != 0x2 after set");
 
     uint32_t cur = 0;
-    TEST_CHECK(eas_event_wait(&e, 0x2, EAS_EVENT_OR, &cur,
-                              EAS_EVENT_NO_WAIT) == 0, "wait OR failed");
-    TEST_CHECK(cur == 0x2, "current_event != 0x2");
+    TEST_ASSERT_EQ(eas_event_wait(&e, 0x2, EAS_EVENT_OR, &cur,
+                              EAS_EVENT_NO_WAIT), 0, "wait OR failed");
+    TEST_ASSERT_EQ(cur, 0x2, "current_event != 0x2");
 
     printk("  init/set/wait OR OK\n");
 }
@@ -57,12 +57,12 @@ static void test_wait_and(void)
     eas_event_init(&e);
     e.event_flag = 0x3;
 
-    TEST_CHECK(eas_event_wait(&e, 0x1 | 0x2, EAS_EVENT_AND, NULL,
-                              EAS_EVENT_NO_WAIT) == 0, "wait AND failed");
+    TEST_ASSERT_EQ(eas_event_wait(&e, 0x1 | 0x2, EAS_EVENT_AND, NULL,
+                              EAS_EVENT_NO_WAIT), 0, "wait AND failed");
 
     e.event_flag = 0x1;
-    TEST_CHECK(eas_event_wait(&e, 0x1 | 0x2, EAS_EVENT_AND, NULL,
-                              EAS_EVENT_NO_WAIT) == EINVAL,
+    TEST_ASSERT_EQ(eas_event_wait(&e, 0x1 | 0x2, EAS_EVENT_AND, NULL,
+                              EAS_EVENT_NO_WAIT), EINVAL,
                "wait AND partial should fail");
 
     printk("  wait AND OK\n");
@@ -74,16 +74,16 @@ static void test_wait_clear(void)
     eas_event_init(&e);
     e.event_flag = 0x7;
 
-    TEST_CHECK(eas_event_wait(&e, 0x2, EAS_EVENT_OR | EAS_EVENT_CLEAR,
-                              NULL, EAS_EVENT_NO_WAIT) == 0,
+    TEST_ASSERT_EQ(eas_event_wait(&e, 0x2, EAS_EVENT_OR | EAS_EVENT_CLEAR,
+                              NULL, EAS_EVENT_NO_WAIT), 0,
                "wait OR|CLEAR failed");
-    TEST_CHECK(e.event_flag == 0x5, "flag not cleared after OR|CLEAR");
+    TEST_ASSERT_EQ(e.event_flag, 0x5, "flag not cleared after OR|CLEAR");
 
     e.event_flag = 0x7;
-    TEST_CHECK(eas_event_wait(&e, 0x1 | 0x4, EAS_EVENT_AND | EAS_EVENT_CLEAR,
-                              NULL, EAS_EVENT_NO_WAIT) == 0,
+    TEST_ASSERT_EQ(eas_event_wait(&e, 0x1 | 0x4, EAS_EVENT_AND | EAS_EVENT_CLEAR,
+                              NULL, EAS_EVENT_NO_WAIT), 0,
                "wait AND|CLEAR failed");
-    TEST_CHECK(e.event_flag == 0x2, "flag not cleared after AND|CLEAR");
+    TEST_ASSERT_EQ(e.event_flag, 0x2, "flag not cleared after AND|CLEAR");
 
     printk("  wait CLEAR OK\n");
 }
@@ -132,7 +132,7 @@ static void test_blocking_wait_and_set(void)
     while (!waiter_done && (int32_t)(eas_tick_get() - deadline) < 0)
         eas_thread_sleep(10);
 
-    TEST_CHECK(waiter_done == 1, "waiter not woken by setter");
+    TEST_ASSERT_EQ(waiter_done, 1, "waiter not woken by setter");
 
     ksched_remove_from_ready(&waiter_thread);
     ksched_remove_from_ready(&setter_thread);
@@ -188,9 +188,9 @@ static void test_multiple_waiters(void)
            (int32_t)(eas_tick_get() - deadline) < 0)
         eas_thread_sleep(10);
 
-    TEST_CHECK(multi_done[0] == 1, "waiter 0 not woken");
-    TEST_CHECK(multi_done[1] == 1, "waiter 1 not woken");
-    TEST_CHECK(multi_done[2] == 1, "waiter 2 not woken");
+    TEST_ASSERT_EQ(multi_done[0], 1, "waiter 0 not woken");
+    TEST_ASSERT_EQ(multi_done[1], 1, "waiter 1 not woken");
+    TEST_ASSERT_EQ(multi_done[2], 1, "waiter 2 not woken");
 
     for (int i = 0; i < 3; i++)
         ksched_remove_from_ready(&multi_waiters[i]);
@@ -228,7 +228,7 @@ static void test_wait_timeout(void)
     while (timeout_ret == 0 && (int32_t)(eas_tick_get() - deadline) < 0)
         eas_thread_sleep(10);
 
-    TEST_CHECK(timeout_ret == ETIMEDOUT, "wait did not time out");
+    TEST_ASSERT_EQ(timeout_ret, ETIMEDOUT, "wait did not time out");
 
     ksched_remove_from_ready(&timeout_thread);
     printk("  wait timeout OK\n");
@@ -247,8 +247,8 @@ void test_event_run(void)
     test_multiple_waiters();
     test_wait_timeout();
 
-    if (g_failures == 0)
+    if (TEST_FAILURES == 0)
         printk("[test_event] ALL PASSED\n");
     else
-        printk("[test_event] %d FAILURE(S)\n", g_failures);
+        printk("[test_event] %d FAILURE(S)\n", TEST_FAILURES);
 }

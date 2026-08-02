@@ -8,8 +8,9 @@
  *
  * Single shell entry point that runs all kernel test suites (thread,
  * sem, mm, sched, mutex, event) in turn.  Each suite prints its own
- * progress and per-check PASS/FAIL lines; this file owns the shared
- * g_failures counter, resets it to zero, calls every suite, and prints
+ * progress and per-check PASS/FAIL lines; this file defines the shared
+ * TEST_FAILURES counter (consumed by the assertion macros in
+ * test/test_assert.h), resets it to zero, calls every suite, and prints
  * the grand total.
  */
 
@@ -18,7 +19,8 @@
 
 #include "test_kernel.h"
 
-int g_failures;
+/* Definition for the extern declared in test/test_assert.h. */
+int TEST_FAILURES;
 
 static void test_kernel_cmd(struct eas_shell_cmd *self,
                             uint32_t argc, char *argv[])
@@ -27,7 +29,7 @@ static void test_kernel_cmd(struct eas_shell_cmd *self,
     (void)argc;
     (void)argv;
 
-    g_failures = 0;
+    TEST_FAILURES = 0;
     printk("\n[test_kernel] running all kernel tests...\n");
 
     test_thread_run();
@@ -37,10 +39,10 @@ static void test_kernel_cmd(struct eas_shell_cmd *self,
     test_mutex_run();
     test_event_run();
 
-    if (g_failures == 0)
+    if (TEST_FAILURES == 0)
         printk("\n[test_kernel] ALL PASSED\n");
     else
-        printk("\n[test_kernel] %d FAILURE(S)\n", g_failures);
+        printk("\n[test_kernel] %d FAILURE(S)\n", TEST_FAILURES);
 }
 
 EAS_SHELL_CMD_ADD(test_kernel, test_kernel_cmd,

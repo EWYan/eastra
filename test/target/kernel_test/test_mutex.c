@@ -38,17 +38,17 @@ static void test_init_and_lock_unlock(void)
 {
     struct eas_mutex m;
 
-    TEST_CHECK(eas_mutex_init(&m) == 0, "init failed");
-    TEST_CHECK(m.lock_count == 0, "init lock_count nonzero");
-    TEST_CHECK(m.holder == NULL, "init holder non-NULL");
+    TEST_ASSERT_EQ(eas_mutex_init(&m), 0, "init failed");
+    TEST_ASSERT_EQ(m.lock_count, 0, "init lock_count nonzero");
+    TEST_ASSERT_NULL(m.holder, "init holder non-NULL");
 
-    TEST_CHECK(eas_mutex_lock(&m, EAS_MUTEX_NO_WAIT) == 0, "lock failed");
-    TEST_CHECK(m.lock_count == 1, "lock_count != 1");
-    TEST_CHECK(m.holder == eas_thread_current(), "holder not current");
+    TEST_ASSERT_EQ(eas_mutex_lock(&m, EAS_MUTEX_NO_WAIT), 0, "lock failed");
+    TEST_ASSERT_EQ(m.lock_count, 1, "lock_count != 1");
+    TEST_ASSERT_EQ(m.holder, eas_thread_current(), "holder not current");
 
-    TEST_CHECK(eas_mutex_unlock(&m) == 0, "unlock failed");
-    TEST_CHECK(m.lock_count == 0, "lock_count != 0 after unlock");
-    TEST_CHECK(m.holder == NULL, "holder not NULL after unlock");
+    TEST_ASSERT_EQ(eas_mutex_unlock(&m), 0, "unlock failed");
+    TEST_ASSERT_EQ(m.lock_count, 0, "lock_count != 0 after unlock");
+    TEST_ASSERT_NULL(m.holder, "holder not NULL after unlock");
 
     printk("  init/lock/unlock OK\n");
 }
@@ -58,18 +58,18 @@ static void test_recursive_lock(void)
     struct eas_mutex m;
 
     eas_mutex_init(&m);
-    TEST_CHECK(eas_mutex_lock(&m, EAS_MUTEX_NO_WAIT) == 0, "lock 1");
-    TEST_CHECK(eas_mutex_lock(&m, EAS_MUTEX_NO_WAIT) == 0, "lock 2");
-    TEST_CHECK(eas_mutex_lock(&m, EAS_MUTEX_NO_WAIT) == 0, "lock 3");
-    TEST_CHECK(m.lock_count == 3, "lock_count != 3");
+    TEST_ASSERT_EQ(eas_mutex_lock(&m, EAS_MUTEX_NO_WAIT), 0, "lock 1");
+    TEST_ASSERT_EQ(eas_mutex_lock(&m, EAS_MUTEX_NO_WAIT), 0, "lock 2");
+    TEST_ASSERT_EQ(eas_mutex_lock(&m, EAS_MUTEX_NO_WAIT), 0, "lock 3");
+    TEST_ASSERT_EQ(m.lock_count, 3, "lock_count != 3");
 
     eas_mutex_unlock(&m);
-    TEST_CHECK(m.lock_count == 2, "lock_count != 2");
+    TEST_ASSERT_EQ(m.lock_count, 2, "lock_count != 2");
     eas_mutex_unlock(&m);
-    TEST_CHECK(m.lock_count == 1, "lock_count != 1");
+    TEST_ASSERT_EQ(m.lock_count, 1, "lock_count != 1");
     eas_mutex_unlock(&m);
-    TEST_CHECK(m.lock_count == 0, "lock_count != 0");
-    TEST_CHECK(m.holder == NULL, "holder not NULL after recursive unlock");
+    TEST_ASSERT_EQ(m.lock_count, 0, "lock_count != 0");
+    TEST_ASSERT_NULL(m.holder, "holder not NULL after recursive unlock");
 
     printk("  recursive lock OK\n");
 }
@@ -78,7 +78,7 @@ static void test_unlock_by_non_holder(void)
 {
     struct eas_mutex m;
     eas_mutex_init(&m);
-    TEST_CHECK(eas_mutex_lock(&m, EAS_MUTEX_NO_WAIT) == 0, "lock failed");
+    TEST_ASSERT_EQ(eas_mutex_lock(&m, EAS_MUTEX_NO_WAIT), 0, "lock failed");
 
     /* Spawn a thread that tries to unlock what we hold. */
     /* We can't easily run another thread inline, so just test the
@@ -139,8 +139,8 @@ static void test_blocking_handoff(void)
     while (!blocker_ran && (int32_t)(eas_tick_get() - deadline) < 0)
         eas_thread_sleep(10);
 
-    TEST_CHECK(holder_ran, "holder never acquired");
-    TEST_CHECK(blocker_ran, "blocker never acquired after unlock");
+    TEST_ASSERT_TRUE(holder_ran, "holder never acquired");
+    TEST_ASSERT_TRUE(blocker_ran, "blocker never acquired after unlock");
 
     ksched_remove_from_ready(&holder_thread);
     ksched_remove_from_ready(&blocker_thread);
@@ -205,12 +205,12 @@ static void test_priority_inheritance(void)
     while (!pi_high_done && (int32_t)(eas_tick_get() - deadline) < 0)
         eas_thread_sleep(10);
 
-    TEST_CHECK(pi_low_boosted == 30,
+    TEST_ASSERT_EQ(pi_low_boosted, 30,
                "holder not boosted to high priority (got)");
-    TEST_CHECK(pi_high_done, "high-priority thread never acquired");
+    TEST_ASSERT_TRUE(pi_high_done, "high-priority thread never acquired");
 
     /* After release, low thread's priority should be back to 10. */
-    TEST_CHECK(eas_thread_get_priority(&pi_low_thread) == 10,
+    TEST_ASSERT_EQ(eas_thread_get_priority(&pi_low_thread), 10,
                "holder priority not restored after unlock");
 
     ksched_remove_from_ready(&pi_low_thread);
@@ -230,8 +230,8 @@ void test_mutex_run(void)
     test_blocking_handoff();
     test_priority_inheritance();
 
-    if (g_failures == 0)
+    if (TEST_FAILURES == 0)
         printk("[test_mutex] ALL PASSED\n");
     else
-        printk("[test_mutex] %d FAILURE(S)\n", g_failures);
+        printk("[test_mutex] %d FAILURE(S)\n", TEST_FAILURES);
 }

@@ -133,7 +133,7 @@ add_subdirectory(drivers)
 add_subdirectory(subsys)
 add_subdirectory(arch)
 add_subdirectory(boards)
-add_subdirectory(test)
+add_subdirectory(test/target)
 
 # Collect every library registered by eas_library() above.
 eas_kernel_libs(EAS_KERNEL_LIBS)

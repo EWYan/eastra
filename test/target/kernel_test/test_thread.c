@@ -67,9 +67,8 @@ static void test_sleep_wakes_after_duration(void)
 
     eas_tick_t min_ticks = EAS_MS_TO_TICKS(50);
 
-    TEST_CHECK(ctx.done, "sleep worker did not wake within 200ms");
-    TEST_CHECK(ctx.elapsed >= min_ticks,
-               "sleep woke too early");
+    TEST_ASSERT_TRUE(ctx.done, "sleep worker did not wake within 200ms");
+    TEST_ASSERT_GE(ctx.elapsed, min_ticks, "sleep woke too early");
 
     printk("  sleep wakes after duration: elapsed=%d ticks (min %d)\n",
            (int)ctx.elapsed, (int)min_ticks);
@@ -87,7 +86,7 @@ static void test_sleep_zero_yields(void)
 
     /* sleep(0) should return quickly (at most a few ticks of yield). */
     eas_tick_t elapsed = eas_tick_get() - before;
-    TEST_CHECK(elapsed <= 2, "sleep(0) blocked too long");
+    TEST_ASSERT_LE(elapsed, 2, "sleep(0) blocked too long");
 
     printk("  sleep(0) yields: elapsed=%d ticks\n", (int)elapsed);
 }
@@ -133,9 +132,9 @@ static void test_priority_ordering(void)
     /* Let them run one round each. */
     eas_thread_sleep(20);
 
-    TEST_CHECK(ctx.order[0] == 0, "high-priority did not run first");
-    TEST_CHECK(ctx.order[1] == 1, "medium-priority did not run second");
-    TEST_CHECK(ctx.order[2] == 2, "low-priority did not run third");
+    TEST_ASSERT_EQ(ctx.order[0], 0, "high-priority did not run first");
+    TEST_ASSERT_EQ(ctx.order[1], 1, "medium-priority did not run second");
+    TEST_ASSERT_EQ(ctx.order[2], 2, "low-priority did not run third");
 
     printk("  priority ordering: %d %d %d\n",
            ctx.order[0], ctx.order[1], ctx.order[2]);
@@ -154,8 +153,8 @@ void test_thread_run(void)
     test_sleep_zero_yields();
     test_priority_ordering();
 
-    if (g_failures == 0)
+    if (TEST_FAILURES == 0)
         printk("[test_thread] ALL PASSED\n");
     else
-        printk("[test_thread] %d FAILURE(S)\n", g_failures);
+        printk("[test_thread] %d FAILURE(S)\n", TEST_FAILURES);
 }

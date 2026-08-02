@@ -37,9 +37,9 @@ static void test_init_sets_count_and_limit(void)
 {
     struct eas_sem sem;
 
-    TEST_CHECK(eas_sem_init(&sem, 2, 5) == 0, "init returned error");
-    TEST_CHECK(sem.count == 2, "init count wrong");
-    TEST_CHECK(sem.limit == 5, "init limit wrong");
+    TEST_ASSERT_EQ(eas_sem_init(&sem, 2, 5), 0, "init returned error");
+    TEST_ASSERT_EQ(sem.count, 2, "init count wrong");
+    TEST_ASSERT_EQ(sem.limit, 5, "init limit wrong");
 
     printk("  init OK\n");
 }
@@ -50,11 +50,11 @@ static void test_take_with_available_count(void)
 
     eas_sem_init(&sem, 3, 10);
 
-    TEST_CHECK(eas_sem_take(&sem, EAS_SEM_NO_WAIT) == 0, "take 1 failed");
-    TEST_CHECK(sem.count == 2, "count after take 1");
+    TEST_ASSERT_EQ(eas_sem_take(&sem, EAS_SEM_NO_WAIT), 0, "take 1 failed");
+    TEST_ASSERT_EQ(sem.count, 2, "count after take 1");
 
-    TEST_CHECK(eas_sem_take(&sem, EAS_SEM_NO_WAIT) == 0, "take 2 failed");
-    TEST_CHECK(sem.count == 1, "count after take 2");
+    TEST_ASSERT_EQ(eas_sem_take(&sem, EAS_SEM_NO_WAIT), 0, "take 2 failed");
+    TEST_ASSERT_EQ(sem.count, 1, "count after take 2");
 
     printk("  take with available count OK\n");
 }
@@ -66,8 +66,8 @@ static void test_take_no_wait_when_empty(void)
     eas_sem_init(&sem, 0, 10);
 
     int ret = eas_sem_take(&sem, EAS_SEM_NO_WAIT);
-    TEST_CHECK(ret != 0, "take NO_WAIT on empty succeeded");
-    TEST_CHECK(sem.count == 0, "count changed on failed take");
+    TEST_ASSERT_NE(ret, 0, "take NO_WAIT on empty succeeded");
+    TEST_ASSERT_EQ(sem.count, 0, "count changed on failed take");
 
     printk("  take NO_WAIT when empty OK\n");
 }
@@ -78,11 +78,11 @@ static void test_give_increments_count(void)
 
     eas_sem_init(&sem, 0, 10);
 
-    TEST_CHECK(eas_sem_give(&sem) == 0, "give 1 failed");
-    TEST_CHECK(sem.count == 1, "count after give 1");
+    TEST_ASSERT_EQ(eas_sem_give(&sem), 0, "give 1 failed");
+    TEST_ASSERT_EQ(sem.count, 1, "count after give 1");
 
-    TEST_CHECK(eas_sem_give(&sem) == 0, "give 2 failed");
-    TEST_CHECK(sem.count == 2, "count after give 2");
+    TEST_ASSERT_EQ(eas_sem_give(&sem), 0, "give 2 failed");
+    TEST_ASSERT_EQ(sem.count, 2, "count after give 2");
 
     printk("  give increments OK\n");
 }
@@ -93,11 +93,11 @@ static void test_give_at_limit(void)
 
     eas_sem_init(&sem, 5, 5);
 
-    TEST_CHECK(eas_sem_give(&sem) != 0, "give at limit succeeded");
-    TEST_CHECK(sem.count == 5, "count changed at limit");
+    TEST_ASSERT_NE(eas_sem_give(&sem), 0, "give at limit succeeded");
+    TEST_ASSERT_EQ(sem.count, 5, "count changed at limit");
 
-    TEST_CHECK(eas_sem_give_all(&sem) != 0, "give_all at limit succeeded");
-    TEST_CHECK(sem.count == 5, "count changed by give_all at limit");
+    TEST_ASSERT_NE(eas_sem_give_all(&sem), 0, "give_all at limit succeeded");
+    TEST_ASSERT_EQ(sem.count, 5, "count changed by give_all at limit");
 
     printk("  give at limit OK\n");
 }
@@ -157,8 +157,8 @@ static void test_blocking_take_and_give(void)
     while (!ctx.consumed && (int32_t)(eas_tick_get() - deadline) < 0)
         eas_thread_sleep(10);
 
-    TEST_CHECK(ctx.done, "producer did not run");
-    TEST_CHECK(ctx.consumed, "consumer did not wake after give");
+    TEST_ASSERT_TRUE(ctx.done, "producer did not run");
+    TEST_ASSERT_TRUE(ctx.consumed, "consumer did not wake after give");
 
     printk("  blocking take/give OK\n");
 
@@ -179,8 +179,8 @@ void test_sem_run(void)
     test_give_at_limit();
     test_blocking_take_and_give();
 
-    if (g_failures == 0)
+    if (TEST_FAILURES == 0)
         printk("[test_sem] ALL PASSED\n");
     else
-        printk("[test_sem] %d FAILURE(S)\n", g_failures);
+        printk("[test_sem] %d FAILURE(S)\n", TEST_FAILURES);
 }

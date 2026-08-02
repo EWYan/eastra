@@ -83,11 +83,11 @@ static void test_lock_unlock_state(void)
     while (eas_sched_locked())
         eas_sched_unlock();
 
-    TEST_CHECK(!initially_locked, "scheduler locked at entry");
-    TEST_CHECK(locked_after_lock, "not locked after lock()");
-    TEST_CHECK(still_locked_after_nested, "not locked after nested lock()");
-    TEST_CHECK(locked_after_one_unlock, "unlocked before nested unlock");
-    TEST_CHECK(!locked_after_full_unlock, "still locked after full unlock");
+    TEST_ASSERT_FALSE(initially_locked, "scheduler locked at entry");
+    TEST_ASSERT_TRUE(locked_after_lock, "not locked after lock()");
+    TEST_ASSERT_TRUE(still_locked_after_nested, "not locked after nested lock()");
+    TEST_ASSERT_TRUE(locked_after_one_unlock, "unlocked before nested unlock");
+    TEST_ASSERT_FALSE(locked_after_full_unlock, "still locked after full unlock");
 
     printk("  lock/unlock state OK\n");
 }
@@ -133,8 +133,8 @@ static void test_lock_defers_higher_priority(void)
 
     bool ran_after_unlock = ctx.ran;
 
-    TEST_CHECK(!ran_while_locked, "higher-prio ran while locked");
-    TEST_CHECK(ran_after_unlock,  "higher-prio did not run after unlock");
+    TEST_ASSERT_FALSE(ran_while_locked, "higher-prio ran while locked");
+    TEST_ASSERT_TRUE(ran_after_unlock,  "higher-prio did not run after unlock");
 
     printk("  lock defers higher-priority OK\n");
 
@@ -175,8 +175,8 @@ static void test_yield_under_lock_is_deferred(void)
 
     bool ran_after = ctx.yield_seen;
 
-    TEST_CHECK(!ran,       "yield switched out while locked");
-    TEST_CHECK(ran_after,  "deferred yield did not fire after unlock");
+    TEST_ASSERT_FALSE(ran,       "yield switched out while locked");
+    TEST_ASSERT_TRUE(ran_after,  "deferred yield did not fire after unlock");
 
     printk("  yield under lock deferred OK\n");
 
@@ -208,7 +208,7 @@ static void test_yield_without_lock_switches(void)
     while (!ctx.yield_seen && (int32_t)(eas_tick_get() - deadline) < 0)
         eas_sched_yield();
 
-    TEST_CHECK(ctx.yield_seen, "yield did not switch to ready worker");
+    TEST_ASSERT_TRUE(ctx.yield_seen, "yield did not switch to ready worker");
 
     printk("  yield without lock switches OK\n");
 
@@ -241,8 +241,8 @@ static void test_nested_unlock_only_reschedules_at_zero(void)
     eas_sched_unlock();
     bool ran_after_outer_unlock = ctx.ran;
 
-    TEST_CHECK(!ran_after_inner_unlock, "rescheduled at non-zero lock depth");
-    TEST_CHECK(ran_after_outer_unlock,  "did not reschedule at depth 0");
+    TEST_ASSERT_FALSE(ran_after_inner_unlock, "rescheduled at non-zero lock depth");
+    TEST_ASSERT_TRUE(ran_after_outer_unlock,  "did not reschedule at depth 0");
 
     printk("  nested unlock reschedules at zero OK\n");
 
@@ -261,8 +261,8 @@ void test_sched_run(void)
     test_yield_without_lock_switches();
     test_nested_unlock_only_reschedules_at_zero();
 
-    if (g_failures == 0)
+    if (TEST_FAILURES == 0)
         printk("[test_sched] ALL PASSED\n");
     else
-        printk("[test_sched] %d FAILURE(S)\n", g_failures);
+        printk("[test_sched] %d FAILURE(S)\n", TEST_FAILURES);
 }
