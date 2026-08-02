@@ -34,12 +34,16 @@ file(GLOB_RECURSE EAS_KCONFIG_FILES
     ${EAS_ROOT}/*/Kconfig
     ${EAS_ROOT}/*/*/Kconfig
     ${EAS_ROOT}/*/*/*/Kconfig
+    ${EAS_ROOT}/Kconfig.*
+    ${EAS_ROOT}/*/Kconfig.*
+    ${EAS_ROOT}/*/*/Kconfig.*
+    ${EAS_ROOT}/*/*/*/Kconfig.*
 )
 
 add_custom_command(
     OUTPUT ${EAS_HOST_AUTOCONF_H}
     COMMAND ${Python3_EXECUTABLE} ${EAS_KCONFIG_SCRIPT}
-            ${EAS_ROOT} "" "" ${EAS_ROOT}/Kconfig
+            ${EAS_ROOT} "" "" "" ${EAS_ROOT}/Kconfig
             ${EAS_HOST_DEFCONFIG} ${EAS_HOST_DOTCONFIG}
             ${EAS_HOST_AUTOCONF_H} ${CMAKE_BINARY_DIR}/eas_kconfig.cmake
     DEPENDS ${EAS_KCONFIG_FILES} ${EAS_KCONFIG_SCRIPT} ${EAS_HOST_DEFCONFIG}
@@ -51,7 +55,7 @@ add_custom_target(eas_host_kconfig DEPENDS ${EAS_HOST_AUTOCONF_H})
 if(NOT EXISTS ${EAS_HOST_AUTOCONF_H})
     execute_process(
         COMMAND ${Python3_EXECUTABLE} ${EAS_KCONFIG_SCRIPT}
-                ${EAS_ROOT} "" "" ${EAS_ROOT}/Kconfig
+                ${EAS_ROOT} "" "" "" ${EAS_ROOT}/Kconfig
                 ${EAS_HOST_DEFCONFIG} ${EAS_HOST_DOTCONFIG}
                 ${EAS_HOST_AUTOCONF_H} ${CMAKE_BINARY_DIR}/eas_kconfig.cmake
         RESULT_VARIABLE _kconfig_rc

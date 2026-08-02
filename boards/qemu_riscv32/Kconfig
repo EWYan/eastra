@@ -9,6 +9,7 @@ config BOARD_QEMU_RISCV32
 	bool
 	default y
 	select ARCH_RISCV
+	select SOC_QEMU_VIRT_RISCV
 
 menu "QEMU virt board"
 

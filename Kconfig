@@ -11,10 +11,11 @@ mainmenu "eastra Configuration"
 # kconfiglib.  When running menuconfig/guiconfig directly, export BOARD
 # first (the top-level Makefile does this for you).
 
-# The board Kconfig is sourced first so that it can `select` its arch,
-# after which the arch Kconfig (and everything `depends on` it) sees
-# the selected value.
+# The board Kconfig is sourced first so that it can `select` its arch
+# and SoC, after which the arch / SoC Kconfig (and everything that
+# `depends on` them) sees the selected values.
 osource "$(srctree)/boards/$(BOARD)/Kconfig"
+osource "$(srctree)/soc/$(SOC)/Kconfig"
 osource "$(srctree)/arch/$(ARCH)/Kconfig"
 
 source "kernel/Kconfig"
@@ -22,3 +23,8 @@ source "drivers/serial/Kconfig"
 source "lib/Kconfig"
 source "subsys/Kconfig"
 source "test/Kconfig"
+
+# SoC defaults are sourced last so that the symbols they provide
+# defaults for (CLINT_BASE, PLIC_BASE, 16550_UART0_*, ...) have already
+# been declared by the arch / driver Kconfig above.
+osource "$(srctree)/soc/$(SOC)/Kconfig.defconfig"

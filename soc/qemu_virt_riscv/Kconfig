@@ -1,0 +1,21 @@
+#
+# Copyright (c) 2026 eastra contributors
+#
+# QEMU virt RISC-V SoC configuration.
+#
+# The QEMU "virt" machine is a generic platform: a single hart (by
+# default) with a CLINT at 0x02000000, a PLIC at 0x0C000000, and one
+# NS16550A UART at 0x10000000.  Both RV32 and RV64 CPUs can plug into
+# the same SoC -- only the XLEN differs, and that is a board/CPU
+# property, not a SoC one.
+#
+# A board selects SOC_QEMU_VIRT_RISCV; the matching defaults for the
+# SoC's peripheral base addresses live in Kconfig.defconfig so that the
+# board's defconfig only carries board-level choices (RAM size, XLEN).
+#
+
+config SOC_QEMU_VIRT_RISCV
+	bool "QEMU virt RISC-V SoC"
+	help
+	  The QEMU "virt" machine.  Provides a CLINT, a PLIC, and one
+	  NS16550A UART at fixed addresses; the board picks the XLEN.

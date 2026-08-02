@@ -39,6 +39,13 @@ if(NOT ARCH)
 endif()
 set(ENV{ARCH} ${ARCH})
 
+# SOC is optional in the same way ARCH is: a board's board.cmake sets
+# it so the root Kconfig can osource "soc/$(SOC)/Kconfig".  Host-side
+# builds (test/host) set neither BOARD nor SOC.
+if(SOC)
+    set(ENV{SOC} ${SOC})
+endif()
+
 set(EAS_GENERATED_DIR ${CMAKE_BINARY_DIR}/include/generated)
 set(EAS_AUTOCONF_H    ${EAS_GENERATED_DIR}/autoconf.h)
 set(EAS_KCONFIG_CMAKE ${CMAKE_BINARY_DIR}/eas_kconfig.cmake)
@@ -64,11 +71,17 @@ endif()
 set(EAS_KCONFIG_SCRIPT ${EAS_ROOT}/scripts/kconfig/run_kconfig.py)
 
 # Track every Kconfig file so that edits re-trigger generation.
+# Match both "Kconfig" and "Kconfig.*" (e.g. Kconfig.clint,
+# Kconfig.defconfig, Kconfig.uart_16550) at any depth.
 file(GLOB_RECURSE EAS_KCONFIG_FILES
     ${EAS_ROOT}/Kconfig
     ${EAS_ROOT}/*/Kconfig
     ${EAS_ROOT}/*/*/Kconfig
     ${EAS_ROOT}/*/*/*/Kconfig
+    ${EAS_ROOT}/Kconfig.*
+    ${EAS_ROOT}/*/Kconfig.*
+    ${EAS_ROOT}/*/*/Kconfig.*
+    ${EAS_ROOT}/*/*/*/Kconfig.*
 )
 
 add_custom_command(
@@ -77,7 +90,7 @@ add_custom_command(
     # as input -- not the seed DOTCONFIG (which may be the defconfig).
     # This way menuconfig/defconfig edits to .config are picked up.
     COMMAND ${Python3_EXECUTABLE} ${EAS_KCONFIG_SCRIPT}
-            ${EAS_ROOT} ${BOARD} ${ARCH}
+            ${EAS_ROOT} ${BOARD} ${ARCH} ${SOC}
             ${EAS_ROOT}/Kconfig
             ${EAS_DOTCONFIG}
             ${EAS_DOTCONFIG}
@@ -93,7 +106,7 @@ if(NOT EXISTS ${EAS_AUTOCONF_H})
     # step (include(), arch flags, linker script) sees the config.
     execute_process(
         COMMAND ${Python3_EXECUTABLE} ${EAS_KCONFIG_SCRIPT}
-                ${EAS_ROOT} ${BOARD} ${ARCH}
+                ${EAS_ROOT} ${BOARD} ${ARCH} ${SOC}
                 ${EAS_ROOT}/Kconfig
                 ${DOTCONFIG}
                 ${EAS_DOTCONFIG}

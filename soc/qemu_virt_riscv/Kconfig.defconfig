@@ -1,0 +1,47 @@
+#
+# Copyright (c) 2026 eastra contributors
+#
+# QEMU virt RISC-V SoC defaults.
+#
+# Sourced after the board Kconfig (which selects SOC_QEMU_VIRT_RISCV)
+# and after the arch / driver Kconfig (which declare the symbols
+# CLINT_BASE, PLIC_BASE, 16550_UART0_*).  This file supplies the
+# QEMU-virt-specific default values for those symbols so the board
+# defconfig only carries board-level choices (RAM size, XLEN).
+#
+# kconfiglib evaluates a symbol's default only when the symbol is
+# visible, so each default is guarded by "if SOC_QEMU_VIRT_RISCV".
+
+if SOC_QEMU_VIRT_RISCV
+
+# ---- CLINT (timer + software interrupts) ----------------------------
+
+config CLINT_BASE
+	default 0x02000000
+
+config CLINT_TIMER_INTERVAL
+	default 10000
+
+# ---- PLIC (external interrupts) -------------------------------------
+
+config PLIC_BASE
+	default 0x0C000000
+
+config PLIC_IRQ_NUM
+	default 53
+
+# ---- NS16550A UART0 -------------------------------------------------
+
+config 16550_UART0_BASE
+	default 0x10000000
+
+config 16550_UART0_IRQ
+	default 10
+
+config 16550_UART0_CLK_HZ
+	default 3686400
+
+config 16550_UART0_BAUDRATE
+	default 38400
+
+endif # SOC_QEMU_VIRT_RISCV

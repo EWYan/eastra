@@ -10,5 +10,12 @@
 #                         and combined with EAS_TOOLCHAIN to select the
 #                         toolchain file cmake/toolchains/<tc>/<arch>.cmake
 #
+#   SOC                   SoC directory (e.g. qemu_virt_riscv), exported
+#                         as the SOC env var so the root Kconfig can
+#                         osource "soc/$(SOC)/Kconfig".  A board selects
+#                         exactly one SoC; the SoC provides peripheral
+#                         base addresses via Kconfig.defconfig.
+#
 
 set(ARCH                  riscv)
+set(SOC                   qemu_virt_riscv)

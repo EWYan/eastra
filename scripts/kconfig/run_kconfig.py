@@ -11,12 +11,14 @@
 #   eas_kconfig.cmake              CONFIG_* as CMake variables
 #
 # Usage:
-#   run_kconfig.py <srctree> <board> <arch> <kconfig> <dotconfig-in>
+#   run_kconfig.py <srctree> <board> <arch> <soc> <kconfig> <dotconfig-in>
 #                  <dotconfig-out> <autoconf.h> <eas_kconfig.cmake>
 #
 # <srctree>       root of the source tree (where Kconfig lives)
 # <board>         board name (e.g. qemu_riscv64)
 # <arch>          arch directory name (e.g. riscv)
+# <soc>           SoC directory name (e.g. qemu_virt_riscv); may be empty
+#                 for host-side builds that have no board/SoC
 # <kconfig>       path to the root Kconfig
 # <dotconfig-in>  seed .config (may be empty / non-existent on first run)
 # <dotconfig-out> output .config path
@@ -36,13 +38,13 @@ except ImportError:
 
 
 def main():
-    (srctree, board, arch,
+    (srctree, board, arch, soc,
      kconfig_path, dotconfig_in,
-     config_out, header_path, cmake_path) = sys.argv[1:9]
+     config_out, header_path, cmake_path) = sys.argv[1:10]
 
     # Environment variables consumed by kconfiglib:
     #   srctree        -- root for relative source paths in Kconfig
-    #   BOARD / ARCH   -- expanded by the root Kconfig's osource lines
+    #   BOARD/ARCH/SOC -- expanded by the root Kconfig's osource lines
     #   KCONFIG_CONFIG -- where kconfiglib reads/writes .config
     os.environ["srctree"] = srctree
     os.environ.setdefault("KCONFIG_CONFIG", config_out)
@@ -50,6 +52,8 @@ def main():
         os.environ.setdefault("BOARD", board)
     if arch:
         os.environ.setdefault("ARCH", arch)
+    if soc:
+        os.environ.setdefault("SOC", soc)
 
     os.makedirs(os.path.dirname(header_path), exist_ok=True)
     os.makedirs(os.path.dirname(cmake_path), exist_ok=True)
