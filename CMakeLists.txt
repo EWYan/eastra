@@ -7,15 +7,12 @@
 #     cmake -B build/qemu_riscv64 -DBOARD=qemu_riscv64 -GNinja
 #     cmake --build build/qemu_riscv64
 #
-#   Or via the convenience wrapper:
-#     make BOARD=qemu_riscv64
-#     make BOARD=qemu_riscv64 qemu
-#     make BOARD=qemu_riscv64 menuconfig
+#   Boot under QEMU / edit config / host tests:
+#     cmake --build build/qemu_riscv64 --target qemu
+#     cmake --build build/qemu_riscv64 --target menuconfig
+#     cmake --build build/qemu_riscv64 --target test
 #
-#   Host unit tests (native compiler, no BOARD):
-#     cmake -B build_host -S test/host
-#     cmake --build build_host
-#     ctest --test-dir build_host --output-on-failure
+#   Use -DEAS_TOOLCHAIN=clang to select clang/lld instead of gcc.
 
 cmake_minimum_required(VERSION 3.24)
 
@@ -66,6 +63,17 @@ list(APPEND CMAKE_MODULE_PATH ${EAS_ROOT}/cmake)
 include(kconfig)   # sets CONFIG_* (uses ARCH env var)
 
 project(eastra C ASM)
+
+# Export compile_commands.json for IDE / clangd support, and mirror it
+# to the source root so editors find it without a per-board path.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+add_custom_target(compile_commands
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${CMAKE_BINARY_DIR}/compile_commands.json
+            ${EAS_ROOT}/compile_commands.json
+    COMMENT "Syncing compile_commands.json to source root"
+)
+add_dependencies(compile_commands eastra.elf)
 
 include(eas)       # eas_library()
 include(${EAS_ROOT}/cmake/toolchains/flags.cmake)  # common compile/link flags (eas_common_*)
