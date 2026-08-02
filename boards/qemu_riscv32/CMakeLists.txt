@@ -12,13 +12,13 @@ target_include_directories(eas_board PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
-# QEMU launch target.  The Makefile's 'qemu' recipe runs 'make all'
-# first, so eastra.elf is already built by the time this runs.
+# QEMU launch target.  'cmake --build ... --target qemu' builds the
+# ELF first (via the all dependency) then boots it under QEMU.
 find_program(EAS_QEMU_PROGRAM qemu-system-riscv32)
 if(EAS_QEMU_PROGRAM)
     add_custom_target(qemu
         COMMAND ${EAS_QEMU_PROGRAM} -machine virt -bios none
-                -kernel eastra.elf -m 128M -nographic -smp 1
+                -kernel ${EAS_ELF_TARGET} -m 128M -nographic -smp 1
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
         USES_TERMINAL
     )

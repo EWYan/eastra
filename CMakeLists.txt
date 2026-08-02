@@ -69,6 +69,13 @@ project(eastra C ASM)
 # without a per-board path.
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# Base name of the final kernel image and its derived artifacts
+# (.elf, .asm, .sym, .map).  Board CMakeLists (qemu launch target)
+# read EAS_ELF_TARGET for the ELF name instead of hard-coding the string,
+# so renaming the image only touches this one definition.
+set(EAS_IMAGE eastra CACHE INTERNAL "Kernel image base name")
+set(EAS_ELF_TARGET ${EAS_IMAGE}.elf CACHE INTERNAL "Kernel ELF target")
+
 include(eas)       # eas_library()
 include(${EAS_ROOT}/cmake/toolchains/flags.cmake)  # common compile/link flags (eas_common_*)
 include(${EAS_ROOT}/cmake/targets.cmake)  # menuconfig / defconfig / ... targets
@@ -118,7 +125,7 @@ add_custom_command(
 # only the script path and map output depend on files defined here.
 set(EAS_LINK_FLAGS
     -T ${EAS_LINKER_SCRIPT}
-    -Wl,-Map=${CMAKE_BINARY_DIR}/eastra.map
+    -Wl,-Map=${CMAKE_BINARY_DIR}/${EAS_IMAGE}.map
 )
 
 # ---- Subdirectories ---------------------------------------------------
@@ -148,13 +155,13 @@ eas_kernel_libs(EAS_KERNEL_LIBS)
 # in from libeas_board because head.S references them via "call", a
 # normal symbol relocation the linker traces from the ENTRY(_boot)
 # root -- no WHOLE_ARCHIVE needed.
-add_executable(eastra.elf
+add_executable(${EAS_ELF_TARGET}
     ${EAS_LINKER_SCRIPT}
 )
 # The ELF target owns no source files (every TU lives in a
 # eas_library()), so tell CMake the link language explicitly --
 # otherwise it cannot infer it and the generate step fails.
-set_target_properties(eastra.elf PROPERTIES LINKER_LANGUAGE C)
+set_target_properties(${EAS_ELF_TARGET} PROPERTIES LINKER_LANGUAGE C)
 
 # When the built-in libc is disabled (CONFIG_LIBC_EXTERNAL), link
 # the toolchain-provided C library (newlib/picolibc) for string/mem.
@@ -164,27 +171,27 @@ else()
     set(EAS_EXT_LIBC "")
 endif()
 
-target_link_libraries(eastra.elf PRIVATE
+target_link_libraries(${EAS_ELF_TARGET} PRIVATE
     eas_common_link
     -Wl,--start-group
     ${EAS_KERNEL_LIBS}
     -Wl,--end-group
     gcc ${EAS_EXT_LIBC}
 )
-target_link_options(eastra.elf PRIVATE
+target_link_options(${EAS_ELF_TARGET} PRIVATE
     ${EAS_LINK_FLAGS}
 )
-set_target_properties(eastra.elf PROPERTIES
+set_target_properties(${EAS_ELF_TARGET} PROPERTIES
     LINK_DEPENDS ${EAS_LINKER_SCRIPT}
 )
 
 # Disassembly, sorted symbol table, and compile_commands.json sync.
-add_custom_command(TARGET eastra.elf POST_BUILD
-    COMMAND ${CMAKE_OBJDUMP} -D eastra.elf > eastra.asm
-    COMMAND ${CMAKE_NM} -n eastra.elf > eastra.sym
+add_custom_command(TARGET ${EAS_ELF_TARGET} POST_BUILD
+    COMMAND ${CMAKE_OBJDUMP} -D ${EAS_ELF_TARGET} > ${EAS_IMAGE}.asm
+    COMMAND ${CMAKE_NM} -n ${EAS_ELF_TARGET} > ${EAS_IMAGE}.sym
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${CMAKE_BINARY_DIR}/compile_commands.json
             ${EAS_ROOT}/compile_commands.json
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
-    COMMENT "Generating eastra.asm / eastra.sym, syncing compile_commands.json"
+    COMMENT "Generating ${EAS_IMAGE}.asm / ${EAS_IMAGE}.sym, syncing compile_commands.json"
 )
