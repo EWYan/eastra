@@ -59,12 +59,12 @@ if(NOT EAS_TOOLCHAIN)
     message(FATAL_ERROR "EAS_TOOLCHAIN is not set; the top-level CMakeLists.txt must set it.")
 endif()
 
-set(_eas_common_flags ${EAS_ROOT}/cmake/toolchains/${EAS_TOOLCHAIN}/${EAS_TOOLCHAIN}.cmake)
+set(_eas_common_flags ${EAS_ROOT}/cmake/toolchains/${EAS_TOOLCHAIN}/common.cmake)
 if(NOT EXISTS ${_eas_common_flags})
     message(FATAL_ERROR
         "No flag file for toolchain '${EAS_TOOLCHAIN}'.\n"
-        "Create cmake/toolchains/${EAS_TOOLCHAIN}/${EAS_TOOLCHAIN}.cmake "
-        "(see gcc/gcc.cmake or clang/clang.cmake as a template).")
+        "Create cmake/toolchains/${EAS_TOOLCHAIN}/common.cmake "
+        "(see gcc/common.cmake or clang/common.cmake as a template.")
 endif()
 include(${_eas_common_flags})
 

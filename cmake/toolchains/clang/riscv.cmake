@@ -19,7 +19,7 @@
 # explicitly here.  Clang's own compiler-rt does not ship RISC-V
 # bare-metal builtins in this distro, so soft-float helper routines
 # (__floatsidf / __subdf3 ...) are taken from GCC's libgcc instead --
-# the path is resolved in cmake/toolchains/clang/clang.cmake (after
+# the path is resolved in cmake/toolchains/clang/common.cmake (after
 # Kconfig has fixed -march/-mabi) and passed on the link line.
 #
 # -march/-mabi come from Kconfig; -mcmodel=medany is fixed for the
