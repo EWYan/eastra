@@ -23,9 +23,9 @@
 /* ---- Global state -------------------------------------------------------*/
 
 /** Ready queue (priority-ordered doubly-linked list). */
-static struct eas_mlist g_ready_list     = EAS_MLIST_INIT(g_ready_list);
-static struct eas_mlist g_delay_list     = EAS_MLIST_INIT(g_delay_list);
-static struct eas_mlist g_suspended_list = EAS_MLIST_INIT(g_suspended_list);
+static struct eas_mlist g_ready_list;
+static struct eas_mlist g_delay_list;
+static struct eas_mlist g_suspended_list;
 
 static unsigned int g_sched_lock_count;
 static unsigned int g_resched_needed;
@@ -111,6 +111,10 @@ static void ksched_timer_init(void)
 
 void ksched_init(void)
 {
+    eas_mlist_init(&g_ready_list);
+    eas_mlist_init(&g_delay_list);
+    eas_mlist_init(&g_suspended_list);
+
     g_current_thread = NULL;
     g_idle_thread    = NULL;
 
