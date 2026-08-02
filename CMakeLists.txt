@@ -65,15 +65,9 @@ include(kconfig)   # sets CONFIG_* (uses ARCH env var)
 project(eastra C ASM)
 
 # Export compile_commands.json for IDE / clangd support, and mirror it
-# to the source root so editors find it without a per-board path.
+# to the source root automatically after every build so editors find it
+# without a per-board path.
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-add_custom_target(compile_commands
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${CMAKE_BINARY_DIR}/compile_commands.json
-            ${EAS_ROOT}/compile_commands.json
-    COMMENT "Syncing compile_commands.json to source root"
-)
-add_dependencies(compile_commands eastra.elf)
 
 include(eas)       # eas_library()
 include(${EAS_ROOT}/cmake/toolchains/flags.cmake)  # common compile/link flags (eas_common_*)
@@ -184,10 +178,13 @@ set_target_properties(eastra.elf PROPERTIES
     LINK_DEPENDS ${EAS_LINKER_SCRIPT}
 )
 
-# Disassembly and sorted symbol table.
+# Disassembly, sorted symbol table, and compile_commands.json sync.
 add_custom_command(TARGET eastra.elf POST_BUILD
     COMMAND ${CMAKE_OBJDUMP} -D eastra.elf > eastra.asm
     COMMAND ${CMAKE_NM} -n eastra.elf > eastra.sym
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${CMAKE_BINARY_DIR}/compile_commands.json
+            ${EAS_ROOT}/compile_commands.json
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
-    COMMENT "Generating eastra.asm / eastra.sym"
+    COMMENT "Generating eastra.asm / eastra.sym, syncing compile_commands.json"
 )
