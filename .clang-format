@@ -1,0 +1,119 @@
+# clang-format configuration for eastra.
+#
+# The project follows a Linux-kernel-derived style adapted to 4-space
+# indentation and a 100-column limit.  scripts/checkpatch.py invokes
+# clang-format with --style=file, picking up this file.
+
+Language: Cpp
+BasedOnStyle: LLVM
+
+# ---- Indentation -------------------------------------------------------
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ContinuationIndentWidth: 4
+NamespaceIndentation: None
+IndentCaseLabels: false
+IndentCaseBlocks: false
+IndentGotoLabels: false
+IndentPPDirectives: None
+IndentWrappedFunctionNames: false
+
+# Macros that look like control statements (for-each iterators) so
+# clang-format keeps their opening brace on the same line.
+ForEachMacros:
+    - eas_dlist_for_each
+    - eas_dlist_for_each_entry
+    - eas_dlist_for_each_safe
+    - eas_mlist_for_each
+    - eas_mlist_for_each_entry
+    - eas_mlist_for_each_safe
+    - eas_slist_for_each
+    - eas_slist_for_each_entry
+    - eas_slist_for_each_safe
+
+# ---- Column & line -----------------------------------------------------
+ColumnLimit: 100
+ReflowComments: true
+
+# ---- Braces ------------------------------------------------------------
+# Linux style: opening brace on its own line for function definitions,
+# on the same line for control statements.  else/catch stay on the same
+# line as the closing brace.
+BreakBeforeBraces: Custom
+BraceWrapping:
+    AfterFunction: true
+    AfterControlStatement: Never
+    AfterEnum: false
+    AfterStruct: false
+    AfterUnion: false
+    BeforeElse: false
+    BeforeCatch: false
+    IndentBraces: false
+    SplitEmptyFunction: false
+    SplitEmptyRecord: false
+
+# ---- Pointers & references ---------------------------------------------
+# Star attaches to the variable name (char *p), matching the kernel.
+PointerAlignment: Right
+DerivePointerAlignment: false
+
+# ---- Alignment ---------------------------------------------------------
+AlignAfterOpenBracket: Align
+AlignConsecutiveAssignments: Consecutive
+AlignConsecutiveDeclarations: false
+AlignConsecutiveMacros: true
+AlignEscapedNewlines: Left
+AlignOperands: Align
+AlignTrailingComments: true
+
+# ---- Spacing -----------------------------------------------------------
+SpaceBeforeParens: Custom
+SpaceBeforeParensOptions:
+    AfterControlStatements: true
+    AfterForeachMacros: false
+    AfterIfMacros: true
+    AfterFunctionDeclarationName: false
+    AfterFunctionDefinitionName: false
+    AfterOverloadedOperator: false
+    AfterPlacementOperator: false
+    BeforeNonEmptyParentheses: false
+SpaceAfterCStyleCast: false
+SpaceBeforeSquareBrackets: false
+SpaceInEmptyBlock: false
+SpaceInEmptyParentheses: false
+SpacesInCStyleCastParentheses: false
+SpacesInConditionalStatement: false
+SpacesInParentheses: false
+SpacesInSquareBrackets: false
+SpacesBeforeTrailingComments: 1
+BitFieldColonSpacing: Both
+
+# ---- Short forms -------------------------------------------------------
+AllowShortBlocksOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortEnumsOnASingleLine: false
+
+# ---- Line breaking -----------------------------------------------------
+AlwaysBreakAfterDefinitionReturnType: None
+AlwaysBreakAfterReturnType: None
+AlwaysBreakBeforeMultilineStrings: false
+BinPackArguments: true
+BinPackParameters: true
+BreakBeforeBinaryOperators: None
+BreakBeforeTernaryOperators: true
+BreakStringLiterals: true
+AllowAllArgumentsOnNextLine: true
+AllowAllParametersOfDeclarationOnNextLine: true
+
+# ---- Include sorting ---------------------------------------------------
+IncludeBlocks: Preserve
+SortIncludes: Never
+
+# ---- Misc --------------------------------------------------------------
+MaxEmptyLinesToKeep: 1
+KeepEmptyLinesAtTheStartOfBlocks: false
+EmptyLineBeforeAccessModifier: LogicalBlock
