@@ -22,7 +22,7 @@ static void worker(void *arg)
 static void process_ticks(eas_tick_t ticks)
 {
     kclock_tick_inc(ticks);
-    eas_timer_process(eas_tick_get());
+    ktimer_process(eas_tick_get());
 }
 
 static void test_sleep_blocks_and_wakes(struct eas_thread *high, struct eas_thread *medium)

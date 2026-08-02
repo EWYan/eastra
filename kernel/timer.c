@@ -15,7 +15,7 @@ void ktimer_init(void)
     eas_mlist_init(&g_timer_list);
 }
 
-void eas_timer_process(eas_tick_t ticks)
+void ktimer_process(eas_tick_t ticks)
 {
     struct eas_mlist_node *pos;
     unsigned int flag = arch_irq_lock();

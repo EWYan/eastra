@@ -15,6 +15,6 @@
  */
 void ktimer_init(void);
 
-void eas_timer_process(eas_tick_t ticks);
+void ktimer_process(eas_tick_t ticks);
 
 #endif /* EAS_KERNEL_KTIMER_H */

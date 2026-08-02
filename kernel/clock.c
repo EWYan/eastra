@@ -51,7 +51,7 @@ static void clock_tick_handler(int irq, void *arg)
     (void)irq;
     (void)arg;
     kclock_tick_inc(1);
-    eas_timer_process(eas_tick_get());
+    ktimer_process(eas_tick_get());
     arch_timer_rearm();
 }
 
