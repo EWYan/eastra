@@ -24,7 +24,7 @@ void eas_kernel_init(void)
 {
     ktimer_init();
     ksched_init();
-    eas_clock_init();
+    kclock_init();
 }
 
 void eas_kernel_start(void)

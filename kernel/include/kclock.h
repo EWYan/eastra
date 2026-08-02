@@ -7,8 +7,8 @@
  * @brief Clock internals (kernel-private)
  *
  * The monotonic tick counter is updated by the kernel's own timer IRQ
- * handler, registered in eas_clock_init().  The handler calls
- * eas_tick_inc() and then arch_timer_rearm() (declared in <eas/arch.h>,
+ * handler, registered in kclock_init().  The handler calls
+ * kclock_tick_inc() and then arch_timer_rearm() (declared in <eas/arch.h>,
  * supplied by the arch port) to schedule the next deadline.
  *
  * EAS_CLOCK_IRQ is the IRQ number the clock subsystem registers
@@ -30,7 +30,7 @@
  *
  * @param ticks  Number of elapsed ticks (usually 1).
  */
-void eas_tick_inc(eas_tick_t ticks);
+void kclock_tick_inc(eas_tick_t ticks);
 
 /**
  * @brief Initialize the kernel clock subsystem.
@@ -39,6 +39,6 @@ void eas_tick_inc(eas_tick_t ticks);
  * arch_timer_init() to program the initial deadline and enable the
  * hardware timer interrupt.  Called from eas_kernel_init().
  */
-void eas_clock_init(void);
+void kclock_init(void);
 
 #endif /* EAS_KERNEL_KCLOCK_H */

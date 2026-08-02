@@ -21,7 +21,7 @@ static void worker(void *arg)
 
 static void process_ticks(eas_tick_t ticks)
 {
-    eas_tick_inc(ticks);
+    kclock_tick_inc(ticks);
     eas_timer_process(eas_tick_get());
 }
 

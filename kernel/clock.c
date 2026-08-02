@@ -28,7 +28,7 @@
 
 static volatile eas_tick_t g_tick_count;
 
-void eas_tick_inc(eas_tick_t ticks)
+void kclock_tick_inc(eas_tick_t ticks)
 {
     g_tick_count += ticks;
 }
@@ -50,7 +50,7 @@ static void clock_tick_handler(int irq, void *arg)
 {
     (void)irq;
     (void)arg;
-    eas_tick_inc(1);
+    kclock_tick_inc(1);
     eas_timer_process(eas_tick_get());
     arch_timer_rearm();
 }
@@ -67,7 +67,7 @@ static void clock_tick_handler(int irq, void *arg)
  * handler is registered before the timer is armed so the first tick
  * is never lost.
  */
-void eas_clock_init(void)
+void kclock_init(void)
 {
     eas_irq_register(EAS_CLOCK_IRQ, clock_tick_handler, NULL);
     arch_timer_init();

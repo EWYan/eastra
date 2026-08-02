@@ -152,7 +152,7 @@ void arch_putc(char c);
  *
  * Architecture bring-up for the hardware timer that drives the kernel
  * clock tick.  Programs the initial mtimecmp deadline and enables the
- * machine timer interrupt (mie.MTIE).  Called from eas_clock_init()
+ * machine timer interrupt (mie.MTIE).  Called from kclock_init()
  * (inside eas_kernel_init()) right after the tick handler is
  * registered, so the first tick is never lost.
  *
