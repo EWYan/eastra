@@ -1,10 +1,8 @@
 #
 # Copyright (c) 2026 eastra contributors
 #
-# Driver configuration
+# Serial driver configuration
 #
-
-menu "Drivers"
 
 config SERIAL
 	bool "Serial driver framework"
@@ -24,5 +22,3 @@ config UART_16550
 source "drivers/serial/Kconfig.uart_16550"
 
 endif # SERIAL
-
-endmenu

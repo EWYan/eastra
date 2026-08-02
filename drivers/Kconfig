@@ -1,0 +1,15 @@
+#
+# Copyright (c) 2026 eastra contributors
+#
+# Driver configuration top level.
+#
+# Aggregates the per-subsystem driver Kconfig files under a single
+# "Drivers" menu.  Add a new source line here when introducing a new
+# driver subdirectory (drivers/<sub>/Kconfig).
+#
+
+menu "Drivers"
+
+source "drivers/serial/Kconfig"
+
+endmenu
