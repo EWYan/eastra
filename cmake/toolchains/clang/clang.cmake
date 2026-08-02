@@ -6,10 +6,10 @@
 # Included by cmake/toolchains/flags.cmake when EAS_TOOLCHAIN is clang.
 # Clang accepts most GCC flag spellings (-ffreestanding, -Os, -Wall,
 # -ffunction-sections, ...), so the shared set is nearly identical;
-# differences are noted inline.  Appends to the eas_common_compile /
-# eas_common_link INTERFACE targets created by flags.cmake.
+# differences are noted inline.  Appends to the eas_compile_flags /
+# eas_link_flags INTERFACE targets created by flags.cmake.
 
-target_compile_options(eas_common_compile INTERFACE
+target_compile_options(eas_compile_flags INTERFACE
     -ffreestanding
     -fno-common
     -ffunction-sections
@@ -22,7 +22,7 @@ target_compile_options(eas_common_compile INTERFACE
     -Werror
 )
 
-target_link_options(eas_common_link INTERFACE
+target_link_options(eas_link_flags INTERFACE
     -nostdlib
     -static
     -Wl,--gc-sections
@@ -51,4 +51,4 @@ execute_process(
     OUTPUT_STRIP_TRAILING_WHITESPACE
 )
 get_filename_component(_libgcc_dir "${_libgcc_path}" DIRECTORY)
-target_link_options(eas_common_link INTERFACE -L${_libgcc_dir})
+target_link_options(eas_link_flags INTERFACE -L${_libgcc_dir})

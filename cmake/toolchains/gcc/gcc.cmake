@@ -4,10 +4,10 @@
 # GNU GCC compile / link flags.
 #
 # Included by cmake/toolchains/flags.cmake when EAS_TOOLCHAIN is gcc.
-# Appends GCC-specific options to the eas_common_compile /
-# eas_common_link INTERFACE targets created by flags.cmake.
+# Appends GCC-specific options to the eas_compile_flags /
+# eas_link_flags INTERFACE targets created by flags.cmake.
 
-target_compile_options(eas_common_compile INTERFACE
+target_compile_options(eas_compile_flags INTERFACE
     -ffreestanding
     -fno-common
     -ffunction-sections
@@ -20,7 +20,7 @@ target_compile_options(eas_common_compile INTERFACE
     -Werror
 )
 
-target_link_options(eas_common_link INTERFACE
+target_link_options(eas_link_flags INTERFACE
     -nostdlib
     -static
     -Wl,--gc-sections

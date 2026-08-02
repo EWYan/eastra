@@ -11,7 +11,7 @@
 # target_*).  Arch flags that depend on CONFIG_* (available because
 # Kconfig runs before project()) are accumulated in EAS_ARCH_CFLAGS /
 # EAS_ARCH_LDFLAGS here; cmake/toolchains/flags.cmake applies them to the
-# eas_common_compile / eas_common_link INTERFACE targets later.
+# eas_compile_flags / eas_link_flags INTERFACE targets later.
 #
 # -march/-mabi come from Kconfig (user-tunable via menuconfig);
 # -mcmodel=medany is fixed for the M-mode port.

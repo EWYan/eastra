@@ -8,8 +8,8 @@
 # populated CONFIG_*.  Creates two INTERFACE targets that carry flags
 # to every eas_library() and the kernel image:
 #
-#   eas_common_compile  -- compile options
-#   eas_common_link     -- link options
+#   eas_compile_flags  -- compile options
+#   eas_link_flags     -- link options
 #
 # Compiler-specific flags live in cmake/toolchains/<toolchain>/<toolchain>.cmake
 # and are included here by EAS_TOOLCHAIN (gcc, clang, ...).
@@ -27,9 +27,9 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # ---- Interface targets (populated by <toolchain>/<toolchain>.cmake) ---
-add_library(eas_common_compile INTERFACE)
+add_library(eas_compile_flags INTERFACE)
 
-add_library(eas_common_link INTERFACE)
+add_library(eas_link_flags INTERFACE)
 
 # Populated by the toolchain file (<toolchain>/<arch>.cmake); starts
 # empty if the toolchain file set none.
@@ -48,19 +48,19 @@ if(NOT EAS_TOOLCHAIN)
     message(FATAL_ERROR "EAS_TOOLCHAIN is not set; the top-level CMakeLists.txt must set it.")
 endif()
 
-set(_eas_common_file ${EAS_ROOT}/cmake/toolchains/${EAS_TOOLCHAIN}/${EAS_TOOLCHAIN}.cmake)
-if(NOT EXISTS ${_eas_common_file})
+set(_eas_common_flags ${EAS_ROOT}/cmake/toolchains/${EAS_TOOLCHAIN}/${EAS_TOOLCHAIN}.cmake)
+if(NOT EXISTS ${_eas_common_flags})
     message(FATAL_ERROR
         "No flag file for toolchain '${EAS_TOOLCHAIN}'.\n"
         "Create cmake/toolchains/${EAS_TOOLCHAIN}/${EAS_TOOLCHAIN}.cmake "
         "(see gcc/gcc.cmake or clang/clang.cmake as a template).")
 endif()
-include(${_eas_common_file})
+include(${_eas_common_flags})
 
 # Apply the arch flags accumulated by the toolchain file.
 if(EAS_ARCH_CFLAGS)
-    target_compile_options(eas_common_compile INTERFACE ${EAS_ARCH_CFLAGS})
+    target_compile_options(eas_compile_flags INTERFACE ${EAS_ARCH_CFLAGS})
 endif()
 if(EAS_ARCH_LDFLAGS)
-    target_link_options(eas_common_link INTERFACE ${EAS_ARCH_LDFLAGS})
+    target_link_options(eas_link_flags INTERFACE ${EAS_ARCH_LDFLAGS})
 endif()

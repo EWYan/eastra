@@ -77,17 +77,17 @@ set(EAS_IMAGE eastra CACHE INTERNAL "Kernel image base name")
 set(EAS_ELF_TARGET ${EAS_IMAGE}.elf CACHE INTERNAL "Kernel ELF target")
 
 include(eas)       # eas_library()
-include(${EAS_ROOT}/cmake/toolchains/flags.cmake)  # common compile/link flags (eas_common_*)
+include(${EAS_ROOT}/cmake/toolchains/flags.cmake)  # compile/link flags (eas_compile_flags / eas_link_flags)
 include(${EAS_ROOT}/cmake/targets.cmake)  # menuconfig / defconfig / ... targets
 
 # ---- Include paths ----------------------------------------------------
 #
 # eas_includes carries the shared include directories and is linked
 # (PUBLIC) into every eas_library().  It also pulls in the common
-# compile options via eas_common_compile, so each library inherits
+# compile options via eas_compile_flags, so each library inherits
 # freestanding/-Os/-Wall + arch flags without per-target boilerplate.
 add_library(eas_includes INTERFACE)
-target_link_libraries(eas_includes INTERFACE eas_common_compile)
+target_link_libraries(eas_includes INTERFACE eas_compile_flags)
 target_include_directories(eas_includes INTERFACE
     ${EAS_ROOT}/include
     ${EAS_ROOT}/lib/libc/eas/include
@@ -121,12 +121,8 @@ add_custom_command(
 )
 
 # Linker-script-specific link flags.  The generic -nostdlib/-static/
-# --gc-sections flags live in cmake/toolchains/flags.cmake (eas_common_link);
-# only the script path and map output depend on files defined here.
-set(EAS_LINK_FLAGS
-    -T ${EAS_LINKER_SCRIPT}
-    -Wl,-Map=${CMAKE_BINARY_DIR}/${EAS_IMAGE}.map
-)
+# --gc-sections flags live in cmake/toolchains/flags.cmake (eas_link_flags);
+# only the script path and map output are specific to the ELF target.
 
 # ---- Subdirectories ---------------------------------------------------
 #
@@ -172,14 +168,15 @@ else()
 endif()
 
 target_link_libraries(${EAS_ELF_TARGET} PRIVATE
-    eas_common_link
+    eas_link_flags
     -Wl,--start-group
     ${EAS_KERNEL_LIBS}
     -Wl,--end-group
     gcc ${EAS_EXT_LIBC}
 )
 target_link_options(${EAS_ELF_TARGET} PRIVATE
-    ${EAS_LINK_FLAGS}
+    -T ${EAS_LINKER_SCRIPT}
+    -Wl,-Map=${CMAKE_BINARY_DIR}/${EAS_IMAGE}.map
 )
 set_target_properties(${EAS_ELF_TARGET} PROPERTIES
     LINK_DEPENDS ${EAS_LINKER_SCRIPT}
