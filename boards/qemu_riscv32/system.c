@@ -6,7 +6,7 @@
  * @file
  * @brief QEMU virt board initialization (RV32)
  *
- * Called from boot.S after BSS is cleared and the boot stack is set up.
+ * Called from head.S after BSS is cleared and the boot stack is set up.
  * Initializes the console, PLIC, and kernel heap, then calls
  * eas_kernel_init() -- which registers the clock tick handler and arms
  * the hardware timer.  Interrupts are left disabled here; the first
@@ -25,7 +25,7 @@
 #include <eas/arch.h>
 #include <eas/kernel.h>
 
-void qemu_system_init(void)
+void eas_board_init(void)
 {
     const struct device *uart_dev = uart_16550_init();
     arch_putc('\n');

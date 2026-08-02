@@ -4,6 +4,7 @@
 
 eas_library(eas_arch
     SOURCES
+        head.S
         trap_vector.S
         trap.c
         clint.c

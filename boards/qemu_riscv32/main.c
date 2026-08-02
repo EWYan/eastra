@@ -6,7 +6,7 @@
  * @file
  * @brief QEMU virt board main entry (RV32)
  *
- * Called from boot.S after qemu_system_init().  Creates the main
+ * Called from head.S after eas_board_init().  Creates the main
  * thread and starts the scheduler.  The scheduler never returns.
  */
 
@@ -36,9 +36,9 @@ static void main_entry(void *arg)
     }
 }
 
-void qemu_main(void)
+void eas_board_main(void)
 {
-    /* eas_kernel_init() was already called from qemu_system_init() so
+    /* eas_kernel_init() was already called from eas_board_init() so
      * the clock tick handler is registered before the timer fires.
      * Here we just create the first threads and start the scheduler. */
 

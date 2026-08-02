@@ -4,12 +4,13 @@
 
 /**
  * @file
- * @brief QEMU virt M-mode boot entry
+ * @brief RISC-V M-mode boot entry
  *
- * QEMU jumps here at 0x80000000 in M-mode with a0=mhartid, a1=fdt.
- * Only hart 0 boots; any other hart parks.  We set up gp, the trap
- * vector, the boot stack, clear BSS, and jump to qemu_system_init()
- * followed by the C-level main.
+ * Entered in M-mode with a0=mhartid, a1=fdt at the board's load
+ * address (linked first via the .text.boot section).  Only hart 0
+ * boots; any other hart parks.  Sets up gp, the trap vector, the boot
+ * stack, clears BSS, then calls the board-supplied eas_board_init()
+ * followed by eas_board_main().
  */
 
 #include <riscv_encoding.h>
@@ -23,8 +24,8 @@
     .extern __bss_end__
     .extern __isr_stack_top__
     .extern g_trap_vector
-    .extern qemu_system_init
-    .extern qemu_main
+    .extern eas_board_init
+    .extern eas_board_main
 
 _boot:
 .option push
@@ -63,8 +64,8 @@ _boot:
     j       1b
 2:
 
-    call    qemu_system_init
-    call    qemu_main
+    call    eas_board_init
+    call    eas_board_main
 
 park:
     wfi

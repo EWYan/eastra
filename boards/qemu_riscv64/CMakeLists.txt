@@ -4,7 +4,6 @@
 
 eas_library(eas_board
     SOURCES
-        boot.S
         system.c
     CONFIG BOARD_QEMU_RISCV64
 )
