@@ -5,6 +5,7 @@
 eas_library(eas_board
     SOURCES
         system.c
+        main.c
     CONFIG BOARD_QEMU_RISCV32
 )
 target_include_directories(eas_board PRIVATE

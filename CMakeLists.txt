@@ -139,14 +139,20 @@ add_subdirectory(test)
 eas_kernel_libs(EAS_KERNEL_LIBS)
 
 # ---- Kernel image -----------------------------------------------------
-
+#
+# The ELF has no source files of its own: every translation unit lives
+# in one of the eas_library() targets collected in EAS_KERNEL_LIBS.
+# The board entry points (eas_board_init / eas_board_main) are pulled
+# in from libeas_board because head.S references them via "call", a
+# normal symbol relocation the linker traces from the ENTRY(_boot)
+# root -- no WHOLE_ARCHIVE needed.
 add_executable(eastra.elf
-    ${EAS_ROOT}/boards/${BOARD}/main.c
     ${EAS_LINKER_SCRIPT}
 )
-target_include_directories(eastra.elf PRIVATE
-    ${EAS_ROOT}/boards/${BOARD}/include
-)
+# The ELF target owns no source files (every TU lives in a
+# eas_library()), so tell CMake the link language explicitly --
+# otherwise it cannot infer it and the generate step fails.
+set_target_properties(eastra.elf PROPERTIES LINKER_LANGUAGE C)
 
 # When the built-in libc is disabled (CONFIG_LIBC_EXTERNAL), link
 # the toolchain-provided C library (newlib/picolibc) for string/mem.
