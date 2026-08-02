@@ -19,6 +19,7 @@
 #include <eas/config.h>
 #include <eas/clock.h>
 #include <eas/irq.h>
+#include <eas/arch.h>
 #include <stddef.h>
 #include "kclock.h"
 #include "ktimer.h"
@@ -74,10 +75,13 @@ static void clock_tick_handler(int irq, void *arg)
  *
  * Called from eas_kernel_init().  Registers clock_tick_handler() for
  * the architecture's timer IRQ so that eas_irq_dispatch(timer_irq)
- * advances the tick counter.  The board's timer driver must separately
- * program the initial deadline and enable the timer interrupt.
+ * advances the tick counter, then calls arch_timer_init() to program
+ * the initial deadline and enable the hardware timer interrupt.  The
+ * handler is registered before the timer is armed so the first tick
+ * is never lost.
  */
 void eas_clock_init(void)
 {
     eas_irq_register(EAS_CLOCK_IRQ, clock_tick_handler, NULL);
+    arch_timer_init();
 }

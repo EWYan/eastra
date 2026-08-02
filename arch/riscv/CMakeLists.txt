@@ -12,6 +12,7 @@ eas_library(eas_arch
         irq.c
         syscall.c
         cpu_idle.c
+        timer.c
     CONFIG ARCH_RISCV
 )
 target_include_directories(eas_arch PRIVATE ${EAS_ROOT}/kernel/include)

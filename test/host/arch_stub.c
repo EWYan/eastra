@@ -66,3 +66,8 @@ bool arch_in_isr(void)
 {
     return g_host_in_isr;
 }
+
+void arch_timer_init(void)
+{
+    /* Host stub: no hardware timer to program. */
+}

@@ -8,14 +8,13 @@
  *
  * Called from boot.S after BSS is cleared and the boot stack is set up.
  * Initializes the console, PLIC, and kernel heap, then calls
- * eas_kernel_init() so the clock subsystem registers its tick handler
- * before the timer hardware is enabled.  Finally enables machine
- * interrupts so the periodic tick starts flowing.
+ * eas_kernel_init() -- which registers the clock tick handler and arms
+ * the hardware timer -- and finally enables machine interrupts so the
+ * periodic tick starts flowing.
  */
 
 #include <eas/config.h>
 #include "board.h"
-#include "clint.h"
 #include "plic.h"
 #include "riscv_csr.h"
 #include "riscv_encoding.h"
@@ -43,14 +42,13 @@ void qemu_system_init(void)
     uart_16550_irq_register();
 
     /* Initialize the kernel: scheduler, clock (registers tick handler
-     * with the kernel IRQ table), etc.  Must happen before we enable
-     * the timer interrupt so the handler is in place. */
+     * and arms the hardware timer), etc. */
     eas_kernel_init();
 
-    /* Program the first timer deadline and enable the timer + external
-     * interrupt sources. */
-    clint_timer_schedule(CONFIG_CLINT_TIMER_INTERVAL);
-    clint_timer_enable();
+    /* Enable external (PLIC) interrupts and the machine global
+     * interrupt.  The timer interrupt was already enabled inside
+     * eas_kernel_init() via arch_timer_init(); it only starts firing
+     * once mstatus.MIE is set here. */
     RISCV_CSR_SET(mie, MIE_MEIE);
     RISCV_CSR_SET(mstatus, MSTATUS_MIE);
 }

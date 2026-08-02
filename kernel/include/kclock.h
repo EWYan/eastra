@@ -35,9 +35,9 @@ void eas_tick_inc(eas_tick_t ticks);
 /**
  * @brief Initialize the kernel clock subsystem.
  *
- * Registers the tick handler for EAS_CLOCK_IRQ.  Called from
- * eas_kernel_init().  The board timer driver must separately program
- * the initial deadline and enable the hardware interrupt.
+ * Registers the tick handler for EAS_CLOCK_IRQ and calls
+ * arch_timer_init() to program the initial deadline and enable the
+ * hardware timer interrupt.  Called from eas_kernel_init().
  */
 void eas_clock_init(void);
 

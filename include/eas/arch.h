@@ -147,6 +147,22 @@ bool arch_in_isr(void);
 
 void arch_putc(char c);
 
+/* ---- Timer bring-up ------------------------------------------------------*/
+
+/**
+ * @brief Program the first timer deadline and enable the timer IRQ.
+ *
+ * Architecture bring-up for the hardware timer that drives the kernel
+ * clock tick.  Programs the initial mtimecmp deadline and enables the
+ * machine timer interrupt (mie.MTIE).  Called from eas_clock_init()
+ * (inside eas_kernel_init()) right after the tick handler is
+ * registered, so the first tick is never lost.
+ *
+ * The weak host default is a no-op so the kernel links and runs on a
+ * host without real timer hardware.
+ */
+void arch_timer_init(void);
+
 #ifdef __cplusplus
 }
 #endif
