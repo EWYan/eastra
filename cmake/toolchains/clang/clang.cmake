@@ -26,6 +26,8 @@ target_link_options(eas_link_flags INTERFACE
     -nostdlib
     -static
     -Wl,--gc-sections
+    -T ${EAS_LINKER_SCRIPT}
+    -Wl,-Map=${CMAKE_BINARY_DIR}/${EAS_IMAGE}.map
 )
 
 # Clang's compiler-rt does not ship RISC-V bare-metal builtins in this

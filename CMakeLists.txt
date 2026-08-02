@@ -76,10 +76,6 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(EAS_IMAGE eastra CACHE INTERNAL "Kernel image base name")
 set(EAS_ELF_TARGET ${EAS_IMAGE}.elf CACHE INTERNAL "Kernel ELF target")
 
-include(eas)       # eas_library()
-include(${EAS_ROOT}/cmake/toolchains/flags.cmake)  # compile/link flags (eas_compile_flags / eas_link_flags)
-include(${EAS_ROOT}/cmake/targets.cmake)  # menuconfig / defconfig / ... targets
-
 # ---- Linker script ----------------------------------------------------
 
 # The linker script is run through the C preprocessor (gcc -E -P) at
@@ -103,6 +99,10 @@ add_custom_command(
     DEPENDS ${EAS_LINKER_SCRIPT_SRC} ${EAS_AUTOCONF_H}
     COMMENT "Preprocessing linker script"
 )
+
+include(eas)       # eas_library()
+include(${EAS_ROOT}/cmake/toolchains/flags.cmake)  # compile/link flags (eas_compile_flags / eas_link_flags)
+include(${EAS_ROOT}/cmake/targets.cmake)  # menuconfig / defconfig / ... targets
 
 # Linker-script-specific link flags.  The generic -nostdlib/-static/
 # --gc-sections flags live in cmake/toolchains/flags.cmake (eas_link_flags);
@@ -157,10 +157,6 @@ target_link_libraries(${EAS_ELF_TARGET} PRIVATE
     ${EAS_KERNEL_LIBS}
     -Wl,--end-group
     gcc ${EAS_EXT_LIBC}
-)
-target_link_options(${EAS_ELF_TARGET} PRIVATE
-    -T ${EAS_LINKER_SCRIPT}
-    -Wl,-Map=${CMAKE_BINARY_DIR}/${EAS_IMAGE}.map
 )
 set_target_properties(${EAS_ELF_TARGET} PROPERTIES
     LINK_DEPENDS ${EAS_LINKER_SCRIPT}
