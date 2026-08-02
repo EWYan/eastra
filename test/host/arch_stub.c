@@ -71,3 +71,8 @@ void arch_timer_init(void)
 {
     /* Host stub: no hardware timer to program. */
 }
+
+void arch_timer_rearm(void)
+{
+    /* Host stub: nothing to rearm. */
+}

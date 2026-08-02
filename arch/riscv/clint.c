@@ -7,9 +7,8 @@
  * @brief RISC-V CLINT timer driver
  *
  * Programs the per-hart mtimecmp comparator from the CLINT's free-running
- * @c mtime counter.  The board's timer ISR calls eas_timer_rearm()
- * to rearm the next deadline; this file supplies that override of the
- * kernel's weak default.
+ * @c mtime counter.  The kernel clock ISR calls arch_timer_rearm()
+ * (implemented here) to rearm the next deadline after each tick.
  *
  * The CLINT's mtime and mtimecmp are always 64-bit memory-mapped
  * registers, regardless of XLEN.  On RV64 a single 64-bit load/store
@@ -25,9 +24,8 @@
 #include "riscv_csr.h"
 #include "riscv_encoding.h"
 
-/* The kernel clock ISR calls eas_timer_rearm() after eas_tick_inc().
- * Supply the board's implementation here so the weak default in
- * kernel/clock.c is overridden. */
+/* The kernel clock ISR calls arch_timer_rearm() after eas_tick_inc().
+ * Supply the arch implementation here. */
 #include "kclock.h"
 
 #if RISCV_XLEN == 32
@@ -101,7 +99,7 @@ void clint_timer_disable(void)
  * kernel/clock.c) after the tick counter is advanced.  Programs the
  * next mtimecmp deadline.
  */
-void eas_timer_rearm(void)
+void arch_timer_rearm(void)
 {
     clint_timer_schedule(CONFIG_CLINT_TIMER_INTERVAL);
 }

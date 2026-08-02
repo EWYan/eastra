@@ -7,10 +7,10 @@
  * @brief RISC-V machine timer startup
  *
  * Programs the first mtimecmp deadline and enables the machine timer
- * interrupt (mie.MTIE).  Called by the board after eas_kernel_init()
- * so the kernel's tick handler is registered before the timer starts
- * firing.  The per-tick rearm lives in clint.c (eas_timer_rearm());
- * this routine only handles the one-time bring-up.
+ * interrupt (mie.MTIE).  Called from eas_clock_init() so the kernel's
+ * tick handler is registered before the timer starts firing.  The
+ * per-tick rearm lives in clint.c (arch_timer_rearm()); this routine
+ * only handles the one-time bring-up.
  */
 
 #include <eas/config.h>

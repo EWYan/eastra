@@ -163,6 +163,16 @@ void arch_putc(char c);
  */
 void arch_timer_init(void);
 
+/**
+ * @brief Rearm the hardware timer for the next tick.
+ *
+ * Called from the kernel clock ISR (clock_tick_handler in clock.c)
+ * after the tick counter is advanced, to program the next deadline.
+ * Implemented by the arch port (e.g. CLINT on RISC-V); the host stub
+ * is a no-op so the kernel links and runs without real timer hardware.
+ */
+void arch_timer_rearm(void);
+
 #ifdef __cplusplus
 }
 #endif
