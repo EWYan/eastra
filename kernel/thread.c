@@ -72,7 +72,13 @@ struct eas_thread *eas_thread_create(struct eas_thread *storage, const char *nam
     /* Build the initial stack frame (arch-specific). */
     arch_stack_init(t, entry, arg);
 
-    ksched_add_to_ready(t);
+    /* Preemption point: ksched_add_to_ready() returns true when the new
+     * thread outranks the current one -- yield so it runs immediately.
+     * Skipped during early boot (returns false when no thread is
+     * running). */
+    if (ksched_add_to_ready(t))
+        eas_sched_yield();
+
     return t;
 }
 
