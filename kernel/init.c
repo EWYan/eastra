@@ -16,11 +16,13 @@
 #include "kthread.h"
 #include "ksched.h"
 #include "kclock.h"
+#include "ktimer.h"
 
 /* ---- Init ---------------------------------------------------------------*/
 
 void eas_kernel_init(void)
 {
+    ktimer_init();
     ksched_init();
     eas_clock_init();
 }

@@ -8,7 +8,12 @@
 #include "eas/arch.h"
 #include "ktimer.h"
 
-static struct eas_mlist g_timer_list = EAS_MLIST_INIT(g_timer_list);
+static struct eas_mlist g_timer_list;
+
+void ktimer_init(void)
+{
+    eas_mlist_init(&g_timer_list);
+}
 
 void eas_timer_process(eas_tick_t ticks)
 {
