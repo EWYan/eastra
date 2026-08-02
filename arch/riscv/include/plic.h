@@ -38,7 +38,8 @@
 #define PLIC_MAX_PRIORITY          10
 
 /**
- * @brief Initialize the PLIC: disable and de-prioritize all sources.
+ * @brief Initialize the PLIC: disable and de-prioritize all sources,
+ *        then enable the machine external interrupt (mie.MEIE).
  */
 void plic_init(void);
 

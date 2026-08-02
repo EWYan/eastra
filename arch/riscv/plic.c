@@ -17,6 +17,7 @@
 #include "plic.h"
 #include "sys_io.h"
 #include "riscv_csr.h"
+#include "riscv_encoding.h"
 #include "riscv_irq.h"
 
 #include <eas/irq.h>
@@ -33,6 +34,11 @@ void plic_init(void)
         sys_write32(PLIC_MENABLE(hart) + 4 * i, 0);
     }
     sys_write32(PLIC_MTHRESHOLD(hart), 0);
+
+    /* Enable the machine external interrupt source.  mie.MEIE gates
+     * PLIC delivery to the hart; mstatus.MIE (set later by the
+     * scheduler's first mret) gates all interrupts globally. */
+    RISCV_CSR_SET(mie, MIE_MEIE);
 }
 
 void plic_set_priority(uint32_t irq, uint32_t priority)
