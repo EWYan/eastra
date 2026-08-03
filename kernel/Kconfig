@@ -52,12 +52,4 @@ config NR_IRQS
 	help
 	  Sizes the irq handler table in kernel/irq.c.
 
-config TEST
-	bool "Build target-side test shell commands"
-	default y
-	help
-	  Compiles the tests under test/target/ and registers them as
-	  shell commands (test_thread, test_sem, ...). Disable for
-	  production images.
-
 endmenu

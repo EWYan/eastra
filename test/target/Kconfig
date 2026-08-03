@@ -1,9 +1,15 @@
 #
 # Copyright (c) 2026 eastra contributors
 #
-# Target-side tests are configured via CONFIG_TEST in kernel/Kconfig.
-# This file only exists so the root Kconfig can source test/Kconfig
-# unconditionally.
+# Target-side test configuration.
+
+config TEST
+	bool "Build target-side test shell commands"
+	default y
+	help
+	  Compiles the tests under test/target/ and registers them as
+	  shell commands (test_thread, test_sem, ...). Disable for
+	  production images.
 
 if TEST
 
