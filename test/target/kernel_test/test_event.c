@@ -32,6 +32,8 @@
 
 #include "test_kernel.h"
 
+EAS_TEST_DEFINE_COUNTER();
+
 /* ---- non-blocking tests ------------------------------------------------- */
 
 static void test_init_set_wait_or(void)
@@ -226,8 +228,9 @@ static void test_wait_timeout(void)
 
 /* ---- suite entry ------------------------------------------------------- */
 
-void test_event_run(void)
+int test_event_run(void)
 {
+    EAS_TEST_RESET();
     printk("\n[test_event] running...\n");
 
     test_init_set_wait_or();
@@ -237,8 +240,10 @@ void test_event_run(void)
     test_multiple_waiters();
     test_wait_timeout();
 
-    if (TEST_FAILURES == 0)
+    if (EAS_TEST_FAILURES() == 0)
         printk("[test_event] ALL PASSED\n");
     else
-        printk("[test_event] %d FAILURE(S)\n", TEST_FAILURES);
+        printk("[test_event] %d FAILURE(S)\n", EAS_TEST_FAILURES());
+
+    return EAS_TEST_FAILURES();
 }

@@ -27,6 +27,8 @@
 
 #include "test_kernel.h"
 
+EAS_TEST_DEFINE_COUNTER();
+
 /* ---- sleep wakes after the requested duration -------------------------- */
 
 static struct eas_thread sleep_test_thread;
@@ -117,13 +119,19 @@ static void test_priority_ordering(void)
     memset(&ctx, 0, sizeof(ctx));
 
     /* Create low (10), high (30), medium (20) -- creation order is
-     * deliberately scrambled; the scheduler must run high first. */
+     * deliberately scrambled; the scheduler must run high first.
+     * Hold the scheduler lock across creation so the preemption point
+     * in eas_thread_create() does not run a higher-priority thread
+     * before all three are ready: the test asserts the run order of
+     * fully-created threads, not interleaved creation. */
+    eas_sched_lock();
     eas_thread_create(&prio_threads[2], "p_low", 10, prio_stacks[2], sizeof(prio_stacks[2]),
                       prio_worker, &ctx);
     eas_thread_create(&prio_threads[0], "p_high", 30, prio_stacks[0], sizeof(prio_stacks[0]),
                       prio_worker, &ctx);
     eas_thread_create(&prio_threads[1], "p_medium", 20, prio_stacks[1], sizeof(prio_stacks[1]),
                       prio_worker, &ctx);
+    eas_sched_unlock();
 
     /* Let them run one round each. */
     eas_thread_sleep(20);
@@ -140,16 +148,19 @@ static void test_priority_ordering(void)
 
 /* ---- suite entry ------------------------------------------------------- */
 
-void test_thread_run(void)
+int test_thread_run(void)
 {
+    EAS_TEST_RESET();
     printk("\n[test_thread] running...\n");
 
     test_sleep_wakes_after_duration();
     test_sleep_zero_yields();
     test_priority_ordering();
 
-    if (TEST_FAILURES == 0)
+    if (EAS_TEST_FAILURES() == 0)
         printk("[test_thread] ALL PASSED\n");
     else
-        printk("[test_thread] %d FAILURE(S)\n", TEST_FAILURES);
+        printk("[test_thread] %d FAILURE(S)\n", EAS_TEST_FAILURES());
+
+    return EAS_TEST_FAILURES();
 }

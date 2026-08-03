@@ -36,6 +36,8 @@
 
 #include "test_kernel.h"
 
+EAS_TEST_DEFINE_COUNTER();
+
 /* Shared worker pool.  Each sub-test reuses one slot and resets the
  * context between runs; only one sub-test is active at a time, so a
  * single thread/stack pair is enough. */
@@ -247,8 +249,9 @@ static void test_nested_unlock_only_reschedules_at_zero(void)
 
 /* ---- suite entry ------------------------------------------------------- */
 
-void test_sched_run(void)
+int test_sched_run(void)
 {
+    EAS_TEST_RESET();
     printk("\n[test_sched] running...\n");
 
     test_lock_unlock_state();
@@ -257,8 +260,10 @@ void test_sched_run(void)
     test_yield_without_lock_switches();
     test_nested_unlock_only_reschedules_at_zero();
 
-    if (TEST_FAILURES == 0)
+    if (EAS_TEST_FAILURES() == 0)
         printk("[test_sched] ALL PASSED\n");
     else
-        printk("[test_sched] %d FAILURE(S)\n", TEST_FAILURES);
+        printk("[test_sched] %d FAILURE(S)\n", EAS_TEST_FAILURES());
+
+    return EAS_TEST_FAILURES();
 }

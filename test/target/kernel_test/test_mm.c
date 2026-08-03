@@ -28,6 +28,8 @@
 
 #include "test_kernel.h"
 
+EAS_TEST_DEFINE_COUNTER();
+
 /* ---- basic malloc / free ----------------------------------------------- */
 
 static void test_malloc_free_basic(void)
@@ -204,7 +206,7 @@ static void test_repeated_alloc_free_no_leak(void)
     for (int i = 0; i < 100; i++) {
         void *p = eas_malloc(64);
         if (p == NULL) {
-            TEST_FAILURES++;
+            EAS_TEST_FAILURES()++;
             break;
         }
         eas_free(p);
@@ -252,8 +254,9 @@ static void test_mixed_sizes(void)
 
 /* ---- suite entry ------------------------------------------------------- */
 
-void test_mm_run(void)
+int test_mm_run(void)
 {
+    EAS_TEST_RESET();
     printk("\n[test_mm] running...\n");
 
     test_malloc_free_basic();
@@ -269,8 +272,10 @@ void test_mm_run(void)
     test_repeated_alloc_free_no_leak();
     test_mixed_sizes();
 
-    if (TEST_FAILURES == 0)
+    if (EAS_TEST_FAILURES() == 0)
         printk("[test_mm] ALL PASSED\n");
     else
-        printk("[test_mm] %d FAILURE(S)\n", TEST_FAILURES);
+        printk("[test_mm] %d FAILURE(S)\n", EAS_TEST_FAILURES());
+
+    return EAS_TEST_FAILURES();
 }

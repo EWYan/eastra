@@ -32,6 +32,8 @@
 
 #include "test_kernel.h"
 
+EAS_TEST_DEFINE_COUNTER();
+
 /* ---- non-blocking tests ------------------------------------------------- */
 
 static void test_init_and_lock_unlock(void)
@@ -215,8 +217,9 @@ static void test_priority_inheritance(void)
 
 /* ---- suite entry ------------------------------------------------------- */
 
-void test_mutex_run(void)
+int test_mutex_run(void)
 {
+    EAS_TEST_RESET();
     printk("\n[test_mutex] running...\n");
 
     test_init_and_lock_unlock();
@@ -225,8 +228,10 @@ void test_mutex_run(void)
     test_blocking_handoff();
     test_priority_inheritance();
 
-    if (TEST_FAILURES == 0)
+    if (EAS_TEST_FAILURES() == 0)
         printk("[test_mutex] ALL PASSED\n");
     else
-        printk("[test_mutex] %d FAILURE(S)\n", TEST_FAILURES);
+        printk("[test_mutex] %d FAILURE(S)\n", EAS_TEST_FAILURES());
+
+    return EAS_TEST_FAILURES();
 }

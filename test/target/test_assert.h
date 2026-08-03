@@ -8,7 +8,7 @@
  *
  * A small assertion toolkit usable by both host-side and target-side
  * tests.  All macros are non-fatal: a failed assertion increments a
- * caller-supplied failure counter and continues, so a run reports every
+ * file-scope failure counter and continues, so a run reports every
  * failure rather than aborting at the first.  This is the opposite of
  * standard assert() (which calls abort()) and is deliberate -- on a
  * target with no debugger, seeing all failures in one shell run is far
@@ -18,15 +18,15 @@
  *
  *   FAIL: <msg> (expected <exp>, actual <act>)
  *
- * Usage: every translation unit that uses these macros must define an
- * int variable named TEST_FAILURES (or pass a custom counter via the
- * _WITH variants).  The typical pattern is one file-scope
+ * Usage: every translation unit that uses these macros must place
  *
- *   static int TEST_FAILURES;
+ *   EAS_TEST_DEFINE_COUNTER();
  *
- * per test file, reset to 0 before the first assertion and printed as
- * a pass/fail summary at the end of the suite.  Multiple files sharing
- * one counter can instead declare it extern in a project header.
+ * at file scope (typically right after the includes).  It expands to a
+ * static int definition whose name is private to this header, so each
+ * .c file counts its own failures independently.  A suite entry
+ * function resets it with EAS_TEST_RESET() before the first assertion
+ * and returns EAS_TEST_FAILURES() as the suite's failure count.
  *
  * Macro list
  * ----------
@@ -52,11 +52,17 @@
 #include <eas/sys/printk.h>
 
 /*
- * Failure counter.  Each TU that uses these macros must provide this
- * symbol (file-scope static or extern).  Keeping it a plain global
- * rather than a macro argument keeps the call sites readable.
+ * File-scope failure counter.  The concrete symbol name is kept
+ * private to this header: each TU calls EAS_TEST_DEFINE_COUNTER() at
+ * file scope to emit the definition, and reads/resets/returns it via
+ * the EAS_TEST_FAILURES() / EAS_TEST_RESET() accessors.  Renaming the
+ * counter only requires changing this header, not every test file.
  */
-extern int TEST_FAILURES;
+#define eas_test_failures__ eas_test_failures__
+
+#define EAS_TEST_DEFINE_COUNTER() static int eas_test_failures__
+#define EAS_TEST_FAILURES()       eas_test_failures__
+#define EAS_TEST_RESET()          (eas_test_failures__ = 0)
 
 /* ---- Helpers -------------------------------------------------------------*/
 
@@ -76,7 +82,7 @@ extern int TEST_FAILURES;
     do {                                                   \
         if (!(cond)) {                                     \
             printk("  FAIL: %s (cond: %s)\n", msg, #cond); \
-            TEST_FAILURES++;                               \
+            eas_test_failures__++;                         \
         }                                                  \
     } while (0)
 
@@ -86,7 +92,7 @@ extern int TEST_FAILURES;
     do {                                                             \
         if (cond) {                                                  \
             printk("  FAIL: %s (expected false: %s)\n", msg, #cond); \
-            TEST_FAILURES++;                                         \
+            eas_test_failures__++;                                   \
         }                                                            \
     } while (0)
 
@@ -100,7 +106,7 @@ extern int TEST_FAILURES;
         long _b = _TEST_VAL(b);                                             \
         if (!(_a == _b)) {                                                  \
             printk("  FAIL: %s (expected %ld, actual %ld)\n", msg, _b, _a); \
-            TEST_FAILURES++;                                                \
+            eas_test_failures__++;                                          \
         }                                                                   \
     } while (0)
 
@@ -110,7 +116,7 @@ extern int TEST_FAILURES;
         long _b = _TEST_VAL(b);                                                \
         if (!(_a != _b)) {                                                     \
             printk("  FAIL: %s (expected != %ld, actual %ld)\n", msg, _b, _a); \
-            TEST_FAILURES++;                                                   \
+            eas_test_failures__++;                                             \
         }                                                                      \
     } while (0)
 
@@ -120,7 +126,7 @@ extern int TEST_FAILURES;
         long _b = _TEST_VAL(b);                                               \
         if (!(_a > _b)) {                                                     \
             printk("  FAIL: %s (expected > %ld, actual %ld)\n", msg, _b, _a); \
-            TEST_FAILURES++;                                                  \
+            eas_test_failures__++;                                            \
         }                                                                     \
     } while (0)
 
@@ -130,7 +136,7 @@ extern int TEST_FAILURES;
         long _b = _TEST_VAL(b);                                                \
         if (!(_a >= _b)) {                                                     \
             printk("  FAIL: %s (expected >= %ld, actual %ld)\n", msg, _b, _a); \
-            TEST_FAILURES++;                                                   \
+            eas_test_failures__++;                                             \
         }                                                                      \
     } while (0)
 
@@ -140,7 +146,7 @@ extern int TEST_FAILURES;
         long _b = _TEST_VAL(b);                                               \
         if (!(_a < _b)) {                                                     \
             printk("  FAIL: %s (expected < %ld, actual %ld)\n", msg, _b, _a); \
-            TEST_FAILURES++;                                                  \
+            eas_test_failures__++;                                            \
         }                                                                     \
     } while (0)
 
@@ -150,7 +156,7 @@ extern int TEST_FAILURES;
         long _b = _TEST_VAL(b);                                                \
         if (!(_a <= _b)) {                                                     \
             printk("  FAIL: %s (expected <= %ld, actual %ld)\n", msg, _b, _a); \
-            TEST_FAILURES++;                                                   \
+            eas_test_failures__++;                                             \
         }                                                                      \
     } while (0)
 
@@ -161,7 +167,7 @@ extern int TEST_FAILURES;
         const void *_p = (const void *)(ptr);                \
         if (_p == NULL) {                                    \
             printk("  FAIL: %s (expected non-NULL)\n", msg); \
-            TEST_FAILURES++;                                 \
+            eas_test_failures__++;                           \
         }                                                    \
     } while (0)
 
@@ -170,7 +176,7 @@ extern int TEST_FAILURES;
         const void *_p = (const void *)(ptr);                           \
         if (_p != NULL) {                                               \
             printk("  FAIL: %s (expected NULL, actual %p)\n", msg, _p); \
-            TEST_FAILURES++;                                            \
+            eas_test_failures__++;                                      \
         }                                                               \
     } while (0)
 

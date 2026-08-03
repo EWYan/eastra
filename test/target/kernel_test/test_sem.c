@@ -31,6 +31,8 @@
 
 #include "test_kernel.h"
 
+EAS_TEST_DEFINE_COUNTER();
+
 /* ---- non-blocking tests (same as host) --------------------------------- */
 
 static void test_init_sets_count_and_limit(void)
@@ -166,8 +168,9 @@ static void test_blocking_take_and_give(void)
 
 /* ---- suite entry ------------------------------------------------------- */
 
-void test_sem_run(void)
+int test_sem_run(void)
 {
+    EAS_TEST_RESET();
     printk("\n[test_sem] running...\n");
 
     test_init_sets_count_and_limit();
@@ -177,8 +180,10 @@ void test_sem_run(void)
     test_give_at_limit();
     test_blocking_take_and_give();
 
-    if (TEST_FAILURES == 0)
+    if (EAS_TEST_FAILURES() == 0)
         printk("[test_sem] ALL PASSED\n");
     else
-        printk("[test_sem] %d FAILURE(S)\n", TEST_FAILURES);
+        printk("[test_sem] %d FAILURE(S)\n", EAS_TEST_FAILURES());
+
+    return EAS_TEST_FAILURES();
 }
