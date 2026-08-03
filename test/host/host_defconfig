@@ -5,8 +5,8 @@
 #
 # The host tests compile the kernel + heap sources against the
 # generated autoconf.h; this defconfig seeds it.  All symbols not
-# listed here take their Kconfig defaults (see kernel/Kconfig,
-# lib/heap/Kconfig, etc.).
+# listed here take their Kconfig defaults (see the various
+# */Kconfig files under the source tree).
 #
 # No board or arch is selected -- host tests run natively and do not
 # touch board/arch-specific hardware (CLINT, PLIC, UART).
