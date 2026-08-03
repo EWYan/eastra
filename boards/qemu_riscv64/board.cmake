@@ -1,5 +1,5 @@
 #
-# Copyright (c) 2026 eastra contributors
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
 #
 # Per-board CMake fragment, included by the top-level CMakeLists.txt
 # before Kconfig runs.  Declares board-level properties:

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 #
-# Copyright (c) 2026 eastra contributors
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
 #
 # CMake script style checker for eastra.
 #

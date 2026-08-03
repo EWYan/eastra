@@ -1,6 +1,6 @@
 #include "test_host.h"
 /*
- * Copyright (c) 2026 eastra contributors
+ * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
  *
  * Host-side unit tests for the mutex API declared in <eas/mutex.h>.
  *

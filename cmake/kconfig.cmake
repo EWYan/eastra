@@ -1,5 +1,5 @@
 #
-# Copyright (c) 2026 eastra contributors
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
 #
 # Kconfig integration for the eastra build.
 #

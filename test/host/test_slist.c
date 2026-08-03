@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 eastra contributors
+ * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
  *
  * Host-side test for include/eas/slist.h.
  */

@@ -1,5 +1,5 @@
 #
-# Copyright (c) 2026 eastra contributors
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
 #
 
 # Arch-specific compile/link flags are set by cmake/flags.cmake

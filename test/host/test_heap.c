@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 eastra contributors
+ * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
  *
  * Host-side test for eas_heap.  Compile with:
  *   gcc -Wall -Wextra -Werror -Iinclude -o test_heap test/test_heap.c \

@@ -1,5 +1,5 @@
 #
-# Copyright (c) 2026 eastra contributors
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
 #
 
 # Only the built-in libc is compiled when EAS_LIBC_EAS is selected.

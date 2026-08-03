@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# Copyright (c) 2026 eastra contributors
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
 #
 # Unified style-check entry point for eastra.
 #

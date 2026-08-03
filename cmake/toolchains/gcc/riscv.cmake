@@ -1,5 +1,5 @@
 #
-# Copyright (c) 2026 eastra contributors
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
 #
 # Cross-compilation toolchain file for bare-metal RISC-V targets
 # using GNU GCC.  Selected automatically when BOARD is set (the

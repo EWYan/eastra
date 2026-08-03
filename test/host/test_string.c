@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 eastra contributors
+ * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
  *
  * Host-side test for lib/libc/string.  Our object files (mem.c/str.c)
  * are passed on the link line ahead of libc.a, so their definitions of
