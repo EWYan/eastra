@@ -13,6 +13,7 @@ eas_library(eas_kernel
         mutex.c
         event.c
         timer.c
+        msgq.c
 )
 target_include_directories(eas_kernel PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
