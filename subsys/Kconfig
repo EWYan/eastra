@@ -6,3 +6,4 @@
 
 source "subsys/console/Kconfig"
 source "subsys/shell/Kconfig"
+source "subsys/net/Kconfig"

@@ -55,6 +55,70 @@
 #define EIO 5
 #endif
 
+#ifndef EAGAIN
+#define EAGAIN 11
+#endif
+
+#ifndef ENETDOWN
+#define ENETDOWN 100
+#endif
+
+#ifndef ECONNABORTED
+#define ECONNABORTED 103
+#endif
+
+#ifndef ECONNRESET
+#define ECONNRESET 104
+#endif
+
+#ifndef ENOTCONN
+#define ENOTCONN 107
+#endif
+
+#ifndef ESHUTDOWN
+#define ESHUTDOWN 108
+#endif
+
+#ifndef ECONNREFUSED
+#define ECONNREFUSED 111
+#endif
+
+#ifndef EHOSTDOWN
+#define EHOSTDOWN 112
+#endif
+
+#ifndef EHOSTUNREACH
+#define EHOSTUNREACH 113
+#endif
+
+#ifndef EINPROGRESS
+#define EINPROGRESS 115
+#endif
+
+#ifndef EALREADY
+#define EALREADY 114
+#endif
+
+#ifndef EDESTADDRREQ
+#define EDESTADDRREQ 89
+#endif
+
+#ifndef EMSGSIZE
+#define EMSGSIZE 90
+#endif
+
+#ifndef EADDRINUSE
+#define EADDRINUSE 98
+#endif
+
+#ifndef EISCONN
+#define EISCONN 106
+#endif
+
+#ifndef EPIPE
+#define EPIPE 32
+#endif
+
 #endif /* __ASSEMBLER__ */
 
 #endif /* EAS_ERRNO_H */

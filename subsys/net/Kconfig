@@ -1,0 +1,80 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# Network stack configuration
+#
+
+menu "Network stack"
+
+config NET
+	bool "Network stack"
+	default n
+	help
+	  Enable the TCP/IP network stack subsystem.  This provides
+	  a from-scratch implementation of nbuf (packet buffers),
+	  net_dev/net_if (device and interface abstractions), Ethernet
+	  framing, ARP, IPv4, UDP, and TCP, running in a dedicated net
+	  thread.
+
+config NET_THREAD_STACK_SIZE
+	int "Net thread stack size"
+	default 4096
+	depends on NET
+	help
+	  Stack size in bytes for the network thread.
+
+config NET_THREAD_PRIORITY
+	int "Net thread priority"
+	default 128
+	depends on NET
+	help
+	  Scheduling priority for the network thread (higher = more
+	  important).  Should be high enough to process packets
+	  promptly but not starve critical system tasks.
+
+config NET_MBOX_SIZE
+	int "Network event mailbox size"
+	default 32
+	depends on NET
+	help
+	  Number of pending events the net thread mailbox can hold.
+	  Each entry is a pointer; 32 is sufficient for typical
+	  packet rates.
+
+config NET_ARP_TABLE_SIZE
+	int "ARP cache table size"
+	default 10
+	depends on NET
+	help
+	  Number of ARP cache entries.  Each entry is ~20 bytes.
+
+config NET_ARP_MAX_AGE
+	int "ARP entry max age (seconds)"
+	default 300
+	depends on NET
+	help
+	  Time in seconds before a stable ARP entry is expired.
+
+config NET_ARP_PENDING_TIMEOUT
+	int "ARP pending packet timeout (seconds)"
+	default 5
+	depends on NET
+	help
+	  Time in seconds to wait for an ARP reply before dropping
+	  the pending packet.
+
+config NET_NBUF_ALIGN
+	int "nbuf data alignment (bytes)"
+	default 4
+	depends on NET
+	help
+	  Alignment in bytes for the start of each nbuf's data area
+	  (the backing store pointed to by nbuf->head).  Must be a
+	  power of two.
+
+	  0 means use EAS_HEAP_ALIGN (2*sizeof(void*)).  Increase this
+	  (e.g. 16 or 32) if your Ethernet/DMA engine requires stricter
+	  burst alignment.  Each nbuf allocation grows by up to
+	  (NET_NBUF_ALIGN - 1) bytes.
+
+endmenu

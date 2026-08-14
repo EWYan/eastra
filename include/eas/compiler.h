@@ -51,4 +51,27 @@
 #define eas_restrict
 #endif
 
+/**
+ * @def eas_align_mask(a)
+ *
+ * Bitmask for alignment @p a (a power of two): @c a == 8 yields 0x7.
+ * Used as the operand to @c & ~eas_align_mask(a) or @c + eas_align_mask(a).
+ */
+#define eas_align_mask(a) ((size_t)(a) - 1U)
+
+/**
+ * @def eas_align_up(v, a)
+ *
+ * Round @p v up to the next multiple of @p a (a power of two).
+ */
+#define eas_align_up(v, a) (((v) + eas_align_mask(a)) & ~eas_align_mask(a))
+
+/**
+ * @def eas_align_up_ptr(p, a)
+ *
+ * Round pointer @p p up to the next @p a-byte boundary (a power of two).
+ */
+#define eas_align_up_ptr(p, a) \
+    ((void *)eas_align_up((uintptr_t)(p), (a)))
+
 #endif /* EAS_COMPILER_H */
