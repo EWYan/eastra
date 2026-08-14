@@ -7,9 +7,9 @@
  * @brief Ethernet framing layer
  *
  * Handles Ethernet header construction (TX) and demultiplexing (RX).
- * On RX, @c net_eth_input() strips the Ethernet header and passes
+ * On RX, @c ethernet_input() strips the Ethernet header and passes
  * the payload to the appropriate upper-layer input (ARP or IPv4).
- * On TX, @c net_eth_output() prepends the Ethernet header and
+ * On TX, @c ethernet_output() prepends the Ethernet header and
  * calls the net_dev's @c linkoutput callback.
  */
 
@@ -38,7 +38,7 @@ struct nbuf;
  * @param nb    Received frame (Ethernet header at head).
  * @param iface Interface that received the frame.
  */
-void net_eth_input(struct nbuf *nb, struct net_if *iface);
+void ethernet_input(struct nbuf *nb, struct net_if *iface);
 
 /**
  * @brief Transmit an nbuf as an Ethernet frame.
@@ -54,18 +54,8 @@ void net_eth_input(struct nbuf *nb, struct net_if *iface);
  * @param type     EtherType (ETH_TYPE_*).
  * @return NET_ERR_OK on success, error code on failure.
  */
-net_err_t net_eth_output(struct net_if *iface, const uint8_t *dst_mac, struct nbuf *nb,
-                         uint16_t type);
-
-/**
- * @brief Check if a MAC address is the broadcast address.
- */
-bool net_is_broadcast_mac(const uint8_t *mac);
-
-/**
- * @brief Check if a MAC address is a multicast address.
- */
-bool net_is_multicast_mac(const uint8_t *mac);
+net_err_t ethernet_output(struct net_if *iface, const uint8_t *dst_mac, struct nbuf *nb,
+                          uint16_t type);
 
 #ifdef __cplusplus
 }

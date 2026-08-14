@@ -26,25 +26,7 @@
 void arp_input(struct nbuf *nb, struct net_if *iface);
 void ipv4_input(struct nbuf *nb, struct net_if *iface);
 
-bool net_is_broadcast_mac(const uint8_t *mac)
-{
-    if (mac == NULL)
-        return false;
-    for (unsigned int i = 0; i < ETH_ADDR_LEN; i++) {
-        if (mac[i] != 0xFF)
-            return false;
-    }
-    return true;
-}
-
-bool net_is_multicast_mac(const uint8_t *mac)
-{
-    if (mac == NULL)
-        return false;
-    return (mac[0] & 0x01) != 0;
-}
-
-void net_eth_input(struct nbuf *nb, struct net_if *iface)
+void ethernet_input(struct nbuf *nb, struct net_if *iface)
 {
     if (nb == NULL || iface == NULL) {
         nbuf_free(nb);
@@ -86,8 +68,8 @@ void net_eth_input(struct nbuf *nb, struct net_if *iface)
     }
 }
 
-net_err_t net_eth_output(struct net_if *iface, const uint8_t *dst_mac, struct nbuf *nb,
-                         uint16_t type)
+net_err_t ethernet_output(struct net_if *iface, const uint8_t *dst_mac, struct nbuf *nb,
+                          uint16_t type)
 {
     if (iface == NULL || iface->dev == NULL || dst_mac == NULL || nb == NULL)
         return NET_ERR_ARG;

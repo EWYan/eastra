@@ -50,7 +50,7 @@ void arp_tmr(void);
 /**
  * @brief Process a received ARP packet.
  *
- * Called from @c net_eth_input.  Consumes (frees) @p nb.
+ * Called from @c ethernet_input.  Consumes (frees) @p nb.
  *
  * @param nb    ARP packet (ARP header at head, Ethernet header stripped).
  * @param iface Interface that received the packet.

@@ -146,7 +146,7 @@ static net_err_t send_arp(struct net_if *iface, uint16_t opcode, const uint8_t *
     else
         memset(dst_mac, 0xFF, ETH_ADDR_LEN);
 
-    net_err_t err = net_eth_output(iface, dst_mac, nb, ETH_TYPE_ARP);
+    net_err_t err = ethernet_output(iface, dst_mac, nb, ETH_TYPE_ARP);
     if (err != NET_ERR_OK)
         nbuf_free(nb);
     return err;
@@ -163,7 +163,7 @@ static void flush_pending(void)
         struct net_if *nf = pending_iface;
         pending_nb        = NULL;
         pending_iface     = NULL;
-        net_eth_output(nf, mac, nb, ETH_TYPE_IPv4);
+        ethernet_output(nf, mac, nb, ETH_TYPE_IPv4);
     }
 }
 
@@ -224,12 +224,12 @@ net_err_t arp_output(struct net_if *iface, struct nbuf *nb, uint32_t dst_ip)
     if (net_if_is_broadcast(iface, dst_ip) || dst_ip == 0xFFFFFFFFu) {
         uint8_t bcast[ETH_ADDR_LEN];
         memset(bcast, 0xFF, ETH_ADDR_LEN);
-        return net_eth_output(iface, bcast, nb, ETH_TYPE_IPv4);
+        return ethernet_output(iface, bcast, nb, ETH_TYPE_IPv4);
     }
 
     uint8_t mac[ETH_ADDR_LEN];
     if (arp_lookup(iface, dst_ip, mac))
-        return net_eth_output(iface, mac, nb, ETH_TYPE_IPv4);
+        return ethernet_output(iface, mac, nb, ETH_TYPE_IPv4);
 
     /* Cache miss: queue this packet and send an ARP request. */
     unsigned int key = arch_irq_lock();

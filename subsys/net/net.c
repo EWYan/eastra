@@ -101,7 +101,7 @@ static void net_thread_main(void *arg)
             switch (evt->type) {
             case NET_EVENT_RX:
                 if (evt->nb != NULL && evt->iface != NULL)
-                    net_eth_input(evt->nb, evt->iface);
+                    ethernet_input(evt->nb, evt->iface);
                 else
                     nbuf_free(evt->nb);
                 break;

@@ -14,6 +14,7 @@
 #include <stdint.h>
 
 #include <eas/net/err.h>
+#include <eas/net/prot.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -56,6 +57,24 @@ static inline uint32_t net_ntohl(uint32_t x)
 #define NET_IP4_OCTET1(ip) ((uint8_t)(net_ntohl(ip) >> 16))
 #define NET_IP4_OCTET2(ip) ((uint8_t)(net_ntohl(ip) >> 8))
 #define NET_IP4_OCTET3(ip) ((uint8_t)(net_ntohl(ip)))
+
+/* ---- MAC address helpers -------------------------------------------------*/
+
+/** Check if a MAC address is the broadcast address (all ones). */
+static inline bool net_is_broadcast_mac(const uint8_t *mac)
+{
+    for (unsigned int i = 0; i < ETH_ADDR_LEN; i++) {
+        if (mac[i] != 0xFFu)
+            return false;
+    }
+    return true;
+}
+
+/** Check if a MAC address is a multicast address (group bit set). */
+static inline bool net_is_multicast_mac(const uint8_t *mac)
+{
+    return (mac[0] & 0x01u) != 0;
+}
 
 /* ---- Stack initialization and event loop --------------------------------*/
 
