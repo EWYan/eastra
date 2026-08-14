@@ -42,13 +42,14 @@ static void msgq_copy_out(struct eas_msgq *mq, void *msg)
     mq->used--;
 }
 
-static void msgq_wake_one(struct mlist *waiters)
+static bool msgq_wake_one(struct mlist *waiters)
 {
     struct mlist_node *node = mlist_peek_head(waiters);
     if (node != NULL) {
         struct eas_thread *t = mlist_entry(node, struct eas_thread, wait_node);
-        ksched_wakeup(t);
+        return ksched_wakeup(t);
     }
+    return false;
 }
 
 int eas_msgq_init(struct eas_msgq *mq, size_t msg_size, uint32_t max_msgs, void *buffer)
@@ -71,9 +72,9 @@ int eas_msgq_init(struct eas_msgq *mq, size_t msg_size, uint32_t max_msgs, void 
 void eas_msgq_reset(struct eas_msgq *mq)
 {
     unsigned int key = arch_irq_lock();
-    mq->head = 0;
-    mq->tail = 0;
-    mq->used = 0;
+    mq->head         = 0;
+    mq->tail         = 0;
+    mq->used         = 0;
     arch_irq_restore(key);
 }
 
@@ -94,13 +95,10 @@ int eas_msgq_put(struct eas_msgq *mq, const void *msg, eas_tick_t timeout)
 
         if (!eas_msgq_is_full(mq)) {
             msgq_copy_in(mq, msg);
-            msgq_wake_one(&mq->recv_waiters);
-            if (g_current_thread != NULL && cur != g_current_thread) {
-                arch_irq_restore(key);
+            bool switch_required = msgq_wake_one(&mq->recv_waiters);
+            arch_irq_restore(key);
+            if (switch_required)
                 eas_sched_yield();
-            } else {
-                arch_irq_restore(key);
-            }
             return 0;
         }
 
@@ -145,13 +143,10 @@ int eas_msgq_get(struct eas_msgq *mq, void *msg, eas_tick_t timeout)
 
         if (!eas_msgq_is_empty(mq)) {
             msgq_copy_out(mq, msg);
-            msgq_wake_one(&mq->send_waiters);
-            if (g_current_thread != NULL && cur != g_current_thread) {
-                arch_irq_restore(key);
+            bool switch_required = msgq_wake_one(&mq->send_waiters);
+            arch_irq_restore(key);
+            if (switch_required)
                 eas_sched_yield();
-            } else {
-                arch_irq_restore(key);
-            }
             return 0;
         }
 
@@ -192,11 +187,11 @@ int eas_msgq_put_from_isr(struct eas_msgq *mq, const void *msg)
     }
 
     msgq_copy_in(mq, msg);
-    msgq_wake_one(&mq->recv_waiters);
+    bool switch_required = msgq_wake_one(&mq->recv_waiters);
 
     arch_irq_restore(key);
 
-    if (!mlist_is_empty(&mq->recv_waiters) || g_current_thread == NULL)
+    if (switch_required)
         eas_sched_yield();
 
     return 0;
@@ -215,11 +210,11 @@ int eas_msgq_get_from_isr(struct eas_msgq *mq, void *msg)
     }
 
     msgq_copy_out(mq, msg);
-    msgq_wake_one(&mq->send_waiters);
+    bool switch_required = msgq_wake_one(&mq->send_waiters);
 
     arch_irq_restore(key);
 
-    if (!mlist_is_empty(&mq->send_waiters) || g_current_thread == NULL)
+    if (switch_required)
         eas_sched_yield();
 
     return 0;
