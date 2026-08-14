@@ -22,9 +22,9 @@ IndentWrappedFunctionNames: false
 # Macros that look like control statements (for-each iterators) so
 # clang-format keeps their opening brace on the same line.
 ForEachMacros:
-    - eas_dlist_for_each
-    - eas_dlist_for_each_entry
-    - eas_dlist_for_each_safe
+    - dlist_for_each
+    - dlist_for_each_entry
+    - dlist_for_each_safe
     - mlist_for_each
     - mlist_for_each_entry
     - mlist_for_each_safe
