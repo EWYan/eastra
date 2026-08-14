@@ -13,7 +13,7 @@
 
 int eas_sem_init(struct eas_sem *sem, unsigned int initial_count, unsigned int limit)
 {
-    eas_mlist_init(&sem->waiters);
+    mlist_init(&sem->waiters);
     sem->count = initial_count;
     sem->limit = limit;
 
@@ -52,8 +52,8 @@ int eas_sem_take(struct eas_sem *sem, eas_tick_t timeout)
         }
 
         {
-            eas_mlist_remove(&cur->state_node);
-            eas_mlist_append(&sem->waiters, &cur->wait_node);
+            mlist_remove(&cur->state_node);
+            mlist_append(&sem->waiters, &cur->wait_node);
             if (EAS_SEM_WAIT_FOREVER != timeout) {
                 ksched_add_to_delay(cur, timeout);
             }
@@ -69,28 +69,28 @@ static int eas_sem_give_internal(struct eas_sem *sem, bool give_all)
 {
     bool switch_required        = false;
     unsigned int key            = arch_irq_lock();
-    struct eas_mlist *wait_list = &sem->waiters;
+    struct mlist *wait_list = &sem->waiters;
     if (sem->count == sem->limit) {
         arch_irq_restore(key);
         return EINVAL;
     }
 
     sem->count++;
-    if (eas_mlist_is_empty(wait_list)) {
+    if (mlist_is_empty(wait_list)) {
         arch_irq_restore(key);
         return 0;
     }
 
     if (give_all) {
-        struct eas_mlist_node *pos;
-        struct eas_mlist_node *tmp;
-        eas_mlist_for_each_safe(wait_list, pos, tmp) {
-            struct eas_thread *thread = eas_mlist_entry(pos, struct eas_thread, wait_node);
+        struct mlist_node *pos;
+        struct mlist_node *tmp;
+        mlist_for_each_safe(wait_list, pos, tmp) {
+            struct eas_thread *thread = mlist_entry(pos, struct eas_thread, wait_node);
             switch_required           = ksched_wakeup(thread);
         }
     } else {
         struct eas_thread *thread =
-            eas_mlist_entry(eas_mlist_peek_head(wait_list), struct eas_thread, wait_node);
+            mlist_entry(mlist_peek_head(wait_list), struct eas_thread, wait_node);
         switch_required = ksched_wakeup(thread);
     }
 

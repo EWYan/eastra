@@ -6,11 +6,11 @@
  * @file
  * @brief Slim doubly-linked list implementation
  *
- * Sentinel-based circular doubly-linked list.  Unlike @ref eas_mlist,
+ * Sentinel-based circular doubly-linked list.  Unlike @ref mlist,
  * nodes carry only next/prev pointers -- no owning-list back-pointer
  * and no node counter -- so each node is exactly two pointers wide.
  *
- * Trade-offs vs. eas_mlist:
+ * Trade-offs vs. mlist:
  *   - Smaller per-node overhead (2 pointers vs. 3 pointers + count).
  *   - O(1) push/pop/insert/remove.
  *   - O(N) length query (walk the list).
@@ -19,7 +19,7 @@
  *     eas_dlist_node_in_list().
  *
  * Use eas_dlist when memory is tight and per-list membership queries
- * are not needed; use eas_mlist when O(1) length / membership is
+ * are not needed; use mlist when O(1) length / membership is
  * required.
  */
 

@@ -49,7 +49,7 @@ static void test_init_sets_count_and_limit(void)
     assert(eas_sem_init(&sem, 2, 5) == 0);
     assert(sem.count == 2);
     assert(sem.limit == 5);
-    assert(eas_mlist_is_empty(&sem.waiters));
+    assert(mlist_is_empty(&sem.waiters));
 
     puts("  init OK");
 }
@@ -84,7 +84,7 @@ static void test_take_no_wait_when_empty_returns_error(void)
     assert(sem.count == 0);
 
     /* Caller thread must not have been moved onto the waiters list. */
-    assert(eas_mlist_is_empty(&sem.waiters));
+    assert(mlist_is_empty(&sem.waiters));
 
     puts("  take NO_WAIT when empty OK");
 }
@@ -141,8 +141,8 @@ static void test_take_rejected_in_isr(void)
  * exercise give()'s wake path without actually blocking. */
 static void stage_waiter(struct eas_thread *t, struct eas_sem *sem)
 {
-    eas_mlist_remove(&t->state_node);
-    eas_mlist_append(&sem->waiters, &t->wait_node);
+    mlist_remove(&t->state_node);
+    mlist_append(&sem->waiters, &t->wait_node);
 }
 
 static void test_give_wakes_one_waiter(void)
@@ -154,14 +154,14 @@ static void test_give_wakes_one_waiter(void)
     /* threads[0] is high priority; stage it as a waiter. */
     stage_waiter(&threads[0], &sem);
     assert(!ksched_thread_is_ready(&threads[0]));
-    assert(!eas_mlist_is_empty(&sem.waiters));
+    assert(!mlist_is_empty(&sem.waiters));
 
     assert(eas_sem_give(&sem) == 0);
 
     /* give() incremented count and moved the waiter back to ready. */
     assert(sem.count == 1);
     assert(ksched_thread_is_ready(&threads[0]));
-    assert(eas_mlist_is_empty(&sem.waiters));
+    assert(mlist_is_empty(&sem.waiters));
 
     puts("  give wakes one waiter OK");
 }
@@ -176,7 +176,7 @@ static void test_give_all_wakes_multiple_waiters(void)
     stage_waiter(&threads[2], &sem); /* medium */
     stage_waiter(&threads[3], &sem); /* low */
 
-    assert(!eas_mlist_is_empty(&sem.waiters));
+    assert(!mlist_is_empty(&sem.waiters));
 
     assert(eas_sem_give_all(&sem) == 0);
 
@@ -184,7 +184,7 @@ static void test_give_all_wakes_multiple_waiters(void)
     assert(ksched_thread_is_ready(&threads[1]));
     assert(ksched_thread_is_ready(&threads[2]));
     assert(ksched_thread_is_ready(&threads[3]));
-    assert(eas_mlist_is_empty(&sem.waiters));
+    assert(mlist_is_empty(&sem.waiters));
 
     puts("  give_all wakes multiple waiters OK");
 }
@@ -204,7 +204,7 @@ static void test_take_times_out(void)
     int ret = eas_sem_take(&sem, EAS_SEM_NO_WAIT);
     assert(ret != 0);
     assert(sem.count == 0);
-    assert(eas_mlist_is_empty(&sem.waiters));
+    assert(mlist_is_empty(&sem.waiters));
 
     puts("  take timeout path (NO_WAIT fallback) OK");
 }

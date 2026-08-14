@@ -58,9 +58,9 @@ struct eas_thread *eas_thread_create(struct eas_thread *storage, const char *nam
     t->entry          = entry;
     t->arg            = arg;
 
-    eas_mlist_node_init(&t->state_node);
-    eas_mlist_node_init(&t->wait_node);
-    eas_mlist_init(&t->mutex_list);
+    mlist_node_init(&t->state_node);
+    mlist_node_init(&t->wait_node);
+    mlist_init(&t->mutex_list);
 
     if (name != NULL) {
         strncpy(t->name, name, CONFIG_THREAD_NAME_SIZE);

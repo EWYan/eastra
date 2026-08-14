@@ -50,8 +50,8 @@ static void stage_waiter(struct eas_thread *t, struct eas_event *e, uint32_t bit
 {
     t->event_flags  = bits;
     t->event_option = option;
-    eas_mlist_remove(&t->state_node);
-    eas_mlist_append(&e->waiters, &t->wait_node);
+    mlist_remove(&t->state_node);
+    mlist_append(&e->waiters, &t->wait_node);
 }
 
 /* ---- tests -------------------------------------------------------------- */
@@ -61,7 +61,7 @@ static void test_init_state(void)
     struct eas_event e;
     assert(eas_event_init(&e) == 0);
     assert(e.event_flag == 0);
-    assert(eas_mlist_is_empty(&e.waiters));
+    assert(mlist_is_empty(&e.waiters));
 
     puts("  init OK");
 }
@@ -168,7 +168,7 @@ static void test_wait_no_wait_when_unsatisfied(void)
     int ret = eas_event_wait(&e, 0x1, EAS_EVENT_OR, NULL, EAS_EVENT_NO_WAIT);
     assert(ret == EINVAL);
     assert(e.event_flag == 0);
-    assert(eas_mlist_is_empty(&e.waiters));
+    assert(mlist_is_empty(&e.waiters));
 
     puts("  wait NO_WAIT when unsatisfied OK");
 }
@@ -205,7 +205,7 @@ static void test_set_wakes_satisfied_waiter(void)
     /* Setting the wanted bit wakes the waiter. */
     eas_event_set(&e, 0x2, EAS_EVENT_OR);
     assert(ksched_thread_is_ready(&threads[1]));
-    assert(eas_mlist_is_empty(&e.waiters));
+    assert(mlist_is_empty(&e.waiters));
 
     puts("  set wakes satisfied waiter OK");
 }
@@ -221,12 +221,12 @@ static void test_set_skips_unsatisfied_waiter(void)
     /* Set only 0x1 -> still unsatisfied. */
     eas_event_set(&e, 0x1, EAS_EVENT_OR);
     assert(!ksched_thread_is_ready(&threads[1]));
-    assert(!eas_mlist_is_empty(&e.waiters));
+    assert(!mlist_is_empty(&e.waiters));
 
     /* Set 0x2 -> now satisfied. */
     eas_event_set(&e, 0x2, EAS_EVENT_OR);
     assert(ksched_thread_is_ready(&threads[1]));
-    assert(eas_mlist_is_empty(&e.waiters));
+    assert(mlist_is_empty(&e.waiters));
 
     puts("  set skips unsatisfied waiter OK");
 }
@@ -244,7 +244,7 @@ static void test_set_wakes_multiple_waiters(void)
     eas_event_set(&e, 0x5, EAS_EVENT_OR);
     assert(ksched_thread_is_ready(&threads[1]));
     assert(ksched_thread_is_ready(&threads[2]));
-    assert(eas_mlist_is_empty(&e.waiters));
+    assert(mlist_is_empty(&e.waiters));
 
     puts("  set wakes multiple waiters OK");
 }

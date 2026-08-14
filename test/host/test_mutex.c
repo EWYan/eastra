@@ -53,8 +53,8 @@ static void test_init_state(void)
     assert(eas_mutex_init(&m) == 0);
     assert(m.holder == NULL);
     assert(m.lock_count == 0);
-    assert(eas_mlist_is_empty(&m.waiters));
-    assert(!eas_mlist_node_in_list(&m.list_node));
+    assert(mlist_is_empty(&m.waiters));
+    assert(!mlist_node_in_list(&m.list_node));
 
     puts("  init OK");
 }
@@ -67,12 +67,12 @@ static void test_lock_when_free(void)
     assert(eas_mutex_lock(&m, EAS_MUTEX_NO_WAIT) == 0);
     assert(m.lock_count == 1);
     assert(m.holder == g_current_thread);
-    assert(eas_mlist_node_in_list(&m.list_node));
+    assert(mlist_node_in_list(&m.list_node));
 
     eas_mutex_unlock(&m);
     assert(m.lock_count == 0);
     assert(m.holder == NULL);
-    assert(!eas_mlist_node_in_list(&m.list_node));
+    assert(!mlist_node_in_list(&m.list_node));
 
     puts("  lock/unlock when free OK");
 }
@@ -114,7 +114,7 @@ static void test_unlock_by_non_holder_rejected(void)
     /* threads[0] holds it. */
     m.holder     = &threads[0];
     m.lock_count = 1;
-    eas_mlist_prepend(&threads[0].mutex_list, &m.list_node);
+    mlist_prepend(&threads[0].mutex_list, &m.list_node);
 
     /* Current thread is not the holder. */
     assert(eas_mutex_unlock(&m) == EINVAL);
@@ -122,7 +122,7 @@ static void test_unlock_by_non_holder_rejected(void)
     assert(m.holder == &threads[0]);
 
     /* Clean up so we don't corrupt other tests. */
-    eas_mlist_remove(&m.list_node);
+    mlist_remove(&m.list_node);
     m.holder     = NULL;
     m.lock_count = 0;
 
@@ -140,7 +140,7 @@ static void test_lock_no_wait_when_held_by_another(void)
     int ret = eas_mutex_lock(&m, EAS_MUTEX_NO_WAIT);
     assert(ret == EINVAL);
     assert(m.lock_count == 1);
-    assert(eas_mlist_is_empty(&m.waiters));
+    assert(mlist_is_empty(&m.waiters));
 
     m.holder     = NULL;
     m.lock_count = 0;
@@ -169,8 +169,8 @@ static void test_lock_rejected_in_isr(void)
  * ready queue and appended to the waiters list. */
 static void stage_waiter(struct eas_thread *t, struct eas_mutex *m)
 {
-    eas_mlist_remove(&t->state_node);
-    eas_mlist_append(&m->waiters, &t->wait_node);
+    mlist_remove(&t->state_node);
+    mlist_append(&m->waiters, &t->wait_node);
 }
 
 static void test_unlock_wakes_one_waiter(void)
@@ -182,12 +182,12 @@ static void test_unlock_wakes_one_waiter(void)
     /* Current thread holds the mutex. */
     m.holder     = g_current_thread;
     m.lock_count = 1;
-    eas_mlist_prepend(&g_current_thread->mutex_list, &m.list_node);
+    mlist_prepend(&g_current_thread->mutex_list, &m.list_node);
 
     /* Stage two waiters. */
     stage_waiter(&threads[1], &m);
     stage_waiter(&threads[2], &m);
-    assert(eas_mlist_length(&m.waiters) == 2);
+    assert(mlist_length(&m.waiters) == 2);
 
     assert(eas_mutex_unlock(&m) == 0);
 
@@ -196,10 +196,10 @@ static void test_unlock_wakes_one_waiter(void)
     assert(m.holder == NULL);
     assert(ksched_thread_is_ready(&threads[1]));
     assert(!ksched_thread_is_ready(&threads[2]));
-    assert(eas_mlist_length(&m.waiters) == 1);
+    assert(mlist_length(&m.waiters) == 1);
 
     /* Clean up the remaining staged waiter. */
-    eas_mlist_remove(&threads[2].wait_node);
+    mlist_remove(&threads[2].wait_node);
     ksched_add_to_ready(&threads[2]);
 
     puts("  unlock wakes one waiter OK");
@@ -222,7 +222,7 @@ static void test_priority_inheritance(void)
     /* threads[0] is low priority (10) and holds the mutex. */
     m.holder     = &threads[0];
     m.lock_count = 1;
-    eas_mlist_prepend(&threads[0].mutex_list, &m.list_node);
+    mlist_prepend(&threads[0].mutex_list, &m.list_node);
     assert(threads[0].sched_priority == 10);
 
     /* Simulate threads[1] (priority 30, higher) blocking: the inherit

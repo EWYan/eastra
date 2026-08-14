@@ -17,7 +17,7 @@ extern "C" {
 #define EAS_SEM_WAIT_FOREVER ((eas_tick_t) - 1)
 
 struct eas_sem {
-    struct eas_mlist waiters;
+    struct mlist waiters;
     unsigned int count;
     unsigned int limit;
 };

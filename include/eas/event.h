@@ -43,7 +43,7 @@ extern "C" {
 #define EAS_EVENT_CLEAR 0x01u
 
 struct eas_event {
-    struct eas_mlist waiters; /**< Threads blocked on this event */
+    struct mlist waiters; /**< Threads blocked on this event */
     uint32_t event_flag;      /**< Current flag word */
 };
 

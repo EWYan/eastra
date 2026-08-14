@@ -25,9 +25,9 @@ ForEachMacros:
     - eas_dlist_for_each
     - eas_dlist_for_each_entry
     - eas_dlist_for_each_safe
-    - eas_mlist_for_each
-    - eas_mlist_for_each_entry
-    - eas_mlist_for_each_safe
+    - mlist_for_each
+    - mlist_for_each_entry
+    - mlist_for_each_safe
     - slist_for_each
     - slist_for_each_entry
     - slist_for_each_safe

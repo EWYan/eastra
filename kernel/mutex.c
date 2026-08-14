@@ -7,7 +7,7 @@
  * @brief Mutex with priority inheritance
  *
  * Ported from little-os wait.c; adapted to the eastra scheduler
- * (arch_irq_lock/restore, ksched_*, eas_mlist, eas_thread_set_priority).
+ * (arch_irq_lock/restore, ksched_*, mlist, eas_thread_set_priority).
  *
  * Priority inheritance:
  *   - On block, the holder's effective priority is raised to the
@@ -64,10 +64,10 @@ static void current_thread_priority_disinherit(void)
     struct eas_thread *cur = g_current_thread;
     uint8_t priority       = cur->init_priority;
 
-    if (!eas_mlist_is_empty(&cur->mutex_list)) {
-        struct eas_mlist_node *pos;
-        eas_mlist_for_each(&cur->mutex_list, pos) {
-            struct eas_mutex *m = eas_mlist_entry(pos, struct eas_mutex, list_node);
+    if (!mlist_is_empty(&cur->mutex_list)) {
+        struct mlist_node *pos;
+        mlist_for_each(&cur->mutex_list, pos) {
+            struct eas_mutex *m = mlist_entry(pos, struct eas_mutex, list_node);
             if (m->max_priority > priority)
                 priority = m->max_priority;
         }
@@ -82,7 +82,7 @@ static inline void mutex_reset(struct eas_mutex *mutex)
     mutex->lock_count   = 0;
     mutex->max_priority = 0;
     mutex->holder       = NULL;
-    eas_mlist_node_init(&mutex->list_node);
+    mlist_node_init(&mutex->list_node);
 }
 
 int eas_mutex_init(struct eas_mutex *mutex)
@@ -90,11 +90,11 @@ int eas_mutex_init(struct eas_mutex *mutex)
     if (mutex == NULL)
         return -EINVAL;
 
-    eas_mlist_init(&mutex->waiters);
+    mlist_init(&mutex->waiters);
     mutex->holder       = NULL;
     mutex->lock_count   = 0;
     mutex->max_priority = 0;
-    eas_mlist_node_init(&mutex->list_node);
+    mlist_node_init(&mutex->list_node);
     return 0;
 }
 
@@ -115,7 +115,7 @@ int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout)
         if (mutex->lock_count == 0) { /* mutex is free */
             mutex->lock_count = 1;
             mutex->holder     = cur;
-            eas_mlist_prepend(&cur->mutex_list, &mutex->list_node);
+            mlist_prepend(&cur->mutex_list, &mutex->list_node);
             arch_irq_restore(key);
             return 0;
         }
@@ -141,8 +141,8 @@ int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout)
         }
 
         mutexholder_priority_inherit(mutex, cur->sched_priority);
-        eas_mlist_remove(&cur->state_node);
-        eas_mlist_append(&mutex->waiters, &cur->wait_node);
+        mlist_remove(&cur->state_node);
+        mlist_append(&mutex->waiters, &cur->wait_node);
         mutex_maxtaskpriority_update(mutex, cur->sched_priority);
         if (EAS_MUTEX_WAIT_FOREVER != timeout)
             ksched_add_to_delay(cur, timeout);
@@ -170,14 +170,14 @@ int eas_mutex_unlock(struct eas_mutex *mutex)
     mutex->lock_count--;
     if (mutex->lock_count == 0) {
         mutex->holder = NULL;
-        eas_mlist_remove(&mutex->list_node);
+        mlist_remove(&mutex->list_node);
         current_thread_priority_disinherit();
 
         /* Wake one waiter (FIFO); it will acquire the mutex on its
          * next loop iteration. */
-        struct eas_mlist_node *node = eas_mlist_peek_head(&mutex->waiters);
+        struct mlist_node *node = mlist_peek_head(&mutex->waiters);
         if (node != NULL) {
-            struct eas_thread *thread = eas_mlist_entry(node, struct eas_thread, wait_node);
+            struct eas_thread *thread = mlist_entry(node, struct eas_thread, wait_node);
             switch_required           = ksched_wakeup(thread);
         }
 

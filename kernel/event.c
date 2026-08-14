@@ -7,7 +7,7 @@
  * @brief Event group with bit-pattern wait/set
  *
  * Ported from little-os wait.c; adapted to the eastra scheduler
- * (arch_irq_lock/restore, eas_mlist, ksched_*, eas_sched_yield,
+ * (arch_irq_lock/restore, mlist, ksched_*, eas_sched_yield,
  * CLOCK_EXPIRED).
  *
  * Each waiter records its bit pattern and option on the thread itself
@@ -43,7 +43,7 @@ int eas_event_init(struct eas_event *event)
     if (event == NULL)
         return -EINVAL;
 
-    eas_mlist_init(&event->waiters);
+    mlist_init(&event->waiters);
     event->event_flag = 0;
     return 0;
 }
@@ -91,8 +91,8 @@ int eas_event_wait(struct eas_event *event, uint32_t event_bits, uint8_t option,
         cur->event_flags  = event_bits;
         cur->event_option = option;
 
-        eas_mlist_remove(&cur->state_node);
-        eas_mlist_append(&event->waiters, &cur->wait_node);
+        mlist_remove(&cur->state_node);
+        mlist_append(&event->waiters, &cur->wait_node);
         if (EAS_EVENT_WAIT_FOREVER != timeout)
             ksched_add_to_delay(cur, timeout);
         eas_sched_yield();
@@ -122,11 +122,11 @@ int eas_event_set(struct eas_event *event, uint32_t event_bits, uint8_t option)
      * cleared by the waiter itself on successful return (when
      * EAS_EVENT_CLEAR was requested), not here, so that multiple
      * waiters sharing a bit can all observe it before it is cleared. */
-    if (!eas_mlist_is_empty(&event->waiters)) {
-        struct eas_mlist_node *pos;
-        struct eas_mlist_node *tmp;
-        eas_mlist_for_each_safe(&event->waiters, pos, tmp) {
-            struct eas_thread *t = eas_mlist_entry(pos, struct eas_thread, wait_node);
+    if (!mlist_is_empty(&event->waiters)) {
+        struct mlist_node *pos;
+        struct mlist_node *tmp;
+        mlist_for_each_safe(&event->waiters, pos, tmp) {
+            struct eas_thread *t = mlist_entry(pos, struct eas_thread, wait_node);
 
             if (!event_match(event->event_flag, t->event_flags, t->event_option))
                 continue;
