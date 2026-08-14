@@ -34,5 +34,6 @@ int test_mm_run(void);
 int test_sched_run(void);
 int test_mutex_run(void);
 int test_event_run(void);
+int test_msgq_run(void);
 
 #endif /* TEST_TARGET_KERNEL_TEST_KERNEL_H */

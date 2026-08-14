@@ -33,6 +33,7 @@ static void test_kernel_cmd(struct eas_shell_cmd *self, uint32_t argc, char *arg
     total += test_sched_run();
     total += test_mutex_run();
     total += test_event_run();
+    total += test_msgq_run();
 
     if (total == 0)
         printk("\n[test_kernel] ALL PASSED\n");
