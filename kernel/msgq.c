@@ -8,8 +8,8 @@
  *
  * Fixed-size circular buffer with two wait queues (send_waiters for
  * producers blocked on a full queue, recv_waiters for consumers
- * blocked on an empty queue).  No semaphores are used -- the message
- * count is derived from (head - tail) and blocking/waking is done
+ * blocked on an empty queue).  No semaphores are used -- a @c used
+ * counter tracks the message count and blocking/waking is done
  * directly via mlist + ksched_wakeup, matching the pattern in sem.c
  * and event.c.
  */
@@ -28,16 +28,18 @@
 
 static void msgq_copy_in(struct eas_msgq *mq, const void *msg)
 {
-    uint32_t idx = mq->head % mq->max_msgs;
-    memcpy(&mq->buffer[idx * mq->msg_size], msg, mq->msg_size);
-    mq->head++;
+    memcpy(&mq->buffer[mq->head * mq->msg_size], msg, mq->msg_size);
+    if (++mq->head >= mq->max_msgs)
+        mq->head = 0;
+    mq->used++;
 }
 
 static void msgq_copy_out(struct eas_msgq *mq, void *msg)
 {
-    uint32_t idx = mq->tail % mq->max_msgs;
-    memcpy(msg, &mq->buffer[idx * mq->msg_size], mq->msg_size);
-    mq->tail++;
+    memcpy(msg, &mq->buffer[mq->tail * mq->msg_size], mq->msg_size);
+    if (++mq->tail >= mq->max_msgs)
+        mq->tail = 0;
+    mq->used--;
 }
 
 static void msgq_wake_one(struct mlist *waiters)
@@ -59,6 +61,7 @@ int eas_msgq_init(struct eas_msgq *mq, size_t msg_size, uint32_t max_msgs, void 
     mq->max_msgs = max_msgs;
     mq->head     = 0;
     mq->tail     = 0;
+    mq->used     = 0;
     mlist_init(&mq->send_waiters);
     mlist_init(&mq->recv_waiters);
 
@@ -70,6 +73,7 @@ void eas_msgq_reset(struct eas_msgq *mq)
     unsigned int key = arch_irq_lock();
     mq->head = 0;
     mq->tail = 0;
+    mq->used = 0;
     arch_irq_restore(key);
 }
 

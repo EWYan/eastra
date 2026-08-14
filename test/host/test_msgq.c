@@ -130,8 +130,8 @@ static void test_wraparound(void)
         }
     }
 
-    assert(mq.head == 9);
-    assert(mq.tail == 9);
+    assert(mq.head == 0);
+    assert(mq.tail == 0);
     assert(eas_msgq_is_empty(&mq));
 
     puts("  wraparound OK");

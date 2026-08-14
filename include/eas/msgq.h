@@ -12,8 +12,9 @@
  * variants.
  *
  * The queue does not use semaphores internally -- wait queues are plain
- * mlist lists, and the message count is derived from head/tail indices,
- * avoiding the redundant counters a two-semaphore design would carry.
+ * mlist lists, and a @c used counter tracks the number of queued
+ * messages, avoiding the redundant counters a two-semaphore design
+ * would carry.
  *
  * Usage:
  *   static char buf[N_MSGS * MSG_SIZE];
@@ -46,6 +47,7 @@ struct eas_msgq {
     uint32_t max_msgs;
     uint32_t head;
     uint32_t tail;
+    uint32_t used;
     struct mlist send_waiters;
     struct mlist recv_waiters;
 };
@@ -111,7 +113,7 @@ int eas_msgq_get_from_isr(struct eas_msgq *mq, void *msg);
  */
 static inline uint32_t eas_msgq_num_used_get(const struct eas_msgq *mq)
 {
-    return (mq->head - mq->tail);
+    return mq->used;
 }
 
 /**
@@ -122,7 +124,7 @@ static inline uint32_t eas_msgq_num_used_get(const struct eas_msgq *mq)
  */
 static inline uint32_t eas_msgq_num_free_get(const struct eas_msgq *mq)
 {
-    return mq->max_msgs - (mq->head - mq->tail);
+    return mq->max_msgs - mq->used;
 }
 
 /**
@@ -133,7 +135,7 @@ static inline uint32_t eas_msgq_num_free_get(const struct eas_msgq *mq)
  */
 static inline bool eas_msgq_is_empty(const struct eas_msgq *mq)
 {
-    return mq->head == mq->tail;
+    return mq->used == 0;
 }
 
 /**
@@ -144,7 +146,7 @@ static inline bool eas_msgq_is_empty(const struct eas_msgq *mq)
  */
 static inline bool eas_msgq_is_full(const struct eas_msgq *mq)
 {
-    return (mq->head - mq->tail) >= mq->max_msgs;
+    return mq->used >= mq->max_msgs;
 }
 
 /**
