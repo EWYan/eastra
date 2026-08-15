@@ -5,6 +5,7 @@
 #include <stdbool.h>
 
 #include <eas/arch.h>
+#include <eas/irq.h>
 #include <eas/thread.h>
 #include <ksched.h>
 
@@ -72,4 +73,28 @@ void arch_timer_init(void)
 void arch_timer_rearm(void)
 {
     /* Host stub: nothing to rearm. */
+}
+
+/* ---- Host IRQ arch hooks (see <eas/irq.h>) --------------------------*/
+
+/* Host tests have no interrupt controller: map hw sources 1:1 onto
+ * the kernel IRQ space so eas_irq_connect() is exercisable, and
+ * pretend every controller operation succeeds. */
+
+int arch_irq_hw_to_irq(unsigned int hw_irq)
+{
+    return (hw_irq < EAS_NR_IRQS) ? (int)hw_irq : -1;
+}
+
+int arch_irq_connect(unsigned int hw_irq, unsigned int prio)
+{
+    (void)hw_irq;
+    (void)prio;
+    return 0;
+}
+
+int arch_irq_disconnect(unsigned int hw_irq)
+{
+    (void)hw_irq;
+    return 0;
 }

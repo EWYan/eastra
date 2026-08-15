@@ -19,6 +19,7 @@ if(EAS_QEMU_PROGRAM)
     add_custom_target(qemu
         COMMAND ${EAS_QEMU_PROGRAM} -machine virt -bios none
                 -kernel ${EAS_ELF_TARGET} -m 128M -nographic -smp 1
+                -netdev user,id=net0 -device e1000,netdev=net0
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
         USES_TERMINAL
     )

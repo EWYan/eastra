@@ -12,4 +12,6 @@ menu "Drivers"
 
 source "drivers/serial/Kconfig"
 
+source "drivers/ethernet/Kconfig"
+
 endmenu

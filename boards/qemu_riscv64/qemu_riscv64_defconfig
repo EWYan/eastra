@@ -17,3 +17,6 @@ CONFIG_ARCH_RISCV_XLEN_64=y
 
 # Network stack
 CONFIG_NET=y
+
+# Intel e1000 NIC (QEMU: -device e1000,netdev=...)
+CONFIG_E1000=y

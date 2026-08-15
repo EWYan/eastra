@@ -1,0 +1,38 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# Ethernet driver configuration
+#
+
+menuconfig E1000
+	bool "Intel e1000 (82540EM) driver"
+	depends on NET
+	help
+	  Driver for the Intel e1000 NIC emulated by QEMU (-device e1000,
+	  netdev user).  Probes the PCIe ECAM window for 8086:100e and
+	  registers a net_dev with the network stack.
+
+if E1000
+
+config E1000_ECAM_BASE
+	hex "PCIe ECAM window base"
+	help
+	  Physical base of the PCIe memory-mapped config space window.
+	  QEMU virt maps 256 MB at 0x30000000.
+
+config E1000_MMIO_BASE
+	hex "e1000 MMIO base"
+	help
+	  Physical address programmed into the e1000's BAR0.  QEMU virt
+	  RAM starts at 0x80000000, so 0x40000000 (below RAM, above the
+	  ECAM window) is free for device MMIO.
+
+config E1000_IRQ
+	int "PLIC source id for the e1000"
+	help
+	  The PLIC source id assigned to the e1000.  For QEMU virt with
+	  -device e1000,netdev=... the device sits behind the PCIe root
+	  complex (INTX via GSI); 33 is the id QEMU assigns to the first
+	  e1000.
+
+endif # E1000

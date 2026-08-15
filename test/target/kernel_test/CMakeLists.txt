@@ -19,6 +19,7 @@ eas_library(eas_test_target
         test_mutex.c
         test_event.c
         test_msgq.c
+        test_net.c
     CONFIG TEST
     DEPENDS eas_shell
     WHOLE_ARCHIVE

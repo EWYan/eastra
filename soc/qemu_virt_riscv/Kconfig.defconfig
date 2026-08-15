@@ -44,4 +44,15 @@ config 16550_UART0_CLK_HZ
 config 16550_UART0_BAUDRATE
 	default 38400
 
+# ---- Intel e1000 NIC (QEMU -device e1000) ---------------------------
+
+config E1000_ECAM_BASE
+	default 0x30000000
+
+config E1000_MMIO_BASE
+	default 0x40000000
+
+config E1000_IRQ
+	default 33
+
 endif # SOC_QEMU_VIRT_RISCV
