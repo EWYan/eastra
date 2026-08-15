@@ -26,6 +26,16 @@
  * board init with the net stack) and e1000_irq_register() for wiring
  * its ISR into the kernel IRQ table once PLIC is up, mirroring the
  * uart_16550 driver's split.
+ *
+ * Device model: the NIC is a @c struct device (name "eth0") carrying
+ * the compile-time @c struct e1000_config in @c device.config, the
+ * mutable @c struct e1000_data in @c device.data, and a
+ * @ref ethernet_driver_ops table in @c device.api.  The ops only see
+ * the device and plain buffers (<eas/drivers/ethernet.h>); gluing
+ * them to the stack (hwaddr/mtu backfill, linkoutput, nbuf
+ * ownership) lives in e1000_init() and the file-local linkoutput
+ * shim.  The net_dev the stack routes through is embedded in the
+ * driver state with @c ndev.state pointing back at the device.
  */
 
 #include <errno.h>
@@ -48,6 +58,7 @@
 #include <eas/net/nbuf.h>
 
 #include <eas/drivers/e1000.h>
+#include <eas/drivers/ethernet.h>
 
 /* ---------------- e1000 hardware definitions ------------------------ */
 /* Registers, from the Intel 82540EP/EM manual.  Indices are in 32-bit
@@ -130,9 +141,18 @@ static const uint8_t e1000_mac[NET_DEV_MAC_LEN] = {0x52, 0x54, 0x00, 0x12, 0x34,
 
 /* ---------------- per-instance state -------------------------------- */
 
+/** Compile-time hardware descriptor for the e1000 instance. */
+struct e1000_config {
+    uintptr_t ecam_base; /* PCIe ECAM config-window base    */
+    uintptr_t mmio_base; /* Address programmed into BAR0    */
+    unsigned int irq;    /* PLIC source id                  */
+    uint16_t mtu;        /* Frame MTU (payload, no header)  */
+};
+
 /**
- * Driver-private runtime state, hung off net_dev->state (the single
- * static instance doubles as the struct device "data" slot).
+ * Driver-private runtime state.  Doubles as the struct device "data"
+ * slot; the embedded net_dev is what the stack routes through, with
+ * @c ndev.state pointing back at the owning struct device.
  */
 struct e1000_data {
     volatile uint32_t *regs;          /* MMIO register window        */
@@ -140,11 +160,38 @@ struct e1000_data {
     struct e1000_rx_desc rx_ring[RX_RING_SIZE] __attribute__((aligned(16)));
     struct nbuf *rx_nbufs[RX_RING_SIZE];
     uint8_t tx_bounce[TX_RING_SIZE][E1000_RX_BUF_SIZE] __attribute__((aligned(16)));
-    struct net_dev *ndev;
+    struct net_dev ndev;
+};
+
+static const struct ethernet_driver_ops e1000_driver_ops;
+
+static const struct e1000_config e1000_cfg = {
+    .ecam_base = CONFIG_E1000_ECAM_BASE,
+    .mmio_base = CONFIG_E1000_MMIO_BASE,
+    .irq       = CONFIG_E1000_IRQ,
+    .mtu       = 1500,
 };
 
 static struct e1000_data e1000_data;
-static struct net_dev e1000_ndev;
+
+static struct device g_eth0 = {
+    .name   = "eth0",
+    .api    = &e1000_driver_ops,
+    .config = &e1000_cfg,
+    .data   = &e1000_data,
+};
+
+/* ---------------- accessors ----------------------------------------- */
+
+static inline const struct e1000_config *cfg_of(const struct device *dev)
+{
+    return (const struct e1000_config *)dev->config;
+}
+
+static inline struct e1000_data *data_of(const struct device *dev)
+{
+    return (struct e1000_data *)dev->data;
+}
 
 /* ---------------- MMIO helpers --------------------------------------- */
 
@@ -177,10 +224,10 @@ static inline void e1000_wr(struct e1000_data *d, unsigned int reg, uint32_t v)
 #define E1000_PCI_VENDOR_DEVICE 0x100e8086u
 
 /** Returns the e1000 MMIO base, or 0 if the device was not found. */
-static uintptr_t e1000_pci_probe(void)
+static uintptr_t e1000_pci_probe(const struct e1000_config *cfg)
 {
-    volatile uint32_t *ecam = (volatile uint32_t *)CONFIG_E1000_ECAM_BASE;
-    uintptr_t mmio = CONFIG_E1000_MMIO_BASE;
+    volatile uint32_t *ecam = (volatile uint32_t *)cfg->ecam_base;
+    uintptr_t mmio = cfg->mmio_base;
 
     for (unsigned int dev = 0; dev < 32; dev++) {
         /* Config word 0 (bus,dev,func 0): [31:16] device, [15:0] vendor. */
@@ -218,15 +265,16 @@ static int e1000_rx_refill(struct e1000_data *d, unsigned int i)
     return 0;
 }
 
-/* ---------------- net_dev driver ops ---------------------------------- */
+/* ---------------- ethernet_driver_ops --------------------------------- */
 
-/** Driver init callback: probe PCI, reset, and set up both rings. */
-static net_err_t e1000_dev_init(struct net_dev *ndev)
+/** start op: probe PCI, reset, and set up both rings. */
+static net_err_t e1000_start(const struct device *dev)
 {
-    struct e1000_data *d = ndev->state;
+    const struct e1000_config *cfg = cfg_of(dev);
+    struct e1000_data *d           = data_of(dev);
     uintptr_t mmio;
 
-    mmio = e1000_pci_probe();
+    mmio = e1000_pci_probe(cfg);
     if (mmio == 0) {
         printk("e1000: PCI device 8086:100e not found\n");
         return NET_ERR_IF;
@@ -281,39 +329,45 @@ static net_err_t e1000_dev_init(struct net_dev *ndev)
     e1000_wr(d, E1000_RDTR, 0);
     e1000_wr(d, E1000_RADV, 0);
 
-    /* Fill in the net_dev fields net_dev_add() expects from us. */
-    memcpy(ndev->hwaddr, e1000_mac, NET_DEV_MAC_LEN);
-    ndev->mtu   = 1500;
-    ndev->flags = NET_DEV_FLAG_ETHERNET | NET_DEV_FLAG_ETHARP |
-                  NET_DEV_FLAG_BROADCAST | NET_DEV_FLAG_LINK_UP;
     return NET_ERR_OK;
 }
 
-/** Link output: enqueue one frame on the TX ring (bounce-buffered). */
-static net_err_t e1000_linkoutput(struct net_dev *ndev, struct nbuf *nb)
+/** send op: enqueue one plain frame on the TX ring (copied). */
+static net_err_t e1000_send(const struct device *dev, const void *buf, size_t len)
 {
-    struct e1000_data *d = ndev->state;
+    struct e1000_data *d = data_of(dev);
     uint32_t tail = e1000_rd(d, E1000_TDT);
     uint32_t next = (tail + 1) % TX_RING_SIZE;
 
-    if (nb == NULL || nb->len > E1000_RX_BUF_SIZE)
+    if (buf == NULL || len > E1000_RX_BUF_SIZE)
         return NET_ERR_BUF;
 
     /* The previous transmit on this slot must have completed. */
     if (!(d->tx_ring[tail].status & E1000_TXD_STAT_DD) || next == e1000_rd(d, E1000_TDH))
         return NET_ERR_IF;
 
-    memcpy(d->tx_bounce[tail], nb->payload, nb->len);
+    memcpy(d->tx_bounce[tail], buf, len);
 
     d->tx_ring[tail].addr   = (uint64_t)(uintptr_t)d->tx_bounce[tail];
-    d->tx_ring[tail].length = nb->len;
+    d->tx_ring[tail].length = len;
     d->tx_ring[tail].cmd    = E1000_TXD_CMD_EOP;
     d->tx_ring[tail].status = 0;
 
     e1000_wr(d, E1000_TDT, next);
-
-    nbuf_free(nb);
     return NET_ERR_OK;
+}
+
+/** get_mac op: report the MAC programmed into RAL/RAH. */
+static void e1000_get_mac(const struct device *dev, uint8_t *mac)
+{
+    (void)dev;
+    memcpy(mac, e1000_mac, NET_DEV_MAC_LEN);
+}
+
+/** get_mtu op: report the configured MTU. */
+static uint16_t e1000_get_mtu(const struct device *dev)
+{
+    return cfg_of(dev)->mtu;
 }
 
 /* ---------------- RX processing --------------------------------------- */
@@ -331,7 +385,7 @@ static void e1000_recv(struct e1000_data *d)
         uint16_t len    = d->rx_ring[i].length;
 
         if (nb != NULL && len > 0 && nbuf_put(nb, len) != NULL)
-            net_input(net_if_get_by_dev(d->ndev), nb);
+            net_input(net_if_get_by_dev(&d->ndev), nb);
         else
             nbuf_free(nb);
 
@@ -348,6 +402,15 @@ static void e1000_recv(struct e1000_data *d)
 
 /* ---------------- IRQ -------------------------------------------------- */
 
+static void e1000_irq_entry(int irq, void *arg);
+
+/** irq_rx_enable op: gate the RX interrupt at the device (IMS). */
+static void e1000_irq_rx_enable(const struct device *dev, bool enable)
+{
+    struct e1000_data *d = data_of(dev);
+    e1000_wr(d, E1000_IMS, enable ? E1000_IRQ_RXDW : 0);
+}
+
 static void e1000_irq_entry(int irq, void *arg)
 {
     struct e1000_data *d = arg;
@@ -363,37 +426,96 @@ static void e1000_irq_entry(int irq, void *arg)
     e1000_recv(d);
 }
 
+/* ---------------- ops table ------------------------------------------ */
+
+static const struct ethernet_driver_ops e1000_driver_ops = {
+    .start         = e1000_start,
+    .send          = e1000_send,
+    .get_mac       = e1000_get_mac,
+    .get_mtu       = e1000_get_mtu,
+    .irq_rx_enable = e1000_irq_rx_enable,
+};
+
+/* ---------------- net_dev glue ----------------------------------------- */
+
+/**
+ * net_dev::linkoutput shim: bridge the stack's nbuf-based TX to the
+ * plain-buffer ethernet_send() op.  Buffer ownership stays on the
+ * stack side -- the nbuf is freed here after the device accepted the
+ * (copied) frame.
+ */
+static net_err_t e1000_linkoutput(struct net_dev *ndev, struct nbuf *nb)
+{
+    const struct device *dev = ndev->state;
+
+    net_err_t err = ethernet_send(dev, nb->payload, nb->len);
+    if (err == NET_ERR_OK)
+        nbuf_free(nb);
+    return err;
+}
+
 /* ---------------- public entry points ---------------------------------- */
 
 /**
  * Bring up the e1000 and register it with the net stack.  Returns the
- * net_dev handle on success, NULL on failure (device absent, RX
- * buffer starvation, ...).
+ * struct device handle ("eth0") on success, NULL on failure (device
+ * absent, RX buffer starvation, ...).  The net_dev the stack uses is
+ * reachable via e1000_net_dev().
  */
-struct net_dev *e1000_init(void)
+const struct device *e1000_init(void)
 {
-    memset(&e1000_data, 0, sizeof(e1000_data));
-    e1000_data.ndev = &e1000_ndev;
+    const struct device *dev = &g_eth0;
+    struct e1000_data *d     = data_of(dev);
 
-    struct net_dev *ndev = net_dev_add(&e1000_ndev, &e1000_data, e1000_dev_init, NULL);
+    memset(&e1000_data, 0, sizeof(e1000_data));
+
+    struct net_dev *ndev = net_dev_add(&d->ndev, (void *)dev, NULL, NULL);
     if (ndev == NULL)
         return NULL;
 
+    if (ethernet_start(dev) != NET_ERR_OK) {
+        g_eth0.state = 0;
+        return NULL;
+    }
+
+    /* Stack-side glue: hwaddr/mtu via the driver ops, flags, and the
+     * nbuf-TX shim.  state points back at the struct device for the
+     * shim's use. */
+    ethernet_get_mac(dev, ndev->hwaddr);
+    ndev->mtu        = ethernet_get_mtu(dev);
+    ndev->flags      = NET_DEV_FLAG_ETHERNET | NET_DEV_FLAG_ETHARP |
+                       NET_DEV_FLAG_BROADCAST | NET_DEV_FLAG_LINK_UP;
     ndev->linkoutput = e1000_linkoutput;
-    printk("e1000: net device up (mmio %p)\n", e1000_data.regs);
-    return ndev;
+
+    g_eth0.state = EAS_DEVICE_STATE_READY;
+    printk("e1000: net device up (mmio %p)\n", d->regs);
+    return dev;
 }
 
-void e1000_irq_register(struct net_dev *ndev)
+struct net_dev *e1000_net_dev(const struct device *dev)
 {
-    if (ndev == NULL)
+    if (dev == NULL || dev->state != EAS_DEVICE_STATE_READY)
+        return NULL;
+    return &data_of(dev)->ndev;
+}
+
+/**
+ * Register the e1000 ISR with the kernel IRQ table and enable its
+ * PLIC source.  Mirrors uart_16550_irq_register(): the driver binds
+ * its single static eth0 instance internally.
+ */
+void e1000_irq_register(void)
+{
+    const struct device *dev = &g_eth0;
+    struct e1000_data *d     = data_of(dev);
+
+    if (dev->state != EAS_DEVICE_STATE_READY)
         return;
 
     /* Register + enable in one call: the handler is in place before
      * the PLIC line is unmasked. */
-    eas_irq_connect(CONFIG_E1000_IRQ, 1, e1000_irq_entry, ndev->state);
+    eas_irq_connect(cfg_of(dev)->irq, 1, e1000_irq_entry, (void *)d);
 
     /* Unmask RX interrupts only after the handler is in place. */
-    struct e1000_data *d = ndev->state;
     e1000_wr(d, E1000_IMS, E1000_IRQ_RXDW);
 }

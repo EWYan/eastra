@@ -10,7 +10,10 @@
  * On RX, @c ethernet_input() strips the Ethernet header and passes
  * the payload to the appropriate upper-layer input (ARP or IPv4).
  * On TX, @c ethernet_output() prepends the Ethernet header and
- * calls the net_dev's @c linkoutput callback.
+ * calls the bound net_dev's @c linkoutput callback.
+ *
+ * NIC drivers are @c struct device drivers publishing a @ref
+ * ethernet_driver_ops table -- see <eas/drivers/ethernet.h>.
  */
 
 #ifndef NET_ETHERNET_H

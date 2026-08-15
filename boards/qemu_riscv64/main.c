@@ -21,6 +21,7 @@
 #include <eas/kernel.h>
 
 #include <eas/drivers/e1000.h>
+#include <eas/net/ethernet.h>
 #include <eas/net/net.h>
 #include <eas/net/net_if.h>
 
@@ -40,15 +41,15 @@ static void main_entry(void *arg)
      * then the NIC, then its interrupt. */
     net_init();
 
-    static struct net_dev *e1000_dev;
-    e1000_dev = e1000_init();
+    const struct device *eth0 = e1000_init();
+    struct net_dev *e1000_dev = e1000_net_dev(eth0);
     if (e1000_dev != NULL) {
         static struct net_if e1000_if;
         net_if_add(&e1000_if, e1000_dev, NET_MAKE_IP(10, 0, 2, 15), NET_MAKE_IP(255, 255, 255, 0),
                    0);
         net_if_set_up(&e1000_if);
         net_if_set_default(&e1000_if);
-        e1000_irq_register(e1000_dev);
+        e1000_irq_register();
     }
 #endif
 
