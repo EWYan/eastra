@@ -117,7 +117,11 @@ bool arp_lookup(struct net_if *iface, uint32_t ip, uint8_t *mac)
 static net_err_t send_arp(struct net_if *iface, uint16_t opcode, const uint8_t *dst_hw,
                           uint32_t dst_ip)
 {
-    struct nbuf *nb = nbuf_alloc(ETH_HDR_LEN, ETHARP_HDR_LEN);
+    /* ethernet_output() pushes another ETH_HDR_LEN below the ARP
+     * header, so reserve room for both: pushing ETHARP_HDR_LEN here
+     * plus the Ethernet header later needs ETH_HDR_LEN + ETHARP_HDR_LEN
+     * bytes of headroom. */
+    struct nbuf *nb = nbuf_alloc(ETH_HDR_LEN + ETHARP_HDR_LEN, 0);
     if (nb == NULL)
         return NET_ERR_MEM;
 
