@@ -156,7 +156,6 @@ static void test_net_if_route(void)
     /* Teardown: remove the fake entries so the echo test below (and
      * any later suites) see only the real e1000 interface. */
     net_if_remove(&fake_if);
-    net_dev_remove(&fake_dev);
     printk("  net_if route/broadcast OK\n");
 }
 

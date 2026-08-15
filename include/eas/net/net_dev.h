@@ -20,7 +20,6 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#include <eas/dlist.h>
 #include <eas/net/err.h>
 
 #ifdef __cplusplus
@@ -52,7 +51,6 @@ typedef net_err_t (*net_dev_linkoutput_fn)(struct net_dev *dev, struct nbuf *nb)
 typedef net_err_t (*net_dev_init_fn)(struct net_dev *dev);
 
 struct net_dev {
-    struct dlist_node list_node;
     uint8_t hwaddr[NET_DEV_MAX_HWADDR_LEN];
     uint8_t hwaddr_len;
     uint16_t mtu;
@@ -62,14 +60,6 @@ struct net_dev {
     net_dev_input_fn input;
     net_dev_linkoutput_fn linkoutput;
 };
-
-/** Head of the global net_dev list. */
-extern struct dlist net_dev_list;
-
-/**
- * @brief Initialize the net_dev subsystem.
- */
-void net_dev_init(void);
 
 /**
  * @brief Register a network device.
@@ -82,11 +72,6 @@ void net_dev_init(void);
  */
 struct net_dev *net_dev_add(struct net_dev *dev, void *state, net_dev_init_fn init,
                             net_dev_input_fn input);
-
-/**
- * @brief Remove a device from the global list.
- */
-void net_dev_remove(struct net_dev *dev);
 
 /**
  * @brief Set the link-up flag (called by driver when carrier appears).

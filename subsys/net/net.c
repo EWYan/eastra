@@ -154,7 +154,6 @@ int net_init(void)
     }
 
     net_if_init();
-    net_dev_init();
     arp_init();
     udp_init();
 
