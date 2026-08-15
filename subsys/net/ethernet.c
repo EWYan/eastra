@@ -13,6 +13,7 @@
 #include <string.h>
 
 #include <eas/sys/printk.h>
+#include <eas/drivers/ethernet.h>
 
 #include <eas/net/err.h>
 #include <eas/net/ethernet.h>
@@ -84,8 +85,10 @@ net_err_t ethernet_output(struct net_if *iface, const uint8_t *dst_mac, struct n
     memcpy(eth->src, dev->hwaddr, ETH_ADDR_LEN);
     eth->type = net_htons(type);
 
-    if (dev->linkoutput == NULL)
-        return NET_ERR_IF;
-
-    return dev->linkoutput(dev, nb);
+    /* Straight to the device's send op; the nbuf is ours to free
+     * once the frame is accepted (drivers copy internally). */
+    net_err_t err = ethernet_send(dev->dev, nb->payload, nb->len);
+    if (err == NET_ERR_OK)
+        nbuf_free(nb);
+    return err;
 }

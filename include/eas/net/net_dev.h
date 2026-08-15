@@ -7,10 +7,11 @@
  * @brief Network device (L2/hardware) abstraction
  *
  * A @c struct net_dev represents a network hardware device (e.g. an
- * Ethernet NIC).  It holds the MAC address, MTU, driver-private state,
- * and the link-layer TX/RX callbacks.  One or more @c struct net_if
- * instances (protocol-layer interfaces with IP configuration) can be
- * bound to a single net_dev.
+ * Ethernet NIC) as seen by the stack: the MAC address, MTU, driver
+ * flags, and the owning @c struct device handle (whose ops the stack
+ * calls for TX -- see <eas/drivers/ethernet.h>).  One or more @c
+ * struct net_if instances (protocol-layer interfaces with IP
+ * configuration) can be bound to a single net_dev.
  */
 
 #ifndef NET_NET_DEV_H
@@ -20,6 +21,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+#include <eas/device.h>
 #include <eas/net/err.h>
 
 #ifdef __cplusplus
@@ -38,40 +40,29 @@ extern "C" {
 #define NET_DEV_FLAG_ETHARP    0x08u
 #define NET_DEV_FLAG_ETHERNET  0x10u
 
-struct nbuf;
 struct net_dev;
-
-/** Driver-provided RX entry: pass a received frame up the stack. */
-typedef net_err_t (*net_dev_input_fn)(struct nbuf *nb, struct net_dev *dev);
-
-/** Link-layer output: transmit a fully-framed Ethernet packet. */
-typedef net_err_t (*net_dev_linkoutput_fn)(struct net_dev *dev, struct nbuf *nb);
-
-/** Driver init callback (sets MAC, MTU, flags, linkoutput). */
-typedef net_err_t (*net_dev_init_fn)(struct net_dev *dev);
 
 struct net_dev {
     uint8_t hwaddr[NET_DEV_MAX_HWADDR_LEN];
     uint8_t hwaddr_len;
     uint16_t mtu;
     uint8_t flags;
-    void *state;
-
-    net_dev_input_fn input;
-    net_dev_linkoutput_fn linkoutput;
+    const struct device *dev; /**< Owning device (ops-based driver). */
 };
 
 /**
- * @brief Register a network device.
+ * @brief Initialize a net_dev bound to an Ethernet struct device.
  *
- * @param dev    Caller-allocated net_dev (zeroed by this function).
- * @param state  Driver-private state (passed to @p init).
- * @param init   Driver init callback (sets MAC, MTU, flags, linkoutput).
- * @param input  RX entry point (e.g. passed up to @c net_input).
- * @return Pointer to @p dev on success, NULL on failure.
+ * The glue every Ethernet NIC driver needs: queries the device's
+ * get_mac/get_mtu ops to backfill hwaddr/mtu and sets the standard
+ * Ethernet flags.  The device must carry a @ref ethernet_driver_ops
+ * table and have completed its start op.
+ *
+ * @param ndev Caller-allocated net_dev (zeroed by this function).
+ * @param dev  Ethernet device handle (e.g. from e1000_init()).
+ * @return NET_ERR_OK on success, NET_ERR_ARG on NULL arguments.
  */
-struct net_dev *net_dev_add(struct net_dev *dev, void *state, net_dev_init_fn init,
-                            net_dev_input_fn input);
+net_err_t net_dev_init(struct net_dev *ndev, const struct device *dev);
 
 /**
  * @brief Set the link-up flag (called by driver when carrier appears).

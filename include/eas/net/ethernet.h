@@ -9,8 +9,8 @@
  * Handles Ethernet header construction (TX) and demultiplexing (RX).
  * On RX, @c ethernet_input() strips the Ethernet header and passes
  * the payload to the appropriate upper-layer input (ARP or IPv4).
- * On TX, @c ethernet_output() prepends the Ethernet header and
- * calls the bound net_dev's @c linkoutput callback.
+ * On TX, @c ethernet_output() prepends the Ethernet header and sends
+ * the frame through the bound device's send op.
  *
  * NIC drivers are @c struct device drivers publishing a @ref
  * ethernet_driver_ops table -- see <eas/drivers/ethernet.h>.
@@ -46,10 +46,10 @@ void ethernet_input(struct nbuf *nb, struct net_if *iface);
 /**
  * @brief Transmit an nbuf as an Ethernet frame.
  *
- * Prepends the Ethernet header (src/dst MAC + EtherType) and calls
- * the bound net_dev's @c linkoutput callback.  The nbuf is consumed
- * (freed) by this call on success; on failure the caller retains
- * ownership.
+ * Prepends the Ethernet header (src/dst MAC + EtherType) and sends
+ * the frame through the bound device's send op.  The nbuf is
+ * consumed (freed) by this call on success; on failure the caller
+ * retains ownership.
  *
  * @param iface    Interface to transmit on.
  * @param dst_mac  Destination MAC address (ETH_ADDR_LEN bytes).

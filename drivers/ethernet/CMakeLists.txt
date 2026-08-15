@@ -4,6 +4,7 @@
 
 eas_library(eas_ethernet
     SOURCES
+        ethernet.c
         e1000.c
     CONFIG E1000
     DEPENDS net

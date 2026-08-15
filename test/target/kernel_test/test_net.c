@@ -118,8 +118,10 @@ static struct net_if fake_if;
 
 static void test_net_if_route(void)
 {
-    struct net_dev *ndev = net_dev_add(&fake_dev, NULL, NULL, NULL);
-    TEST_ASSERT_NOT_NULL(ndev, "net_dev_add failed");
+    /* Fake device: plain zeroed net_dev, no struct device behind it
+     * (only routing/broadcast logic is exercised here). */
+    struct net_dev *ndev = &fake_dev;
+    memset(ndev, 0, sizeof(*ndev));
 
     /* First registered interface becomes the default automatically. */
     TEST_ASSERT_NULL(net_if_get_by_dev(ndev), "no iface bound yet");

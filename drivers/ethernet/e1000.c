@@ -31,11 +31,9 @@
  * the compile-time @c struct e1000_config in @c device.config, the
  * mutable @c struct e1000_data in @c device.data, and a
  * @ref ethernet_driver_ops table in @c device.api.  The ops only see
- * the device and plain buffers (<eas/drivers/ethernet.h>); gluing
- * them to the stack (hwaddr/mtu backfill, linkoutput, nbuf
- * ownership) lives in e1000_init() and the file-local linkoutput
- * shim.  The net_dev the stack routes through is embedded in the
- * driver state with @c ndev.state pointing back at the device.
+ * the device and plain buffers (<eas/drivers/ethernet.h>); the
+ * net_dev the stack routes through is embedded in the driver state
+ * and initialized from the ops via net_dev_init().
  */
 
 #include <errno.h>
@@ -436,24 +434,6 @@ static const struct ethernet_driver_ops e1000_driver_ops = {
     .irq_rx_enable = e1000_irq_rx_enable,
 };
 
-/* ---------------- net_dev glue ----------------------------------------- */
-
-/**
- * net_dev::linkoutput shim: bridge the stack's nbuf-based TX to the
- * plain-buffer ethernet_send() op.  Buffer ownership stays on the
- * stack side -- the nbuf is freed here after the device accepted the
- * (copied) frame.
- */
-static net_err_t e1000_linkoutput(struct net_dev *ndev, struct nbuf *nb)
-{
-    const struct device *dev = ndev->state;
-
-    net_err_t err = ethernet_send(dev, nb->payload, nb->len);
-    if (err == NET_ERR_OK)
-        nbuf_free(nb);
-    return err;
-}
-
 /* ---------------- public entry points ---------------------------------- */
 
 /**
@@ -469,23 +449,13 @@ const struct device *e1000_init(void)
 
     memset(&e1000_data, 0, sizeof(e1000_data));
 
-    struct net_dev *ndev = net_dev_add(&d->ndev, (void *)dev, NULL, NULL);
-    if (ndev == NULL)
+    if (ethernet_start(dev) != NET_ERR_OK)
         return NULL;
 
-    if (ethernet_start(dev) != NET_ERR_OK) {
-        g_eth0.state = 0;
+    /* Hand the device to the stack: net_dev_init() backfills
+     * hwaddr/mtu/flags from our ops. */
+    if (net_dev_init(&d->ndev, dev) != NET_ERR_OK)
         return NULL;
-    }
-
-    /* Stack-side glue: hwaddr/mtu via the driver ops, flags, and the
-     * nbuf-TX shim.  state points back at the struct device for the
-     * shim's use. */
-    ethernet_get_mac(dev, ndev->hwaddr);
-    ndev->mtu        = ethernet_get_mtu(dev);
-    ndev->flags      = NET_DEV_FLAG_ETHERNET | NET_DEV_FLAG_ETHARP |
-                       NET_DEV_FLAG_BROADCAST | NET_DEV_FLAG_LINK_UP;
-    ndev->linkoutput = e1000_linkoutput;
 
     g_eth0.state = EAS_DEVICE_STATE_READY;
     printk("e1000: net device up (mmio %p)\n", d->regs);

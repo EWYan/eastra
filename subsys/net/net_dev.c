@@ -12,31 +12,27 @@
 #include <stdint.h>
 #include <string.h>
 
-#include <eas/sys/printk.h>
+#include <eas/device.h>
+#include <eas/drivers/ethernet.h>
 
 #include <eas/net/err.h>
 #include <eas/net/net_dev.h>
 
-struct net_dev *net_dev_add(struct net_dev *dev, void *state, net_dev_init_fn init,
-                            net_dev_input_fn input)
+net_err_t net_dev_init(struct net_dev *ndev, const struct device *dev)
 {
-    if (dev == NULL)
-        return NULL;
+    if (ndev == NULL || dev == NULL)
+        return NET_ERR_ARG;
 
-    memset(dev, 0, sizeof(*dev));
-    dev->state      = state;
-    dev->input      = input;
-    dev->mtu        = 1500;
-    dev->hwaddr_len = NET_DEV_MAC_LEN;
+    memset(ndev, 0, sizeof(*ndev));
+    ndev->dev         = dev;
+    ndev->hwaddr_len  = NET_DEV_MAC_LEN;
+    ndev->flags       = NET_DEV_FLAG_ETHERNET | NET_DEV_FLAG_ETHARP |
+                        NET_DEV_FLAG_BROADCAST | NET_DEV_FLAG_LINK_UP;
 
-    if (init != NULL) {
-        if (init(dev) != NET_ERR_OK) {
-            printk("net_dev_add: driver init failed\n");
-            return NULL;
-        }
-    }
-
-    return dev;
+    /* Backfill the stack-side view from the driver ops. */
+    ethernet_get_mac(dev, ndev->hwaddr);
+    ndev->mtu = ethernet_get_mtu(dev);
+    return NET_ERR_OK;
 }
 
 void net_dev_set_link_up(struct net_dev *dev)
