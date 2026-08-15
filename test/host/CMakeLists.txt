@@ -42,10 +42,14 @@ file(GLOB_RECURSE EAS_KCONFIG_FILES
 
 add_custom_command(
     OUTPUT ${EAS_HOST_AUTOCONF_H}
+    # VERBATIM: the empty board/arch/soc arguments must be passed as
+    # empty strings -- without it CMake drops them and run_kconfig.py
+    # sees too few argv entries.
     COMMAND ${Python3_EXECUTABLE} ${EAS_KCONFIG_SCRIPT}
             ${EAS_ROOT} "" "" "" ${EAS_ROOT}/Kconfig
             ${EAS_HOST_DEFCONFIG} ${EAS_HOST_DOTCONFIG}
             ${EAS_HOST_AUTOCONF_H} ${CMAKE_BINARY_DIR}/eas_kconfig.cmake
+    VERBATIM
     DEPENDS ${EAS_KCONFIG_FILES} ${EAS_KCONFIG_SCRIPT} ${EAS_HOST_DEFCONFIG}
     COMMENT "Kconfig (host tests): generating autoconf.h"
 )
@@ -124,6 +128,7 @@ add_test(NAME test_slist COMMAND test_slist)
 add_executable(test_thread
     ${CMAKE_CURRENT_SOURCE_DIR}/test_thread.c
     ${EAS_ROOT}/kernel/thread.c
+    ${EAS_ROOT}/kernel/mm.c
     ${EAS_ROOT}/kernel/sched.c
     ${EAS_ROOT}/kernel/clock.c
     ${EAS_ROOT}/kernel/timer.c
@@ -143,6 +148,7 @@ add_test(NAME test_thread COMMAND test_thread)
 add_executable(test_sem
     ${CMAKE_CURRENT_SOURCE_DIR}/test_sem.c
     ${EAS_ROOT}/kernel/thread.c
+    ${EAS_ROOT}/kernel/mm.c
     ${EAS_ROOT}/kernel/sched.c
     ${EAS_ROOT}/kernel/clock.c
     ${EAS_ROOT}/kernel/timer.c
@@ -162,6 +168,7 @@ add_test(NAME test_sem COMMAND test_sem)
 add_executable(test_mutex
     ${CMAKE_CURRENT_SOURCE_DIR}/test_mutex.c
     ${EAS_ROOT}/kernel/thread.c
+    ${EAS_ROOT}/kernel/mm.c
     ${EAS_ROOT}/kernel/sched.c
     ${EAS_ROOT}/kernel/clock.c
     ${EAS_ROOT}/kernel/timer.c
@@ -182,6 +189,7 @@ add_test(NAME test_mutex COMMAND test_mutex)
 add_executable(test_event
     ${CMAKE_CURRENT_SOURCE_DIR}/test_event.c
     ${EAS_ROOT}/kernel/thread.c
+    ${EAS_ROOT}/kernel/mm.c
     ${EAS_ROOT}/kernel/sched.c
     ${EAS_ROOT}/kernel/clock.c
     ${EAS_ROOT}/kernel/timer.c
@@ -203,6 +211,7 @@ add_test(NAME test_event COMMAND test_event)
 add_executable(test_msgq
     ${CMAKE_CURRENT_SOURCE_DIR}/test_msgq.c
     ${EAS_ROOT}/kernel/thread.c
+    ${EAS_ROOT}/kernel/mm.c
     ${EAS_ROOT}/kernel/sched.c
     ${EAS_ROOT}/kernel/clock.c
     ${EAS_ROOT}/kernel/timer.c
