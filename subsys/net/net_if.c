@@ -140,3 +140,15 @@ bool net_if_is_broadcast(struct net_if *iface, uint32_t ip)
         return true;
     return false;
 }
+
+struct net_if *net_if_get_by_dev(struct net_dev *dev)
+{
+    if (dev == NULL)
+        return NULL;
+    struct net_if *iface;
+    dlist_for_each_entry(&net_if_list, iface, struct net_if, list_node) {
+        if (iface->dev == dev)
+            return iface;
+    }
+    return NULL;
+}
