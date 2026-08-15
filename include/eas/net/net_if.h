@@ -75,8 +75,9 @@ void net_if_init(void);
  * @param gw      Default gateway (network byte order).
  * @return Pointer to @p iface on success, NULL on failure.
  *
- * @c iface->output is initialized to @c arp_output (Ethernet + ARP);
- * override it for a different link layer before bringing the
+ * @c iface->output is chosen from the device type: interfaces over
+ * Ethernet devices (NET_DEV_FLAG_ETHARP) get @c arp_output; other
+ * link types must install their own hook before bringing the
  * interface up.
  */
 struct net_if *net_if_add(struct net_if *iface, struct net_dev *dev, uint32_t ipaddr,

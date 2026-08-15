@@ -19,6 +19,8 @@
 #include <eas/net/net_if.h>
 #include <eas/net/net_dev.h>
 
+#include <string.h>
+
 struct dlist net_if_list      = DLIST_INIT(net_if_list);
 struct net_if *net_if_default = NULL;
 
@@ -45,7 +47,14 @@ struct net_if *net_if_add(struct net_if *iface, struct net_dev *dev, uint32_t ip
     iface->ip_addr = ipaddr;
     iface->netmask = netmask;
     iface->gw      = gw;
-    iface->output  = arp_output;
+
+    /* Link-layer output is picked by device type: Ethernet devices
+     * resolve the next hop through ARP.  Other link types (PPP,
+     * loopback, ...) leave output NULL and must install their own
+     * before the interface is brought up. */
+    if (dev->flags & NET_DEV_FLAG_ETHARP)
+        iface->output = arp_output;
+
     dlist_node_init(&iface->list_node);
 
     dlist_append(&net_if_list, &iface->list_node);

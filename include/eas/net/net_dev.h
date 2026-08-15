@@ -65,6 +65,24 @@ struct net_dev {
 net_err_t net_dev_init(struct net_dev *ndev, const struct device *dev);
 
 /**
+ * @brief Hand a received frame up the stack.
+ *
+ * The RX entry point for Ethernet drivers: wraps @p frame in an nbuf
+ * (allocating internally) and posts it to the net thread via
+ * net_input() for the interface bound to @p ndev.  Safe from ISR
+ * context.  The caller retains ownership of @p frame (the data is
+ * copied), so DMA ring buffers can be recycled immediately.
+ *
+ * @param ndev  Receiving net_dev.
+ * @param frame Complete Ethernet frame (header at start).
+ * @param len   Frame length in bytes.
+ * @return NET_ERR_OK on success, NET_ERR_MEM if no buffer is
+ *         available (frame dropped), NET_ERR_IF if no interface is
+ *         bound to @p ndev.
+ */
+net_err_t net_dev_rx(struct net_dev *ndev, const void *frame, size_t len);
+
+/**
  * @brief Set the link-up flag (called by driver when carrier appears).
  */
 void net_dev_set_link_up(struct net_dev *dev);

@@ -14,6 +14,9 @@
  * nbuf) appear in the ops signatures -- gluing the ops to the stack
  * (buffer ownership, hwaddr/mtu backfill) is the net_dev layer's
  * job, not the driver's.
+ *
+ * All wrappers are header-inline so that no library needs to link
+ * against a driver library just to call through an ops table.
  */
 
 #ifndef EAS_DRIVERS_ETHERNET_H
@@ -66,12 +69,21 @@ struct ethernet_driver_ops {
  *
  * Returns @c NULL when @p dev is @c NULL or has no ops installed.
  */
-const struct ethernet_driver_ops *ethernet_ops(const struct device *dev);
+static inline const struct ethernet_driver_ops *ethernet_ops(const struct device *dev)
+{
+    return dev ? (const struct ethernet_driver_ops *)dev->api : NULL;
+}
 
 /**
  * @brief Start (probe + bring up) an Ethernet device.
  */
-net_err_t ethernet_start(const struct device *dev);
+static inline net_err_t ethernet_start(const struct device *dev)
+{
+    const struct ethernet_driver_ops *ops = ethernet_ops(dev);
+    if (ops == NULL || ops->start == NULL)
+        return NET_ERR_IF;
+    return ops->start(dev);
+}
 
 /**
  * @brief Transmit one framed packet via an Ethernet device.
@@ -79,25 +91,51 @@ net_err_t ethernet_start(const struct device *dev);
  * @p buf points at a complete Ethernet frame (header + payload); the
  * caller retains ownership of the memory.
  */
-net_err_t ethernet_send(const struct device *dev, const void *buf, size_t len);
+static inline net_err_t ethernet_send(const struct device *dev, const void *buf, size_t len)
+{
+    const struct ethernet_driver_ops *ops = ethernet_ops(dev);
+    if (ops == NULL || ops->send == NULL)
+        return NET_ERR_IF;
+    return ops->send(dev, buf, len);
+}
 
 /**
  * @brief Gate the RX interrupt at the device.
  * @return 0 on success, -ENOSYS if the driver has no IRQ support.
  */
-int ethernet_irq_rx_enable(const struct device *dev, bool enable);
+static inline int ethernet_irq_rx_enable(const struct device *dev, bool enable)
+{
+    const struct ethernet_driver_ops *ops = ethernet_ops(dev);
+    if (ops == NULL || ops->irq_rx_enable == NULL)
+        return -ENOSYS;
+    ops->irq_rx_enable(dev, enable);
+    return 0;
+}
 
 /**
  * @brief Query the device MAC address (6 bytes into @p mac).
  * @return 0 on success, -ENOSYS if the driver cannot report it.
  */
-int ethernet_get_mac(const struct device *dev, uint8_t *mac);
+static inline int ethernet_get_mac(const struct device *dev, uint8_t *mac)
+{
+    const struct ethernet_driver_ops *ops = ethernet_ops(dev);
+    if (ops == NULL || ops->get_mac == NULL)
+        return -ENOSYS;
+    ops->get_mac(dev, mac);
+    return 0;
+}
 
 /**
  * @brief Query the device MTU.
  * @return The MTU, or 0 if the driver cannot report it.
  */
-uint16_t ethernet_get_mtu(const struct device *dev);
+static inline uint16_t ethernet_get_mtu(const struct device *dev)
+{
+    const struct ethernet_driver_ops *ops = ethernet_ops(dev);
+    if (ops == NULL || ops->get_mtu == NULL)
+        return 0;
+    return ops->get_mtu(dev);
+}
 
 #ifdef __cplusplus
 }

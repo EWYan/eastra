@@ -49,11 +49,7 @@
 #include <eas/sys/printk.h>
 #include <sys_io.h>
 
-#include <eas/net/err.h>
-#include <eas/net/net.h>
 #include <eas/net/net_dev.h>
-#include <eas/net/net_if.h>
-#include <eas/net/nbuf.h>
 
 #include <eas/drivers/e1000.h>
 #include <eas/drivers/ethernet.h>
@@ -131,8 +127,9 @@ struct e1000_rx_desc {
 #define TX_RING_SIZE 16u
 #define RX_RING_SIZE 16u
 
-/** RX buffer size (also the RCTL buffer-size encoding). */
+/** Buffer size for both rings (also the RCTL buffer-size encoding). */
 #define E1000_RX_BUF_SIZE 2048u
+#define E1000_TX_BUF_SIZE E1000_RX_BUF_SIZE
 
 /** QEMU's e1000 MAC (52:54:00:12:34:56); RAL/RAH programming below. */
 static const uint8_t e1000_mac[NET_DEV_MAC_LEN] = {0x52, 0x54, 0x00, 0x12, 0x34, 0x56};
@@ -149,15 +146,15 @@ struct e1000_config {
 
 /**
  * Driver-private runtime state.  Doubles as the struct device "data"
- * slot; the embedded net_dev is what the stack routes through, with
- * @c ndev.state pointing back at the owning struct device.
+ * slot; the embedded net_dev is what the stack routes through (see
+ * net_dev_init() / net_dev_rx()).
  */
 struct e1000_data {
     volatile uint32_t *regs;          /* MMIO register window        */
     struct e1000_tx_desc tx_ring[TX_RING_SIZE] __attribute__((aligned(16)));
     struct e1000_rx_desc rx_ring[RX_RING_SIZE] __attribute__((aligned(16)));
-    struct nbuf *rx_nbufs[RX_RING_SIZE];
-    uint8_t tx_bounce[TX_RING_SIZE][E1000_RX_BUF_SIZE] __attribute__((aligned(16)));
+    uint8_t tx_bufs[TX_RING_SIZE][E1000_TX_BUF_SIZE] __attribute__((aligned(16)));
+    uint8_t rx_bufs[RX_RING_SIZE][E1000_RX_BUF_SIZE] __attribute__((aligned(16)));
     struct net_dev ndev;
 };
 
@@ -246,21 +243,11 @@ static uintptr_t e1000_pci_probe(const struct e1000_config *cfg)
 
 /* ---------------- RX ring management --------------------------------- */
 
-/**
- * Re-arm descriptor @p i with a fresh nbuf.  The nbuf's data area is
- * sized for a full frame with the headroom the stack needs to push
- * headers later.
- */
-static int e1000_rx_refill(struct e1000_data *d, unsigned int i)
+/** Re-arm descriptor @p i with its driver-owned DMA buffer. */
+static void e1000_rx_refill(struct e1000_data *d, unsigned int i)
 {
-    struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, E1000_RX_BUF_SIZE);
-    if (nb == NULL)
-        return -ENOMEM;
-
-    d->rx_nbufs[i]       = nb;
-    d->rx_ring[i].addr   = (uint64_t)(uintptr_t)nb->payload;
+    d->rx_ring[i].addr   = (uint64_t)(uintptr_t)d->rx_bufs[i];
     d->rx_ring[i].status = 0;
-    return 0;
 }
 
 /* ---------------- ethernet_driver_ops --------------------------------- */
@@ -289,12 +276,8 @@ static net_err_t e1000_start(const struct device *dev)
         d->tx_ring[i].status = E1000_TXD_STAT_DD;
 
     memset(d->rx_ring, 0, sizeof(d->rx_ring));
-    for (unsigned int i = 0; i < RX_RING_SIZE; i++) {
-        if (e1000_rx_refill(d, i) != 0) {
-            printk("e1000: RX buffer alloc failed\n");
-            return NET_ERR_MEM;
-        }
-    }
+    for (unsigned int i = 0; i < RX_RING_SIZE; i++)
+        e1000_rx_refill(d, i);
 
     /* [E1000 14.5] Transmit initialization. */
     e1000_wr(d, E1000_TDBAL, (uint32_t)(uintptr_t)d->tx_ring);
@@ -344,9 +327,8 @@ static net_err_t e1000_send(const struct device *dev, const void *buf, size_t le
     if (!(d->tx_ring[tail].status & E1000_TXD_STAT_DD) || next == e1000_rd(d, E1000_TDH))
         return NET_ERR_IF;
 
-    memcpy(d->tx_bounce[tail], buf, len);
-
-    d->tx_ring[tail].addr   = (uint64_t)(uintptr_t)d->tx_bounce[tail];
+    memcpy(d->tx_bufs[tail], buf, len);
+    d->tx_ring[tail].addr   = (uint64_t)(uintptr_t)d->tx_bufs[tail];
     d->tx_ring[tail].length = len;
     d->tx_ring[tail].cmd    = E1000_TXD_CMD_EOP;
     d->tx_ring[tail].status = 0;
@@ -372,26 +354,20 @@ static uint16_t e1000_get_mtu(const struct device *dev)
 
 /**
  * Harvest completed RX descriptors and hand each frame to the stack
- * (net_input posts to the net thread; safe from ISR context).
+ * via net_dev_rx() (copies into a stack-owned nbuf and posts to the
+ * net thread; safe from ISR context).
  */
 static void e1000_recv(struct e1000_data *d)
 {
     unsigned int i = (e1000_rd(d, E1000_RDT) + 1) % RX_RING_SIZE;
 
     while (d->rx_ring[i].status & E1000_RXD_STAT_DD) {
-        struct nbuf *nb = d->rx_nbufs[i];
-        uint16_t len    = d->rx_ring[i].length;
+        uint16_t len = d->rx_ring[i].length;
 
-        if (nb != NULL && len > 0 && nbuf_put(nb, len) != NULL)
-            net_input(net_if_get_by_dev(&d->ndev), nb);
-        else
-            nbuf_free(nb);
+        if (len > 0)
+            net_dev_rx(&d->ndev, d->rx_bufs[i], len);
 
-        /* Refill; if the heap is exhausted the slot is simply skipped
-         * (its descriptor keeps DD set and gets retried next IRQ). */
-        if (e1000_rx_refill(d, i) != 0)
-            break;
-
+        e1000_rx_refill(d, i);
         i = (i + 1) % RX_RING_SIZE;
     }
 
@@ -453,9 +429,11 @@ const struct device *e1000_init(void)
         return NULL;
 
     /* Hand the device to the stack: net_dev_init() backfills
-     * hwaddr/mtu/flags from our ops. */
+     * hwaddr/mtu/flags from our ops.  QEMU's e1000 has carrier as
+     * soon as CTL_SLU is set, so report the link up. */
     if (net_dev_init(&d->ndev, dev) != NET_ERR_OK)
         return NULL;
+    net_dev_set_link_up(&d->ndev);
 
     g_eth0.state = EAS_DEVICE_STATE_READY;
     printk("e1000: net device up (mmio %p)\n", d->regs);

@@ -12,7 +12,8 @@
  *
  * On TX, @c ipv4_output() builds the IP header, computes the
  * checksum, routes the packet, and calls @c iface->output (which is
- * typically @c arp_output).
+ * @c arp_output for Ethernet devices).  Interfaces without a
+ * link-layer output hook fail with NET_ERR_IF.
  */
 
 #ifndef IPV4_H
@@ -71,8 +72,8 @@ void ipv4_input(struct nbuf *nb, struct net_if *iface);
  * @brief Transmit an IP packet.
  *
  * Builds the IPv4 header (with source address selected from @p iface),
- * computes the checksum, and calls @c iface->output (initialized to
- * @c arp_output by @c net_if_add) to send it.
+ * computes the checksum, and calls @c iface->output (set to
+ * @c arp_output by @c net_if_add for Ethernet devices) to send it.
  *
  * The nbuf must have enough headroom for the IP header (at least
  * IPv4_HDR_LEN bytes).  The caller fills in the transport-layer data

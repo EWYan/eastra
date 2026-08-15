@@ -176,6 +176,8 @@ net_err_t ipv4_output(struct nbuf *nb, uint32_t src, uint32_t dst, uint8_t proto
 
     ip->chksum = net_chksum_ip(ip, IPv4_HDR_LEN);
 
-    net_if_output_fn output = (iface->output != NULL) ? iface->output : arp_output;
+    net_if_output_fn output = iface->output;
+    if (output == NULL)
+        return NET_ERR_IF; /* no link-layer output installed */
     return output(iface, nb, next_hop);
 }
