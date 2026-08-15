@@ -148,5 +148,6 @@ net_err_t ipv4_output(struct nbuf *nb, uint32_t src, uint32_t dst, uint8_t proto
 
     ip->chksum = net_chksum_ip(ip, IPv4_HDR_LEN);
 
-    return arp_output(iface, nb, next_hop);
+    net_if_output_fn output = (iface->output != NULL) ? iface->output : arp_output;
+    return output(iface, nb, next_hop);
 }

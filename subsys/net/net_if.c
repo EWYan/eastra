@@ -14,6 +14,7 @@
 
 #include <eas/dlist.h>
 
+#include <eas/net/arp.h>
 #include <eas/net/err.h>
 #include <eas/net/net_if.h>
 #include <eas/net/net_dev.h>
@@ -44,6 +45,7 @@ struct net_if *net_if_add(struct net_if *iface, struct net_dev *dev, uint32_t ip
     iface->ip_addr = ipaddr;
     iface->netmask = netmask;
     iface->gw      = gw;
+    iface->output  = arp_output;
     dlist_node_init(&iface->list_node);
 
     dlist_append(&net_if_list, &iface->list_node);

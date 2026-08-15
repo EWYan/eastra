@@ -74,6 +74,10 @@ void net_if_init(void);
  * @param netmask Subnet mask (network byte order).
  * @param gw      Default gateway (network byte order).
  * @return Pointer to @p iface on success, NULL on failure.
+ *
+ * @c iface->output is initialized to @c arp_output (Ethernet + ARP);
+ * override it for a different link layer before bringing the
+ * interface up.
  */
 struct net_if *net_if_add(struct net_if *iface, struct net_dev *dev, uint32_t ipaddr,
                           uint32_t netmask, uint32_t gw);
