@@ -25,20 +25,53 @@ struct net_if;
 
 /* ---- Byte-order helpers -------------------------------------------------*/
 
+/*
+ * Network byte order is big-endian.  On a big-endian host the
+ * conversion helpers are identity; on a little-endian host they swap
+ * bytes.  Refuse to build on a compiler that does not advertise its
+ * byte order rather than silently guessing.
+ */
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && defined(__ORDER_LITTLE_ENDIAN__)
+#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+#define NET_HOST_BIG_ENDIAN
+#elif __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+#define NET_HOST_LITTLE_ENDIAN
+#endif
+#endif
+
+#if !defined(NET_HOST_BIG_ENDIAN) && !defined(NET_HOST_LITTLE_ENDIAN)
+#error "unable to determine host byte order (__BYTE_ORDER__)"
+#endif
+
+#ifdef NET_HOST_BIG_ENDIAN
+
 static inline uint16_t net_htons(uint16_t x)
 {
-    return (uint16_t)((x >> 8) | (x << 8));
-}
-
-static inline uint16_t net_ntohs(uint16_t x)
-{
-    return net_htons(x);
+    return x;
 }
 
 static inline uint32_t net_htonl(uint32_t x)
 {
-    return ((x & 0x000000FFu) << 24) | ((x & 0x0000FF00u) << 8) | ((x & 0x00FF0000u) >> 8) |
-           ((x & 0xFF000000u) >> 24);
+    return x;
+}
+
+#else /* NET_HOST_LITTLE_ENDIAN */
+
+static inline uint16_t net_htons(uint16_t x)
+{
+    return __builtin_bswap16(x);
+}
+
+static inline uint32_t net_htonl(uint32_t x)
+{
+    return __builtin_bswap32(x);
+}
+
+#endif /* NET_HOST_BIG_ENDIAN */
+
+static inline uint16_t net_ntohs(uint16_t x)
+{
+    return net_htons(x);
 }
 
 static inline uint32_t net_ntohl(uint32_t x)
