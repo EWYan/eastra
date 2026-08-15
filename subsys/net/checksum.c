@@ -95,9 +95,9 @@ uint16_t net_chksum_tcp(const struct nbuf *nb, uint32_t src_ip, uint32_t dst_ip,
 
 uint16_t net_chksum_udp(const struct nbuf *nb, uint32_t src_ip, uint32_t dst_ip, uint16_t udp_len)
 {
-    uint32_t sum = 0;
-    sum          = chksum_pseudo(src_ip, dst_ip, 17, udp_len, sum);
-    sum          = chksum_nbuf(nb, udp_len, sum);
+    uint32_t sum    = 0;
+    sum             = chksum_pseudo(src_ip, dst_ip, 17, udp_len, sum);
+    sum             = chksum_nbuf(nb, udp_len, sum);
     uint16_t result = chksum_finish(sum);
     if (result == 0)
         result = net_htons(0xFFFF);

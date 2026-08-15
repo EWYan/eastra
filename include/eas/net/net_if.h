@@ -118,14 +118,6 @@ void net_if_set_netmask(struct net_if *iface, uint32_t netmask);
 void net_if_set_gw(struct net_if *iface, uint32_t gw);
 
 /**
- * @brief Find the net_if to use for reaching @p dst_ip.
- *
- * @param dst_ip Destination IPv4 (network byte order).
- * @return Matching net_if, or NULL if none available.
- */
-struct net_if *net_if_route(uint32_t dst_ip);
-
-/**
  * @brief Find the (first) interface bound to @p dev.
  *
  * RX drivers typically keep the net_if pointer alongside their net_dev,
@@ -136,11 +128,6 @@ struct net_if *net_if_route(uint32_t dst_ip);
  * @return Bound net_if, or NULL if none.
  */
 struct net_if *net_if_get_by_dev(struct net_dev *dev);
-
-/**
- * @brief Check if @p ip is the broadcast address for @p iface.
- */
-bool net_if_is_broadcast(struct net_if *iface, uint32_t ip);
 
 /* ---- Inline accessors ---------------------------------------------------*/
 

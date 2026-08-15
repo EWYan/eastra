@@ -19,6 +19,7 @@
 #include <eas/net/arp.h>
 #include <eas/net/err.h>
 #include <eas/net/ethernet.h>
+#include <eas/net/ipv4.h>
 #include <eas/net/net.h>
 #include <eas/net/nbuf.h>
 #include <eas/net/net_if.h>
@@ -225,7 +226,7 @@ net_err_t arp_output(struct net_if *iface, struct nbuf *nb, uint32_t dst_ip)
         return NET_ERR_ARG;
 
     /* If destination is broadcast, use broadcast MAC. */
-    if (net_if_is_broadcast(iface, dst_ip) || dst_ip == 0xFFFFFFFFu) {
+    if (ipv4_is_broadcast(iface, dst_ip) || dst_ip == 0xFFFFFFFFu) {
         uint8_t bcast[ETH_ADDR_LEN];
         memset(bcast, 0xFF, ETH_ADDR_LEN);
         return ethernet_output(iface, bcast, nb, ETH_TYPE_IPv4);

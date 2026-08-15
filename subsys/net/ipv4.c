@@ -26,6 +26,39 @@
 /* Forward declarations for upper-layer input functions. */
 void udp_input(struct nbuf *nb, struct net_if *iface);
 
+struct net_if *ipv4_route(uint32_t dst_ip, uint32_t *next_hop)
+{
+    struct net_if *iface;
+
+    /* First pass: on-subnet match against UP interfaces. */
+    dlist_for_each_entry(&net_if_list, iface, struct net_if, list_node) {
+        if (!net_if_is_up(iface))
+            continue;
+        if ((dst_ip & iface->netmask) == (iface->ip_addr & iface->netmask)) {
+            if (next_hop != NULL)
+                *next_hop = dst_ip;
+            return iface;
+        }
+    }
+
+    /* Off-subnet: fall back to the default interface via its gateway. */
+    if (net_if_default != NULL && net_if_is_up(net_if_default)) {
+        if (next_hop != NULL)
+            *next_hop = (net_if_default->gw != 0) ? net_if_default->gw : dst_ip;
+        return net_if_default;
+    }
+    return NULL;
+}
+
+bool ipv4_is_broadcast(struct net_if *iface, uint32_t ip)
+{
+    if (ip == 0xFFFFFFFFu)
+        return true;
+    if (iface != NULL && (ip == (iface->ip_addr | ~iface->netmask)))
+        return true;
+    return false;
+}
+
 void ipv4_input(struct nbuf *nb, struct net_if *iface)
 {
     if (nb == NULL || iface == NULL) {
@@ -73,7 +106,7 @@ void ipv4_input(struct nbuf *nb, struct net_if *iface)
     bool accept = false;
     if (ip->dst == iface->ip_addr)
         accept = true;
-    else if (net_if_is_broadcast(iface, ip->dst))
+    else if (ipv4_is_broadcast(iface, ip->dst))
         accept = true;
     else if (iface->ip_addr == 0)
         accept = true;
@@ -113,7 +146,10 @@ net_err_t ipv4_output(struct nbuf *nb, uint32_t src, uint32_t dst, uint8_t proto
     if (nb == NULL)
         return NET_ERR_ARG;
 
-    struct net_if *iface = net_if_route(dst);
+    /* Route: select the outgoing interface and the next-hop address
+     * (destination itself, or the gateway when off-subnet). */
+    uint32_t next_hop    = dst;
+    struct net_if *iface = ipv4_route(dst, &next_hop);
     if (iface == NULL)
         return NET_ERR_RTE;
 
@@ -122,14 +158,6 @@ net_err_t ipv4_output(struct nbuf *nb, uint32_t src, uint32_t dst, uint8_t proto
 
     if (ttl == 0)
         ttl = IPV4_DEFAULT_TTL;
-
-    /* If the gateway is needed (dst not on our subnet), resolve the
-     * gateway's MAC instead of dst's. */
-    uint32_t next_hop = dst;
-    if ((dst & iface->netmask) != (iface->ip_addr & iface->netmask)) {
-        if (iface->gw != 0)
-            next_hop = iface->gw;
-    }
 
     struct ipv4_hdr *ip = nbuf_push(nb, IPv4_HDR_LEN);
     if (ip == NULL)

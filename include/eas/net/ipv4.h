@@ -18,6 +18,7 @@
 #ifndef IPV4_H
 #define IPV4_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include <eas/net/err.h>
@@ -28,6 +29,32 @@ extern "C" {
 #endif
 
 struct nbuf;
+
+/**
+ * @brief Find the interface (and next hop) for reaching @p dst_ip.
+ *
+ * Longest-match style selection: the first UP interface whose subnet
+ * contains @p dst_ip wins; otherwise the default interface.  When the
+ * destination is off-subnet and the selected interface has a gateway,
+ * @p next_hop (if given) is the gateway address instead of @p dst_ip.
+ *
+ * @param dst_ip   Destination IPv4 (network byte order).
+ * @param next_hop Optional out: address to resolve via ARP (gateway or
+ *                 destination itself).  May be NULL.
+ * @return Selected net_if, or NULL if no interface can serve the route.
+ */
+struct net_if *ipv4_route(uint32_t dst_ip, uint32_t *next_hop);
+
+/**
+ * @brief Check if @p ip is an IPv4 broadcast address for @p iface.
+ *
+ * True for the limited broadcast 255.255.255.255 and for the iface's
+ * directed subnet broadcast.
+ *
+ * @param iface Interface (NULL skips the directed-broadcast check).
+ * @param ip    Address to test (network byte order).
+ */
+bool ipv4_is_broadcast(struct net_if *iface, uint32_t ip);
 
 /**
  * @brief Process a received IPv4 packet.

@@ -118,29 +118,6 @@ void net_if_set_gw(struct net_if *iface, uint32_t gw)
     net_if_invoke_status_cb(iface);
 }
 
-struct net_if *net_if_route(uint32_t dst_ip)
-{
-    struct net_if *iface;
-    dlist_for_each_entry(&net_if_list, iface, struct net_if, list_node) {
-        if (!net_if_is_up(iface))
-            continue;
-        if ((dst_ip & iface->netmask) == (iface->ip_addr & iface->netmask))
-            return iface;
-    }
-    if (net_if_default != NULL && net_if_is_up(net_if_default))
-        return net_if_default;
-    return NULL;
-}
-
-bool net_if_is_broadcast(struct net_if *iface, uint32_t ip)
-{
-    if (ip == 0xFFFFFFFFu)
-        return true;
-    if (iface != NULL && (ip == (iface->ip_addr | ~iface->netmask)))
-        return true;
-    return false;
-}
-
 struct net_if *net_if_get_by_dev(struct net_dev *dev)
 {
     if (dev == NULL)
