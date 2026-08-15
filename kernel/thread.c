@@ -13,7 +13,7 @@
 
 #include <eas/config.h>
 #include <eas/thread.h>
-#include <eas/heap.h>
+#include <eas/mm.h>
 #include <eas/arch.h>
 #include <string.h>
 #include "eas/clock.h"
@@ -31,21 +31,23 @@ struct eas_thread *eas_thread_create(struct eas_thread *storage, const char *nam
     if (entry == NULL || stack_size == 0)
         return NULL;
 
-    /* Allocate thread object if not provided. */
+    /* Allocate thread object if not provided.  Dynamic threads use
+     * the default kernel heap (eas_malloc family); a raw heap handle
+     * of NULL is an error at the eas_heap_* layer, not "default". */
     if (storage != NULL) {
         t = storage;
     } else {
-        t = eas_heap_malloc(NULL, sizeof(*t));
+        t = eas_malloc(sizeof(*t));
         if (t == NULL)
             return NULL;
     }
 
     /* Allocate stack if not provided. */
     if (stack == NULL) {
-        stack = eas_heap_malloc(NULL, stack_size);
+        stack = eas_malloc(stack_size);
         if (stack == NULL) {
             if (storage == NULL)
-                eas_heap_free(NULL, t);
+                eas_free(t);
             return NULL;
         }
     }
