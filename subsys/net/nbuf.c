@@ -82,3 +82,14 @@ void *nbuf_data(const struct nbuf *nb, uint16_t offset)
         return NULL;
     return nb->payload + offset;
 }
+
+void *nbuf_put(struct nbuf *nb, uint16_t size)
+{
+    if (nb == NULL)
+        return NULL;
+    if ((uint32_t)nb->len + size > nb->size)
+        return NULL;
+    void *old = nb->payload + nb->len;
+    nb->len += size;
+    return old;
+}

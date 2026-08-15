@@ -131,6 +131,20 @@ void *nbuf_pull(struct nbuf *nb, uint16_t size);
  */
 void *nbuf_data(const struct nbuf *nb, uint16_t offset);
 
+/**
+ * @brief Append @p size bytes to the tail of the buffer (RX drivers).
+ *
+ * After DMA wrote @p size bytes into the data area, the driver calls
+ * this to publish them: moves @c tail semantics into @c len, mirroring
+ * Linux @c skb_put().  The space must fit in the remaining capacity.
+ *
+ * @param nb   Buffer.
+ * @param size Bytes received (to append).
+ * @return Pointer to the appended region, or NULL if it exceeds the
+ *         backing-store capacity.
+ */
+void *nbuf_put(struct nbuf *nb, uint16_t size);
+
 /** Total headroom available before payload. */
 static inline uint16_t nbuf_headroom(const struct nbuf *nb)
 {
