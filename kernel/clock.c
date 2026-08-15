@@ -7,7 +7,7 @@
  * @brief Kernel clock implementation
  *
  * The kernel clock subsystem owns the monotonic tick counter and
- * registers a timer-IRQ handler via eas_irq_register().  When the
+ * registers a timer-IRQ handler via eas_irq_attach().  When the
  * timer fires, the handler advances the tick counter and calls the
  * arch-supplied arch_timer_rearm() to schedule the next deadline.
  *
@@ -69,6 +69,6 @@ static void clock_tick_handler(int irq, void *arg)
  */
 void kclock_init(void)
 {
-    eas_irq_register(EAS_CLOCK_IRQ, clock_tick_handler, NULL);
+    eas_irq_attach(EAS_CLOCK_IRQ, clock_tick_handler, NULL);
     arch_timer_init();
 }

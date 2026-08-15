@@ -8,7 +8,7 @@
  *
  * Minimal PLIC driver: priority, enable, claim/complete, and dispatch.
  *
- * Per-source handlers are registered with the kernel's eas_irq_register()
+ * Per-source handlers are registered with the kernel's eas_irq_attach()
  * using IRQ numbers obtained from eas_irq_from_plic(irq) -- the PLIC
  * driver itself no longer keeps a handler table.  See <eas/irq.h> and
  * <riscv_irq.h>.

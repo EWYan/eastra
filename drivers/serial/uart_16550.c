@@ -27,8 +27,6 @@
 #include <eas/drivers/uart.h>
 #include <eas/drivers/uart_16550.h>
 #include <eas/irq.h>
-#include <plic.h>
-#include <riscv_irq.h>
 #include <sys_io.h>
 
 /* ---------------- 16550 register map (byte offsets) ---------------- */
@@ -287,11 +285,9 @@ void uart_16550_irq_register(void)
     if (dev->state != EAS_DEVICE_STATE_READY)
         return;
 
-    int kirq = eas_irq_from_plic(CONFIG_16550_UART0_IRQ);
-    eas_irq_register(kirq, uart_16550_irq_entry, (void *)dev);
-
-    plic_set_priority(CONFIG_16550_UART0_IRQ, 1);
-    plic_irq_enable(CONFIG_16550_UART0_IRQ);
+    /* Register + enable in one call: the handler is in place before
+     * the PLIC line is unmasked. */
+    eas_irq_connect(CONFIG_16550_UART0_IRQ, 1, uart_16550_irq_entry, (void *)dev);
 }
 
 void arch_putc(char c)

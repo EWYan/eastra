@@ -117,6 +117,46 @@ void arch_irq_restore(unsigned int key);
  */
 bool arch_irq_enabled(void);
 
+/* ---- Interrupt controller hooks ------------------------------------------*/
+
+/*
+ * Hooks backing the kernel's eas_irq_connect()/eas_irq_disconnect()
+ * (see <eas/irq.h>).  Each arch port implements them to translate a
+ * hardware interrupt source id into the kernel IRQ number space and
+ * to program the interrupt controller.  Not part of the driver-facing
+ * API; drivers use eas_irq_connect()/eas_irq_disconnect() only.
+ */
+
+/**
+ * @brief Translate a hardware interrupt source id to a kernel IRQ.
+ *
+ * @param hw_irq  Arch-defined hardware source (e.g. PLIC id).
+ * @return Kernel IRQ number, or -1 if the id has no mapping.
+ */
+int arch_irq_hw_to_irq(unsigned int hw_irq);
+
+/**
+ * @brief Program the interrupt controller for a connected line.
+ *
+ * Sets the line priority and enables it.  Called by
+ * eas_irq_connect() after the handler is registered.
+ *
+ * @param hw_irq  Arch-defined hardware source.
+ * @param prio    Controller priority (0 = controller default).
+ * @return 0 on success, non-zero on failure.
+ */
+int arch_irq_connect(unsigned int hw_irq, unsigned int prio);
+
+/**
+ * @brief Mask a hardware interrupt line at the controller.
+ *
+ * Called by eas_irq_disconnect() before the handler is detached.
+ *
+ * @param hw_irq  Arch-defined hardware source.
+ * @return 0 on success, non-zero on failure.
+ */
+int arch_irq_disconnect(unsigned int hw_irq);
+
 /* ---- Thread startup / idle ------------------------------------------------*/
 
 /**

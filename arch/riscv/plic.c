@@ -93,3 +93,34 @@ void plic_dispatch(void)
         plic_complete(irq);
     }
 }
+
+/* ---- Arch IRQ hooks (see <eas/irq.h>) -----------------------------------*/
+
+int arch_irq_hw_to_irq(unsigned int hw_irq)
+{
+    /* hw_irq is a PLIC source id (1..PLIC_IRQ_NUM-1). */
+    if (hw_irq == 0 || hw_irq >= PLIC_IRQ_NUM)
+        return -1;
+    return eas_irq_from_plic(hw_irq);
+}
+
+int arch_irq_connect(unsigned int hw_irq, unsigned int prio)
+{
+    if (hw_irq == 0 || hw_irq >= PLIC_IRQ_NUM)
+        return -1;
+
+    /* prio 0 means "controller default" -- the PLIC never interrupts
+     * at priority 0, so use the lowest real priority instead. */
+    plic_set_priority(hw_irq, prio ? prio : 1);
+    plic_irq_enable(hw_irq);
+    return 0;
+}
+
+int arch_irq_disconnect(unsigned int hw_irq)
+{
+    if (hw_irq == 0 || hw_irq >= PLIC_IRQ_NUM)
+        return -1;
+
+    plic_irq_disable(hw_irq);
+    return 0;
+}
