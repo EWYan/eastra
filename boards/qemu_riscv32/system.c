@@ -30,9 +30,10 @@
 
 void eas_board_init(void)
 {
-    /* Sequenced bring-up from boards/qemu_riscv32/init.yaml: DT
-     * instances then plic_init(), rendered into board_init_sequence. */
-    board_init_sequence();
+    /* Bring up the DT-declared UARTs (uart_16550_dt.c instances);
+     * DT_INIT_* macros come from dt_devices.h, ordering is board
+     * policy. */
+    DT_INIT_uart_16550();
 
     uart_console_set(&DT_CONSOLE);
     arch_putc('\n');

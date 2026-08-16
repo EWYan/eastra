@@ -40,14 +40,15 @@ static void main_entry(void *arg)
 
 #ifdef CONFIG_E1000
     /* Bring up the net stack first (net thread + protocol state),
-     * then the NIC, then its interrupt. */
+     * then the NIC (its DT_INIT_e1000_BY_LABEL_eth0() macro is the
+     * no-result form; we call the driver directly to check the
+     * outcome), then the interface and its interrupt. */
     net_init();
 
-    const struct device *eth0 = e1000_init(&DT_INST_BY_LABEL_eth0);
-    if (eth0 != NULL) {
+    if (e1000_init(&DT_INST_BY_LABEL_eth0) != NULL) {
         static struct net_if e1000_if;
-        net_if_add(&e1000_if, eth0, NET_MAKE_IP(10, 0, 2, 15), NET_MAKE_IP(255, 255, 255, 0),
-                   0);
+        net_if_add(&e1000_if, &DT_INST_BY_LABEL_eth0, NET_MAKE_IP(10, 0, 2, 15),
+                   NET_MAKE_IP(255, 255, 255, 0), 0);
         net_if_set_up(&e1000_if);
         net_if_set_default(&e1000_if);
         e1000_irq_register(&e1000_if);

@@ -15,7 +15,6 @@ How it fits together:
       | this script (driven by CMake)
       v
   build/<board>/dt/<output>.c   one file per driver template
-  build/<board>/dt/dt_init.c    aggregate auto-init (eas_dt_init)
   build/<board>/include/dt_devices.h   externs + instance aliases
 
 Driver authors provide, inside their driver directory:
@@ -36,24 +35,15 @@ Driver authors provide, inside their driver directory:
                 <stem>_dt.c and dt_<stem> from the template file name
                 (a template-set prefix also applies to the rendering).
 
-Auto-init: a template that sets {% set init = true %} also defines
-a <prefix>_init(void) function (the template renders it itself,
-typically a straight-line init call on every instance).
+Init: a template that sets {% set init = true %} marks its instances
+as bring-up-able.  dt_devices.h then provides, per template,
 
-Init ordering: boards/<board>/init.yaml optionally sequences the
-bring-up.  Each entry is a mapping with one key:
+  DT_INIT_<stem>()            call init on every instance
+  DT_INIT_<stem>_BY_LABEL(l)  call init on the labeled instance
 
-  - dt: uart_16550     run that template's <prefix>_init()
-  - fn: plic_init      call an arbitrary no-arg function (declared
-                       in the yaml's "decls" list of headers, or in
-                       dt_devices.h's dt externs)
-
-When the file exists, dt_init.c instead renders board_init_sequence()
-following the yaml; every dt-registered init must appear there (any
-template not listed is an error, so instances never come up in a
-stale order).  Without init.yaml, eas_dt_init() calls each init-
-bearing template's function in template order -- boards call one of
-the two from eas_board_init().
+which board code (system.c / main.c) invokes explicitly, in whatever
+order and phase the board needs -- there is no generated init
+function or sequencing file; ordering lives in the board sources.
 
 Template context (what the template sees):
 
@@ -442,112 +432,16 @@ def find_prop(node, name):
     return cur
 
 
-# Init sequence (boards/<board>/init.yaml) ----------------------------------
-
-def load_init_yaml(path):
-    """Parse init.yaml: {"decls": [headers], "steps": [{"dt"|"fn": name}]}."""
-    try:
-        import yaml
-    except ImportError:
-        sys.exit("gen_dt.py: PyYAML is required for init.yaml (pip install pyyaml)")
-
-    try:
-        with open(path) as f:
-            doc = yaml.safe_load(f) or {}
-    except OSError as e:
-        sys.exit(f"gen_dt.py: {path}: {e}")
-    except yaml.YAMLError as e:
-        sys.exit(f"gen_dt.py: {path}: {e}")
-
-    if not isinstance(doc, dict):
-        sys.exit(f"gen_dt.py: {path}: expected a mapping at top level")
-
-    decls = doc.get("decls", []) or []
-    steps = doc.get("steps")
-    if not isinstance(decls, list):
-        sys.exit(f"gen_dt.py: {path}: 'decls' must be a list of headers")
-    if not isinstance(steps, list) or not steps:
-        sys.exit(f"gen_dt.py: {path}: 'steps' must be a non-empty list")
-
-    parsed = []
-    for i, entry in enumerate(steps):
-        if not isinstance(entry, dict) or len(entry) != 1:
-            sys.exit(
-                f"gen_dt.py: {path}: step {i + 1} must be a mapping with "
-                f"exactly one 'dt:' or 'fn:' key"
-            )
-        kind, name = next(iter(entry.items()))
-        if kind not in ("dt", "fn") or not isinstance(name, str) or not name:
-            sys.exit(
-                f"gen_dt.py: {path}: step {i + 1} must be 'dt: <template>' "
-                f"or 'fn: <function>'"
-            )
-        parsed.append((kind, name))
-    return decls, parsed
-
-
-def render_init_sequence(init_yaml, inits, board_dir=""):
-    """Render dt_init.c.
-
-    inits is [(stem, prefix, out_name)] of init-bearing templates.
-    With init.yaml the function is board_init_sequence() following
-    the yaml order; without it, eas_dt_init() in template order.
-    Returns (function name, display name, C body, include list).
-    board_dir is used to resolve quoted "decls" headers relatively.
-    """
-    includes = ["<generated/dt_devices.h>"]
-    lines = []
-
-    if init_yaml and init_yaml != "-":
-        decls, steps = load_init_yaml(init_yaml)
-        by_stem = {stem: (prefix, out) for stem, prefix, out in inits}
-
-        sequenced = [n for k, n in steps if k == "dt"]
-        missing = [s for s in by_stem if s not in sequenced]
-        if missing:
-            sys.exit(
-                f"gen_dt.py: {init_yaml}: init-bearing template(s) "
-                f"{', '.join(sorted(missing))} not sequenced"
-            )
-        unknown = [s for s in sequenced if s not in by_stem]
-        if unknown:
-            sys.exit(
-                f"gen_dt.py: {init_yaml}: 'dt:' step(s) {', '.join(unknown)} "
-                f"match no init-bearing template"
-            )
-
-        for header in decls:
-            tok = header if header.startswith(("<", '"')) else f'"{header}"'
-            if tok not in includes:
-                includes.append(tok)
-
-        fn = "board_init_sequence"
-        lines.append("/* Order from boards' init.yaml -- do not edit. */")
-        for kind, name in steps:
-            if kind == "dt":
-                prefix, out = by_stem[name]
-                lines.append(f"    {prefix}_init(); /* {out} */")
-            else:
-                lines.append(f"    {name}();")
-    else:
-        fn = "eas_dt_init"
-        for stem, prefix, out_name in inits:
-            lines.append(f"    {prefix}_init(); /* {out_name} */")
-
-    body = f"void {fn}(void)\n{{\n" + "\n".join(lines) + "\n}\n"
-    return fn, fn, body, includes
-
-
 # Main ------------------------------------------------------------------------
 
 def main():
-    if len(sys.argv) != 8:
+    if len(sys.argv) != 7:
         sys.exit(
             "usage: gen_dt.py <drivers-root> <dtb> <out-dir> "
-            "<out-include-dir> <dts> <files-cmake> <init-yaml|->"
+            "<out-include-dir> <dts> <files-cmake>"
         )
     (drivers_root, dtb_path, out_dir, out_inc, dts_path,
-     files_cmake, init_yaml) = sys.argv[1:8]
+     files_cmake) = sys.argv[1:7]
 
     global _phandle_map
     root = parse_dtb(dtb_path)
@@ -574,8 +468,7 @@ def main():
 
     externs = []
     file_decls = []  # (output file name, declaring driver directory)
-    instances = []   # (tmpl_path, prefix, out_name, ctx_nodes)
-    inits = []       # (prefix, out_name) of templates with init = true
+    instances = []   # (stem, prefix, out_name, init, ctx_nodes)
 
     headers = []
     for tmpl_path in find_templates(drivers_root):
@@ -635,40 +528,12 @@ def main():
         file_decls.append((out_name, os.path.dirname(tmpl_path)))
 
         # One extern per instance in dt_devices.h: instances are
-        # named <prefix>_<unit> by convention.  Init-bearing
-        # templates also expose <prefix>_init() for dt_init.c.
+        # named <prefix>_<unit> by convention.
         for ctx in ctx_nodes:
             externs.append(f"extern struct device {prefix}_{ctx['unit']}")
-        if init:
-            externs.append(f"void {prefix}_init(void)")
-        instances.append((tmpl_path, prefix, out_name, ctx_nodes))
-        if init:
-            stem = os.path.basename(tmpl_path)[: -len(".dt.jinja2")]
-            inits.append((stem, prefix, out_name))
+        stem = os.path.basename(tmpl_path)[: -len(".dt.jinja2")]
+        instances.append((stem, prefix, out_name, init, ctx_nodes))
         print(f"gen_dt.py: {out_path} ({len(nodes)} instance(s))")
-
-    # Aggregate auto-init into dt/dt_init.c.  Two shapes:
-    #   - init.yaml present: board_init_sequence() follows the yaml
-    #     (dt: steps run a template's <prefix>_init(), fn: steps call
-    #     an arbitrary function).  Every dt init must be sequenced;
-    #     a missing or unknown dt entry is an error so instance
-    #     bring-up order can never go stale.
-    #   - no init.yaml: eas_dt_init() runs each init-bearing
-    #     template's function in template order.
-    if inits:
-        seq_fn, seq_name, body, includes = render_init_sequence(
-            init_yaml, inits, os.path.dirname(os.path.abspath(dts_path))
-        )
-        with open(os.path.join(out_dir, "dt_init.c"), "w") as f:
-            f.write("/* Generated by gen_dt.py -- do not edit. */\n")
-            for inc in includes:
-                f.write(f"#include {inc}\n")
-            f.write("\n")
-            f.write(body)
-        # Board dir so yaml "decls" headers (e.g. plic.h) resolve.
-        file_decls.append(("dt_init.c", os.path.dirname(os.path.abspath(dts_path))))
-        externs.append(f"void {seq_fn}(void)")
-        print(f"gen_dt.py: {os.path.join(out_dir, 'dt_init.c')}")
 
     # Aggregate header: extern declarations plus the stable
     # label/alias/chosen macros.  <prefix>_<unit> numbering follows
@@ -680,7 +545,7 @@ def main():
     def emit(mac, value, comment):
         macros.append((mac, value, comment))
 
-    for tmpl_path, prefix, out_name, ctx_nodes in instances:
+    for stem, prefix, out_name, init, ctx_nodes in instances:
         for ctx in ctx_nodes:
             sym = f"{prefix}_{ctx['unit']}"
             what = f"{out_name}: {ctx['name']}"
@@ -689,9 +554,30 @@ def main():
             if ctx["alias"]:
                 emit(f"DT_INST_BY_ALIAS_{ctx['alias']}", sym, what)
 
+        # Bring-up macros for init-bearing templates: board code
+        # calls these explicitly, so init ordering lives in the
+        # board sources rather than a generated sequence.
+        if init:
+            all_calls = " ".join(
+                f"({prefix}_{ctx['unit']}.init(&{prefix}_{ctx['unit']}));"
+                for ctx in ctx_nodes
+            )
+            emit(
+                f"DT_INIT_{stem}()", all_calls,
+                f"init every instance from {out_name}",
+            )
+            for ctx in ctx_nodes:
+                if ctx["label"]:
+                    sym = f"{prefix}_{ctx['unit']}"
+                    emit(
+                        f"DT_INIT_{stem}_BY_LABEL_{ctx['label']}()",
+                        f"({sym}.init(&{sym}));",
+                        f"init {out_name}: {ctx['name']}",
+                    )
+
     stdout_alias = chosen_stdout_alias(root)
     if stdout_alias is not None:
-        for tmpl_path, prefix, out_name, ctx_nodes in instances:
+        for stem, prefix, out_name, init, ctx_nodes in instances:
             for ctx in ctx_nodes:
                 if ctx["alias"] == stdout_alias:
                     emit(

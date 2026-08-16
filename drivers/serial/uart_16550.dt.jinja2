@@ -21,9 +21,3 @@ UART_16550_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
 );
 
 {% endfor %}
-void {{ prefix }}_init(void)
-{
-{% for n in nodes -%}
-    {{ prefix }}_{{ n.unit }}.init(&{{ prefix }}_{{ n.unit }});
-{% endfor -%}
-}

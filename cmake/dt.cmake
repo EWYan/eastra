@@ -10,7 +10,7 @@
 #   dt/<output>.c                   one generated config file per
 #                                   driver template (drivers/**/*.dt.jinja2)
 #   dt/include/dt_devices.h         externs + label/alias/chosen
-#                                   instance macros
+#                                   instance macros + DT_INIT_* macros
 #
 # The generated sources are collected into the eas_dt static library
 # (registered for kernel linking only when it has at least one source,
@@ -41,12 +41,6 @@ set(EAS_DT_DTB ${CMAKE_BINARY_DIR}/board.dtb)
 # gen_dt.py).
 file(GLOB_RECURSE EAS_DT_TEMPLATES ${EAS_ROOT}/drivers/*/*.dt.jinja2)
 
-# Optional board init order (boards/<board>/init.yaml); "-" disables.
-set(EAS_DT_INIT_YAML ${EAS_BOARD_DIR}/init.yaml)
-if(NOT EXISTS ${EAS_DT_INIT_YAML})
-    set(EAS_DT_INIT_YAML "-")
-endif()
-
 set(EAS_DT_GENERATED_SOURCES "")  # filled below when generation runs
 
 if(EAS_DTC_PROGRAM AND EXISTS ${EAS_BOARD_DTS} AND EAS_DT_TEMPLATES)
@@ -75,7 +69,7 @@ if(EAS_DTC_PROGRAM AND EXISTS ${EAS_BOARD_DTS} AND EAS_DT_TEMPLATES)
         COMMAND ${Python3_EXECUTABLE} ${EAS_DT_SCRIPT}
                 ${EAS_ROOT}/drivers ${EAS_DT_DTB}
                 ${EAS_DT_DIR} ${EAS_DT_INCLUDE_DIR} ${EAS_BOARD_DTS}
-                ${EAS_DT_FILES_CMAKE} ${EAS_DT_INIT_YAML}
+                ${EAS_DT_FILES_CMAKE}
         COMMAND ${CMAKE_COMMAND} -E touch ${EAS_DT_STAMP}
         DEPENDS ${EAS_BOARD_DTS} ${EAS_DT_TEMPLATES} ${EAS_DT_SCRIPT}
         COMMENT "DT: generating driver configuration from board.dts"
@@ -105,7 +99,7 @@ if(EAS_DTC_PROGRAM AND EXISTS ${EAS_BOARD_DTS} AND EAS_DT_TEMPLATES)
                 COMMAND ${Python3_EXECUTABLE} ${EAS_DT_SCRIPT}
                         ${EAS_ROOT}/drivers ${EAS_DT_DTB}
                         ${EAS_DT_DIR} ${EAS_DT_INCLUDE_DIR} ${EAS_BOARD_DTS}
-                        ${EAS_DT_FILES_CMAKE} ${EAS_DT_INIT_YAML}
+                        ${EAS_DT_FILES_CMAKE}
                 RESULT_VARIABLE _dt_gen_rc
             )
         endif()
