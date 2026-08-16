@@ -28,12 +28,12 @@ extern "C" {
  *
  * Programs the controller (baud rate, 8N1, FIFO on) from the
  * instance config and, on success, marks the device READY.
+ * Invalid configurations are rejected without touching hardware.
  *
  * @param dev Device declared from the device tree (see
  *            uart_16550.dt.jinja2).
- * @return @p dev on success, NULL on argument validation failure.
  */
-const struct device *uart_16550_init(const struct device *dev);
+void uart_16550_init(const struct device *dev);
 
 /**
  * @brief Register one instance's ISR with the kernel IRQ table and

@@ -101,13 +101,13 @@ static inline void wr(const struct device *dev, unsigned reg, uint8_t v)
 
 /* ---------------- ops --------------------------------------------- */
 
-const struct device *uart_16550_init(const struct device *dev)
+void uart_16550_init(const struct device *dev)
 {
     const struct uart_16550_config *cfg = cfg_of(dev);
     uint32_t divisor;
 
     if (dev == NULL || cfg == NULL || cfg->base == 0 || cfg->clk_hz == 0 || cfg->baudrate == 0)
-        return NULL;
+        return;
 
     /* Divisor = clk / (16 * baud); rounded. */
     divisor = (cfg->clk_hz + (8u * cfg->baudrate)) / (16u * cfg->baudrate);
@@ -132,8 +132,6 @@ const struct device *uart_16550_init(const struct device *dev)
     wr(dev, REG_MCR, MCR_DTR_RTS | MCR_OUT2);
 
     ((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
-
-    return dev;
 }
 
 static void uart_16550_poll_send(const struct device *dev, unsigned char c)
