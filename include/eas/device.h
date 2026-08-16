@@ -23,6 +23,9 @@
  * three slots in the base structure means every subsystem (UART,
  * I2C, SPI, ...) can share a single @c struct device layout instead
  * of wrapping it in a subsystem-specific parent struct.
+ *
+ * Devices also carry a uniform @c init hook so generated bring-up
+ * code can start any instance without knowing its driver type.
  */
 
 #ifndef EAS_DEVICE_H
@@ -42,8 +45,23 @@ struct device {
     const void *config; /**< Driver-private immutable hw descriptor.  */
     const void *api;    /**< Driver-private ops table (subsystem-typed). */
     void *data;         /**< Driver-private mutable runtime state.    */
+    int (*init)(const struct device *dev); /**< Uniform bring-up hook. */
     uint8_t state;      /**< EAS_DEVICE_STATE_* bits.                 */
 };
+
+/**
+ * Uniform device bring-up hook.
+ *
+ * Programs the hardware from @c device.config and marks the device
+ * READY on success.  Drivers install it statically at declaration
+ * time; the generated init sequence invokes it without knowing the
+ * driver type.
+ *
+ * @param dev Device to bring up.
+ * @retval 0       Success.
+ * @retval -Errno  Negative errno on failure.
+ */
+typedef int (*device_init_fn_t)(const struct device *dev);
 
 #ifdef __cplusplus
 }

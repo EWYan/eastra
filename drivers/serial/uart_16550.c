@@ -101,6 +101,12 @@ static inline void wr(const struct device *dev, unsigned reg, uint8_t v)
 
 /* ---------------- ops --------------------------------------------- */
 
+int uart_16550_device_init(const struct device *dev)
+{
+    uart_16550_init(dev);
+    return dev->state == EAS_DEVICE_STATE_READY ? 0 : -1;
+}
+
 void uart_16550_init(const struct device *dev)
 {
     const struct uart_16550_config *cfg = cfg_of(dev);

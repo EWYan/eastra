@@ -1,0 +1,23 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# qemu_riscv64 device bring-up order, rendered into
+# build/<board>/dt/dt_init.c as board_init_sequence() by gen_dt.py.
+#
+# Each step is a mapping with exactly one key:
+#   dt: <template stem>   run that template's <prefix>_init()
+#                         (every init-bearing template must be listed)
+#   fn: <function>        call an arbitrary no-arg function; declare
+#                         its header in "decls" below
+#
+# Steps with board policy that needs generated symbols (console
+# selection, IRQ registration) stay in boards/<board>/system.c --
+# this file only sequences plain bring-up calls.
+#
+
+decls:
+  - plic.h
+
+steps:
+  - dt: uart_16550
+  - fn: plic_init

@@ -30,15 +30,14 @@
 
 void eas_board_init(void)
 {
-    /* Bring up every DT-declared instance (uart_16550_dt.c renders
-     * dt_uart_16550_init(); dt_init.c aggregates into eas_dt_init). */
-    eas_dt_init();
+    /* Sequenced bring-up from boards/qemu_riscv64/init.yaml: DT
+     * instances then plic_init(), rendered into board_init_sequence. */
+    board_init_sequence();
+
     uart_console_set(&DT_CONSOLE);
     arch_putc('\n');
     for (const char *p = "[eastra] qemu_riscv64 boot\n"; *p; p++)
         arch_putc(*p);
-
-    plic_init();
 
     /* Kernel heap over the RAM region carved out by the linker script. */
     eas_malloc_init(__heap_start__, (size_t)(__heap_end__ - __heap_start__));

@@ -346,6 +346,11 @@ const struct ethernet_driver_ops e1000_driver_ops = {
 
 /* ---------------- public entry points ---------------------------------- */
 
+int e1000_device_init(const struct device *dev)
+{
+    return e1000_init(dev) != NULL ? 0 : -1;
+}
+
 /**
  * Bring up one e1000 instance and register it with the net stack.
  * Returns the device handle on success, NULL on failure (device

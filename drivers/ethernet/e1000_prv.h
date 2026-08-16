@@ -80,6 +80,10 @@ struct e1000_data {
 /** Driver ops table; instances reference it from device.api. */
 extern const struct ethernet_driver_ops e1000_driver_ops;
 
+/** Uniform device.init hook: e1000_init() with an errno result.
+ * Requires net_init() to have run (net_dev registration). */
+int e1000_device_init(const struct device *dev);
+
 /**
  * @brief Declare one e1000 instance.
  *
@@ -98,6 +102,7 @@ extern const struct ethernet_driver_ops e1000_driver_ops;
         .api    = &e1000_driver_ops,                                               \
         .config = &node##_cfg,                                                     \
         .data   = &node##_data,                                                    \
+        .init   = e1000_device_init,                                               \
     }
 
 #ifdef __cplusplus

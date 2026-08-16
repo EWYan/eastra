@@ -41,6 +41,9 @@ struct uart_16550_data {
 /** Driver ops table; instances reference it from device.api. */
 extern const struct uart_driver_ops uart_16550_driver_ops;
 
+/** Uniform device.init hook: uart_16550_init() with an errno result. */
+int uart_16550_device_init(const struct device *dev);
+
 /**
  * @brief Declare one NS16550 UART instance.
  *
@@ -59,6 +62,7 @@ extern const struct uart_driver_ops uart_16550_driver_ops;
         .api    = &uart_16550_driver_ops,                                         \
         .config = &node##_cfg,                                                    \
         .data   = &node##_data,                                                   \
+        .init   = uart_16550_device_init,                                         \
     }
 
 #ifdef __cplusplus
