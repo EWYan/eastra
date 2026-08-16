@@ -30,10 +30,10 @@
 
 void eas_board_init(void)
 {
-    /* uart0 instance generated from board.dts (uart_16550_dt.c);
-     * DT_CONSOLE follows /chosen stdout-path in board.dts. */
-    const struct device *uart_dev = uart_16550_init(&DT_CONSOLE);
-    uart_console_set(uart_dev);
+    /* Bring up every DT-declared instance (uart_16550_dt.c renders
+     * dt_uart_16550_init(); dt_init.c aggregates into eas_dt_init). */
+    eas_dt_init();
+    uart_console_set(&DT_CONSOLE);
     arch_putc('\n');
     for (const char *p = "[eastra] qemu_riscv64 boot\n"; *p; p++)
         arch_putc(*p);
@@ -43,8 +43,8 @@ void eas_board_init(void)
     /* Kernel heap over the RAM region carved out by the linker script. */
     eas_malloc_init(__heap_start__, (size_t)(__heap_end__ - __heap_start__));
 
-    console_init(uart_dev);
-    uart_16550_irq_register(uart_dev);
+    console_init(&DT_CONSOLE);
+    uart_16550_irq_register(&DT_CONSOLE);
 
     /* Initialize the kernel: scheduler, clock (registers tick handler
      * and arms the hardware timer), etc. */
