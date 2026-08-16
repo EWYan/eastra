@@ -50,7 +50,7 @@
 #include <eas/sys/printk.h>
 #include <sys_io.h>
 
-#include <eas/net/net_dev.h>
+#include <eas/net/net_if.h>
 
 #include <eas/drivers/e1000.h>
 #include <eas/drivers/ethernet.h>
@@ -288,11 +288,10 @@ static uint16_t e1000_get_mtu(const struct device *dev)
 
 /**
  * Harvest completed RX descriptors and hand each frame to the stack
- * via net_dev_rx() (looks up the bound interface by device, copies
- * into a stack-owned nbuf and posts to the net thread; safe from ISR
- * context).
+ * via net_if_rx() (copies into a stack-owned nbuf and posts to the
+ * net thread; safe from ISR context).
  */
-static void e1000_recv(const struct device *dev, struct e1000_data *d)
+static void e1000_recv(struct net_if *iface, struct e1000_data *d)
 {
     unsigned int i = (e1000_rd(d, E1000_RDT) + 1) % E1000_RX_RING_SIZE;
 
@@ -300,7 +299,7 @@ static void e1000_recv(const struct device *dev, struct e1000_data *d)
         uint16_t len = d->rx_ring[i].length;
 
         if (len > 0)
-            net_dev_rx(dev, d->rx_bufs[i], len);
+            net_if_rx(iface, d->rx_bufs[i], len);
 
         e1000_rx_refill(d, i);
         i = (i + 1) % E1000_RX_RING_SIZE;
@@ -322,18 +321,18 @@ static void e1000_irq_rx_enable(const struct device *dev, bool enable)
 
 static void e1000_irq_entry(int irq, void *arg)
 {
-    const struct device *dev = arg;
-    struct e1000_data *d     = data_of(dev);
+    struct net_if *iface = arg;
+    struct e1000_data *d = data_of(iface->ndev.dev);
 
     (void)irq;
-    if (dev == NULL || d == NULL)
+    if (iface == NULL)
         return;
 
     /* Ack all causes (ICR is write-1-to-clear); without this the
      * e1000 won't raise further interrupts. */
     e1000_wr(d, E1000_ICR, 0xffffffffu);
 
-    e1000_recv(dev, d);
+    e1000_recv(iface, d);
 }
 
 /* ---------------- ops table ------------------------------------------ */
@@ -380,18 +379,19 @@ const struct device *e1000_init(const struct device *dev)
  * Register one instance's ISR with the kernel IRQ table and enable
  * its PLIC source.  Mirrors uart_16550_irq_register().
  */
-void e1000_irq_register(const struct device *dev)
+void e1000_irq_register(struct net_if *iface)
 {
-    struct e1000_data *d = data_of(dev);
+    const struct device *dev = iface->ndev.dev;
+    struct e1000_data *d     = data_of(dev);
 
     if (dev == NULL || dev->state != EAS_DEVICE_STATE_READY)
         return;
 
     /* Register + enable in one call: the handler is in place before
-     * the PLIC line is unmasked.  The device handle is the ISR arg;
-     * it is how the ISR reaches this instance's state and the stack
-     * finds the bound interface on RX (net_if_get_by_dev). */
-    eas_irq_connect(cfg_of(dev)->irq, 1, e1000_irq_entry, (void *)dev);
+     * the PLIC line is unmasked.  The net_if is the ISR arg; it is
+     * how the ISR reaches the device state (iface->ndev.dev->data)
+     * and hands frames straight to the bound interface. */
+    eas_irq_connect(cfg_of(dev)->irq, 1, e1000_irq_entry, (void *)iface);
 
     /* Unmask RX interrupts only after the handler is in place. */
     e1000_wr(d, E1000_IMS, E1000_IRQ_RXDW);

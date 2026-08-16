@@ -85,6 +85,26 @@ struct net_if *net_if_add(struct net_if *iface, const struct device *dev, uint32
                           uint32_t netmask, uint32_t gw);
 
 /**
+ * @brief Hand a received frame up the stack.
+ *
+ * The RX entry point for drivers: wraps @p frame in an nbuf
+ * (allocating internally) and posts it to the net thread via
+ * net_input().  Safe from ISR context.  The caller retains ownership
+ * of @p frame (the data is copied), so DMA ring buffers can be
+ * recycled immediately.
+ *
+ * Drivers reach this without a lookup by keeping the bound net_if
+ * from registration time (e.g. as the IRQ handler argument).
+ *
+ * @param iface Interface bound to the receiving device.
+ * @param frame Complete Ethernet frame (header at start).
+ * @param len   Frame length in bytes.
+ * @return NET_ERR_OK on success, NET_ERR_MEM if no buffer is
+ *         available (frame dropped), NET_ERR_ARG on NULL arguments.
+ */
+net_err_t net_if_rx(struct net_if *iface, const void *frame, size_t len);
+
+/**
  * @brief Remove an interface from the global list.
  */
 void net_if_remove(struct net_if *iface);

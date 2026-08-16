@@ -50,7 +50,7 @@ static void main_entry(void *arg)
                    0);
         net_if_set_up(&e1000_if);
         net_if_set_default(&e1000_if);
-        e1000_irq_register(eth0);
+        e1000_irq_register(&e1000_if);
     }
 #endif
 

@@ -20,7 +20,7 @@
 #define EAS_DRIVERS_E1000_H
 
 #include <eas/device.h>
-#include <eas/net/net_dev.h>
+#include <eas/net/net_if.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -39,13 +39,14 @@ const struct device *e1000_init(const struct device *dev);
  * @brief Register one instance's ISR with the kernel IRQ table and
  *        enable its PLIC source.
  *
- * Must be called after plic_init() and after e1000_init().  The IRQ
- * line is taken from the instance config, so each declared NIC
- * registers its own handler.
+ * Must be called after plic_init(), e1000_init(), and net_if_add().
+ * The IRQ line comes from the instance config; the bound net_if is
+ * the ISR argument, so received frames go straight to their
+ * interface without a lookup.
  *
- * @param dev Device declared from the device tree.
+ * @param iface Interface bound to this instance via net_if_add().
  */
-void e1000_irq_register(const struct device *dev);
+void e1000_irq_register(struct net_if *iface);
 
 #ifdef __cplusplus
 }

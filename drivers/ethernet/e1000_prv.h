@@ -66,7 +66,7 @@ struct e1000_config {
 /**
  * Driver-private runtime state.  Doubles as the struct device "data"
  * slot; the net stack routes through the net_dev embedded in the
- * net_if bound to this device (see net_if_add() / net_dev_rx()).
+ * net_if bound to this device (see net_if_add() / net_if_rx()).
  */
 struct e1000_data {
     volatile uint32_t *regs;          /* MMIO register window        */

@@ -40,25 +40,6 @@ net_err_t net_dev_init(struct net_dev *ndev, const struct device *dev)
     return NET_ERR_OK;
 }
 
-net_err_t net_dev_rx(const struct device *dev, const void *frame, size_t len)
-{
-    if (dev == NULL || frame == NULL || len == 0)
-        return NET_ERR_ARG;
-
-    struct net_if *iface = net_if_get_by_dev(dev);
-    if (iface == NULL)
-        return NET_ERR_IF;
-
-    struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, len);
-    if (nb == NULL)
-        return NET_ERR_MEM;
-
-    memcpy(nbuf_put(nb, len), frame, len);
-
-    net_err_t err = (net_input(iface, nb) == 0) ? NET_ERR_OK : NET_ERR_IF;
-    return err;
-}
-
 void net_dev_set_link_up(struct net_dev *dev)
 {
     if (dev == NULL)

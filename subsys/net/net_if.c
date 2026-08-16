@@ -16,6 +16,8 @@
 
 #include <eas/net/arp.h>
 #include <eas/net/err.h>
+#include <eas/net/nbuf.h>
+#include <eas/net/net.h>
 #include <eas/net/net_if.h>
 #include <eas/net/net_dev.h>
 
@@ -144,4 +146,18 @@ struct net_if *net_if_get_by_dev(const struct device *dev)
             return iface;
     }
     return NULL;
+}
+
+net_err_t net_if_rx(struct net_if *iface, const void *frame, size_t len)
+{
+    if (iface == NULL || frame == NULL || len == 0)
+        return NET_ERR_ARG;
+
+    struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, len);
+    if (nb == NULL)
+        return NET_ERR_MEM;
+
+    memcpy(nbuf_put(nb, len), frame, len);
+
+    return (net_input(iface, nb) == 0) ? NET_ERR_OK : NET_ERR_IF;
 }
