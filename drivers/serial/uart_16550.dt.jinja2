@@ -2,9 +2,9 @@
  # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
  #
  # uart_16550 DT configuration template.
- # required: reg, interrupts, clock-frequency
- # declares: extern struct device {{ prefix }}_{{ n.unit }}
  #}
+{% set compatible = ["ns16550a"] %}
+{% set required = ["reg", "interrupts", "clock-frequency"] %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
 #include "uart_16550_prv.h"

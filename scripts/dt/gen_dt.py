@@ -19,11 +19,20 @@ How it fits together:
 
 Driver authors provide, inside their driver directory:
 
-  dt.py     tiny declaration module: COMPATIBLE (which DT nodes this
-            driver claims), TEMPLATE (Jinja2 file), OUTPUT (generated
-            file name).  Execution of arbitrary code is not allowed:
-            only these names are read, as data.
-  *.dt.jinja2   the Jinja2 template that renders the configuration file.
+  *.dt.jinja2   the Jinja2 template that renders the configuration
+                file.  It is self-declaring: top-level Jinja2
+                assignments ({% set %}) and a {% macro %} carry the
+                declaration, evaluated once with an empty node list:
+
+                  {% set compatible = ["ns16550a"] %}
+                  {% set required = ["reg", "interrupts",
+                                     "clock-frequency"] %}
+                  {% set output = "uart_16550_dt.c" %}      {# optional #}
+                  {% set prefix = "dt_uart_16550" %}        {# optional #}
+
+                compatible is mandatory; output and prefix default to
+                <stem>_dt.c and dt_<stem> from the template file name
+                (a template-set prefix also applies to the rendering).
 
 Template context (what the template sees):
 
@@ -36,38 +45,18 @@ Template context (what the template sees):
     interrupts  list of interrupt numbers (parent cells resolved)
     props       dict of all other properties, values already typed:
                 int, str, or list of ints
-  prefix     value from the declaration (variable-name prefix)
+  prefix     variable-name prefix (from the template or the default)
 
-Additionally, each template may contain a `declarations` block:
+The required list is validated before rendering so missing node
+properties surface at build time with the node name.
 
-  {% for n in nodes %}extern ...;{% endfor %}
-
-rendered separately and collected into dt/include/dt_devices.h so
-boards can include every generated instance through one header.
-
-Required properties can be declared in the template with a comment
-line before any output, e.g.:
-
-  {# required: reg, interrupts, clock-frequency #}
-
-The engine validates these before rendering so errors surface at
-build time with the node name.
-
-Public declarations (extern lines collected into dt_devices.h) are
-declared with a similar header line containing a template expression
-evaluated once per matched node, e.g.:
-
-  {# declares: const struct uart_16550_hw {{ prefix }}_{{ n.unit }} #}
+Every instance defined by a template is expected to be a struct
+device named <prefix>_<unit>; dt_devices.h declares them all.
 """
 
-import importlib.util
 import os
 import struct
 import sys
-
-# Driver dt.py files are imported from the source tree; keep their
-# bytecode caches out of it (no __pycache__ under drivers/).
-sys.dont_write_bytecode = True
 
 try:
     from jinja2.sandbox import SandboxedEnvironment
@@ -279,86 +268,71 @@ def resolve_interrupts(node, root):
 
 # Driver declaration loading -------------------------------------------------
 
-DECL_KEYS = {"COMPATIBLE", "TEMPLATE", "OUTPUT", "PREFIX"}
+# Template declarations --------------------------------------------------------
 
+def find_templates(drivers_root):
+    """Scan driver directories for *.dt.jinja2 templates.
 
-def load_declaration(dirpath):
-    """Read dt.py from a driver directory, returning it as data.
-
-    The module is imported in a scratch namespace but only the four
-    declaration names are extracted; anything else is discarded.
+    A template is self-declaring: top-level {% set %} assignments and
+    a {% macro %} carry everything gen_dt.py needs (compatible /
+    required / output / prefix / declares), so no separate
+    declaration file is required.
     """
-    path = os.path.join(dirpath, "dt.py")
-    if not os.path.exists(path):
-        return None
-    spec = importlib.util.spec_from_file_location("dt_decl", path)
-    mod = importlib.util.module_from_spec(spec)
-    try:
-        spec.loader.exec_module(mod)
-    except Exception as e:  # noqa: BLE001
-        sys.exit(f"gen_dt.py: {path}: {e}")
-    decl = {k: getattr(mod, k, None) for k in DECL_KEYS}
-    for k in ("COMPATIBLE", "TEMPLATE", "OUTPUT"):
-        if not decl[k]:
-            sys.exit(f"gen_dt.py: {path} must define {k}")
-    return decl
-
-
-def find_declarations(drivers_root):
-    """Scan driver directories for dt.py declarations."""
-    decls = []
+    tmpl_paths = []
     for dirpath, dirnames, filenames in os.walk(drivers_root):
         dirnames[:] = [d for d in dirnames if not d.startswith(".")]
-        if "dt.py" in filenames:
-            decls.append((dirpath, load_declaration(dirpath)))
-    return decls
+        for fn in filenames:
+            if fn.endswith(".dt.jinja2"):
+                tmpl_paths.append(os.path.join(dirpath, fn))
+    return sorted(tmpl_paths)
 
 
-# Required-property extraction -----------------------------------------------
-
-def _template_header_lines(source):
-    """Yield the '{# ... #}' comment lines at the top of a template."""
-    in_block = False
-    for line in source.splitlines():
-        stripped = line.strip()
-        if not in_block:
-            if stripped.startswith("{#"):
-                in_block = "#}" not in stripped
-                yield stripped
-            elif stripped:
-                break  # first non-comment content ends the header
-        else:
-            yield stripped
-            if "#}" in stripped:
-                in_block = False
+def default_output_name(tmpl_path):
+    """Derive the generated file name: foo.dt.jinja2 -> foo_dt.c."""
+    stem = os.path.basename(tmpl_path)[: -len(".dt.jinja2")]
+    return f"{stem}_dt.c"
 
 
-def _parse_header_directive(source, keyword):
-    """Extract '<keyword>:' payload from template header comments."""
-    for line in _template_header_lines(source):
-        payload = line.lstrip("{#} ").lstrip("#").strip()
-        if f"{keyword}:" in payload:
-            return payload.split(f"{keyword}:", 1)[1].strip()
-    return None
+def default_prefix(tmpl_path):
+    """Derive the variable prefix: foo.dt.jinja2 -> dt_foo."""
+    stem = os.path.basename(tmpl_path)[: -len(".dt.jinja2")]
+    return f"dt_{stem}"
 
 
-def template_required_props(source):
-    """Extract the 'required:' list from the template's header comment."""
-    payload = _parse_header_directive(source, "required")
-    if payload is None:
-        return []
-    return [p.strip() for p in payload.split(",") if p.strip()]
+def load_template_declarations(env, source, tmpl_path, default_prefix):
+    """Evaluate a template's top-level declarations.
 
+    The template is compiled once and run as a module with an empty
+    node list and the file-name-derived default prefix (producing no
+    output); its {% set %} assignments are then read back from the
+    module namespace.  A template-set prefix/output overrides the
+    default and is what the later render sees.
 
-def template_declares_expr(source):
-    """Extract the 'declares:' expression from the template header.
-
-    The expression is a snippet of template syntax rendered once per
-    matched node (bound to `n` and `prefix`) to produce one extern
-    line for dt_devices.h.
+    Returns (compatible list, required list, prefix, output).
     """
-    return _parse_header_directive(source, "declares")
+    try:
+        tmpl = env.from_string(source)
+        module = tmpl.make_module({"nodes": [], "prefix": default_prefix})
+    except Exception as e:  # noqa: BLE001
+        sys.exit(f"gen_dt.py: template {tmpl_path}: {e}")
 
+    compatible = getattr(module, "compatible", None)
+    if isinstance(compatible, str):
+        compatible = [compatible]
+    if not compatible:
+        sys.exit(
+            f"gen_dt.py: template {tmpl_path} must set a non-empty "
+            f"'compatible' (list of strings)"
+        )
+    required = getattr(module, "required", None) or []
+    if isinstance(required, str):
+        required = [required]
+    prefix = getattr(module, "prefix", None) or default_prefix
+    output = getattr(module, "output", None) or default_output_name(tmpl_path)
+    return compatible, required, prefix, output
+
+
+# Required-property lookup -----------------------------------------------------
 
 def find_prop(node, name):
     """Look up a property on a context node.
@@ -419,14 +393,20 @@ def main():
     externs = []
     file_decls = []  # (output file name, declaring driver directory)
 
-    decls = find_declarations(drivers_root)
     headers = []
-    for dirpath, decl in decls:
-        compat = decl["COMPATIBLE"]
-        nodes = compat_map.get(compat, [])
-        tmpl_path = os.path.join(dirpath, decl["TEMPLATE"])
+    for tmpl_path in find_templates(drivers_root):
         with open(tmpl_path) as f:
             tmpl_src = f.read()
+
+        compatibles, required, prefix, out_name = load_template_declarations(
+            env, tmpl_src, tmpl_path, default_prefix(tmpl_path)
+        )
+
+        # First matching compatible claims the nodes; a node is never
+        # handed to two templates.
+        nodes = []
+        for compat in compatibles:
+            nodes.extend(compat_map.pop(compat, []))
 
         # Build the render context: plain dicts/lists for the template.
         ctx_nodes = []
@@ -438,7 +418,7 @@ def main():
                     "label": node.props["label"].str
                     if "label" in node.props
                     else None,
-                    "compatible": compat,
+                    "compatible": node.props["compatible"].str,
                     "unit": unit,
                     "reg": resolve_reg(node, parent_of.get(id(node), root)),
                     "interrupts": resolve_interrupts(node, root),
@@ -446,7 +426,7 @@ def main():
                 }
             )
 
-        required = template_required_props(tmpl_src)
+        required = [str(r) for r in required]
         for node, ctx in zip(nodes, ctx_nodes):
             for prop in required:
                 if find_prop(ctx, prop) is None:
@@ -460,22 +440,19 @@ def main():
                     f"property 'reg'"
                 )
 
-        out_name = decl["OUTPUT"]
         tmpl = env.from_string(tmpl_src)
-        rendered = tmpl.render(nodes=ctx_nodes, prefix=decl["PREFIX"] or "")
+        rendered = tmpl.render(nodes=ctx_nodes, prefix=prefix)
         os.makedirs(out_dir, exist_ok=True)
         out_path = os.path.join(out_dir, out_name)
         with open(out_path, "w") as f:
             f.write(rendered)
         headers.append(out_name)
-        file_decls.append((out_name, dirpath))
+        file_decls.append((out_name, os.path.dirname(tmpl_path)))
 
-        # Collect extern declarations for dt_devices.h.
-        decls_expr = template_declares_expr(tmpl_src)
-        if decls_expr:
-            dt = env.from_string(decls_expr)
-            for ctx in ctx_nodes:
-                externs.append(dt.render(n=ctx, prefix=decl["PREFIX"] or ""))
+        # One extern per instance in dt_devices.h: instances are
+        # named <prefix>_<unit> by convention.
+        for ctx in ctx_nodes:
+            externs.append(f"extern struct device {prefix}_{ctx['unit']}")
         print(f"gen_dt.py: {out_path} ({len(nodes)} instance(s))")
 
     # Aggregate extern-declaration header.

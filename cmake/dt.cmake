@@ -8,17 +8,16 @@
 #
 #   board.dtb                       compiled device tree
 #   dt/<output>.c                   one generated config file per
-#                                   driver template (drivers/**/dt.py)
+#                                   driver template (drivers/**/*.dt.jinja2)
 #   dt/include/dt_devices.h         aggregate header
 #
 # The generated sources are collected into the eas_dt static library
 # (registered for kernel linking only when it has at least one source,
-# i.e. when some driver declared a dt.py).  Boards without board.dts
+# i.e. when some driver ships a template).  Boards without board.dts
 # skip DT generation entirely.
 #
 # Driver-side inputs are tracked so edits re-trigger generation:
 #   - boards/<board>/board.dts (and any dts it includes, via gcc -E)
-#   - drivers/**/dt.py declarations
 #   - drivers/**/*.dt.jinja2 templates
 #   - scripts/dt/gen_dt.py itself
 #
@@ -35,20 +34,15 @@ set(EAS_DT_DIR ${CMAKE_BINARY_DIR}/dt)
 set(EAS_DT_INCLUDE_DIR ${EAS_GENERATED_DIR})
 set(EAS_DT_DTB ${CMAKE_BINARY_DIR}/board.dtb)
 
-# Drivers declare DT generation via dt.py next to their sources.
-file(GLOB_RECURSE EAS_DT_DECLARATIONS ${EAS_ROOT}/drivers/*/dt.py)
+# Boards' DT description is compiled and rendered through driver-
+# side, self-declaring templates (*.dt.jinja2); the in-template
+# {% set %} declarations carry compatible / output / prefix (see
+# gen_dt.py).
 file(GLOB_RECURSE EAS_DT_TEMPLATES ${EAS_ROOT}/drivers/*/*.dt.jinja2)
-
-# Directories containing a dt.py (for private-header includes).
-set(EAS_DT_DECL_DIRS "")
-foreach(_decl ${EAS_DT_DECLARATIONS})
-    get_filename_component(_dir ${_decl} DIRECTORY)
-    list(APPEND EAS_DT_DECL_DIRS ${_dir})
-endforeach()
 
 set(EAS_DT_GENERATED_SOURCES "")  # filled below when generation runs
 
-if(EAS_DTC_PROGRAM AND EXISTS ${EAS_BOARD_DTS} AND EAS_DT_DECLARATIONS)
+if(EAS_DTC_PROGRAM AND EXISTS ${EAS_BOARD_DTS} AND EAS_DT_TEMPLATES)
 
     # dtc does not follow /include/ or include guards; preprocess with
     # gcc -E so .dtsi files and #defines work.  -MT/-MD gives us the
@@ -57,7 +51,7 @@ if(EAS_DTC_PROGRAM AND EXISTS ${EAS_BOARD_DTS} AND EAS_DT_DECLARATIONS)
     set(EAS_DT_DEPFILE ${CMAKE_BINARY_DIR}/board.dts.d)
 
     # The list of outputs is only known after gen_dt.py runs (it comes
-    # from the drivers' dt.py OUTPUT fields).  Two-step approach:
+    # from the driver templates).  Two-step approach:
     #   stamp:  dtc + gen_dt.py, writes eas_dt_files.cmake listing outputs
     #   sources: read that list back at configure time if it exists
     set(EAS_DT_STAMP ${CMAKE_BINARY_DIR}/eas_dt.stamp)
@@ -76,8 +70,7 @@ if(EAS_DTC_PROGRAM AND EXISTS ${EAS_BOARD_DTS} AND EAS_DT_DECLARATIONS)
                 ${EAS_DT_DIR} ${EAS_DT_INCLUDE_DIR} ${EAS_BOARD_DTS}
                 ${EAS_DT_FILES_CMAKE}
         COMMAND ${CMAKE_COMMAND} -E touch ${EAS_DT_STAMP}
-        DEPENDS ${EAS_BOARD_DTS} ${EAS_DT_DECLARATIONS}
-                ${EAS_DT_TEMPLATES} ${EAS_DT_SCRIPT}
+        DEPENDS ${EAS_BOARD_DTS} ${EAS_DT_TEMPLATES} ${EAS_DT_SCRIPT}
         COMMENT "DT: generating driver configuration from board.dts"
     )
     add_custom_target(eas_dt_stamp DEPENDS ${EAS_DT_STAMP})
