@@ -35,10 +35,4 @@ config PLIC_IRQ_NUM
 config E1000_ECAM_BASE
 	default 0x30000000
 
-config E1000_MMIO_BASE
-	default 0x40000000
-
-config E1000_IRQ
-	default 33
-
 endif # SOC_QEMU_VIRT_RISCV

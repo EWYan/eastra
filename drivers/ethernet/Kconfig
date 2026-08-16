@@ -18,21 +18,9 @@ config E1000_ECAM_BASE
 	hex "PCIe ECAM window base"
 	help
 	  Physical base of the PCIe memory-mapped config space window.
-	  QEMU virt maps 256 MB at 0x30000000.
-
-config E1000_MMIO_BASE
-	hex "e1000 MMIO base"
-	help
-	  Physical address programmed into the e1000's BAR0.  QEMU virt
-	  RAM starts at 0x80000000, so 0x40000000 (below RAM, above the
-	  ECAM window) is free for device MMIO.
-
-config E1000_IRQ
-	int "PLIC source id for the e1000"
-	help
-	  The PLIC source id assigned to the e1000.  For QEMU virt with
-	  -device e1000,netdev=... the device sits behind the PCIe root
-	  complex (INTX via GSI); 33 is the id QEMU assigns to the first
-	  e1000.
+	  QEMU virt maps 256 MB at 0x30000000.  This belongs to the PCIe
+	  host bridge, not to any single device, so it stays in Kconfig;
+	  each NIC's MMIO address and IRQ line come from its device-tree
+	  node instead (reg / interrupts).
 
 endif # E1000

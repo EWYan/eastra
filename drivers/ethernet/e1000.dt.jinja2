@@ -1,0 +1,25 @@
+{#
+ # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ #
+ # e1000 DT configuration template.
+ # required: reg, interrupts
+ # (ECAM window base comes from Kconfig: it belongs to the PCIe host
+ #  bridge, not to the device itself.)
+ #}
+{% set compatible = ["qemu,e1000"] %}
+{% set required = ["reg", "interrupts"] %}
+/* Generated from board.dts by gen_dt.py -- do not edit. */
+
+#include <eas/config.h>
+
+#include "e1000_prv.h"
+
+{% for n in nodes -%}
+E1000_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
+    .ecam_base = CONFIG_E1000_ECAM_BASE,
+    .mmio_base = {{ n.reg[0].addr | hex }},
+    .irq       = {{ n.interrupts[0] }},
+    .mtu       = {{ n.props["max-frame-size"] | default(1500) }},
+);
+
+{% endfor %}

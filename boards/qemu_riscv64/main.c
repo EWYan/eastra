@@ -25,6 +25,8 @@
 #include <eas/net/net.h>
 #include <eas/net/net_if.h>
 
+#include <generated/dt_devices.h>
+
 static struct eas_thread g_main_thread;
 static char g_main_stack[CONFIG_MAIN_STACK_SIZE];
 
@@ -41,7 +43,7 @@ static void main_entry(void *arg)
      * then the NIC, then its interrupt. */
     net_init();
 
-    const struct device *eth0 = e1000_init();
+    const struct device *eth0 = e1000_init(&DT_INST_BY_LABEL_eth0);
     struct net_dev *e1000_dev = e1000_net_dev(eth0);
     if (e1000_dev != NULL) {
         static struct net_if e1000_if;
@@ -49,7 +51,7 @@ static void main_entry(void *arg)
                    0);
         net_if_set_up(&e1000_if);
         net_if_set_default(&e1000_if);
-        e1000_irq_register();
+        e1000_irq_register(eth0);
     }
 #endif
 

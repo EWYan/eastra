@@ -27,13 +27,14 @@
  * its ISR into the kernel IRQ table once PLIC is up, mirroring the
  * uart_16550 driver's split.
  *
- * Device model: the NIC is a @c struct device (name "eth0") carrying
- * the compile-time @c struct e1000_config in @c device.config, the
- * mutable @c struct e1000_data in @c device.data, and a
- * @ref ethernet_driver_ops table in @c device.api.  The ops only see
- * the device and plain buffers (<eas/drivers/ethernet.h>); the
- * net_dev the stack routes through is embedded in the driver state
- * and initialized from the ops via net_dev_init().
+ * Device model: each NIC is a DT-generated @c struct device (name
+ * from the node label) carrying the compile-time @c struct
+ * e1000_config in @c device.config, the mutable @c struct e1000_data
+ * in @c device.data, and a @ref ethernet_driver_ops table in
+ * @c device.api.  The ops only see the device and plain buffers
+ * (<eas/drivers/ethernet.h>); the net_dev the stack routes through is
+ * embedded in the driver state and initialized from the ops via
+ * net_dev_init().
  */
 
 #include <errno.h>
@@ -53,6 +54,8 @@
 
 #include <eas/drivers/e1000.h>
 #include <eas/drivers/ethernet.h>
+
+#include "e1000_prv.h"
 
 /* ---------------- e1000 hardware definitions ------------------------ */
 /* Registers, from the Intel 82540EP/EM manual.  Indices are in 32-bit
@@ -95,27 +98,6 @@
 /* Interrupt Cause / Mask: RXDW - Receiver Descriptor Write Back. */
 #define E1000_IRQ_RXDW       (1u << 7)
 
-/* Transmit Descriptor (legacy) [E1000 3.3.3] */
-struct e1000_tx_desc {
-    uint64_t addr;    /* DMA address of the buffer            */
-    uint16_t length;  /* bytes to transmit                    */
-    uint8_t cso;      /* checksum offset                      */
-    uint8_t cmd;      /* command bits                         */
-    uint8_t status;   /* status bits                          */
-    uint8_t css;      /* checksum start                       */
-    uint16_t special; /* offload fields                       */
-};
-
-/* Receive Descriptor [E1000 3.2.3] */
-struct e1000_rx_desc {
-    uint64_t addr;    /* DMA address of the buffer            */
-    uint16_t length;  /* bytes DMAed in                       */
-    uint16_t csum;    /* packet checksum                      */
-    uint8_t status;   /* status bits                          */
-    uint8_t errors;   /* error bits                           */
-    uint16_t special; /* offload fields                       */
-};
-
 #define E1000_TXD_CMD_EOP 0x01u /* End of Packet       */
 #define E1000_TXD_STAT_DD 0x01u /* Descriptor Done     */
 #define E1000_RXD_STAT_DD 0x01u /* Descriptor Done     */
@@ -123,58 +105,10 @@ struct e1000_rx_desc {
 
 /* ---------------- driver configuration ------------------------------ */
 
-/** Ring sizes; 128-byte aligned as the e1000 requires. */
-#define TX_RING_SIZE 16u
-#define RX_RING_SIZE 16u
-
-/** Buffer size for both rings (also the RCTL buffer-size encoding). */
-#define E1000_RX_BUF_SIZE 2048u
-#define E1000_TX_BUF_SIZE E1000_RX_BUF_SIZE
-
 /** QEMU's e1000 MAC (52:54:00:12:34:56); RAL/RAH programming below. */
 static const uint8_t e1000_mac[NET_DEV_MAC_LEN] = {0x52, 0x54, 0x00, 0x12, 0x34, 0x56};
 
 /* ---------------- per-instance state -------------------------------- */
-
-/** Compile-time hardware descriptor for the e1000 instance. */
-struct e1000_config {
-    uintptr_t ecam_base; /* PCIe ECAM config-window base    */
-    uintptr_t mmio_base; /* Address programmed into BAR0    */
-    unsigned int irq;    /* PLIC source id                  */
-    uint16_t mtu;        /* Frame MTU (payload, no header)  */
-};
-
-/**
- * Driver-private runtime state.  Doubles as the struct device "data"
- * slot; the embedded net_dev is what the stack routes through (see
- * net_dev_init() / net_dev_rx()).
- */
-struct e1000_data {
-    volatile uint32_t *regs;          /* MMIO register window        */
-    struct e1000_tx_desc tx_ring[TX_RING_SIZE] __attribute__((aligned(16)));
-    struct e1000_rx_desc rx_ring[RX_RING_SIZE] __attribute__((aligned(16)));
-    uint8_t tx_bufs[TX_RING_SIZE][E1000_TX_BUF_SIZE] __attribute__((aligned(16)));
-    uint8_t rx_bufs[RX_RING_SIZE][E1000_RX_BUF_SIZE] __attribute__((aligned(16)));
-    struct net_dev ndev;
-};
-
-static const struct ethernet_driver_ops e1000_driver_ops;
-
-static const struct e1000_config e1000_cfg = {
-    .ecam_base = CONFIG_E1000_ECAM_BASE,
-    .mmio_base = CONFIG_E1000_MMIO_BASE,
-    .irq       = CONFIG_E1000_IRQ,
-    .mtu       = 1500,
-};
-
-static struct e1000_data e1000_data;
-
-static struct device g_eth0 = {
-    .name   = "eth0",
-    .api    = &e1000_driver_ops,
-    .config = &e1000_cfg,
-    .data   = &e1000_data,
-};
 
 /* ---------------- accessors ----------------------------------------- */
 
@@ -272,11 +206,11 @@ static net_err_t e1000_start(const struct device *dev)
     e1000_wr(d, E1000_IMS, 0);
 
     memset(d->tx_ring, 0, sizeof(d->tx_ring));
-    for (unsigned int i = 0; i < TX_RING_SIZE; i++)
+    for (unsigned int i = 0; i < E1000_TX_RING_SIZE; i++)
         d->tx_ring[i].status = E1000_TXD_STAT_DD;
 
     memset(d->rx_ring, 0, sizeof(d->rx_ring));
-    for (unsigned int i = 0; i < RX_RING_SIZE; i++)
+    for (unsigned int i = 0; i < E1000_RX_RING_SIZE; i++)
         e1000_rx_refill(d, i);
 
     /* [E1000 14.5] Transmit initialization. */
@@ -293,7 +227,7 @@ static net_err_t e1000_start(const struct device *dev)
     e1000_wr(d, E1000_RDBAL, (uint32_t)(uintptr_t)d->rx_ring);
     e1000_wr(d, E1000_RDLEN, sizeof(d->rx_ring));
     e1000_wr(d, E1000_RDH, 0);
-    e1000_wr(d, E1000_RDT, RX_RING_SIZE - 1);
+    e1000_wr(d, E1000_RDT, E1000_RX_RING_SIZE - 1);
     e1000_wr(d, E1000_RCTL, E1000_RCTL_EN | E1000_RCTL_BAM | E1000_RCTL_SECRC);
 
     /* Program the unicast MAC filter (RAL/RAH), AVEN bit set. */
@@ -318,7 +252,7 @@ static net_err_t e1000_send(const struct device *dev, const void *buf, size_t le
 {
     struct e1000_data *d = data_of(dev);
     uint32_t tail = e1000_rd(d, E1000_TDT);
-    uint32_t next = (tail + 1) % TX_RING_SIZE;
+    uint32_t next = (tail + 1) % E1000_TX_RING_SIZE;
 
     if (buf == NULL || len > E1000_RX_BUF_SIZE)
         return NET_ERR_BUF;
@@ -359,7 +293,7 @@ static uint16_t e1000_get_mtu(const struct device *dev)
  */
 static void e1000_recv(struct e1000_data *d)
 {
-    unsigned int i = (e1000_rd(d, E1000_RDT) + 1) % RX_RING_SIZE;
+    unsigned int i = (e1000_rd(d, E1000_RDT) + 1) % E1000_RX_RING_SIZE;
 
     while (d->rx_ring[i].status & E1000_RXD_STAT_DD) {
         uint16_t len = d->rx_ring[i].length;
@@ -368,10 +302,10 @@ static void e1000_recv(struct e1000_data *d)
             net_dev_rx(&d->ndev, d->rx_bufs[i], len);
 
         e1000_rx_refill(d, i);
-        i = (i + 1) % RX_RING_SIZE;
+        i = (i + 1) % E1000_RX_RING_SIZE;
     }
 
-    e1000_wr(d, E1000_RDT, (i + RX_RING_SIZE - 1) % RX_RING_SIZE);
+    e1000_wr(d, E1000_RDT, (i + E1000_RX_RING_SIZE - 1) % E1000_RX_RING_SIZE);
 }
 
 /* ---------------- IRQ -------------------------------------------------- */
@@ -402,7 +336,7 @@ static void e1000_irq_entry(int irq, void *arg)
 
 /* ---------------- ops table ------------------------------------------ */
 
-static const struct ethernet_driver_ops e1000_driver_ops = {
+const struct ethernet_driver_ops e1000_driver_ops = {
     .start         = e1000_start,
     .send          = e1000_send,
     .get_mac       = e1000_get_mac,
@@ -413,17 +347,19 @@ static const struct ethernet_driver_ops e1000_driver_ops = {
 /* ---------------- public entry points ---------------------------------- */
 
 /**
- * Bring up the e1000 and register it with the net stack.  Returns the
- * struct device handle ("eth0") on success, NULL on failure (device
+ * Bring up one e1000 instance and register it with the net stack.
+ * Returns the device handle on success, NULL on failure (device
  * absent, RX buffer starvation, ...).  The net_dev the stack uses is
  * reachable via e1000_net_dev().
  */
-const struct device *e1000_init(void)
+const struct device *e1000_init(const struct device *dev)
 {
-    const struct device *dev = &g_eth0;
-    struct e1000_data *d     = data_of(dev);
+    struct e1000_data *d = data_of(dev);
 
-    memset(&e1000_data, 0, sizeof(e1000_data));
+    if (dev == NULL)
+        return NULL;
+
+    memset(d, 0, sizeof(*d));
 
     if (ethernet_start(dev) != NET_ERR_OK)
         return NULL;
@@ -435,7 +371,7 @@ const struct device *e1000_init(void)
         return NULL;
     net_dev_set_link_up(&d->ndev);
 
-    g_eth0.state = EAS_DEVICE_STATE_READY;
+    ((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
     printk("e1000: net device up (mmio %p)\n", d->regs);
     return dev;
 }
@@ -448,16 +384,14 @@ struct net_dev *e1000_net_dev(const struct device *dev)
 }
 
 /**
- * Register the e1000 ISR with the kernel IRQ table and enable its
- * PLIC source.  Mirrors uart_16550_irq_register(): the driver binds
- * its single static eth0 instance internally.
+ * Register one instance's ISR with the kernel IRQ table and enable
+ * its PLIC source.  Mirrors uart_16550_irq_register().
  */
-void e1000_irq_register(void)
+void e1000_irq_register(const struct device *dev)
 {
-    const struct device *dev = &g_eth0;
-    struct e1000_data *d     = data_of(dev);
+    struct e1000_data *d = data_of(dev);
 
-    if (dev->state != EAS_DEVICE_STATE_READY)
+    if (dev == NULL || dev->state != EAS_DEVICE_STATE_READY)
         return;
 
     /* Register + enable in one call: the handler is in place before
