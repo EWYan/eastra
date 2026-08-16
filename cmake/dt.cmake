@@ -19,7 +19,7 @@
 # Driver-side inputs are tracked so edits re-trigger generation:
 #   - boards/<board>/board.dts (and any dts it includes, via gcc -E)
 #   - drivers/**/dt.py declarations
-#   - drivers/**/*.dt.j2 templates
+#   - drivers/**/*.dt.jinja2 templates
 #   - scripts/dt/gen_dt.py itself
 #
 
@@ -37,7 +37,7 @@ set(EAS_DT_DTB ${CMAKE_BINARY_DIR}/board.dtb)
 
 # Drivers declare DT generation via dt.py next to their sources.
 file(GLOB_RECURSE EAS_DT_DECLARATIONS ${EAS_ROOT}/drivers/*/dt.py)
-file(GLOB_RECURSE EAS_DT_TEMPLATES ${EAS_ROOT}/drivers/*/*.dt.j2)
+file(GLOB_RECURSE EAS_DT_TEMPLATES ${EAS_ROOT}/drivers/*/*.dt.jinja2)
 
 # Directories containing a dt.py (for private-header includes).
 set(EAS_DT_DECL_DIRS "")

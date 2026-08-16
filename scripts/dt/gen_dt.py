@@ -23,7 +23,7 @@ Driver authors provide, inside their driver directory:
             driver claims), TEMPLATE (Jinja2 file), OUTPUT (generated
             file name).  Execution of arbitrary code is not allowed:
             only these names are read, as data.
-  *.dt.j2   the Jinja2 template that renders the configuration file.
+  *.dt.jinja2   the Jinja2 template that renders the configuration file.
 
 Template context (what the template sees):
 

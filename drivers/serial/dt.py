@@ -8,6 +8,6 @@ the variable-name prefix offered to the template.
 """
 
 COMPATIBLE = "ns16550a"
-TEMPLATE = "uart_16550.dt.j2"
+TEMPLATE = "uart_16550.dt.jinja2"
 OUTPUT = "uart_16550_dt.c"
 PREFIX = "dt_uart_16550"

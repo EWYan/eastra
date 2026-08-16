@@ -9,7 +9,7 @@
  * The driver is instance-based: each 16550 on the board is declared
  * as a @c struct device (config/data/descriptor triple, generated
  * from the device tree -- see drivers/serial/uart_16550_prv.h and
- * uart_16550.dt.j2) and brought up with uart_16550_init().  The ISR
+ * uart_16550.dt.jinja2) and brought up with uart_16550_init().  The ISR
  * is wired into the kernel IRQ table with uart_16550_irq_register()
  * once the platform interrupt controller is ready.
  */
@@ -30,7 +30,7 @@ extern "C" {
  * instance config and, on success, marks the device READY.
  *
  * @param dev Device declared from the device tree (see
- *            uart_16550.dt.j2).
+ *            uart_16550.dt.jinja2).
  * @return @p dev on success, NULL on argument validation failure.
  */
 const struct device *uart_16550_init(const struct device *dev);

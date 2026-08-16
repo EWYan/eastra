@@ -9,4 +9,4 @@ config UART_16550
 	help
 	  Driver for the NS16550A-compatible UART, as found on the QEMU
 	  virt machine.  Instances are generated from the board's
-	  board.dts (see uart_16550.dt.j2).
+	  board.dts (see uart_16550.dt.jinja2).

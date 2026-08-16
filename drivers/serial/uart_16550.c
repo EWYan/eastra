@@ -14,7 +14,7 @@
  * kernel IRQ table once the platform interrupt controller is ready.
  * Instances live in a driver-internal pool; the board supplies an
  * uart_16550_hw descriptor per hardware UART (generated from the
- * device tree -- see uart_16550.dt.j2).  The ISR
+ * device tree -- see uart_16550.dt.jinja2).  The ISR
  * (uart_16550_irq_entry) is driver-internal; it acks the latched IRQ
  * and forwards to the user callback registered via
  * uart_irq_callback_set().

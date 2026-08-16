@@ -8,7 +8,7 @@
  *
  * Shared between the driver implementation (uart_16550.c) and the
  * device-tree-generated instance code (uart_16550_dt.c, rendered from
- * uart_16550.dt.j2).  Not installed for general consumption: boards
+ * uart_16550.dt.jinja2).  Not installed for general consumption: boards
  * interact with instances through @c struct device and the public
  * API in <eas/drivers/uart_16550.h>.
  */
