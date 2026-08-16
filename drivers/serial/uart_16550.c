@@ -9,15 +9,9 @@
  * A small, self-contained 16550 driver that plugs into the generic
  * @ref uart_driver_ops abstraction defined in @c <eas/drivers/uart.h>.
  *
- * The driver exposes uart_16550_init(&hw) for hardware bring-up and
- * uart_16550_irq_register(dev) for wiring an instance's ISR into the
- * kernel IRQ table once the platform interrupt controller is ready.
- * Instances live in a driver-internal pool; the board supplies an
- * uart_16550_hw descriptor per hardware UART (generated from the
- * device tree -- see uart_16550.dt.jinja2).  The ISR
- * (uart_16550_irq_entry) is driver-internal; it acks the latched IRQ
- * and forwards to the user callback registered via
- * uart_irq_callback_set().
+ * The driver exposes uart_16550_irq_register(dev) for wiring an
+ * instance's ISR into the kernel IRQ table once the platform interrupt
+ * controller is ready.
  */
 
 #include <errno.h>
@@ -103,17 +97,11 @@ static inline void wr(const struct device *dev, unsigned reg, uint8_t v)
 
 int uart_16550_device_init(const struct device *dev)
 {
-    uart_16550_init(dev);
-    return dev->state == EAS_DEVICE_STATE_READY ? 0 : -1;
-}
-
-void uart_16550_init(const struct device *dev)
-{
     const struct uart_16550_config *cfg = cfg_of(dev);
     uint32_t divisor;
 
     if (dev == NULL || cfg == NULL || cfg->base == 0 || cfg->clk_hz == 0 || cfg->baudrate == 0)
-        return;
+        return -1;
 
     /* Divisor = clk / (16 * baud); rounded. */
     divisor = (cfg->clk_hz + (8u * cfg->baudrate)) / (16u * cfg->baudrate);
@@ -138,6 +126,7 @@ void uart_16550_init(const struct device *dev)
     wr(dev, REG_MCR, MCR_DTR_RTS | MCR_OUT2);
 
     ((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
+    return 0;
 }
 
 static void uart_16550_poll_send(const struct device *dev, unsigned char c)

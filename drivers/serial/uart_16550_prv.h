@@ -41,7 +41,7 @@ struct uart_16550_data {
 /** Driver ops table; instances reference it from device.api. */
 extern const struct uart_driver_ops uart_16550_driver_ops;
 
-/** Uniform device.init hook: uart_16550_init() with an errno result. */
+/** Uniform device.init hook: programs the controller and returns errno. */
 int uart_16550_device_init(const struct device *dev);
 
 /**

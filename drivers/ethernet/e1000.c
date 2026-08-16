@@ -22,10 +22,9 @@
  *   - RX buffers are allocated with @c nbuf_alloc() and recycled; the
  *     net thread frees the delivered nbuf after processing.
  *
- * The driver exposes e1000_init() for hardware bring-up (called from
- * board init with the net stack) and e1000_irq_register() for wiring
- * its ISR into the kernel IRQ table once PLIC is up, mirroring the
- * uart_16550 driver's split.
+ * The driver exposes e1000_irq_register() for wiring its ISR into the
+ * kernel IRQ table once PLIC is up, mirroring the uart_16550 driver's
+ * split.
  *
  * Device model: each NIC is a DT-generated @c struct device (name
  * from the node label) carrying the compile-time @c struct
@@ -348,30 +347,19 @@ const struct ethernet_driver_ops e1000_driver_ops = {
 
 int e1000_device_init(const struct device *dev)
 {
-    return e1000_init(dev) != NULL ? 0 : -1;
-}
-
-/**
- * Bring up one e1000 instance.  Returns the device handle on
- * success, NULL on failure (device absent, RX buffer starvation,
- * ...).  Binding to the stack happens later, when the board calls
- * net_if_add() with this handle.
- */
-const struct device *e1000_init(const struct device *dev)
-{
     struct e1000_data *d = data_of(dev);
 
     if (dev == NULL)
-        return NULL;
+        return -1;
 
     memset(d, 0, sizeof(*d));
 
     if (ethernet_start(dev) != NET_ERR_OK)
-        return NULL;
+        return -1;
 
     ((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
     printk("e1000: net device up (mmio %p)\n", d->regs);
-    return dev;
+    return 0;
 }
 
 /**

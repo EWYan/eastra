@@ -9,9 +9,10 @@
  * The driver is instance-based: each 16550 on the board is declared
  * as a @c struct device (config/data/descriptor triple, generated
  * from the device tree -- see drivers/serial/uart_16550_prv.h and
- * uart_16550.dt.jinja2) and brought up with uart_16550_init().  The ISR
- * is wired into the kernel IRQ table with uart_16550_irq_register()
- * once the platform interrupt controller is ready.
+ * uart_16550.dt.jinja2) and brought up through its device.init hook.
+ * The ISR is wired into the kernel IRQ table with
+ * uart_16550_irq_register() once the platform interrupt controller
+ * is ready.
  */
 
 #ifndef EAS_DRIVERS_UART_16550_H
@@ -22,18 +23,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-/**
- * @brief Bring up one NS16550 instance.
- *
- * Programs the controller (baud rate, 8N1, FIFO on) from the
- * instance config and, on success, marks the device READY.
- * Invalid configurations are rejected without touching hardware.
- *
- * @param dev Device declared from the device tree (see
- *            uart_16550.dt.jinja2).
- */
-void uart_16550_init(const struct device *dev);
 
 /**
  * @brief Register one instance's ISR with the kernel IRQ table and

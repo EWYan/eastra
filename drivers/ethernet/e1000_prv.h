@@ -78,8 +78,8 @@ struct e1000_data {
 /** Driver ops table; instances reference it from device.api. */
 extern const struct ethernet_driver_ops e1000_driver_ops;
 
-/** Uniform device.init hook: e1000_init() with an errno result.
- * Requires net_init() to have run (net_if registration). */
+/** Uniform device.init hook: probes PCI, resets the device, and
+ * registers a net_dev.  Requires net_init() to have run. */
 int e1000_device_init(const struct device *dev);
 
 /**
