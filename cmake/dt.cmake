@@ -9,7 +9,8 @@
 #   board.dtb                       compiled device tree
 #   dt/<output>.c                   one generated config file per
 #                                   driver template (drivers/**/*.dt.jinja2)
-#   dt/include/dt_devices.h         aggregate header
+#   dt/include/dt_devices.h         externs + label/alias/chosen
+#                                   instance macros
 #
 # The generated sources are collected into the eas_dt static library
 # (registered for kernel linking only when it has at least one source,

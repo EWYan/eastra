@@ -30,8 +30,9 @@
 
 void eas_board_init(void)
 {
-    /* uart0 instance generated from board.dts (uart_16550_dt.c). */
-    const struct device *uart_dev = uart_16550_init(&dt_uart_16550_0);
+    /* uart0 instance generated from board.dts (uart_16550_dt.c);
+     * DT_CONSOLE follows /chosen stdout-path in board.dts. */
+    const struct device *uart_dev = uart_16550_init(&DT_CONSOLE);
     uart_console_set(uart_dev);
     arch_putc('\n');
     for (const char *p = "[eastra] qemu_riscv64 boot\n"; *p; p++)

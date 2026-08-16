@@ -15,7 +15,7 @@ How it fits together:
       | this script (driven by CMake)
       v
   build/<board>/dt/<output>.c   one file per driver template
-  build/<board>/dt/include/dt_devices.h   extern declarations
+  build/<board>/include/dt_devices.h   externs + instance aliases
 
 Driver authors provide, inside their driver directory:
 
@@ -52,6 +52,18 @@ properties surface at build time with the node name.
 
 Every instance defined by a template is expected to be a struct
 device named <prefix>_<unit>; dt_devices.h declares them all.
+
+Instance numbering follows DT node order, which makes the numbered
+symbols unstable under board.dts edits.  dt_devices.h therefore also
+maps the stable board-side identifiers to the numbered symbols:
+
+  DT_INST_BY_LABEL_uart0    node label (DT_LABEL -> symbol)
+  DT_INST_BY_ALIAS_serial0  /aliases property
+  DT_CONSOLE                /chosen stdout-path instance
+
+Only nodes claimed by some template appear there; an alias pointing
+at an unclaimed node (no driver template matched it) is skipped, as
+is a stdout-path whose alias target cannot be resolved.
 """
 
 import os
@@ -252,6 +264,56 @@ def find_by_phandle(root, phandle):
 _phandle_map = {}
 
 
+def find_by_path(root, path):
+    """Resolve an absolute DT path ("/soc/uart@10000000") to a node."""
+    cur = root
+    for part in path.strip("/").split("/"):
+        if not part:
+            continue
+        cur = next((c for c in cur.children if c.name == part), None)
+        if cur is None:
+            return None
+    return cur
+
+
+def find_child(root, name):
+    """Return the direct child of root with the given name, or None."""
+    return next((c for c in root.children if c.name == name), None)
+
+
+def build_alias_map(root):
+    """Map alias name -> node from the /aliases node.
+
+    Alias values are paths ("/soc/uart@10000000"); phandles are also
+    accepted for robustness.
+    """
+    node = find_child(root, "aliases")
+    if node is None:
+        return {}
+    out = {}
+    for name, prop in node.props.items():
+        target = None
+        if prop.str:
+            target = find_by_path(root, prop.str)
+        elif prop.list:
+            target = find_by_phandle(root, prop.list[0])
+        if target is not None:
+            out[name] = target
+    return out
+
+
+def chosen_stdout_alias(root):
+    """Return the alias named by /chosen stdout-path ("serial0:38400n8"
+    -> "serial0"), or None."""
+    node = find_child(root, "chosen")
+    if node is None:
+        return None
+    prop = node.props.get("stdout-path")
+    if prop is None or not prop.str:
+        return None
+    return prop.str.split(":", 1)[0].strip() or None
+
+
 def resolve_interrupts(node, root):
     """interrupts -> flat list of IRQ numbers (PLIC-style specifiers)."""
     if "interrupts" not in node.props:
@@ -372,6 +434,8 @@ def main():
     global _phandle_map
     root = parse_dtb(dtb_path)
     _phandle_map = build_phandle_map(root)
+    alias_map = build_alias_map(root)
+    alias_of = {id(n): a for a, n in alias_map.items()}
 
     # Index nodes by compatible string; keep status="okay" only.
     compat_map = {}  # compatible -> [node, ...]
@@ -392,6 +456,7 @@ def main():
 
     externs = []
     file_decls = []  # (output file name, declaring driver directory)
+    instances = []   # (tmpl_path, prefix, out_name, ctx_nodes)
 
     headers = []
     for tmpl_path in find_templates(drivers_root):
@@ -418,6 +483,7 @@ def main():
                     "label": node.props["label"].str
                     if "label" in node.props
                     else None,
+                    "alias": alias_of.get(id(node)),
                     "compatible": node.props["compatible"].str,
                     "unit": unit,
                     "reg": resolve_reg(node, parent_of.get(id(node), root)),
@@ -453,9 +519,38 @@ def main():
         # named <prefix>_<unit> by convention.
         for ctx in ctx_nodes:
             externs.append(f"extern struct device {prefix}_{ctx['unit']}")
+        instances.append((tmpl_path, prefix, out_name, ctx_nodes))
         print(f"gen_dt.py: {out_path} ({len(nodes)} instance(s))")
 
-    # Aggregate extern-declaration header.
+    # Aggregate header: extern declarations plus the stable
+    # label/alias/chosen macros.  <prefix>_<unit> numbering follows
+    # node order and shifts under board.dts edits; the macros let
+    # board code reference the same instance through identifiers
+    # that only change on purpose.
+    macros = []  # (macro, value, comment)
+
+    def emit(mac, value, comment):
+        macros.append((mac, value, comment))
+
+    for tmpl_path, prefix, out_name, ctx_nodes in instances:
+        for ctx in ctx_nodes:
+            sym = f"{prefix}_{ctx['unit']}"
+            what = f"{out_name}: {ctx['name']}"
+            if ctx["label"]:
+                emit(f"DT_INST_BY_LABEL_{ctx['label']}", sym, what)
+            if ctx["alias"]:
+                emit(f"DT_INST_BY_ALIAS_{ctx['alias']}", sym, what)
+
+    stdout_alias = chosen_stdout_alias(root)
+    if stdout_alias is not None:
+        for tmpl_path, prefix, out_name, ctx_nodes in instances:
+            for ctx in ctx_nodes:
+                if ctx["alias"] == stdout_alias:
+                    emit(
+                        "DT_CONSOLE", f"{prefix}_{ctx['unit']}",
+                        f"chosen stdout-path: {out_name}: {ctx['name']}",
+                    )
+
     os.makedirs(out_inc, exist_ok=True)
     with open(os.path.join(out_inc, "dt_devices.h"), "w") as f:
         f.write("/* Generated by gen_dt.py -- do not edit. */\n")
@@ -465,6 +560,9 @@ def main():
         f.write("\n")
         for line in externs:
             f.write(f"{line};\n")
+        for mac, value, comment in macros:
+            f.write(f"\n/* {comment} */\n")
+            f.write(f"#define {mac} {value}\n")
         f.write("\n#endif /* DT_DEVICES_H */\n")
     print(f"gen_dt.py: {os.path.join(out_inc, 'dt_devices.h')}")
 
