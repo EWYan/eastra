@@ -32,7 +32,7 @@ void eas_board_init(void)
     /* Bring up the console UART (instance from board.dts; the
      * generated macros are named by node label/alias, not driver, so
      * swapping the chip keeps this code valid). */
-    DT_INIT_ALIAS_serial0();
+    DT_ALIAS_serial0_INIT();
 
     uart_console_set(&DT_CONSOLE);
     arch_putc('\n');
