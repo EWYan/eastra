@@ -24,8 +24,9 @@
  * I2C, SPI, ...) can share a single @c struct device layout instead
  * of wrapping it in a subsystem-specific parent struct.
  *
- * Devices also carry a uniform @c init hook so generated bring-up
- * code can start any instance without knowing its driver type.
+ * Devices also carry uniform @c init and @c irq_register hooks so
+ * generated bring-up code can start any instance and wire its ISR
+ * without knowing its driver type.
  */
 
 #ifndef EAS_DEVICE_H
@@ -46,6 +47,7 @@ struct device {
     const void *api;    /**< Driver-private ops table (subsystem-typed). */
     void *data;         /**< Driver-private mutable runtime state.    */
     int (*init)(const struct device *dev); /**< Uniform bring-up hook. */
+    void (*irq_register)(const struct device *dev, void *arg); /**< Uniform ISR wiring hook. */
     uint8_t state;      /**< EAS_DEVICE_STATE_* bits.                 */
 };
 
@@ -62,6 +64,20 @@ struct device {
  * @retval -Errno  Negative errno on failure.
  */
 typedef int (*device_init_fn_t)(const struct device *dev);
+
+/**
+ * Uniform device ISR wiring hook.
+ *
+ * Registers the driver's ISR with the kernel IRQ table and unmasks
+ * the interrupt source.  Drivers install it statically at declaration
+ * time; board code invokes it via @c dev->irq_register(dev, arg)
+ * once the platform interrupt controller is ready.
+ *
+ * @param dev Device whose ISR to register.
+ * @param arg Driver-specific argument passed to the ISR (e.g. the
+ *            bound net_if for an Ethernet device).
+ */
+typedef void (*device_irq_register_fn_t)(const struct device *dev, void *arg);
 
 #ifdef __cplusplus
 }

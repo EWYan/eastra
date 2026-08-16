@@ -9,9 +9,9 @@
  * A small, self-contained 16550 driver that plugs into the generic
  * @ref uart_driver_ops abstraction defined in @c <eas/drivers/uart.h>.
  *
- * The driver exposes uart_16550_irq_register(dev) for wiring an
- * instance's ISR into the kernel IRQ table once the platform interrupt
- * controller is ready.
+ * The driver exposes its ISR wiring through the uniform
+ * device.irq_register hook (uart_16550_device_irq_register), called
+ * by board code once the platform interrupt controller is ready.
  */
 
 #include <errno.h>
@@ -246,8 +246,10 @@ static void uart_16550_irq_entry(int irq, void *arg)
         d->cb(dev, d->user_data);
 }
 
-void uart_16550_irq_register(const struct device *dev)
+void uart_16550_device_irq_register(const struct device *dev, void *arg)
 {
+    (void)arg;
+
     if (dev == NULL || dev->state != EAS_DEVICE_STATE_READY)
         return;
 

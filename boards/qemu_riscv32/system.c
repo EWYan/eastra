@@ -21,7 +21,6 @@
 
 #include <eas/console.h>
 #include <eas/drivers/uart.h>
-#include <eas/drivers/uart_16550.h>
 #include <eas/mm.h>
 #include <eas/arch.h>
 #include <eas/kernel.h>
@@ -44,7 +43,7 @@ void eas_board_init(void)
     eas_malloc_init(__heap_start__, (size_t)(__heap_end__ - __heap_start__));
 
     console_init(&DT_CONSOLE);
-    uart_16550_irq_register(&DT_CONSOLE);
+    DT_CONSOLE.irq_register(&DT_CONSOLE, NULL);
 
     /* Initialize the kernel: scheduler, clock (registers tick handler
      * and arms the hardware timer), etc. */

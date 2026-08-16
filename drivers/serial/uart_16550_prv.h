@@ -44,6 +44,10 @@ extern const struct uart_driver_ops uart_16550_driver_ops;
 /** Uniform device.init hook: programs the controller and returns errno. */
 int uart_16550_device_init(const struct device *dev);
 
+/** Uniform device.irq_register hook: registers the ISR with the
+ * kernel IRQ table and enables its PLIC source. */
+void uart_16550_device_irq_register(const struct device *dev, void *arg);
+
 /**
  * @brief Declare one NS16550 UART instance.
  *
@@ -63,6 +67,7 @@ int uart_16550_device_init(const struct device *dev);
         .config = &node##_cfg,                                                    \
         .data   = &node##_data,                                                   \
         .init   = uart_16550_device_init,                                         \
+        .irq_register = uart_16550_device_irq_register,                           \
     }
 
 #ifdef __cplusplus

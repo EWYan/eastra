@@ -20,7 +20,6 @@
 #include <eas/arch.h>
 #include <eas/kernel.h>
 
-#include <eas/drivers/e1000.h>
 #include <eas/net/ethernet.h>
 #include <eas/net/net.h>
 #include <eas/net/net_if.h>
@@ -50,7 +49,7 @@ static void main_entry(void *arg)
                    NET_MAKE_IP(255, 255, 255, 0), 0);
         net_if_set_up(&e1000_if);
         net_if_set_default(&e1000_if);
-        e1000_irq_register(&e1000_if);
+        DT_INST_NODE_eth0.irq_register(&DT_INST_NODE_eth0, &e1000_if);
     }
 #endif
 

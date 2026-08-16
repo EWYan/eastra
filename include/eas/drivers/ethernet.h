@@ -49,9 +49,8 @@ extern "C" {
  *  - @c get_mtu Report the device MTU (frame payload size).
  *  - @c irq_rx_enable
  *               Gate the RX interrupt at the device (e.g. IMS on the
- *               e1000); pair with the driver-specific IRQ register
- *               entry (e.g. e1000_irq_register()) for the controller
- *               side.
+ *               e1000); pair with the driver's device.irq_register
+ *               hook for the controller side.
  *
  * All hooks except @c start and @c send are optional; the wrappers
  * return an error when a hook is @c NULL.

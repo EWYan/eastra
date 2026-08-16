@@ -22,9 +22,9 @@
  *   - RX buffers are allocated with @c nbuf_alloc() and recycled; the
  *     net thread frees the delivered nbuf after processing.
  *
- * The driver exposes e1000_irq_register() for wiring its ISR into the
- * kernel IRQ table once PLIC is up, mirroring the uart_16550 driver's
- * split.
+ * The driver exposes its ISR wiring through the uniform
+ * device.irq_register hook (e1000_device_irq_register), called by
+ * board code once PLIC is up.
  *
  * Device model: each NIC is a DT-generated @c struct device (name
  * from the node label) carrying the compile-time @c struct
@@ -363,15 +363,15 @@ int e1000_device_init(const struct device *dev)
 }
 
 /**
- * Register one instance's ISR with the kernel IRQ table and enable
- * its PLIC source.  Mirrors uart_16550_irq_register().
+ * Uniform device.irq_register hook: register the ISR with the kernel
+ * IRQ table and unmask RX interrupts at the device.
  */
-void e1000_irq_register(struct net_if *iface)
+void e1000_device_irq_register(const struct device *dev, void *arg)
 {
-    const struct device *dev = iface->dev;
-    struct e1000_data *d     = data_of(dev);
+    struct e1000_data *d = data_of(dev);
+    struct net_if *iface = arg;
 
-    if (dev == NULL || dev->state != EAS_DEVICE_STATE_READY)
+    if (dev == NULL || dev->state != EAS_DEVICE_STATE_READY || iface == NULL)
         return;
 
     /* Register + enable in one call: the handler is in place before
