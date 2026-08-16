@@ -408,9 +408,8 @@ def main():
         cp = node.props.get("compatible")
         if cp is None:
             continue
-        for compat in cp.str.split(",") and [cp.str] or [cp.str]:
-            if node not in compat_map.setdefault(compat, []):
-                compat_map[compat].append(node)
+        if node not in compat_map.setdefault(cp.str, []):
+            compat_map[cp.str].append(node)
 
     env = SandboxedEnvironment(
         trim_blocks=True, lstrip_blocks=True, keep_trailing_newline=True
