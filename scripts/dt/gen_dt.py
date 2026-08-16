@@ -37,10 +37,10 @@ Driver authors provide, inside their driver directory:
 
 Init: a template that sets {% set init = true %} marks its instances
 as bring-up-able.  dt_devices.h then provides macros named after the
-board's own identifiers (label / alias), never the driver, so board
+board's own identifiers (node label / alias), never the driver, so board
 code survives swapping a device for another compatible:
 
-  DT_INIT_BY_LABEL_uart0()     call init on that instance
+  DT_INIT_BY_NODE_uart0()      call init on that instance
   DT_INIT_BY_ALIAS_serial0()   same, by /aliases name
   DT_INIT_ALL()                init every instance, DT order
 
@@ -71,7 +71,7 @@ Instance numbering follows DT node order, which makes the numbered
 symbols unstable under board.dts edits.  dt_devices.h therefore also
 maps the stable board-side identifiers to the numbered symbols:
 
-  DT_INST_BY_LABEL_uart0    node label (DT_LABEL -> symbol)
+  DT_INST_BY_NODE_uart0     node label (DT label -> symbol)
   DT_INST_BY_ALIAS_serial0  /aliases property
   DT_CONSOLE                /chosen stdout-path instance
 
@@ -316,6 +316,25 @@ def build_alias_map(root):
     return out
 
 
+def build_symbol_map(root):
+    """Map node -> label from the /__symbols__ node.
+
+    With ``dtc -@``, every DTS node label is emitted as a property
+    in the top-level __symbols__ node: ``label_name = "/path/to/node"``.
+    We build a reverse map {id(node): label} so each node object can
+    look up its own label.
+    """
+    node = find_child(root, "__symbols__")
+    if node is None:
+        return {}
+    out = {}
+    for name, prop in node.props.items():
+        target = find_by_path(root, prop.str)
+        if target is not None:
+            out[id(target)] = name
+    return out
+
+
 def chosen_stdout_alias(root):
     """Return the alias named by /chosen stdout-path ("serial0:38400n8"
     -> "serial0"), or None."""
@@ -451,6 +470,7 @@ def main():
     _phandle_map = build_phandle_map(root)
     alias_map = build_alias_map(root)
     alias_of = {id(n): a for a, n in alias_map.items()}
+    symbol_map = build_symbol_map(root)
 
     # Index nodes by compatible string; keep status="okay" only.
     compat_map = {}  # compatible -> [node, ...]
@@ -495,9 +515,7 @@ def main():
             ctx_nodes.append(
                 {
                     "name": node.name,
-                    "label": node.props["label"].str
-                    if "label" in node.props
-                    else None,
+                    "label": symbol_map.get(id(node)),
                     "alias": alias_of.get(id(node)),
                     "compatible": node.props["compatible"].str,
                     "unit": unit,
@@ -539,7 +557,7 @@ def main():
         print(f"gen_dt.py: {out_path} ({len(nodes)} instance(s))")
 
     # Aggregate header: extern declarations plus the stable
-    # label/alias/chosen macros.  <prefix>_<unit> numbering follows
+    # node/alias/chosen macros.  <prefix>_<unit> numbering follows
     # node order and shifts under board.dts edits; the macros let
     # board code reference the same instance through identifiers
     # that only change on purpose.
@@ -555,7 +573,7 @@ def main():
             sym = f"{prefix}_{ctx['unit']}"
             what = f"{out_name}: {ctx['name']}"
             if ctx["label"]:
-                emit(f"DT_INST_BY_LABEL_{ctx['label']}", sym, what)
+                emit(f"DT_INST_BY_NODE_{ctx['label']}", sym, what)
             if ctx["alias"]:
                 emit(f"DT_INST_BY_ALIAS_{ctx['alias']}", sym, what)
 
@@ -571,7 +589,7 @@ def main():
                 init_calls.append(f"({sym}.init(&{sym}))")
                 if ctx["label"]:
                     emit(
-                        f"DT_INIT_BY_LABEL_{ctx['label']}()",
+                        f"DT_INIT_BY_NODE_{ctx['label']}()",
                         f"({sym}.init(&{sym}))",
                         f"init {what}",
                     )

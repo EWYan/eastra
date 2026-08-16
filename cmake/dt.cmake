@@ -9,7 +9,7 @@
 #   board.dtb                       compiled device tree
 #   dt/<output>.c                   one generated config file per
 #                                   driver template (drivers/**/*.dt.jinja2)
-#   dt/include/dt_devices.h         externs + label/alias/chosen
+#   dt/include/dt_devices.h         externs + node/alias/chosen
 #                                   instance macros + DT_INIT_* macros
 #
 # The generated sources are collected into the eas_dt static library
@@ -64,7 +64,7 @@ if(EAS_DTC_PROGRAM AND EXISTS ${EAS_BOARD_DTS} AND EAS_DT_TEMPLATES)
                 -I ${EAS_BOARD_DIR} -I ${EAS_ROOT}/boards
                 -MD -MT ${EAS_DT_STAMP} -MF ${EAS_DT_DEPFILE}
                 -o ${EAS_DT_DTS_PP} ${EAS_BOARD_DTS}
-        COMMAND ${EAS_DTC_PROGRAM} -I dts -O dtb
+        COMMAND ${EAS_DTC_PROGRAM} -I dts -O dtb -@
                 -o ${EAS_DT_DTB} ${EAS_DT_DTS_PP}
         COMMAND ${Python3_EXECUTABLE} ${EAS_DT_SCRIPT}
                 ${EAS_ROOT}/drivers ${EAS_DT_DTB}
@@ -89,7 +89,7 @@ if(EAS_DTC_PROGRAM AND EXISTS ${EAS_BOARD_DTS} AND EAS_DT_TEMPLATES)
         )
         if(_dt_pp_rc EQUAL 0)
             execute_process(
-                COMMAND ${EAS_DTC_PROGRAM} -I dts -O dtb
+                COMMAND ${EAS_DTC_PROGRAM} -I dts -O dtb -@
                         -o ${EAS_DT_DTB} ${EAS_DT_DTS_PP}
                 RESULT_VARIABLE _dt_dtc_rc
             )

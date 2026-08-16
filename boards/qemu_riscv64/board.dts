@@ -46,7 +46,6 @@
             interrupts = <10>;
             clock-frequency = <3686400>;
             current-speed = <38400>;
-            label = "uart0";
             status = "okay";
         };
 
@@ -55,7 +54,6 @@
             reg = <0x40000000 0x20000>;
             interrupt-parent = <&plic>;
             interrupts = <33>;
-            label = "eth0";
             status = "okay";
         };
     };
