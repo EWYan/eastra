@@ -24,7 +24,6 @@
 #include <eas/config.h>
 #include <eas/device.h>
 #include <eas/drivers/uart.h>
-#include <eas/drivers/uart_16550.h>
 #include <eas/irq.h>
 #include <sys_io.h>
 

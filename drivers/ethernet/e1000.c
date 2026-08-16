@@ -50,7 +50,6 @@
 
 #include <eas/net/net_if.h>
 
-#include <eas/drivers/e1000.h>
 #include <eas/drivers/ethernet.h>
 
 #include "e1000_prv.h"

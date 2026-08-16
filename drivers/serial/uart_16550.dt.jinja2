@@ -9,7 +9,6 @@
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
 #include "uart_16550_prv.h"
-#include <eas/drivers/uart_16550.h>
 
 {% for n in nodes -%}
 UART_16550_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",

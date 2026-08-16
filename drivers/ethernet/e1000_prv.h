@@ -9,8 +9,8 @@
  * Shared between the driver implementation (e1000.c) and the
  * device-tree-generated instance code (e1000_dt.c, rendered from
  * e1000.dt.jinja2).  Not installed for general consumption: boards
- * interact with instances through @c struct device and the public
- * API in <eas/drivers/e1000.h>.
+ * interact with instances through @c struct device and the generated
+ * dt_devices.h macros.
  */
 
 #ifndef EAS_DRIVERS_E1000_PRV_H
