@@ -44,9 +44,9 @@ static void main_entry(void *arg)
      * the macro returns the dev->init() errno, 0 on success. */
     net_init();
 
-    if (DT_INIT_BY_NODE_eth0() == 0) {
+    if (DT_INIT_NODE_eth0() == 0) {
         static struct net_if e1000_if;
-        net_if_add(&e1000_if, &DT_INST_BY_NODE_eth0, NET_MAKE_IP(10, 0, 2, 15),
+        net_if_add(&e1000_if, &DT_INST_NODE_eth0, NET_MAKE_IP(10, 0, 2, 15),
                    NET_MAKE_IP(255, 255, 255, 0), 0);
         net_if_set_up(&e1000_if);
         net_if_set_default(&e1000_if);

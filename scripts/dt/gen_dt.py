@@ -40,8 +40,8 @@ as bring-up-able.  dt_devices.h then provides macros named after the
 board's own identifiers (node label / alias), never the driver, so board
 code survives swapping a device for another compatible:
 
-  DT_INIT_BY_NODE_uart0()      call init on that instance
-  DT_INIT_BY_ALIAS_serial0()   same, by /aliases name
+  DT_INIT_NODE_uart0()         call init on that instance
+  DT_INIT_ALIAS_serial0()     same, by /aliases name
   DT_INIT_ALL()                init every instance, DT order
 
 Board code (system.c / main.c) invokes them explicitly, in whatever
@@ -71,8 +71,8 @@ Instance numbering follows DT node order, which makes the numbered
 symbols unstable under board.dts edits.  dt_devices.h therefore also
 maps the stable board-side identifiers to the numbered symbols:
 
-  DT_INST_BY_NODE_uart0     node label (DT label -> symbol)
-  DT_INST_BY_ALIAS_serial0  /aliases property
+  DT_INST_NODE_uart0        node label (DT label -> symbol)
+  DT_INST_ALIAS_serial0     /aliases property
   DT_CONSOLE                /chosen stdout-path instance
 
 Only nodes claimed by some template appear there; an alias pointing
@@ -573,9 +573,9 @@ def main():
             sym = f"{prefix}_{ctx['unit']}"
             what = f"{out_name}: {ctx['name']}"
             if ctx["label"]:
-                emit(f"DT_INST_BY_NODE_{ctx['label']}", sym, what)
+                emit(f"DT_INST_NODE_{ctx['label']}", sym, what)
             if ctx["alias"]:
-                emit(f"DT_INST_BY_ALIAS_{ctx['alias']}", sym, what)
+                emit(f"DT_INST_ALIAS_{ctx['alias']}", sym, what)
 
             # Bring-up macros for init-bearing templates: board code
             # calls these explicitly, so init ordering lives in the
@@ -589,13 +589,13 @@ def main():
                 init_calls.append(f"({sym}.init(&{sym}))")
                 if ctx["label"]:
                     emit(
-                        f"DT_INIT_BY_NODE_{ctx['label']}()",
+                        f"DT_INIT_NODE_{ctx['label']}()",
                         f"({sym}.init(&{sym}))",
                         f"init {what}",
                     )
                 if ctx["alias"]:
                     emit(
-                        f"DT_INIT_BY_ALIAS_{ctx['alias']}()",
+                        f"DT_INIT_ALIAS_{ctx['alias']}()",
                         f"({sym}.init(&{sym}))",
                         f"init {what}",
                     )

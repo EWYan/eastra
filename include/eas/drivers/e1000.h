@@ -9,7 +9,7 @@
  * Instances are declared in the device tree (ethernet nodes with
  * compatible "qemu,e1000") and generated into e1000_dt.c; the board
  * references them through the dt_devices.h macros (e.g.
- * DT_INST_BY_NODE_eth0).  The board calls e1000_init() after the
+ * DT_INST_NODE_eth0).  The board calls e1000_init() after the
  * net stack (net_init()) is up; it probes PCI, resets the device,
  * registers a net_dev, and returns the device handle.
  * e1000_irq_register() wires the RX ISR into the kernel IRQ table
