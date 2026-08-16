@@ -556,10 +556,12 @@ def main():
 
         # Bring-up macros for init-bearing templates: board code
         # calls these explicitly, so init ordering lives in the
-        # board sources rather than a generated sequence.
+        # board sources rather than a generated sequence.  Each
+        # expands to the dev->init(dev) call expression, whose value
+        # is the init hook's errno (0 on success).
         if init:
-            all_calls = " ".join(
-                f"({prefix}_{ctx['unit']}.init(&{prefix}_{ctx['unit']}));"
+            all_calls = ", ".join(
+                f"({prefix}_{ctx['unit']}.init(&{prefix}_{ctx['unit']}))"
                 for ctx in ctx_nodes
             )
             emit(
@@ -571,7 +573,7 @@ def main():
                     sym = f"{prefix}_{ctx['unit']}"
                     emit(
                         f"DT_INIT_{stem}_BY_LABEL_{ctx['label']}()",
-                        f"({sym}.init(&{sym}));",
+                        f"({sym}.init(&{sym}))",
                         f"init {out_name}: {ctx['name']}",
                     )
 
