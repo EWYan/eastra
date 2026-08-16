@@ -4,7 +4,7 @@
 
 /**
  * @file
- * @brief RISC-V interrupt masking and ISR context tracking
+ * @brief RISC-V interrupt masking, ISR context tracking, and arch IRQ hooks
  *
  * arch_irq_lock() / arch_irq_restore() / arch_irq_enabled() manipulate
  * the machine-mode global interrupt enable (mstatus.MIE).  The "key"
@@ -21,12 +21,18 @@
  * (trap_vector.S) increments on entry and decrements before mret.  Any
  * non-zero depth means we are executing inside an interrupt/exception
  * handler.
+ *
+ * The arch IRQ hooks (arch_irq_hw_to_irq / arch_irq_connect /
+ * arch_irq_disconnect) bridge the kernel IRQ API to the PLIC driver.
  */
 
 #include <eas/config.h>
 #include <eas/arch.h>
+#include <eas/irq.h>
 #include "riscv_csr.h"
 #include "riscv_encoding.h"
+#include "riscv_irq.h"
+#include "plic.h"
 
 /*
  * Trap nesting depth.  Incremented by g_trap_vector on entry,
@@ -63,4 +69,35 @@ bool arch_irq_enabled(void)
 bool arch_in_isr(void)
 {
     return g_isr_nest_count > 0;
+}
+
+/* ---- Arch IRQ hooks (see <eas/irq.h>) -----------------------------------*/
+
+int arch_irq_hw_to_irq(unsigned int hw_irq)
+{
+    /* hw_irq is a PLIC source id (1..PLIC_IRQ_NUM-1). */
+    if (hw_irq == 0 || hw_irq >= PLIC_IRQ_NUM)
+        return -1;
+    return eas_irq_from_plic(hw_irq);
+}
+
+int arch_irq_connect(unsigned int hw_irq, unsigned int prio)
+{
+    if (hw_irq == 0 || hw_irq >= PLIC_IRQ_NUM)
+        return -1;
+
+    /* prio 0 means "controller default" -- the PLIC never interrupts
+     * at priority 0, so use the lowest real priority instead. */
+    plic_set_priority(hw_irq, prio ? prio : 1);
+    plic_irq_enable(hw_irq);
+    return 0;
+}
+
+int arch_irq_disconnect(unsigned int hw_irq)
+{
+    if (hw_irq == 0 || hw_irq >= PLIC_IRQ_NUM)
+        return -1;
+
+    plic_irq_disable(hw_irq);
+    return 0;
 }
