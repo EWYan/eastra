@@ -103,6 +103,7 @@ add_custom_command(
 include(eas)       # eas_library()
 include(flags)  # compile/link flags (eas_compile_flags / eas_link_flags)
 include(targets)  # menuconfig / defconfig / ... targets
+include(dt)     # device-tree driver config generation (eas_dt)
 
 # Linker-script-specific link flags.  The generic -nostdlib/-static/
 # --gc-sections flags live in cmake/flags.cmake (eas_link_flags);

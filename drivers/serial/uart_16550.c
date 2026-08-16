@@ -9,17 +9,22 @@
  * A small, self-contained 16550 driver that plugs into the generic
  * @ref uart_driver_ops abstraction defined in @c <eas/drivers/uart.h>.
  *
- * The driver exposes uart_16550_init() for hardware bring-up and
- * uart_16550_irq_register() for wiring its ISR into the kernel IRQ
- * table once the platform interrupt controller is ready.  The ISR
- * (uart_16550_irq_entry) is file-local; it acks the latched IRQ and
- * forwards to the user callback registered via uart_irq_callback_set.
+ * The driver exposes uart_16550_init(&hw) for hardware bring-up and
+ * uart_16550_irq_register(dev) for wiring an instance's ISR into the
+ * kernel IRQ table once the platform interrupt controller is ready.
+ * Instances live in a driver-internal pool; the board supplies an
+ * uart_16550_hw descriptor per hardware UART (generated from the
+ * device tree -- see uart_16550.dt.j2).  The ISR
+ * (uart_16550_irq_entry) is driver-internal; it acks the latched IRQ
+ * and forwards to the user callback registered via
+ * uart_irq_callback_set().
  */
 
 #include <errno.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include <eas/arch.h>
 #include <eas/config.h>
@@ -28,6 +33,8 @@
 #include <eas/drivers/uart_16550.h>
 #include <eas/irq.h>
 #include <sys_io.h>
+
+#include "uart_16550_prv.h"
 
 /* ---------------- 16550 register map (byte offsets) ---------------- */
 
@@ -64,40 +71,9 @@
 #define LSR_TX_IDLE  (1u << 5)
 
 /* ---------------- per-instance descriptors ------------------------ */
-
-/** Compile-time hardware descriptor for a 16550 instance. */
-struct uart_16550_config {
-    uintptr_t base;    /**< MMIO base address                    */
-    unsigned irq;      /**< IRQ line (0 if unused)               */
-    uint32_t clk_hz;   /**< Input reference clock                */
-    uint32_t baudrate; /**< Target line rate                     */
-};
-
-/** Runtime state for a 16550 instance. */
-struct uart_16550_data {
-    uart_irq_callback_t cb;
-    void *user_data;
-};
-
-/* ---------------- Console UART0 (NS16550A @ QEMU virt) ------------ */
-
-static const struct uart_driver_ops uart_16550_driver_ops;
-
-static const struct uart_16550_config uart0_cfg = {
-    .base     = CONFIG_16550_UART0_BASE,
-    .irq      = CONFIG_16550_UART0_IRQ,
-    .clk_hz   = CONFIG_16550_UART0_CLK_HZ,
-    .baudrate = CONFIG_16550_UART0_BAUDRATE,
-};
-
-static struct uart_16550_data uart0_data;
-
-static struct device g_uart0 = {
-    .name   = "uart0",
-    .api    = &uart_16550_driver_ops,
-    .config = &uart0_cfg,
-    .data   = &uart0_data,
-};
+/* (struct uart_16550_config / uart_16550_data / UART_16550_DEVICE_DEFINE
+ * live in uart_16550_prv.h, shared with the DT-generated instance
+ * code.) */
 
 /* ---------------- accessors --------------------------------------- */
 
@@ -125,13 +101,12 @@ static inline void wr(const struct device *dev, unsigned reg, uint8_t v)
 
 /* ---------------- ops --------------------------------------------- */
 
-const struct device *uart_16550_init(void)
+const struct device *uart_16550_init(const struct device *dev)
 {
-    const struct device *dev            = &g_uart0;
     const struct uart_16550_config *cfg = cfg_of(dev);
     uint32_t divisor;
 
-    if (cfg == NULL || cfg->base == 0 || cfg->clk_hz == 0 || cfg->baudrate == 0)
+    if (dev == NULL || cfg == NULL || cfg->base == 0 || cfg->clk_hz == 0 || cfg->baudrate == 0)
         return NULL;
 
     /* Divisor = clk / (16 * baud); rounded. */
@@ -156,7 +131,7 @@ const struct device *uart_16550_init(void)
     /* Assert DTR + RTS, and enable OUT2 so INTR reaches the PLIC. */
     wr(dev, REG_MCR, MCR_DTR_RTS | MCR_OUT2);
 
-    g_uart0.state = EAS_DEVICE_STATE_READY;
+    ((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
 
     return dev;
 }
@@ -243,7 +218,7 @@ static int uart_16550_irq_callback_set(const struct device *dev, uart_irq_callba
 
 /* ---------------- ops table --------------------------------------- */
 
-static const struct uart_driver_ops uart_16550_driver_ops = {
+const struct uart_driver_ops uart_16550_driver_ops = {
     .poll_send        = uart_16550_poll_send,
     .poll_recv        = uart_16550_poll_recv,
     .irq_sendbuf      = uart_16550_irq_sendbuf,
@@ -278,20 +253,16 @@ static void uart_16550_irq_entry(int irq, void *arg)
         d->cb(dev, d->user_data);
 }
 
-void uart_16550_irq_register(void)
+void uart_16550_irq_register(const struct device *dev)
 {
-    const struct device *dev = &g_uart0;
+    if (dev == NULL || dev->state != EAS_DEVICE_STATE_READY)
+        return;
 
-    if (dev->state != EAS_DEVICE_STATE_READY)
+    const struct uart_16550_config *cfg = cfg_of(dev);
+    if (cfg->irq == 0)
         return;
 
     /* Register + enable in one call: the handler is in place before
      * the PLIC line is unmasked. */
-    eas_irq_connect(CONFIG_16550_UART0_IRQ, 1, uart_16550_irq_entry, (void *)dev);
-}
-
-void arch_putc(char c)
-{
-    const struct device *dev = &g_uart0;
-    uart_poll_send(dev, c);
+    eas_irq_connect(cfg->irq, 1, uart_16550_irq_entry, (void *)dev);
 }

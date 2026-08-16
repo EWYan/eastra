@@ -4,31 +4,9 @@
 # NS16550 UART driver configuration
 #
 
-if UART_16550
-
-config 16550_UART0_BASE
-	hex "UART0 base address"
+config UART_16550
+	bool "NS16550 UART driver"
 	help
-	  Base physical address of the NS16550A UART0 instance.
-
-config 16550_UART0_IRQ
-	int "PLIC source id for UART0"
-	help
-	  The PLIC source id assigned to the NS16550A UART0 on this board.
-	  Used by the console driver to register/enable the UART interrupt
-	  when interrupt-driven TX/RX is enabled.
-
-config 16550_UART0_CLK_HZ
-	int "UART0 input reference clock in Hz"
-	help
-	  Frequency of the reference clock feeding the NS16550A baud
-	  generator.  QEMU virt emulates 3.6864 MHz.  Used together with
-	  CONFIG_16550_UART0_BAUDRATE to program the divisor latch.
-
-config 16550_UART0_BAUDRATE
-	int "UART0 baud rate"
-	help
-	  Baud rate for the console UART.  Common values: 9600, 38400,
-	  115200.  The actual rate is clk_hz / (16 * divisor).
-
-endif # UART_16550
+	  Driver for the NS16550A-compatible UART, as found on the QEMU
+	  virt machine.  Instances are generated from the board's
+	  board.dts (see uart_16550.dt.j2).

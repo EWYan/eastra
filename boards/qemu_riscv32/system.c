@@ -20,14 +20,19 @@
 #include "plic.h"
 
 #include <eas/console.h>
+#include <eas/drivers/uart.h>
 #include <eas/drivers/uart_16550.h>
 #include <eas/mm.h>
 #include <eas/arch.h>
 #include <eas/kernel.h>
 
+#include <generated/dt_devices.h>
+
 void eas_board_init(void)
 {
-    const struct device *uart_dev = uart_16550_init();
+    /* uart0 descriptor generated from board.dts (uart_16550_dt.c). */
+    const struct device *uart_dev = uart_16550_init(&dt_uart_16550_0);
+    uart_console_set(uart_dev);
     arch_putc('\n');
     for (const char *p = "[eastra] qemu_riscv32 boot\n"; *p; p++)
         arch_putc(*p);
@@ -38,7 +43,7 @@ void eas_board_init(void)
     eas_malloc_init(__heap_start__, (size_t)(__heap_end__ - __heap_start__));
 
     console_init(uart_dev);
-    uart_16550_irq_register();
+    uart_16550_irq_register(uart_dev);
 
     /* Initialize the kernel: scheduler, clock (registers tick handler
      * and arms the hardware timer), etc. */

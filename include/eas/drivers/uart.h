@@ -109,6 +109,20 @@ void uart_irq_update(const struct device *dev);
 
 int uart_irq_callback_set(const struct device *dev, uart_irq_callback_t cb, void *user_data);
 
+/* ------------------------------------------------------------------ *
+ *  Console selection (early output path)
+ * ------------------------------------------------------------------ */
+
+/**
+ * @brief Select the UART device used by arch_putc().
+ *
+ * Generic layer counterpart of the boot console: the board picks a
+ * device (any UART driver instance) right after bring-up so early
+ * printk/trap output has somewhere to go.  Passing NULL disables
+ * console output.
+ */
+void uart_console_set(const struct device *dev);
+
 #ifdef __cplusplus
 }
 #endif

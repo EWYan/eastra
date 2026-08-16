@@ -1,0 +1,21 @@
+{#
+ # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ #
+ # uart_16550 DT configuration template.
+ # required: reg, interrupts, clock-frequency
+ # declares: extern struct device {{ prefix }}_{{ n.unit }}
+ #}
+/* Generated from board.dts by gen_dt.py -- do not edit. */
+
+#include "uart_16550_prv.h"
+
+{% for n in nodes -%}
+UART_16550_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
+    .name     = "{{ n.label or n.name }}",
+    .base     = {{ n.reg[0].addr | hex }},
+    .irq      = {{ n.interrupts[0] }},
+    .clk_hz   = {{ n.props["clock-frequency"] }},
+    .baudrate = {{ n.props["current-speed"] | default(115200) }},
+);
+
+{% endfor %}

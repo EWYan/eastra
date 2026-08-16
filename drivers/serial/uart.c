@@ -9,6 +9,10 @@
  * Thin dispatchers that forward to the driver ops table stored in
  * @c device.api.  Optional ops return @c -ENOSYS so callers can probe
  * for capability without special-casing every driver.
+ *
+ * Also owns the generic console-selection hook (uart_console_set)
+ * and arch_putc(), the architecture-independent early output path
+ * used by printk and trap reporting.
  */
 
 #include <errno.h>
@@ -111,4 +115,21 @@ int uart_irq_callback_set(const struct device *dev, uart_irq_callback_t cb, void
     if (ops == NULL || ops->irq_callback_set == NULL)
         return -ENOSYS;
     return ops->irq_callback_set(dev, cb, user_data);
+}
+
+/* ---- console selection --------------------------------------------- */
+
+/* Console device used by arch_putc(); selected by the board via
+ * uart_console_set() right after early bring-up. */
+static const struct device *g_console_uart;
+
+void uart_console_set(const struct device *dev)
+{
+    g_console_uart = dev;
+}
+
+void arch_putc(char c)
+{
+    if (g_console_uart != NULL)
+        uart_poll_send(g_console_uart, c);
 }
