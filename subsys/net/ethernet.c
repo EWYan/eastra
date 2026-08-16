@@ -72,10 +72,10 @@ void ethernet_input(struct nbuf *nb, struct net_if *iface)
 net_err_t ethernet_output(struct net_if *iface, const uint8_t *dst_mac, struct nbuf *nb,
                           uint16_t type)
 {
-    if (iface == NULL || iface->dev == NULL || dst_mac == NULL || nb == NULL)
+    if (iface == NULL || dst_mac == NULL || nb == NULL)
         return NET_ERR_ARG;
 
-    struct net_dev *dev = iface->dev;
+    struct net_dev *dev = &iface->ndev;
 
     struct eth_hdr *eth = nbuf_push(nb, ETH_HDR_LEN);
     if (eth == NULL)

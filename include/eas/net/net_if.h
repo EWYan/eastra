@@ -25,7 +25,8 @@
 
 #include <eas/dlist.h>
 #include <eas/net/err.h>
-
+#include <eas/device.h>
+#include "net_dev.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -45,7 +46,7 @@ typedef void (*net_if_status_cb_fn)(struct net_if *iface);
 
 struct net_if {
     struct dlist_node list_node;
-    struct net_dev *dev;
+    struct net_dev ndev;
     uint32_t ip_addr;
     uint32_t netmask;
     uint32_t gw;
@@ -80,7 +81,7 @@ void net_if_init(void);
  * link types must install their own hook before bringing the
  * interface up.
  */
-struct net_if *net_if_add(struct net_if *iface, struct net_dev *dev, uint32_t ipaddr,
+struct net_if *net_if_add(struct net_if *iface, const struct device *dev, uint32_t ipaddr,
                           uint32_t netmask, uint32_t gw);
 
 /**
@@ -125,16 +126,16 @@ void net_if_set_gw(struct net_if *iface, uint32_t gw);
  * but for devices shared by several interfaces this looks the bound
  * interface up on the global list.
  *
- * @param dev Device to search for.
+ * @param dev Device to search for (the one passed to net_if_add()).
  * @return Bound net_if, or NULL if none.
  */
-struct net_if *net_if_get_by_dev(struct net_dev *dev);
+struct net_if *net_if_get_by_dev(const struct device *dev);
 
 /* ---- Inline accessors ---------------------------------------------------*/
 
 static inline struct net_dev *net_if_get_dev(struct net_if *iface)
 {
-    return iface->dev;
+    return &iface->ndev;
 }
 
 static inline uint32_t net_if_ip_addr(const struct net_if *iface)

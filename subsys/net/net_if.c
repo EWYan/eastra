@@ -36,14 +36,21 @@ void net_if_init(void)
     net_if_default = NULL;
 }
 
-struct net_if *net_if_add(struct net_if *iface, struct net_dev *dev, uint32_t ipaddr,
+struct net_if *net_if_add(struct net_if *iface, const struct device *dev, uint32_t ipaddr,
                           uint32_t netmask, uint32_t gw)
 {
     if (iface == NULL || dev == NULL)
         return NULL;
 
     memset(iface, 0, sizeof(*iface));
-    iface->dev     = dev;
+
+    /* Hand the device to the stack: net_dev_init() backfills
+     * hwaddr/mtu/flags from the ops and binds ndev.dev.  QEMU's e1000
+     * has carrier as soon as CTL_SLU is set, so report the link up. */
+    if (net_dev_init(&iface->ndev, dev) != NET_ERR_OK)
+        return NULL;
+    net_dev_set_link_up(&iface->ndev);
+
     iface->ip_addr = ipaddr;
     iface->netmask = netmask;
     iface->gw      = gw;
@@ -52,7 +59,7 @@ struct net_if *net_if_add(struct net_if *iface, struct net_dev *dev, uint32_t ip
      * resolve the next hop through ARP.  Other link types (PPP,
      * loopback, ...) leave output NULL and must install their own
      * before the interface is brought up. */
-    if (dev->flags & NET_DEV_FLAG_ETHARP)
+    if (iface->ndev.flags & NET_DEV_FLAG_ETHARP)
         iface->output = arp_output;
 
     dlist_node_init(&iface->list_node);
@@ -127,13 +134,13 @@ void net_if_set_gw(struct net_if *iface, uint32_t gw)
     net_if_invoke_status_cb(iface);
 }
 
-struct net_if *net_if_get_by_dev(struct net_dev *dev)
+struct net_if *net_if_get_by_dev(const struct device *dev)
 {
     if (dev == NULL)
         return NULL;
     struct net_if *iface;
     dlist_for_each_entry(&net_if_list, iface, struct net_if, list_node) {
-        if (iface->dev == dev)
+        if (iface->ndev.dev == dev)
             return iface;
     }
     return NULL;

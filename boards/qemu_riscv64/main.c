@@ -44,10 +44,9 @@ static void main_entry(void *arg)
     net_init();
 
     const struct device *eth0 = e1000_init(&DT_INST_BY_LABEL_eth0);
-    struct net_dev *e1000_dev = e1000_net_dev(eth0);
-    if (e1000_dev != NULL) {
+    if (eth0 != NULL) {
         static struct net_if e1000_if;
-        net_if_add(&e1000_if, e1000_dev, NET_MAKE_IP(10, 0, 2, 15), NET_MAKE_IP(255, 255, 255, 0),
+        net_if_add(&e1000_if, eth0, NET_MAKE_IP(10, 0, 2, 15), NET_MAKE_IP(255, 255, 255, 0),
                    0);
         net_if_set_up(&e1000_if);
         net_if_set_default(&e1000_if);

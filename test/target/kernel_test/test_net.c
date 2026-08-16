@@ -113,21 +113,22 @@ static void test_byteorder(void)
 
 /* ---- net_if routing ----------------------------------------------------- */
 
-static struct net_dev fake_dev;
+static struct device fake_dev;
 static struct net_if fake_if;
 
 static void test_net_if_route(void)
 {
-    /* Fake device: plain zeroed net_dev, no struct device behind it
-     * (only routing/broadcast logic is exercised here). */
-    struct net_dev *ndev = &fake_dev;
-    memset(ndev, 0, sizeof(*ndev));
+    /* Fake device: plain zeroed struct device with no ops (only
+     * routing/broadcast logic is exercised here; the stack-side
+     * net_dev is embedded in the net_if). */
+    memset(&fake_dev, 0, sizeof(fake_dev));
 
     /* First registered interface becomes the default automatically. */
-    TEST_ASSERT_NULL(net_if_get_by_dev(ndev), "no iface bound yet");
-    net_if_add(&fake_if, ndev, NET_MAKE_IP(192, 168, 50, 1), NET_MAKE_IP(255, 255, 255, 0), 0);
-    TEST_ASSERT_NOT_NULL(net_if_get_by_dev(ndev), "bound iface not found");
-    TEST_ASSERT_EQ(net_if_get_by_dev(ndev), (long)&fake_if, "wrong iface found");
+    TEST_ASSERT_NULL(net_if_get_by_dev(&fake_dev), "no iface bound yet");
+    net_if_add(&fake_if, &fake_dev, NET_MAKE_IP(192, 168, 50, 1), NET_MAKE_IP(255, 255, 255, 0),
+               0);
+    TEST_ASSERT_NOT_NULL(net_if_get_by_dev(&fake_dev), "bound iface not found");
+    TEST_ASSERT_EQ(net_if_get_by_dev(&fake_dev), (long)&fake_if, "wrong iface found");
 
     net_if_set_up(&fake_if);
 

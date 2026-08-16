@@ -40,12 +40,12 @@ net_err_t net_dev_init(struct net_dev *ndev, const struct device *dev)
     return NET_ERR_OK;
 }
 
-net_err_t net_dev_rx(struct net_dev *ndev, const void *frame, size_t len)
+net_err_t net_dev_rx(const struct device *dev, const void *frame, size_t len)
 {
-    if (ndev == NULL || frame == NULL || len == 0)
+    if (dev == NULL || frame == NULL || len == 0)
         return NET_ERR_ARG;
 
-    struct net_if *iface = net_if_get_by_dev(ndev);
+    struct net_if *iface = net_if_get_by_dev(dev);
     if (iface == NULL)
         return NET_ERR_IF;
 

@@ -36,15 +36,6 @@ extern "C" {
 const struct device *e1000_init(const struct device *dev);
 
 /**
- * @brief Fetch the net_dev registered by e1000_init().
- *
- * @param dev Device declared from the device tree.
- * @return The net_dev the stack routes through, or NULL if @p dev has
- *         not been initialized.
- */
-struct net_dev *e1000_net_dev(const struct device *dev);
-
-/**
  * @brief Register one instance's ISR with the kernel IRQ table and
  *        enable its PLIC source.
  *

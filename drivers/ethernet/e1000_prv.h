@@ -65,8 +65,8 @@ struct e1000_config {
 
 /**
  * Driver-private runtime state.  Doubles as the struct device "data"
- * slot; the embedded net_dev is what the stack routes through (see
- * net_dev_init() / net_dev_rx()).
+ * slot; the net stack routes through the net_dev embedded in the
+ * net_if bound to this device (see net_if_add() / net_dev_rx()).
  */
 struct e1000_data {
     volatile uint32_t *regs;          /* MMIO register window        */
@@ -74,7 +74,6 @@ struct e1000_data {
     struct e1000_rx_desc rx_ring[E1000_RX_RING_SIZE] __attribute__((aligned(16)));
     uint8_t tx_bufs[E1000_TX_RING_SIZE][E1000_TX_BUF_SIZE] __attribute__((aligned(16)));
     uint8_t rx_bufs[E1000_RX_RING_SIZE][E1000_RX_BUF_SIZE] __attribute__((aligned(16)));
-    struct net_dev ndev;
 };
 
 /** Driver ops table; instances reference it from device.api. */

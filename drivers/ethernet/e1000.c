@@ -288,10 +288,11 @@ static uint16_t e1000_get_mtu(const struct device *dev)
 
 /**
  * Harvest completed RX descriptors and hand each frame to the stack
- * via net_dev_rx() (copies into a stack-owned nbuf and posts to the
- * net thread; safe from ISR context).
+ * via net_dev_rx() (looks up the bound interface by device, copies
+ * into a stack-owned nbuf and posts to the net thread; safe from ISR
+ * context).
  */
-static void e1000_recv(struct e1000_data *d)
+static void e1000_recv(const struct device *dev, struct e1000_data *d)
 {
     unsigned int i = (e1000_rd(d, E1000_RDT) + 1) % E1000_RX_RING_SIZE;
 
@@ -299,7 +300,7 @@ static void e1000_recv(struct e1000_data *d)
         uint16_t len = d->rx_ring[i].length;
 
         if (len > 0)
-            net_dev_rx(&d->ndev, d->rx_bufs[i], len);
+            net_dev_rx(dev, d->rx_bufs[i], len);
 
         e1000_rx_refill(d, i);
         i = (i + 1) % E1000_RX_RING_SIZE;
@@ -321,17 +322,18 @@ static void e1000_irq_rx_enable(const struct device *dev, bool enable)
 
 static void e1000_irq_entry(int irq, void *arg)
 {
-    struct e1000_data *d = arg;
+    const struct device *dev = arg;
+    struct e1000_data *d     = data_of(dev);
 
     (void)irq;
-    if (d == NULL)
+    if (dev == NULL || d == NULL)
         return;
 
     /* Ack all causes (ICR is write-1-to-clear); without this the
      * e1000 won't raise further interrupts. */
     e1000_wr(d, E1000_ICR, 0xffffffffu);
 
-    e1000_recv(d);
+    e1000_recv(dev, d);
 }
 
 /* ---------------- ops table ------------------------------------------ */
@@ -352,10 +354,10 @@ int e1000_device_init(const struct device *dev)
 }
 
 /**
- * Bring up one e1000 instance and register it with the net stack.
- * Returns the device handle on success, NULL on failure (device
- * absent, RX buffer starvation, ...).  The net_dev the stack uses is
- * reachable via e1000_net_dev().
+ * Bring up one e1000 instance.  Returns the device handle on
+ * success, NULL on failure (device absent, RX buffer starvation,
+ * ...).  Binding to the stack happens later, when the board calls
+ * net_if_add() with this handle.
  */
 const struct device *e1000_init(const struct device *dev)
 {
@@ -369,23 +371,9 @@ const struct device *e1000_init(const struct device *dev)
     if (ethernet_start(dev) != NET_ERR_OK)
         return NULL;
 
-    /* Hand the device to the stack: net_dev_init() backfills
-     * hwaddr/mtu/flags from our ops.  QEMU's e1000 has carrier as
-     * soon as CTL_SLU is set, so report the link up. */
-    if (net_dev_init(&d->ndev, dev) != NET_ERR_OK)
-        return NULL;
-    net_dev_set_link_up(&d->ndev);
-
     ((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
     printk("e1000: net device up (mmio %p)\n", d->regs);
     return dev;
-}
-
-struct net_dev *e1000_net_dev(const struct device *dev)
-{
-    if (dev == NULL || dev->state != EAS_DEVICE_STATE_READY)
-        return NULL;
-    return &data_of(dev)->ndev;
 }
 
 /**
@@ -400,8 +388,10 @@ void e1000_irq_register(const struct device *dev)
         return;
 
     /* Register + enable in one call: the handler is in place before
-     * the PLIC line is unmasked. */
-    eas_irq_connect(cfg_of(dev)->irq, 1, e1000_irq_entry, (void *)d);
+     * the PLIC line is unmasked.  The device handle is the ISR arg;
+     * it is how the ISR reaches this instance's state and the stack
+     * finds the bound interface on RX (net_if_get_by_dev). */
+    eas_irq_connect(cfg_of(dev)->irq, 1, e1000_irq_entry, (void *)dev);
 
     /* Unmask RX interrupts only after the handler is in place. */
     e1000_wr(d, E1000_IMS, E1000_IRQ_RXDW);
