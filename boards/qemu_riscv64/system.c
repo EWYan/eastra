@@ -45,7 +45,7 @@ void eas_board_init(void)
     eas_malloc_init(__heap_start__, (size_t)(__heap_end__ - __heap_start__));
 
     console_init(&DT_CONSOLE);
-    DT_CONSOLE.irq_register(&DT_CONSOLE, NULL);
+    DT_ALIAS_serial0_IRQ_REG(NULL);
 
     /* Initialize the kernel: scheduler, clock (registers tick handler
      * and arms the hardware timer), etc. */
