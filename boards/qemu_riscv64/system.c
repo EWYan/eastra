@@ -30,10 +30,10 @@
 
 void eas_board_init(void)
 {
-    /* Bring up the DT-declared UARTs (uart_16550_dt.c instances);
-     * DT_INIT_* macros come from dt_devices.h, ordering is board
-     * policy. */
-    DT_INIT_uart_16550();
+    /* Bring up the console UART (instance from board.dts; the
+     * generated macros are named by label/alias, not driver, so
+     * swapping the chip keeps this code valid). */
+    DT_INIT_BY_ALIAS_serial0();
 
     uart_console_set(&DT_CONSOLE);
     arch_putc('\n');

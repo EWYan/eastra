@@ -36,14 +36,17 @@ Driver authors provide, inside their driver directory:
                 (a template-set prefix also applies to the rendering).
 
 Init: a template that sets {% set init = true %} marks its instances
-as bring-up-able.  dt_devices.h then provides, per template,
+as bring-up-able.  dt_devices.h then provides macros named after the
+board's own identifiers (label / alias), never the driver, so board
+code survives swapping a device for another compatible:
 
-  DT_INIT_<stem>()            call init on every instance
-  DT_INIT_<stem>_BY_LABEL(l)  call init on the labeled instance
+  DT_INIT_BY_LABEL_uart0()     call init on that instance
+  DT_INIT_BY_ALIAS_serial0()   same, by /aliases name
+  DT_INIT_ALL()                init every instance, DT order
 
-which board code (system.c / main.c) invokes explicitly, in whatever
+Board code (system.c / main.c) invokes them explicitly, in whatever
 order and phase the board needs -- there is no generated init
-function or sequencing file; ordering lives in the board sources.
+function; ordering lives in the board sources.
 
 Template context (what the template sees):
 
@@ -545,6 +548,8 @@ def main():
     def emit(mac, value, comment):
         macros.append((mac, value, comment))
 
+    init_calls = []  # dev->init() expressions of every init-bearing instance
+
     for stem, prefix, out_name, init, ctx_nodes in instances:
         for ctx in ctx_nodes:
             sym = f"{prefix}_{ctx['unit']}"
@@ -554,28 +559,34 @@ def main():
             if ctx["alias"]:
                 emit(f"DT_INST_BY_ALIAS_{ctx['alias']}", sym, what)
 
-        # Bring-up macros for init-bearing templates: board code
-        # calls these explicitly, so init ordering lives in the
-        # board sources rather than a generated sequence.  Each
-        # expands to the dev->init(dev) call expression, whose value
-        # is the init hook's errno (0 on success).
-        if init:
-            all_calls = ", ".join(
-                f"({prefix}_{ctx['unit']}.init(&{prefix}_{ctx['unit']}))"
-                for ctx in ctx_nodes
-            )
-            emit(
-                f"DT_INIT_{stem}()", all_calls,
-                f"init every instance from {out_name}",
-            )
-            for ctx in ctx_nodes:
+            # Bring-up macros for init-bearing templates: board code
+            # calls these explicitly, so init ordering lives in the
+            # board sources rather than a generated sequence.  Each
+            # expands to the dev->init(dev) call expression, whose
+            # value is the init hook's errno (0 on success).  The
+            # macros are named after the board's own identifiers
+            # (label / alias) -- never the driver -- so swapping a
+            # device for another compatible keeps board code valid.
+            if init:
+                init_calls.append(f"({sym}.init(&{sym}))")
                 if ctx["label"]:
-                    sym = f"{prefix}_{ctx['unit']}"
                     emit(
-                        f"DT_INIT_{stem}_BY_LABEL_{ctx['label']}()",
+                        f"DT_INIT_BY_LABEL_{ctx['label']}()",
                         f"({sym}.init(&{sym}))",
-                        f"init {out_name}: {ctx['name']}",
+                        f"init {what}",
                     )
+                if ctx["alias"]:
+                    emit(
+                        f"DT_INIT_BY_ALIAS_{ctx['alias']}()",
+                        f"({sym}.init(&{sym}))",
+                        f"init {what}",
+                    )
+
+    # One convenience macro initializing every init-bearing instance,
+    # in device-tree order; boards that need explicit ordering call
+    # the per-instance macros instead.
+    if init_calls:
+        emit("DT_INIT_ALL()", ", ".join(init_calls), "init every DT instance")
 
     stdout_alias = chosen_stdout_alias(root)
     if stdout_alias is not None:
