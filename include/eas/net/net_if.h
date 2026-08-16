@@ -4,13 +4,15 @@
 
 /**
  * @file
- * @brief Network interface (protocol/IP layer) abstraction
+ * @brief Network interface abstraction
  *
- * A @c struct net_if represents a protocol-layer interface bound to a
- * @c struct net_dev.  It holds the IP configuration (address, netmask,
- * gateway), the IP-level output callback, and an optional status
- * callback.  Multiple net_if instances can share one net_dev (e.g.
- * IPv4 + IPv6, or multiple IP addresses on the same NIC).
+ * A @c struct net_if represents one network interface: the bound
+ * hardware device (@c struct device), its link-layer view (MAC, MTU,
+ * link flags), and the IP configuration (address, netmask, gateway)
+ * with the IP-level output callback.  There is no separate net_dev
+ * type -- the device-side fields live here directly, since drivers
+ * interact with the stack through their @c struct device handle
+ * alone.
  *
  * All interfaces are linked into a global list.  @c net_if_default
  * is used for routing when no better match is found.
@@ -24,18 +26,28 @@
 #include <stdint.h>
 
 #include <eas/dlist.h>
-#include <eas/net/err.h>
 #include <eas/device.h>
-#include "net_dev.h"
+#include <eas/net/err.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/** net_if flags */
+/** net_if flags (administrative state). */
 #define NET_IF_FLAG_UP 0x01u
 
+/** Ethernet MAC address length in bytes. */
+#define NET_IF_MAC_LEN 6u
+
+/** Maximum hardware address length (for future non-Ethernet links). */
+#define NET_IF_MAX_HWADDR_LEN 6u
+
+/** Link-layer capability / state flags (the device-side view). */
+#define NET_IF_FLAG_BROADCAST 0x02u
+#define NET_IF_FLAG_LINK_UP   0x04u
+#define NET_IF_FLAG_ETHARP    0x08u
+#define NET_IF_FLAG_ETHERNET  0x10u
+
 struct nbuf;
-struct net_dev;
 struct net_if;
 
 /** IP-layer output: build Ethernet header (via ARP) and send. */
@@ -46,11 +58,15 @@ typedef void (*net_if_status_cb_fn)(struct net_if *iface);
 
 struct net_if {
     struct dlist_node list_node;
-    struct net_dev ndev;
+    const struct device *dev;              /**< Bound hardware device.  */
+    uint8_t hwaddr[NET_IF_MAX_HWADDR_LEN]; /**< Link-layer address (MAC). */
+    uint8_t hwaddr_len;                    /**< Length of hwaddr, bytes. */
+    uint16_t mtu;                          /**< Device MTU.              */
+    uint8_t link_flags;                    /**< NET_IF_FLAG_{LINK_UP,...}*/
     uint32_t ip_addr;
     uint32_t netmask;
     uint32_t gw;
-    uint8_t flags;
+    uint8_t flags;                         /**< NET_IF_FLAG_UP, ...      */
     net_if_output_fn output;
     net_if_status_cb_fn status_cb;
 };
@@ -77,7 +93,7 @@ void net_if_init(void);
  * @return Pointer to @p iface on success, NULL on failure.
  *
  * @c iface->output is chosen from the device type: interfaces over
- * Ethernet devices (NET_DEV_FLAG_ETHARP) get @c arp_output; other
+ * Ethernet devices (NET_IF_FLAG_ETHARP) get @c arp_output; other
  * link types must install their own hook before bringing the
  * interface up.
  */
@@ -125,6 +141,16 @@ void net_if_set_up(struct net_if *iface);
 void net_if_set_down(struct net_if *iface);
 
 /**
+ * @brief Report carrier (set the NET_IF_FLAG_LINK_UP link flag).
+ */
+void net_if_set_link_up(struct net_if *iface);
+
+/**
+ * @brief Report carrier loss (clear the NET_IF_FLAG_LINK_UP flag).
+ */
+void net_if_set_link_down(struct net_if *iface);
+
+/**
  * @brief Change the IPv4 address.
  */
 void net_if_set_ipaddr(struct net_if *iface, uint32_t ipaddr);
@@ -142,9 +168,9 @@ void net_if_set_gw(struct net_if *iface, uint32_t gw);
 /**
  * @brief Find the (first) interface bound to @p dev.
  *
- * RX drivers typically keep the net_if pointer alongside their net_dev,
- * but for devices shared by several interfaces this looks the bound
- * interface up on the global list.
+ * RX drivers typically keep the bound net_if from registration time
+ * (e.g. as the IRQ handler argument); this lookup is for callers
+ * that only hold a device handle.
  *
  * @param dev Device to search for (the one passed to net_if_add()).
  * @return Bound net_if, or NULL if none.
@@ -153,9 +179,14 @@ struct net_if *net_if_get_by_dev(const struct device *dev);
 
 /* ---- Inline accessors ---------------------------------------------------*/
 
-static inline struct net_dev *net_if_get_dev(struct net_if *iface)
+static inline const struct device *net_if_get_dev(const struct net_if *iface)
 {
-    return &iface->ndev;
+    return iface->dev;
+}
+
+static inline bool net_if_is_link_up(const struct net_if *iface)
+{
+    return (iface->link_flags & NET_IF_FLAG_LINK_UP) != 0;
 }
 
 static inline uint32_t net_if_ip_addr(const struct net_if *iface)

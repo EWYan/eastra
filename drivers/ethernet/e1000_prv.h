@@ -20,7 +20,6 @@
 
 #include <eas/device.h>
 #include <eas/drivers/ethernet.h>
-#include <eas/net/net_dev.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -65,8 +64,8 @@ struct e1000_config {
 
 /**
  * Driver-private runtime state.  Doubles as the struct device "data"
- * slot; the net stack routes through the net_dev embedded in the
- * net_if bound to this device (see net_if_add() / net_if_rx()).
+ * slot; the net stack routes through the net_if bound to this
+ * device (see net_if_add() / net_if_rx()).
  */
 struct e1000_data {
     volatile uint32_t *regs;          /* MMIO register window        */
@@ -80,7 +79,7 @@ struct e1000_data {
 extern const struct ethernet_driver_ops e1000_driver_ops;
 
 /** Uniform device.init hook: e1000_init() with an errno result.
- * Requires net_init() to have run (net_dev registration). */
+ * Requires net_init() to have run (net_if registration). */
 int e1000_device_init(const struct device *dev);
 
 /**

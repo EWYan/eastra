@@ -13,13 +13,13 @@
 #include <string.h>
 
 #include <eas/dlist.h>
+#include <eas/drivers/ethernet.h>
 
 #include <eas/net/arp.h>
 #include <eas/net/err.h>
 #include <eas/net/nbuf.h>
 #include <eas/net/net.h>
 #include <eas/net/net_if.h>
-#include <eas/net/net_dev.h>
 
 #include <string.h>
 
@@ -46,12 +46,16 @@ struct net_if *net_if_add(struct net_if *iface, const struct device *dev, uint32
 
     memset(iface, 0, sizeof(*iface));
 
-    /* Hand the device to the stack: net_dev_init() backfills
-     * hwaddr/mtu/flags from the ops and binds ndev.dev.  QEMU's e1000
-     * has carrier as soon as CTL_SLU is set, so report the link up. */
-    if (net_dev_init(&iface->ndev, dev) != NET_ERR_OK)
-        return NULL;
-    net_dev_set_link_up(&iface->ndev);
+    /* Backfill the link-layer view from the driver ops (Ethernet
+     * devices only for now).  The link starts down; QEMU's e1000 has
+     * carrier as soon as CTL_SLU is set, so report it up right away. */
+    iface->dev        = dev;
+    iface->hwaddr_len = NET_IF_MAC_LEN;
+    iface->link_flags = NET_IF_FLAG_ETHERNET | NET_IF_FLAG_ETHARP |
+                        NET_IF_FLAG_BROADCAST;
+    ethernet_get_mac(dev, iface->hwaddr);
+    iface->mtu = ethernet_get_mtu(dev);
+    net_if_set_link_up(iface);
 
     iface->ip_addr = ipaddr;
     iface->netmask = netmask;
@@ -61,7 +65,7 @@ struct net_if *net_if_add(struct net_if *iface, const struct device *dev, uint32
      * resolve the next hop through ARP.  Other link types (PPP,
      * loopback, ...) leave output NULL and must install their own
      * before the interface is brought up. */
-    if (iface->ndev.flags & NET_DEV_FLAG_ETHARP)
+    if (iface->link_flags & NET_IF_FLAG_ETHARP)
         iface->output = arp_output;
 
     dlist_node_init(&iface->list_node);
@@ -112,6 +116,20 @@ void net_if_set_down(struct net_if *iface)
     }
 }
 
+void net_if_set_link_up(struct net_if *iface)
+{
+    if (iface == NULL)
+        return;
+    iface->link_flags |= NET_IF_FLAG_LINK_UP;
+}
+
+void net_if_set_link_down(struct net_if *iface)
+{
+    if (iface == NULL)
+        return;
+    iface->link_flags &= ~NET_IF_FLAG_LINK_UP;
+}
+
 void net_if_set_ipaddr(struct net_if *iface, uint32_t ipaddr)
 {
     if (iface == NULL)
@@ -142,7 +160,7 @@ struct net_if *net_if_get_by_dev(const struct device *dev)
         return NULL;
     struct net_if *iface;
     dlist_for_each_entry(&net_if_list, iface, struct net_if, list_node) {
-        if (iface->ndev.dev == dev)
+        if (iface->dev == dev)
             return iface;
     }
     return NULL;

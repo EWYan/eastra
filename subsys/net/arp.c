@@ -23,7 +23,6 @@
 #include <eas/net/net.h>
 #include <eas/net/nbuf.h>
 #include <eas/net/net_if.h>
-#include <eas/net/net_dev.h>
 #include <eas/net/prot.h>
 
 /** ARP cache entry states. */
@@ -137,7 +136,7 @@ static net_err_t send_arp(struct net_if *iface, uint16_t opcode, const uint8_t *
     arp->hwlen    = ETH_ADDR_LEN;
     arp->protolen = 4;
     arp->opcode   = net_htons(opcode);
-    memcpy(arp->shwaddr, iface->ndev.hwaddr, ETH_ADDR_LEN);
+    memcpy(arp->shwaddr, iface->hwaddr, ETH_ADDR_LEN);
     arp->sipaddr = iface->ip_addr;
     if (dst_hw != NULL)
         memcpy(arp->dhwaddr, dst_hw, ETH_ADDR_LEN);

@@ -7,12 +7,12 @@
  * @brief Intel e1000 (82540EM) Ethernet driver for the QEMU virt machine
  *
  * Ported from little-os's xv6-derived e1000 driver, reworked for the
- * eastra net stack (net_dev / net_if model) and device framework.
+ * eastra net stack (net_if model) and device framework.
  *
  * Differences from the original:
- *   - Registers as a @c struct net_dev instead of littleIP's netif;
- *     RX frames are handed to @c net_input() via the stack's net
- *     thread instead of littleIP's event queue.
+ *   - Registers with the stack through a @c struct net_if bound to
+ *     this device; RX frames are handed to @c net_input() via the
+ *     stack's net thread instead of littleIP's event queue.
  *   - PCI enumeration is done inline (no PCI subsystem yet): scan bus
  *     0 of the QEMU virt ECAM window for 8086:100e, enable bus
  *     master + memory access, and program BAR0.
@@ -32,9 +32,8 @@
  * e1000_config in @c device.config, the mutable @c struct e1000_data
  * in @c device.data, and a @ref ethernet_driver_ops table in
  * @c device.api.  The ops only see the device and plain buffers
- * (<eas/drivers/ethernet.h>); the net_dev the stack routes through is
- * embedded in the driver state and initialized from the ops via
- * net_dev_init().
+ * (<eas/drivers/ethernet.h>); the interface the stack routes through
+ * is the net_if the board binds via net_if_add().
  */
 
 #include <errno.h>
@@ -106,7 +105,7 @@
 /* ---------------- driver configuration ------------------------------ */
 
 /** QEMU's e1000 MAC (52:54:00:12:34:56); RAL/RAH programming below. */
-static const uint8_t e1000_mac[NET_DEV_MAC_LEN] = {0x52, 0x54, 0x00, 0x12, 0x34, 0x56};
+static const uint8_t e1000_mac[NET_IF_MAC_LEN] = {0x52, 0x54, 0x00, 0x12, 0x34, 0x56};
 
 /* ---------------- per-instance state -------------------------------- */
 
@@ -275,7 +274,7 @@ static net_err_t e1000_send(const struct device *dev, const void *buf, size_t le
 static void e1000_get_mac(const struct device *dev, uint8_t *mac)
 {
     (void)dev;
-    memcpy(mac, e1000_mac, NET_DEV_MAC_LEN);
+    memcpy(mac, e1000_mac, NET_IF_MAC_LEN);
 }
 
 /** get_mtu op: report the configured MTU. */
@@ -322,7 +321,7 @@ static void e1000_irq_rx_enable(const struct device *dev, bool enable)
 static void e1000_irq_entry(int irq, void *arg)
 {
     struct net_if *iface = arg;
-    struct e1000_data *d = data_of(iface->ndev.dev);
+    struct e1000_data *d = data_of(iface->dev);
 
     (void)irq;
     if (iface == NULL)
@@ -381,7 +380,7 @@ const struct device *e1000_init(const struct device *dev)
  */
 void e1000_irq_register(struct net_if *iface)
 {
-    const struct device *dev = iface->ndev.dev;
+    const struct device *dev = iface->dev;
     struct e1000_data *d     = data_of(dev);
 
     if (dev == NULL || dev->state != EAS_DEVICE_STATE_READY)
@@ -389,7 +388,7 @@ void e1000_irq_register(struct net_if *iface)
 
     /* Register + enable in one call: the handler is in place before
      * the PLIC line is unmasked.  The net_if is the ISR arg; it is
-     * how the ISR reaches the device state (iface->ndev.dev->data)
+     * how the ISR reaches the device state (iface->dev->data)
      * and hands frames straight to the bound interface. */
     eas_irq_connect(cfg_of(dev)->irq, 1, e1000_irq_entry, (void *)iface);
 

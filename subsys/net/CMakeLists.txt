@@ -7,7 +7,6 @@ eas_library(net
         err.c
         nbuf.c
         checksum.c
-        net_dev.c
         net_if.c
         ethernet.c
         arp.c

@@ -20,7 +20,6 @@
 #include <eas/net/net.h>
 #include <eas/net/nbuf.h>
 #include <eas/net/net_if.h>
-#include <eas/net/net_dev.h>
 #include <eas/net/prot.h>
 
 /* Forward declarations for upper-layer input functions. */
@@ -75,19 +74,17 @@ net_err_t ethernet_output(struct net_if *iface, const uint8_t *dst_mac, struct n
     if (iface == NULL || dst_mac == NULL || nb == NULL)
         return NET_ERR_ARG;
 
-    struct net_dev *dev = &iface->ndev;
-
     struct eth_hdr *eth = nbuf_push(nb, ETH_HDR_LEN);
     if (eth == NULL)
         return NET_ERR_BUF;
 
     memcpy(eth->dst, dst_mac, ETH_ADDR_LEN);
-    memcpy(eth->src, dev->hwaddr, ETH_ADDR_LEN);
+    memcpy(eth->src, iface->hwaddr, ETH_ADDR_LEN);
     eth->type = net_htons(type);
 
     /* Straight to the device's send op; the nbuf is ours to free
      * once the frame is accepted (drivers copy internally). */
-    net_err_t err = ethernet_send(dev->dev, nb->payload, nb->len);
+    net_err_t err = ethernet_send(iface->dev, nb->payload, nb->len);
     if (err == NET_ERR_OK)
         nbuf_free(nb);
     return err;

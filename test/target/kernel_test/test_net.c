@@ -35,7 +35,6 @@
 #include <eas/net/err.h>
 #include <eas/net/ipv4.h>
 #include <eas/net/net.h>
-#include <eas/net/net_dev.h>
 #include <eas/net/net_if.h>
 #include <eas/net/nbuf.h>
 #include <eas/net/udp.h>
