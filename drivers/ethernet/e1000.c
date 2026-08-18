@@ -320,11 +320,15 @@ static void e1000_irq_entry(int irq, void *arg)
 {
     const struct device *dev = arg;
     struct e1000_data *d = data_of(dev);
-    struct net_if *iface = net_if_get_by_dev(dev);
+    struct net_if *iface = d->iface;
 
     (void)irq;
-    if (iface == NULL)
-        return;
+    if (iface == NULL) {
+        iface = net_if_get_by_dev(dev);
+        if (iface == NULL)
+            return;
+        d->iface = iface;
+    }
 
     /* Ack all causes (ICR is write-1-to-clear); without this the
      * e1000 won't raise further interrupts. */
