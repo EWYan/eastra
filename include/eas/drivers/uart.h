@@ -19,15 +19,17 @@
  *     registered ISR callback is invoked when TX or RX bits fire in
  *     the line-status register.  Optional per driver.
  *
- * All entry points forward through @c dev->api; missing ops return
- * @c -ENOSYS so callers can probe for capability.
+ * All wrappers are header-inline so that no library needs to link
+ * against a driver library just to call through an ops table; missing
+ * ops return @c -ENOSYS so callers can probe for capability.
  */
 
 #ifndef EAS_DRIVERS_UART_H
 #define EAS_DRIVERS_UART_H
 
-#include <stddef.h>
+#include <errno.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include <eas/device.h>
@@ -83,31 +85,120 @@ static inline const struct uart_driver_ops *uart_ops(const struct device *dev)
  * @brief Write a single byte, blocking until the TX holding register
  *        is empty.
  */
-void uart_poll_send(const struct device *dev, unsigned char c);
+static inline void uart_poll_send(const struct device *dev, unsigned char c)
+{
+    const struct uart_driver_ops *ops = uart_ops(dev);
+    if (ops && ops->poll_send)
+        ops->poll_send(dev, c);
+}
 
 /**
  * @brief Try to read a byte without blocking.
  * @return 0 if a byte was stored in @p c, -1 if the RX FIFO was empty,
  *         -ENOSYS if the driver does not support polled input.
  */
-int uart_poll_recv(const struct device *dev, unsigned char *c);
+static inline int uart_poll_recv(const struct device *dev, unsigned char *c)
+{
+    const struct uart_driver_ops *ops = uart_ops(dev);
+    if (ops == NULL || ops->poll_recv == NULL)
+        return -ENOSYS;
+    return ops->poll_recv(dev, c);
+}
 
 /* ------------------------------------------------------------------ *
  *  Interrupt-driven / FIFO API (optional)
  * ------------------------------------------------------------------ */
 
-int uart_irq_sendbuf(const struct device *dev, const uint8_t *tx, int size);
-int uart_irq_recvbuf(const struct device *dev, uint8_t *rx, int size);
+/**
+ * @brief Feed bytes to the TX FIFO.
+ * @return Number of bytes actually written, or -ENOSYS if unsupported.
+ */
+static inline int uart_irq_sendbuf(const struct device *dev, const uint8_t *tx, int size)
+{
+    const struct uart_driver_ops *ops = uart_ops(dev);
+    if (ops == NULL || ops->irq_sendbuf == NULL)
+        return -ENOSYS;
+    return ops->irq_sendbuf(dev, tx, size);
+}
 
-void uart_irq_tx_enable(const struct device *dev, bool enable);
-int uart_irq_tx_ready(const struct device *dev);
+/**
+ * @brief Drain bytes from the RX FIFO.
+ * @return Number of bytes actually read, or -ENOSYS if unsupported.
+ */
+static inline int uart_irq_recvbuf(const struct device *dev, uint8_t *rx, int size)
+{
+    const struct uart_driver_ops *ops = uart_ops(dev);
+    if (ops == NULL || ops->irq_recvbuf == NULL)
+        return -ENOSYS;
+    return ops->irq_recvbuf(dev, rx, size);
+}
 
-void uart_irq_rx_enable(const struct device *dev, bool enable);
-int uart_irq_rx_ready(const struct device *dev);
+/**
+ * @brief Gate the TX interrupt at the device.
+ */
+static inline void uart_irq_tx_enable(const struct device *dev, bool enable)
+{
+    const struct uart_driver_ops *ops = uart_ops(dev);
+    if (ops && ops->irq_tx_enable)
+        ops->irq_tx_enable(dev, enable);
+}
 
-void uart_irq_update(const struct device *dev);
+/**
+ * @brief Test whether the TX holding register is empty.
+ * @return 1 if ready, 0 if not, -ENOSYS if unsupported.
+ */
+static inline int uart_irq_tx_ready(const struct device *dev)
+{
+    const struct uart_driver_ops *ops = uart_ops(dev);
+    if (ops == NULL || ops->irq_tx_ready == NULL)
+        return -ENOSYS;
+    return ops->irq_tx_ready(dev);
+}
 
-int uart_irq_callback_set(const struct device *dev, uart_irq_callback_t cb, void *user_data);
+/**
+ * @brief Gate the RX interrupt at the device.
+ */
+static inline void uart_irq_rx_enable(const struct device *dev, bool enable)
+{
+    const struct uart_driver_ops *ops = uart_ops(dev);
+    if (ops && ops->irq_rx_enable)
+        ops->irq_rx_enable(dev, enable);
+}
+
+/**
+ * @brief Test whether the RX FIFO has data.
+ * @return 1 if ready, 0 if not, -ENOSYS if unsupported.
+ */
+static inline int uart_irq_rx_ready(const struct device *dev)
+{
+    const struct uart_driver_ops *ops = uart_ops(dev);
+    if (ops == NULL || ops->irq_rx_ready == NULL)
+        return -ENOSYS;
+    return ops->irq_rx_ready(dev);
+}
+
+/**
+ * @brief Ack / latch the pending IRQ status at the device.
+ */
+static inline void uart_irq_update(const struct device *dev)
+{
+    const struct uart_driver_ops *ops = uart_ops(dev);
+    if (ops && ops->irq_update)
+        ops->irq_update(dev);
+}
+
+/**
+ * @brief Register a callback invoked from the UART ISR.
+ * @return 0 on success, -ENOSYS if unsupported.
+ */
+static inline int uart_irq_callback_set(const struct device *dev, uart_irq_callback_t cb,
+                                        void *user_data)
+{
+    const struct uart_driver_ops *ops = uart_ops(dev);
+    if (ops == NULL || ops->irq_callback_set == NULL)
+        return -ENOSYS;
+    return ops->irq_callback_set(dev, cb, user_data);
+}
 
 /* ------------------------------------------------------------------ *
  *  Console selection (early output path)
