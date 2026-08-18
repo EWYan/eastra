@@ -42,8 +42,6 @@ code survives swapping a device for another compatible:
 
   DT_NODE_uart0_INIT()        call init on that instance
   DT_ALIAS_serial0_INIT()     same, by /aliases name
-  DT_NODE_uart0_IRQ_REG(arg)  call irq_register on that instance
-  DT_ALIAS_serial0_IRQ_REG(arg)  same, by /aliases name
   DT_INIT_ALL()                init every instance, DT order
 
 Board code (system.c / main.c) invokes them explicitly, in whatever
@@ -595,21 +593,11 @@ def main():
                         f"({sym}.init(&{sym}))",
                         f"init {what}",
                     )
-                    emit(
-                        f"DT_NODE_{ctx['label']}_IRQ_REG(arg)",
-                        f"({sym}.irq_register(&{sym}, (arg)))",
-                        f"irq_register {what}",
-                    )
                 if ctx["alias"]:
                     emit(
                         f"DT_ALIAS_{ctx['alias']}_INIT()",
                         f"({sym}.init(&{sym}))",
                         f"init {what}",
-                    )
-                    emit(
-                        f"DT_ALIAS_{ctx['alias']}_IRQ_REG(arg)",
-                        f"({sym}.irq_register(&{sym}, (arg)))",
-                        f"irq_register {what}",
                     )
 
     # One convenience macro initializing every init-bearing instance,

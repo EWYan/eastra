@@ -29,6 +29,10 @@
 
 void eas_board_init(void)
 {
+    /* Initialize the PLIC first so device init hooks can register
+     * their ISRs. */
+    plic_init();
+
     /* Bring up the console UART (instance from board.dts; the
      * generated macros are named by node label/alias, not driver, so
      * swapping the chip keeps this code valid). */
@@ -43,7 +47,6 @@ void eas_board_init(void)
     eas_malloc_init(__heap_start__, (size_t)(__heap_end__ - __heap_start__));
 
     console_init(&DT_CONSOLE);
-    DT_ALIAS_serial0_IRQ_REG(NULL);
 
     /* Initialize the kernel: scheduler, clock (registers tick handler
      * and arms the hardware timer), etc. */

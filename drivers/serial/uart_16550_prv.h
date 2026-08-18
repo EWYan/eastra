@@ -41,12 +41,9 @@ struct uart_16550_data {
 /** Driver ops table; instances reference it from device.api. */
 extern const struct uart_driver_ops uart_16550_driver_ops;
 
-/** Uniform device.init hook: programs the controller and returns errno. */
+/** Uniform device.init hook: programs the controller, marks it READY,
+ * and registers the ISR if the instance has an interrupt line. */
 int uart_16550_device_init(const struct device *dev);
-
-/** Uniform device.irq_register hook: registers the ISR with the
- * kernel IRQ table and enables its PLIC source. */
-void uart_16550_device_irq_register(const struct device *dev, void *arg);
 
 /**
  * @brief Declare one NS16550 UART instance.
@@ -67,7 +64,6 @@ void uart_16550_device_irq_register(const struct device *dev, void *arg);
         .config = &node##_cfg,                                                    \
         .data   = &node##_data,                                                   \
         .init   = uart_16550_device_init,                                         \
-        .irq_register = uart_16550_device_irq_register,                           \
     }
 
 #ifdef __cplusplus

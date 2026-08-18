@@ -49,7 +49,6 @@ static void main_entry(void *arg)
                    NET_MAKE_IP(255, 255, 255, 0), 0);
         net_if_set_up(&e1000_if);
         net_if_set_default(&e1000_if);
-        DT_NODE_eth0_IRQ_REG(&e1000_if);
     }
 #endif
 

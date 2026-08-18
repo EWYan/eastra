@@ -9,9 +9,8 @@
  * A small, self-contained 16550 driver that plugs into the generic
  * @ref uart_driver_ops abstraction defined in @c <eas/drivers/uart.h>.
  *
- * The driver exposes its ISR wiring through the uniform
- * device.irq_register hook (uart_16550_device_irq_register), called
- * by board code once the platform interrupt controller is ready.
+ * The driver registers its ISR inside the device.init hook (the ISR
+ * receives the device pointer).
  */
 
 #include <errno.h>
@@ -94,6 +93,8 @@ static inline void wr(const struct device *dev, unsigned reg, uint8_t v)
 
 /* ---------------- ops --------------------------------------------- */
 
+static void uart_16550_irq_entry(int irq, void *arg);
+
 int uart_16550_device_init(const struct device *dev)
 {
     const struct uart_16550_config *cfg = cfg_of(dev);
@@ -125,6 +126,13 @@ int uart_16550_device_init(const struct device *dev)
     wr(dev, REG_MCR, MCR_DTR_RTS | MCR_OUT2);
 
     ((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
+
+    /* Register the ISR with the kernel IRQ table if the instance
+     * has an interrupt line.  The handler receives the device
+     * pointer. */
+    if (cfg->irq != 0)
+        eas_irq_connect(cfg->irq, 1, uart_16550_irq_entry, (void *)dev);
+
     return 0;
 }
 
@@ -243,20 +251,4 @@ static void uart_16550_irq_entry(int irq, void *arg)
     struct uart_16550_data *d = data_of(dev);
     if (d && d->cb)
         d->cb(dev, d->user_data);
-}
-
-void uart_16550_device_irq_register(const struct device *dev, void *arg)
-{
-    (void)arg;
-
-    if (dev == NULL || dev->state != EAS_DEVICE_STATE_READY)
-        return;
-
-    const struct uart_16550_config *cfg = cfg_of(dev);
-    if (cfg->irq == 0)
-        return;
-
-    /* Register + enable in one call: the handler is in place before
-     * the PLIC line is unmasked. */
-    eas_irq_connect(cfg->irq, 1, uart_16550_irq_entry, (void *)dev);
 }

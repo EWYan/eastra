@@ -22,9 +22,9 @@
  *   - RX buffers are allocated with @c nbuf_alloc() and recycled; the
  *     net thread frees the delivered nbuf after processing.
  *
- * The driver exposes its ISR wiring through the uniform
- * device.irq_register hook (e1000_device_irq_register), called by
- * board code once PLIC is up.
+ * The driver registers its ISR inside the device.init hook (the ISR
+ * receives the device pointer and looks up the bound net_if at
+ * runtime via net_if_get_by_dev()).
  *
  * Device model: each NIC is a DT-generated @c struct device (name
  * from the node label) carrying the compile-time @c struct
@@ -318,8 +318,9 @@ static void e1000_irq_rx_enable(const struct device *dev, bool enable)
 
 static void e1000_irq_entry(int irq, void *arg)
 {
-    struct net_if *iface = arg;
-    struct e1000_data *d = data_of(iface->dev);
+    const struct device *dev = arg;
+    struct e1000_data *d = data_of(dev);
+    struct net_if *iface = net_if_get_by_dev(dev);
 
     (void)irq;
     if (iface == NULL)
@@ -358,27 +359,14 @@ int e1000_device_init(const struct device *dev)
 
     ((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
     printk("e1000: net device up (mmio %p)\n", d->regs);
-    return 0;
-}
 
-/**
- * Uniform device.irq_register hook: register the ISR with the kernel
- * IRQ table and unmask RX interrupts at the device.
- */
-void e1000_device_irq_register(const struct device *dev, void *arg)
-{
-    struct e1000_data *d = data_of(dev);
-    struct net_if *iface = arg;
+    /* Register the ISR with the kernel IRQ table.  The handler
+     * receives the device pointer and looks up the bound net_if
+     * at runtime via net_if_get_by_dev(). */
+    eas_irq_connect(cfg_of(dev)->irq, 1, e1000_irq_entry, (void *)dev);
 
-    if (dev == NULL || dev->state != EAS_DEVICE_STATE_READY || iface == NULL)
-        return;
-
-    /* Register + enable in one call: the handler is in place before
-     * the PLIC line is unmasked.  The net_if is the ISR arg; it is
-     * how the ISR reaches the device state (iface->dev->data)
-     * and hands frames straight to the bound interface. */
-    eas_irq_connect(cfg_of(dev)->irq, 1, e1000_irq_entry, (void *)iface);
-
-    /* Unmask RX interrupts only after the handler is in place. */
+    /* Unmask RX interrupts now that the handler is in place. */
     e1000_wr(d, E1000_IMS, E1000_IRQ_RXDW);
+
+    return 0;
 }

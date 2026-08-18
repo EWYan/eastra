@@ -78,13 +78,10 @@ struct e1000_data {
 /** Driver ops table; instances reference it from device.api. */
 extern const struct ethernet_driver_ops e1000_driver_ops;
 
-/** Uniform device.init hook: probes PCI, resets the device, and
- * registers a net_dev.  Requires net_init() to have run. */
+/** Uniform device.init hook: probes PCI, resets the device,
+ * registers a net_dev, and wires the ISR.  Requires net_init() and
+ * plic_init() to have run. */
 int e1000_device_init(const struct device *dev);
-
-/** Uniform device.irq_register hook: registers the ISR and unmasks
- * RX interrupts.  @p arg is the bound net_if. */
-void e1000_device_irq_register(const struct device *dev, void *arg);
 
 /**
  * @brief Declare one e1000 instance.
@@ -105,7 +102,6 @@ void e1000_device_irq_register(const struct device *dev, void *arg);
         .config = &node##_cfg,                                                     \
         .data   = &node##_data,                                                    \
         .init   = e1000_device_init,                                               \
-        .irq_register = e1000_device_irq_register,                                 \
     }
 
 #ifdef __cplusplus
