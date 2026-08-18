@@ -86,10 +86,11 @@ void ipv4_input(struct nbuf *nb, struct net_if *iface);
  * @param proto  Protocol (IPv4_PROTO_*).
  * @param ttl    Time-to-live (0 uses default 64).
  * @param tos    Type-of-service (0 is fine).
+ * @param iface  Outgoing interface (NULL to route by destination).
  * @return NET_ERR_OK on success.
  */
 net_err_t ipv4_output(struct nbuf *nb, uint32_t src, uint32_t dst, uint8_t proto, uint8_t ttl,
-                      uint8_t tos);
+                      uint8_t tos, struct net_if *iface);
 
 /** Default TTL for outgoing packets. */
 #define IPV4_DEFAULT_TTL 64u

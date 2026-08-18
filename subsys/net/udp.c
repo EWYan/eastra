@@ -102,9 +102,13 @@ net_err_t udp_sendto(struct udp_sock *sock, struct nbuf *nb, uint32_t dst_ip, ui
     if (sock->local_port == 0)
         return NET_ERR_VAL;
 
+    /* Route once: we need the source IP for the UDP checksum, and
+     * the same interface is passed to ipv4_output to avoid a second
+     * route lookup. */
+    struct net_if *iface = NULL;
     uint32_t src_ip = sock->local_ip;
     if (src_ip == 0) {
-        struct net_if *iface = ipv4_route(dst_ip, NULL);
+        iface = ipv4_route(dst_ip, NULL);
         if (iface == NULL)
             return NET_ERR_RTE;
         src_ip = iface->ip_addr;
@@ -123,7 +127,7 @@ net_err_t udp_sendto(struct udp_sock *sock, struct nbuf *nb, uint32_t dst_ip, ui
     /* Compute UDP checksum (optional but we always compute it). */
     udp->chksum = net_chksum_udp(nb, src_ip, dst_ip, (uint16_t)nb->len);
 
-    return ipv4_output(nb, src_ip, dst_ip, IPv4_PROTO_UDP, 0, 0);
+    return ipv4_output(nb, src_ip, dst_ip, IPv4_PROTO_UDP, 0, 0, iface);
 }
 
 net_err_t udp_send(struct udp_sock *sock, struct nbuf *nb)

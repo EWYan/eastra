@@ -141,17 +141,21 @@ void ipv4_input(struct nbuf *nb, struct net_if *iface)
 }
 
 net_err_t ipv4_output(struct nbuf *nb, uint32_t src, uint32_t dst, uint8_t proto, uint8_t ttl,
-                      uint8_t tos)
+                      uint8_t tos, struct net_if *iface)
 {
     if (nb == NULL)
         return NET_ERR_ARG;
 
     /* Route: select the outgoing interface and the next-hop address
-     * (destination itself, or the gateway when off-subnet). */
-    uint32_t next_hop    = dst;
-    struct net_if *iface = ipv4_route(dst, &next_hop);
-    if (iface == NULL)
-        return NET_ERR_RTE;
+     * (destination itself, or the gateway when off-subnet).  The
+     * caller may pass a pre-routed interface (e.g. UDP, which needs
+     * the source IP for its checksum before calling here). */
+    uint32_t next_hop = dst;
+    if (iface == NULL) {
+        iface = ipv4_route(dst, &next_hop);
+        if (iface == NULL)
+            return NET_ERR_RTE;
+    }
 
     if (src == 0)
         src = iface->ip_addr;
