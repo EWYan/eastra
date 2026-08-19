@@ -58,4 +58,19 @@ static inline bool ntimer_expired(struct ntimer *t, eas_tick_t now)
     return true;
 }
 
+/**
+ * @brief Ticks remaining until @p t next fires.
+ *
+ * Returns 0 if @p t has already expired or is a one-shot that fired
+ * (caller should have handled it via ntimer_expired()).  Callers that
+ * block waiting for events use the minimum remaining across their
+ * timers as the upper bound on their wait.
+ */
+static inline eas_tick_t ntimer_remaining(const struct ntimer *t, eas_tick_t now)
+{
+    if (CLOCK_EXPIRED(t->next_expire, now))
+        return 0;
+    return t->next_expire - now;
+}
+
 #endif /* NET_TIMER_H */

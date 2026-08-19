@@ -92,9 +92,14 @@ static void net_thread_main(void *arg)
             net_unlock();
         }
 
-        /* Wait for the next event (up to 100ms so timers can fire). */
+        /* Block until the next event or the next timer expiry,
+         * whichever comes first. */
+        eas_tick_t wait_ticks = ntimer_remaining(&arp_timer, now);
+        eas_tick_t max_wait   = EAS_MS_TO_TICKS(100);
+
         struct net_event *evt = NULL;
-        int ret               = eas_msgq_get(&net_mbox, &evt, EAS_MS_TO_TICKS(100));
+        int ret               = eas_msgq_get(&net_mbox, &evt,
+                                             wait_ticks < max_wait ? wait_ticks : max_wait);
 
         if (ret == 0 && evt != NULL) {
             net_lock();
