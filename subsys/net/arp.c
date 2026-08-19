@@ -71,31 +71,34 @@ void arp_init(void)
         slist_init(&arp_table[i].pending);
 }
 
-static int find_entry(uint32_t ip, struct net_if *iface)
+/* Caller must hold net_lock.  One pass over the table:
+ *   - If @p ip matches a non-empty entry (on @p iface when given),
+ *     returns that index.
+ *   - Otherwise tracks the best eviction candidate: an EMPTY slot
+ *     wins, else the oldest STABLE entry.
+ *   - Returns the match if found, else the eviction candidate, or
+ *     -1 if the table holds no match and every slot is PENDING. */
+static int find_available(uint32_t ip, struct net_if *iface)
 {
-    for (int i = 0; i < CONFIG_NET_ARP_TABLE_SIZE; i++) {
-        if (arp_table[i].state != ARP_STATE_EMPTY && arp_table[i].ip == ip &&
-            (iface == NULL || arp_table[i].iface == iface))
-            return i;
-    }
-    return -1;
-}
-
-/* Caller must hold net_lock.  Returns an EMPTY slot, or the oldest
- * STABLE entry (safe to evict).  Returns -1 if every slot is PENDING. */
-static int find_empty(void)
-{
+    int empty = -1;
     int oldest = -1;
     uint16_t oldest_age = UINT16_MAX;
     for (int i = 0; i < CONFIG_NET_ARP_TABLE_SIZE; i++) {
-        if (arp_table[i].state == ARP_STATE_EMPTY)
+        struct arp_entry *e = &arp_table[i];
+
+        if (e->state != ARP_STATE_EMPTY && e->ip == ip &&
+            (iface == NULL || e->iface == iface))
             return i;
-        if (arp_table[i].state == ARP_STATE_STABLE && arp_table[i].age < oldest_age) {
-            oldest_age = arp_table[i].age;
-            oldest     = i;
+
+        if (e->state == ARP_STATE_EMPTY) {
+            if (empty < 0)
+                empty = i;
+        } else if (e->state == ARP_STATE_STABLE && e->age < oldest_age) {
+            oldest_age = e->age;
+            oldest = i;
         }
     }
-    return oldest;
+    return empty >= 0 ? empty : oldest;
 }
 
 static void make_stable(struct arp_entry *e, const uint8_t *mac)
@@ -131,9 +134,9 @@ bool arp_lookup(struct net_if *iface, uint32_t ip, uint8_t *mac)
         return false;
 
     net_lock();
-    int idx    = find_entry(ip, iface);
+    int idx    = find_available(ip, iface);
     bool found = false;
-    if (idx >= 0 && arp_table[idx].state == ARP_STATE_STABLE) {
+    if (idx >= 0 && arp_table[idx].state == ARP_STATE_STABLE && arp_table[idx].ip == ip) {
         memcpy(mac, arp_table[idx].mac, ETH_ADDR_LEN);
         found = true;
     }
@@ -188,33 +191,36 @@ static net_err_t send_arp(struct net_if *iface, uint16_t opcode, const uint8_t *
  * entry is freshly created.  Consumes @p nb on success. */
 static net_err_t enqueue_pending(struct net_if *iface, uint32_t ip, struct nbuf *nb)
 {
-    int idx = find_entry(ip, iface);
+    int idx = find_available(ip, iface);
+    if (idx < 0)
+        return NET_ERR_MEM; /* table full of pending entries */
 
-    if (idx >= 0 && arp_table[idx].state == ARP_STATE_STABLE) {
-        /* Resolved between the lookup and the lock; send directly. */
-        ethernet_output(iface, arp_table[idx].mac, nb, ETH_TYPE_IPv4);
+    struct arp_entry *e = &arp_table[idx];
+
+    /* Matched an existing entry. */
+    if (e->ip == ip && (iface == NULL || e->iface == iface)) {
+        if (e->state == ARP_STATE_STABLE) {
+            /* Resolved between the lookup and the lock; send directly. */
+            ethernet_output(iface, e->mac, nb, ETH_TYPE_IPv4);
+            return NET_ERR_OK;
+        }
+        /* PENDING: just queue on the existing entry. */
+        slist_append(&e->pending, &nb->node);
         return NET_ERR_OK;
     }
 
-    bool fresh = (idx < 0);
-    if (fresh) {
-        idx = find_empty();
-        if (idx < 0)
-            return NET_ERR_MEM; /* table full of pending entries */
-        struct arp_entry *e = &arp_table[idx];
-        memset(e, 0, sizeof(*e));
-        slist_init(&e->pending);
-        e->ip      = ip;
-        e->iface   = iface;
-        e->state   = ARP_STATE_PENDING;
-        e->retries = ARP_REQUEST_RETRY;
-    }
+    /* No match -- reuse the empty/oldest-stable slot (evicting a
+     * stable entry is safe; there is no pending queue to drain). */
+    memset(e, 0, sizeof(*e));
+    slist_init(&e->pending);
+    e->ip      = ip;
+    e->iface   = iface;
+    e->state   = ARP_STATE_PENDING;
+    e->retries = ARP_REQUEST_RETRY;
 
-    slist_append(&arp_table[idx].pending, &nb->node);
+    slist_append(&e->pending, &nb->node);
 
-    if (fresh)
-        return send_arp(iface, ARP_REQUEST, NULL, ip);
-    return NET_ERR_OK;
+    return send_arp(iface, ARP_REQUEST, NULL, ip);
 }
 
 void arp_input(struct nbuf *nb, struct net_if *iface)
@@ -244,16 +250,18 @@ void arp_input(struct nbuf *nb, struct net_if *iface)
     /* Cache the sender's mapping (for both requests and replies). */
     if (arp->sipaddr != 0 && !net_is_broadcast_mac(arp->shwaddr)) {
         net_lock();
-        int idx = find_entry(arp->sipaddr, iface);
+        int idx = find_available(arp->sipaddr, iface);
         if (idx >= 0) {
-            bool was_pending = (arp_table[idx].state == ARP_STATE_PENDING);
-            make_stable(&arp_table[idx], arp->shwaddr);
-            if (was_pending)
-                flush_pending(&arp_table[idx]);
-        } else {
-            int slot = find_empty();
-            if (slot >= 0) {
-                struct arp_entry *e = &arp_table[slot];
+            struct arp_entry *e = &arp_table[idx];
+            bool matched = (e->ip == arp->sipaddr &&
+                            (iface == NULL || e->iface == iface));
+            if (matched) {
+                bool was_pending = (e->state == ARP_STATE_PENDING);
+                make_stable(e, arp->shwaddr);
+                if (was_pending)
+                    flush_pending(e);
+            } else {
+                /* No match -- use the empty/oldest-stable slot. */
                 memset(e, 0, sizeof(*e));
                 slist_init(&e->pending);
                 e->ip    = arp->sipaddr;
