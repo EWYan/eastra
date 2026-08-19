@@ -63,6 +63,15 @@ config NET_ARP_PENDING_TIMEOUT
 	  Time in seconds to wait for an ARP reply before dropping
 	  the pending packet.
 
+config NET_ARP_REQUEST_RETRY
+	int "ARP request retries"
+	default 3
+	depends on NET
+	help
+	  Number of times an ARP request is retransmitted before a
+	  pending entry is dropped.  Each retry happens at one-second
+	  intervals (aligned with the ARP timer tick).
+
 config NET_NBUF_ALIGN
 	int "nbuf data alignment (bytes)"
 	default 4
