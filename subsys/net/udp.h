@@ -4,11 +4,10 @@
 
 /**
  * @file
- * @brief UDP layer internal API
+ * @brief UDP layer internal interface
  *
- * Input entry point invoked by @c ipv4_input; not part of the public
- * UDP API since it takes a UDP datagram (IP header already stripped)
- * and is only reached from the RX dispatch path.
+ * Declared in subsys/net (not the public include tree); entries here
+ * are only used by other net-subsystem translation units.
  */
 
 #ifndef UDP_INTERNAL_H

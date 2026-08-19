@@ -4,11 +4,10 @@
 
 /**
  * @file
- * @brief ARP layer internal API
+ * @brief ARP layer internal interface
  *
- * Input entry point invoked by @c ethernet_input; not part of the
- * public ARP API since it takes an ARP header (Ethernet header already
- * stripped) and is only reached from the RX dispatch path.
+ * Declared in subsys/net (not the public include tree); entries here
+ * are only used by other net-subsystem translation units.
  */
 
 #ifndef ARP_INTERNAL_H

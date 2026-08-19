@@ -4,11 +4,10 @@
 
 /**
  * @file
- * @brief IPv4 layer internal API
+ * @brief IPv4 layer internal interface
  *
- * Input entry point invoked by @c ethernet_input; not part of the
- * public IPv4 API since it takes an IP packet (Ethernet header already
- * stripped) and is only reached from the RX dispatch path.
+ * Declared in subsys/net (not the public include tree); entries here
+ * are only used by other net-subsystem translation units.
  */
 
 #ifndef IPV4_INTERNAL_H

@@ -22,8 +22,8 @@
 #include <eas/net/net_if.h>
 #include <eas/net/prot.h>
 
-#include "arp_internal.h"
-#include "ipv4_internal.h"
+#include "arp.h"
+#include "ipv4.h"
 
 void ethernet_input(struct nbuf *nb, struct net_if *iface)
 {

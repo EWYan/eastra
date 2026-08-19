@@ -23,7 +23,7 @@
 #include <eas/net/net_if.h>
 #include <eas/net/prot.h>
 
-#include "udp_internal.h"
+#include "udp.h"
 
 struct net_if *ipv4_route(uint32_t dst_ip, uint32_t *next_hop)
 {
