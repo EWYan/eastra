@@ -39,6 +39,8 @@
 #include <eas/net/nbuf.h>
 #include <eas/net/udp.h>
 
+#include "timer.h"
+
 /* ---- Core lock ----------------------------------------------------------*/
 
 static struct eas_mutex net_core_mutex;
@@ -66,10 +68,9 @@ bool net_is_net_thread(void)
     return eas_thread_current() == net_thread;
 }
 
-/* Timer state.  The net thread polls these each iteration. */
-static uint32_t last_arp_tmr;
-
+/* Periodic timers polled by the net thread. */
 #define NET_ARP_TMR_INTERVAL_MS 1000u
+static struct ntimer arp_timer;
 
 static void net_thread_main(void *arg)
 {
@@ -79,13 +80,13 @@ static void net_thread_main(void *arg)
 
     printk("eas_net: thread started\n");
 
-    last_arp_tmr = EAS_TICKS_TO_MS(eas_tick_get());
+    ntimer_start_ms(&arp_timer, NET_ARP_TMR_INTERVAL_MS);
 
     for (;;) {
+        eas_tick_t now = eas_tick_get();
+
         /* Check for timer expiry. */
-        uint32_t now = EAS_TICKS_TO_MS(eas_tick_get());
-        if ((now - last_arp_tmr) >= NET_ARP_TMR_INTERVAL_MS) {
-            last_arp_tmr = now;
+        if (ntimer_expired(&arp_timer, now)) {
             net_lock();
             arp_tmr();
             net_unlock();
