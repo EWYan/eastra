@@ -171,7 +171,7 @@ net_err_t net_if_rx(struct net_if *iface, const void *frame, size_t len)
     if (iface == NULL || frame == NULL || len == 0)
         return NET_ERR_ARG;
 
-    struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, len);
+    struct nbuf *nb = nbuf_alloc(0, len);
     if (nb == NULL)
         return NET_ERR_MEM;
 
