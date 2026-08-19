@@ -23,8 +23,7 @@
 #include <eas/net/net_if.h>
 #include <eas/net/prot.h>
 
-/* Forward declarations for upper-layer input functions. */
-void udp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t dst_ip);
+#include "udp_internal.h"
 
 struct net_if *ipv4_route(uint32_t dst_ip, uint32_t *next_hop)
 {

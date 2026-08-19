@@ -58,17 +58,6 @@ struct net_if *ipv4_route(uint32_t dst_ip, uint32_t *next_hop);
 bool ipv4_is_broadcast(struct net_if *iface, uint32_t ip);
 
 /**
- * @brief Process a received IPv4 packet.
- *
- * Validates the header and dispatches to the upper protocol.  Consumes
- * (frees) @p nb in all cases.
- *
- * @param nb    IP packet (IP header at head, Ethernet header stripped).
- * @param iface Interface that received the packet.
- */
-void ipv4_input(struct nbuf *nb, struct net_if *iface);
-
-/**
  * @brief Transmit an IP packet.
  *
  * Builds the IPv4 header (with source address selected from @p iface),

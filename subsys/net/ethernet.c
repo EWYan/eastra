@@ -22,9 +22,8 @@
 #include <eas/net/net_if.h>
 #include <eas/net/prot.h>
 
-/* Forward declarations for upper-layer input functions. */
-void arp_input(struct nbuf *nb, struct net_if *iface);
-void ipv4_input(struct nbuf *nb, struct net_if *iface);
+#include "arp_internal.h"
+#include "ipv4_internal.h"
 
 void ethernet_input(struct nbuf *nb, struct net_if *iface)
 {

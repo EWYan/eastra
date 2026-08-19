@@ -48,16 +48,6 @@ void arp_init(void);
 void arp_tmr(void);
 
 /**
- * @brief Process a received ARP packet.
- *
- * Called from @c ethernet_input.  Consumes (frees) @p nb.
- *
- * @param nb    ARP packet (ARP header at head, Ethernet header stripped).
- * @param iface Interface that received the packet.
- */
-void arp_input(struct nbuf *nb, struct net_if *iface);
-
-/**
  * @brief Resolve @p dst_ip and send @p nb.
  *
  * This is the @c net_if->output hook.  If the destination MAC is in

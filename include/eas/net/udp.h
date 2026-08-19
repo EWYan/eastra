@@ -132,18 +132,6 @@ net_err_t udp_sendto(struct udp_sock *sock, struct nbuf *nb, uint32_t dst_ip, ui
  */
 net_err_t udp_send(struct udp_sock *sock, struct nbuf *nb);
 
-/**
- * @brief Process a received UDP datagram (called from IPv4 input).
- *
- * Consumes (frees) @p nb in all cases.
- *
- * @param nb      Datagram (UDP header at head, IP header stripped).
- * @param iface   Interface that received the packet.
- * @param src_ip  Source IPv4 address (network byte order).
- * @param dst_ip  Destination IPv4 address (network byte order).
- */
-void udp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t dst_ip);
-
 #ifdef __cplusplus
 }
 #endif
