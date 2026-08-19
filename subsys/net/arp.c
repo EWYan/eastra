@@ -12,7 +12,6 @@
 #include <stdint.h>
 #include <string.h>
 
-#include <eas/arch.h>
 #include <eas/config.h>
 #include <eas/sys/printk.h>
 
@@ -103,14 +102,14 @@ bool arp_lookup(struct net_if *iface, uint32_t ip, uint8_t *mac)
     if (mac == NULL)
         return false;
 
-    unsigned int key = arch_irq_lock();
+    net_lock();
     int idx          = find_entry(ip, iface);
     bool found       = false;
     if (idx >= 0 && arp_table[idx].state == ARP_STATE_STABLE) {
         memcpy(mac, arp_table[idx].mac, ETH_ADDR_LEN);
         found = true;
     }
-    arch_irq_restore(key);
+    net_unlock();
     return found;
 }
 
@@ -197,9 +196,9 @@ void arp_input(struct nbuf *nb, struct net_if *iface)
 
     /* Cache the sender's mapping (for both requests and replies). */
     if (arp->sipaddr != 0 && !net_is_broadcast_mac(arp->shwaddr)) {
-        unsigned int key = arch_irq_lock();
+        net_lock();
         update_entry(arp->sipaddr, arp->shwaddr, iface);
-        arch_irq_restore(key);
+        net_unlock();
     }
 
     uint16_t opcode = net_ntohs(arp->opcode);
@@ -210,9 +209,9 @@ void arp_input(struct nbuf *nb, struct net_if *iface)
     } else if (opcode == ARP_REPLY) {
         /* Try to flush any pending packet waiting for this IP. */
         if (pending_nb != NULL && pending_ip == arp->sipaddr) {
-            unsigned int key = arch_irq_lock();
+            net_lock();
             flush_pending();
-            arch_irq_restore(key);
+            net_unlock();
         }
     }
 
@@ -236,7 +235,7 @@ net_err_t arp_output(struct net_if *iface, struct nbuf *nb, uint32_t dst_ip)
         return ethernet_output(iface, mac, nb, ETH_TYPE_IPv4);
 
     /* Cache miss: queue this packet and send an ARP request. */
-    unsigned int key = arch_irq_lock();
+    net_lock();
     if (pending_nb != NULL) {
         /* Drop the old pending packet. */
         nbuf_free(pending_nb);
@@ -245,7 +244,7 @@ net_err_t arp_output(struct net_if *iface, struct nbuf *nb, uint32_t dst_ip)
     pending_iface = iface;
     pending_ip    = dst_ip;
     pending_age   = ARP_PENDING_TIMEOUT;
-    arch_irq_restore(key);
+    net_unlock();
 
     /* Broadcast ARP request. */
     send_arp(iface, ARP_REQUEST, NULL, dst_ip);
@@ -255,7 +254,7 @@ net_err_t arp_output(struct net_if *iface, struct nbuf *nb, uint32_t dst_ip)
 
 void arp_tmr(void)
 {
-    unsigned int key = arch_irq_lock();
+    net_lock();
     for (int i = 0; i < CONFIG_NET_ARP_TABLE_SIZE; i++) {
         if (arp_table[i].state == ARP_STATE_STABLE) {
             if (arp_table[i].age > 0)
@@ -275,7 +274,7 @@ void arp_tmr(void)
             pending_iface = NULL;
         }
     }
-    arch_irq_restore(key);
+    net_unlock();
 }
 
 void arp_gratuitous(struct net_if *iface)
