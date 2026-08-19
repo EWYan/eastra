@@ -24,7 +24,7 @@
 #include <eas/net/prot.h>
 
 /* Forward declarations for upper-layer input functions. */
-void udp_input(struct nbuf *nb, struct net_if *iface);
+void udp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t dst_ip);
 
 struct net_if *ipv4_route(uint32_t dst_ip, uint32_t *next_hop)
 {
@@ -120,11 +120,13 @@ void ipv4_input(struct nbuf *nb, struct net_if *iface)
     nb->len = tot_len;
 
     /* Strip the IP header. */
+    uint32_t src_ip = ip->src;
+    uint32_t dst_ip = ip->dst;
     nbuf_pull(nb, ip_hdr_len);
 
     switch (ip->proto) {
     case IPv4_PROTO_UDP:
-        udp_input(nb, iface);
+        udp_input(nb, iface, src_ip, dst_ip);
         break;
     case IPv4_PROTO_TCP:
         /* TODO: TCP input */

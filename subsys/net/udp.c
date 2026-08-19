@@ -139,7 +139,7 @@ net_err_t udp_send(struct udp_sock *sock, struct nbuf *nb)
     return udp_sendto(sock, nb, sock->remote_ip, sock->remote_port);
 }
 
-void udp_input(struct nbuf *nb, struct net_if *iface)
+void udp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t dst_ip)
 {
     if (nb == NULL || iface == NULL) {
         nbuf_free(nb);
@@ -161,15 +161,6 @@ void udp_input(struct nbuf *nb, struct net_if *iface)
     uint16_t src_port = net_ntohs(udp->src_port);
     uint16_t udp_len  = net_ntohs(udp->len);
 
-    /* We need the source IP for the callback.  Since the IP header was
-     * already stripped by ipv4_input(), we reconstruct it from
-     * the nbuf's metadata.  However, our current design strips the IP
-     * header before calling us, so we don't have it here.
-     *
-     * TODO: pass source/dest IP through a global like lwIP's ip_data,
-     * or add parameters to the input function.  For now, use 0. */
-    uint32_t src_ip = 0;
-
     /* Truncate to UDP length. */
     if (udp_len <= nb->len && udp_len >= UDP_HDR_LEN)
         nb->len = udp_len;
@@ -183,7 +174,7 @@ void udp_input(struct nbuf *nb, struct net_if *iface)
     dlist_for_each_entry(&udp_socks, sock, struct udp_sock, list_node) {
         if (sock->local_port != dst_port)
             continue;
-        if (sock->local_ip != 0 && sock->local_ip != iface->ip_addr)
+        if (sock->local_ip != 0 && sock->local_ip != dst_ip)
             continue;
         if (sock->flags & UDP_FLAGS_CONNECTED) {
             if (sock->remote_port != src_port)
