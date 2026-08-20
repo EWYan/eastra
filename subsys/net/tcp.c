@@ -45,6 +45,8 @@ static uint32_t tcp_new_iss(void)
 
 static struct dlist tcp_socks = DLIST_INIT(tcp_socks);
 
+static net_err_t tcp_send_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack);
+
 void tcp_init(void)
 {
     dlist_init(&tcp_socks);
@@ -100,11 +102,18 @@ net_err_t tcp_connect(struct tcp_sock *sock, uint32_t ip, uint16_t port)
 {
     if (sock == NULL)
         return NET_ERR_ARG;
+    if (sock->local_port == 0)
+        return NET_ERR_VAL; /* must be bound first */
+
     sock->remote_ip   = ip;
     sock->remote_port = port;
     sock->flags |= TCP_FLAGS_CONNECTED;
-    /* Active open is implemented in step 3. */
-    return NET_ERR_OK;
+
+    /* Active open: pick our ISN, send SYN, move to SYN_SENT. */
+    sock->snd_una = tcp_new_iss();
+    sock->snd_nxt = sock->snd_una + 1u;
+    sock->state   = TCP_SYN_SENT;
+    return tcp_send_ctl(sock, TCP_SYN, sock->snd_una, 0);
 }
 
 void tcp_disconnect(struct tcp_sock *sock)
@@ -250,9 +259,25 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
         return;
     }
 
-    /* State-machine handling for the passive open.  Other states
-     * (ESTABLISHED data, FIN, etc.) are added in later steps. */
+    /* State-machine handling.  Passive open (LISTEN / SYN_RCVD) and
+     * active open (SYN_SENT); data, FIN, etc. arrive in later steps. */
     switch (match->state) {
+    case TCP_SYN_SENT:
+        /* Expect SYN-ACK from the server. */
+        if ((flags & TCP_SYN) && (flags & TCP_ACK) && seg_ack == match->snd_nxt) {
+            match->snd_una = seg_ack;
+            match->rcv_nxt = seg_seq + 1u;
+            match->state   = TCP_ESTABLISHED;
+            tcp_send_ctl(match, TCP_ACK, match->snd_nxt, match->rcv_nxt);
+        } else if (flags & TCP_SYN) {
+            /* Simultaneous open: peer sent a bare SYN.  Reply SYN-ACK
+             * and move to SYN_RCVD. */
+            match->rcv_nxt = seg_seq + 1u;
+            match->state   = TCP_SYN_RCVD;
+            tcp_send_ctl(match, TCP_SYN | TCP_ACK, match->snd_una, match->rcv_nxt);
+        }
+        break;
+
     case TCP_LISTEN:
         if (flags & TCP_SYN) {
             /* Commit the remote endpoint, pick our ISN, and reply

@@ -17,6 +17,16 @@
  *     gateway (10.0.2.2), skipped with a message when no NIC was
  *     registered (CONFIG_E1000 off, or device probe failed).
  *
+ *   - Two on-wire TCP handshake round-trips against host-side peers:
+ *     eastra as client (connecting to 10.0.2.2:8888) and eastra
+ *     as server (listening on :9999, reached via QEMU hostfwd).  Both
+ *     require the helper python one-liners started on the host first:
+ *
+ *       python3 -c "import socket,time;s=socket.socket();s.setsockopt(1,2,1);\
+ *       s.bind(('',8888));s.listen(1);a,_=s.accept();time.sleep(5);a.close()" &
+ *       (sleep 3; python3 -c "import socket,sys;s=socket.socket();\
+ *       s.connect(('127.0.0.1',9999));time.sleep(5);s.close()") &
+ *
  * The echo test requires a UDP echo server on the host: QEMU's user
  * networking forwards guest->host traffic, and 10.0.2.2 is the host
  * alias seen from the guest.  Start one with:
@@ -381,6 +391,80 @@ static void test_tcp_passive_handshake(void)
     printk("  tcp passive handshake OK\n");
 }
 
+/* ---- TCP end-to-end handshake over the e1000 ---------------------------- */
+
+/* Two on-wire TCP handshakes against host-side peers (started by the
+ * test script):
+ *
+ *   1. eastra as client: tcp_connect() to a host TCP server on
+ *      10.0.2.2:8888.
+ *   2. eastra as server: tcp_listen() on port 9999; a host TCP
+ *      client connects to localhost:9999 (QEMU hostfwd forwards to
+ *      the guest).
+ *
+ * Both only check that the socket reaches ESTABLISHED; no data or
+ * teardown.  Requires CONFIG_E1000 and the helper python script
+ * running on the host.
+ */
+#define TCP_SRV_PORT  8888u   /* host-side server port (client test)  */
+#define TCP_SRV_WAIT  5000u   /* max ms for the client handshake     */
+#define TCP_CLI_PORT  9999u   /* guest-side server port (server test)*/
+#define TCP_CLI_WAIT  5000u   /* max ms for the server handshake     */
+
+static void test_tcp_client_handshake(void)
+{
+    struct net_if *iface = net_if_default;
+    if (iface == NULL) {
+        printk("  tcp client handshake: SKIPPED (no network device)\n");
+        return;
+    }
+
+    struct tcp_sock *sock = tcp_new();
+    TEST_ASSERT_NOT_NULL(sock, "tcp_new failed");
+    /* Bind to any local address so ipv4_output picks the route's
+     * source IP; use an ephemeral port that the host won't collide
+     * with. */
+    TEST_ASSERT_EQ(tcp_bind(sock, 0, 4242), NET_ERR_OK, "tcp_bind failed");
+
+    net_lock();
+    net_err_t err = tcp_connect(sock, NET_MAKE_IP(10, 0, 2, 2), TCP_SRV_PORT);
+    net_unlock();
+    TEST_ASSERT_EQ(err, NET_ERR_OK, "tcp_connect failed");
+
+    for (uint32_t w = 0; w < TCP_SRV_WAIT && sock->state != TCP_ESTABLISHED; w += 50)
+        eas_thread_sleep(50);
+
+    TEST_ASSERT_EQ(sock->state, (long)TCP_ESTABLISHED,
+                  "client handshake did not complete (host server on 10.0.2.2:8888?)");
+
+    tcp_remove(sock);
+    if (sock->state == TCP_ESTABLISHED)
+        printk("  tcp client handshake OK (host 10.0.2.2:%u)\n", TCP_SRV_PORT);
+}
+
+static void test_tcp_server_handshake(void)
+{
+    struct net_if *iface = net_if_default;
+    if (iface == NULL) {
+        printk("  tcp server handshake: SKIPPED (no network device)\n");
+        return;
+    }
+
+    struct tcp_sock *sock = tcp_new();
+    TEST_ASSERT_NOT_NULL(sock, "tcp_new failed");
+    TEST_ASSERT_EQ(tcp_listen(sock, 0, TCP_CLI_PORT), NET_ERR_OK, "tcp_listen failed");
+
+    for (uint32_t w = 0; w < TCP_CLI_WAIT && sock->state != TCP_ESTABLISHED; w += 50)
+        eas_thread_sleep(50);
+
+    TEST_ASSERT_EQ(sock->state, (long)TCP_ESTABLISHED,
+                  "server handshake did not complete (host client on :9999?)");
+
+    tcp_remove(sock);
+    if (sock->state == TCP_ESTABLISHED)
+        printk("  tcp server handshake OK (guest :%u)\n", TCP_CLI_PORT);
+}
+
 /* ---- suite entry --------------------------------------------------------- */
 
 int test_net_run(void)
@@ -395,6 +479,8 @@ int test_net_run(void)
     test_net_if_route();
     test_udp_echo();
     test_tcp_passive_handshake();
+    test_tcp_client_handshake();
+    test_tcp_server_handshake();
 
     return EAS_TEST_FAILURES();
 }
