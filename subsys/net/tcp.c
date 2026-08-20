@@ -1,0 +1,286 @@
+/*
+ * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ */
+
+/**
+ * @file
+ * @brief TCP layer implementation
+ *
+ * Step 2 adds checksum validation and the passive-open handshake: a
+ * socket in LISTEN that receives a SYN replies with SYN-ACK and
+ * transitions to SYN_RCVD; the matching ACK then flips it to
+ * ESTABLISHED.  Active open (sending SYN from CLOSED) and data
+ * transfer are deferred to step 3.
+ */
+
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+#include <eas/clock.h>
+#include <eas/mm.h>
+#include <eas/sys/printk.h>
+
+#include <eas/net/checksum.h>
+#include <eas/net/err.h>
+#include <eas/net/ipv4.h>
+#include <eas/net/net.h>
+#include <eas/net/nbuf.h>
+#include <eas/net/net_if.h>
+#include <eas/net/prot.h>
+#include <eas/net/tcp.h>
+
+#include "tcp.h"
+
+/* Initial sequence number generator.  A monotonic counter mixed with
+ * the tick count is good enough for bring-up; a conformant ISN is
+ * crypto-stable per RFC 6528. */
+static uint32_t tcp_iss_counter;
+
+static uint32_t tcp_new_iss(void)
+{
+    tcp_iss_counter += 64536u; /* ~ every ISN shift */
+    return tcp_iss_counter + (uint32_t)eas_tick_get();
+}
+
+static struct dlist tcp_socks = DLIST_INIT(tcp_socks);
+
+void tcp_init(void)
+{
+    dlist_init(&tcp_socks);
+    tcp_iss_counter = 0;
+}
+
+struct tcp_sock *tcp_new(void)
+{
+    struct tcp_sock *sock = eas_calloc(1, sizeof(*sock));
+    if (sock == NULL)
+        return NULL;
+    dlist_node_init(&sock->list_node);
+    return sock;
+}
+
+void tcp_remove(struct tcp_sock *sock)
+{
+    if (sock == NULL)
+        return;
+    if (dlist_node_in_list(&sock->list_node))
+        dlist_remove(&sock->list_node);
+    eas_free(sock);
+}
+
+net_err_t tcp_bind(struct tcp_sock *sock, uint32_t ip, uint16_t port)
+{
+    if (sock == NULL)
+        return NET_ERR_ARG;
+
+    /* Check for port conflict among bound/listening sockets. */
+    struct tcp_sock *it;
+    dlist_for_each_entry(&tcp_socks, it, struct tcp_sock, list_node) {
+        if (it->local_port == port && (it->local_ip == 0 || ip == 0 || it->local_ip == ip))
+            return NET_ERR_USE;
+    }
+
+    sock->local_ip   = ip;
+    sock->local_port = port;
+    dlist_append(&tcp_socks, &sock->list_node);
+    return NET_ERR_OK;
+}
+
+net_err_t tcp_listen(struct tcp_sock *sock, uint32_t ip, uint16_t port)
+{
+    net_err_t err = tcp_bind(sock, ip, port);
+    if (err != NET_ERR_OK)
+        return err;
+    sock->state = TCP_LISTEN;
+    return NET_ERR_OK;
+}
+
+net_err_t tcp_connect(struct tcp_sock *sock, uint32_t ip, uint16_t port)
+{
+    if (sock == NULL)
+        return NET_ERR_ARG;
+    sock->remote_ip   = ip;
+    sock->remote_port = port;
+    sock->flags |= TCP_FLAGS_CONNECTED;
+    /* Active open is implemented in step 3. */
+    return NET_ERR_OK;
+}
+
+void tcp_disconnect(struct tcp_sock *sock)
+{
+    if (sock == NULL)
+        return;
+    sock->remote_ip   = 0;
+    sock->remote_port = 0;
+    sock->flags &= ~TCP_FLAGS_CONNECTED;
+}
+
+void tcp_recv(struct tcp_sock *sock, tcp_recv_fn recv, void *arg)
+{
+    if (sock == NULL)
+        return;
+    sock->recv     = recv;
+    sock->recv_arg = arg;
+}
+
+/* ---- Output path ----------------------------------------------------- */
+
+/* Build and send a TCP segment.  The nbuf's payload area already
+ * holds the user data (if any); @p flags, @p seq, @p ack are placed
+ * in the TCP header that this function pushes.  Consumes @p nb. */
+static net_err_t tcp_send_segment(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack,
+                                 struct nbuf *nb)
+{
+    if (nb == NULL)
+        return NET_ERR_ARG;
+
+    struct tcp_hdr *tcp = nbuf_push(nb, TCP_HDR_LEN);
+    if (tcp == NULL) {
+        nbuf_free(nb);
+        return NET_ERR_BUF;
+    }
+
+    tcp->src_port  = net_htons(sock->local_port);
+    tcp->dst_port  = net_htons(sock->remote_port);
+    tcp->seq       = net_htonl(seq);
+    tcp->ack       = net_htonl(ack);
+    tcp->data_off = (uint8_t)((TCP_HDR_LEN / 4u) << 4);
+    tcp->flags     = flags;
+    tcp->window    = net_htons(0xFFFFu); /* no flow control yet */
+    tcp->chksum    = 0;
+    tcp->urg_ptr   = 0;
+
+    /* Source IP: pick the outgoing interface's address if the socket
+     * is bound to any (0). */
+    uint32_t src_ip = sock->local_ip;
+    if (src_ip == 0) {
+        struct net_if *iface = ipv4_route(sock->remote_ip, NULL);
+        if (iface == NULL) {
+            nbuf_free(nb);
+            return NET_ERR_RTE;
+        }
+        src_ip = iface->ip_addr;
+    }
+
+    tcp->chksum = net_chksum_tcp(nb, src_ip, sock->remote_ip, (uint16_t)nb->len);
+
+    return ipv4_output(nb, src_ip, sock->remote_ip, IPv4_PROTO_TCP, 0, 0, NULL);
+}
+
+/* Send a bare control segment (no payload).  The nbuf must have
+ * enough headroom for the TCP, IP, and Ethernet headers that get
+ * pushed on the TX path (NET_NBUF_HEADROOM covers all of them). */
+static net_err_t tcp_send_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack)
+{
+    struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, 0);
+    if (nb == NULL)
+        return NET_ERR_MEM;
+    return tcp_send_segment(sock, flags, seq, ack, nb);
+}
+
+/* ---- Input path ------------------------------------------------------ */
+
+void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t dst_ip)
+{
+    if (nb == NULL || iface == NULL) {
+        nbuf_free(nb);
+        return;
+    }
+
+    if (nb->len < TCP_HDR_LEN) {
+        nbuf_free(nb);
+        return;
+    }
+
+    struct tcp_hdr *tcp = nbuf_data(nb, 0);
+    if (tcp == NULL) {
+        nbuf_free(nb);
+        return;
+    }
+
+    uint16_t src_port = net_ntohs(tcp->src_port);
+    uint16_t dst_port = net_ntohs(tcp->dst_port);
+    uint8_t flags     = tcp->flags;
+    uint32_t seg_seq  = net_ntohl(tcp->seq);
+    uint32_t seg_ack  = net_ntohl(tcp->ack);
+
+    /* Header length (in bytes) from the data-off field. */
+    uint16_t hdr_len = (uint16_t)((tcp->data_off >> 4) * 4u);
+    if (hdr_len < TCP_HDR_LEN || hdr_len > nb->len) {
+        nbuf_free(nb);
+        return;
+    }
+
+    uint16_t seg_len = (uint16_t)(nb->len - hdr_len);
+    if (flags & (TCP_SYN | TCP_FIN))
+        seg_len++; /* SYN/FIN consume one sequence number */
+
+    /* Verify checksum. */
+    if (net_chksum_tcp(nb, src_ip, dst_ip, (uint16_t)nb->len) != 0) {
+        nbuf_free(nb);
+        return;
+    }
+
+    /* Find a matching socket.  Prefer a full 4-tuple match; fall back
+     * to a LISTEN socket on the destination port. */
+    struct tcp_sock *match = NULL;
+    struct tcp_sock *wild  = NULL;
+    struct tcp_sock *it;
+    dlist_for_each_entry(&tcp_socks, it, struct tcp_sock, list_node) {
+        if (it->local_port != dst_port)
+            continue;
+        if (it->local_ip != 0 && it->local_ip != dst_ip)
+            continue;
+        if (it->remote_port == src_port && it->remote_ip == src_ip) {
+            match = it;
+            break;
+        }
+        if (wild == NULL && it->state == TCP_LISTEN)
+            wild = it;
+    }
+    if (match == NULL)
+        match = wild;
+
+    if (match == NULL) {
+        /* No listener: reply RST if not already a RST.  TODO: send
+         * RST (step 7). */
+        (void)flags;
+        nbuf_free(nb);
+        return;
+    }
+
+    /* State-machine handling for the passive open.  Other states
+     * (ESTABLISHED data, FIN, etc.) are added in later steps. */
+    switch (match->state) {
+    case TCP_LISTEN:
+        if (flags & TCP_SYN) {
+            /* Commit the remote endpoint, pick our ISN, and reply
+             * SYN-ACK. */
+            match->remote_ip   = src_ip;
+            match->remote_port = src_port;
+            match->snd_una     = tcp_new_iss();
+            match->snd_nxt     = match->snd_una + 1u;
+            match->rcv_nxt     = seg_seq + 1u;
+            match->state       = TCP_SYN_RCVD;
+            tcp_send_ctl(match, TCP_SYN | TCP_ACK, match->snd_una, match->rcv_nxt);
+        }
+        break;
+
+    case TCP_SYN_RCVD:
+        /* Expect the ACK to our SYN-ACK. */
+        if ((flags & TCP_ACK) && seg_ack == match->snd_nxt) {
+            match->snd_una = seg_ack;
+            match->state   = TCP_ESTABLISHED;
+        } else if (flags & TCP_RST) {
+            match->state = TCP_LISTEN;
+        }
+        break;
+
+    default:
+        /* Step 2: no data/FIN handling yet.  Acknowledge nothing. */
+        break;
+    }
+
+    nbuf_free(nb);
+}

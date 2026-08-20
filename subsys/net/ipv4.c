@@ -24,6 +24,7 @@
 #include <eas/net/prot.h>
 
 #include "udp.h"
+#include "tcp.h"
 
 struct net_if *ipv4_route(uint32_t dst_ip, uint32_t *next_hop)
 {
@@ -128,8 +129,7 @@ void ipv4_input(struct nbuf *nb, struct net_if *iface)
         udp_input(nb, iface, src_ip, dst_ip);
         break;
     case IPv4_PROTO_TCP:
-        /* TODO: TCP input */
-        nbuf_free(nb);
+        tcp_input(nb, iface, src_ip, dst_ip);
         break;
     case IPv4_PROTO_ICMP:
         /* TODO: ICMP input */

@@ -37,6 +37,7 @@
 #include <eas/net/net.h>
 #include <eas/net/net_if.h>
 #include <eas/net/nbuf.h>
+#include <eas/net/tcp.h>
 #include <eas/net/udp.h>
 
 #include "timer.h"
@@ -161,6 +162,7 @@ int net_init(void)
     net_if_init();
     arp_init();
     udp_init();
+    tcp_init();
 
     struct eas_thread *t = eas_thread_create(NULL, "eas_net", CONFIG_NET_THREAD_PRIORITY, NULL,
                                              CONFIG_NET_THREAD_STACK_SIZE, net_thread_main, NULL);

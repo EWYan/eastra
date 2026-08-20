@@ -12,6 +12,7 @@ eas_library(net
         arp.c
         ipv4.c
         udp.c
+        tcp.c
         net.c
     CONFIG NET
     DEPENDS eas_kernel

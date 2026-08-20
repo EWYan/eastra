@@ -1,0 +1,24 @@
+/*
+ * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ */
+
+/**
+ * @file
+ * @brief TCP layer internal interface
+ *
+ * Declared in subsys/net (not the public include tree); entries here
+ * are only used by other net-subsystem translation units.
+ */
+
+#ifndef TCP_INTERNAL_H
+#define TCP_INTERNAL_H
+
+#include <stdint.h>
+
+#include <eas/net/net_if.h>
+
+struct nbuf;
+
+void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t dst_ip);
+
+#endif /* TCP_INTERNAL_H */
