@@ -21,4 +21,6 @@ struct nbuf;
 
 void udp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t dst_ip);
 
+bool udp_port_in_use(uint16_t port, uint32_t ip);
+
 #endif /* UDP_INTERNAL_H */

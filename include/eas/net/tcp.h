@@ -103,7 +103,7 @@ void tcp_remove(struct tcp_sock *sock);
  *
  * @param sock  socket to bind.
  * @param ip   Local IP (0 = any).
- * @param port Local port (host byte order).
+ * @param port Local port (host byte order, 0 = auto-assign ephemeral).
  * @return NET_ERR_OK or NET_ERR_USE if port is taken.
  */
 net_err_t tcp_bind(struct tcp_sock *sock, uint32_t ip, uint16_t port);

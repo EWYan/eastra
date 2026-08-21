@@ -40,6 +40,8 @@
 #include <eas/net/tcp.h>
 #include <eas/net/udp.h>
 
+#include "tcp.h"
+#include "udp.h"
 #include "timer.h"
 
 /* ---- Core lock ----------------------------------------------------------*/
@@ -54,6 +56,24 @@ void net_lock(void)
 void net_unlock(void)
 {
     eas_mutex_unlock(&net_core_mutex);
+}
+
+/* ---- Ephemeral port allocation ------------------------------------------*/
+
+#define EPHEMERAL_PORT_MIN 49152u
+#define EPHEMERAL_PORT_MAX 65535u
+
+uint16_t net_ephemeral_port(void)
+{
+    static uint16_t next = EPHEMERAL_PORT_MIN;
+
+    for (uint16_t i = 0; i <= (EPHEMERAL_PORT_MAX - EPHEMERAL_PORT_MIN); i++) {
+        uint16_t port = next;
+        next = (next >= EPHEMERAL_PORT_MAX) ? EPHEMERAL_PORT_MIN : (uint16_t)(next + 1u);
+        if (!tcp_port_in_use(port, 0) && !udp_port_in_use(port, 0))
+            return port;
+    }
+    return 0;
 }
 
 /* ---- Net thread ---------------------------------------------------------*/

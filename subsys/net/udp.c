@@ -24,6 +24,9 @@
 #include <eas/net/prot.h>
 #include <eas/net/udp.h>
 
+#include "net.h"
+#include "udp.h"
+
 static struct dlist udp_socks = DLIST_INIT(udp_socks);
 
 void udp_init(void)
@@ -49,17 +52,29 @@ void udp_remove(struct udp_sock *sock)
     eas_free(sock);
 }
 
+bool udp_port_in_use(uint16_t port, uint32_t ip)
+{
+    struct udp_sock *it;
+    dlist_for_each_entry(&udp_socks, it, struct udp_sock, list_node) {
+        if (it->local_port == port && (it->local_ip == 0 || ip == 0 || it->local_ip == ip))
+            return true;
+    }
+    return false;
+}
+
 net_err_t udp_bind(struct udp_sock *sock, uint32_t ip, uint16_t port)
 {
     if (sock == NULL)
         return NET_ERR_ARG;
 
-    /* Check for port conflict. */
-    struct udp_sock *it;
-    dlist_for_each_entry(&udp_socks, it, struct udp_sock, list_node) {
-        if (it->local_port == port && (it->local_ip == 0 || ip == 0 || it->local_ip == ip))
+    if (port == 0) {
+        port = net_ephemeral_port();
+        if (port == 0)
             return NET_ERR_USE;
     }
+
+    if (udp_port_in_use(port, ip))
+        return NET_ERR_USE;
 
     sock->local_ip   = ip;
     sock->local_port = port;

@@ -30,6 +30,7 @@
 #include <eas/net/prot.h>
 #include <eas/net/tcp.h>
 
+#include "net.h"
 #include "tcp.h"
 
 /* Initial sequence number generator.  A monotonic counter mixed with
@@ -71,17 +72,29 @@ void tcp_remove(struct tcp_sock *sock)
     eas_free(sock);
 }
 
+bool tcp_port_in_use(uint16_t port, uint32_t ip)
+{
+    struct tcp_sock *it;
+    dlist_for_each_entry(&tcp_socks, it, struct tcp_sock, list_node) {
+        if (it->local_port == port && (it->local_ip == 0 || ip == 0 || it->local_ip == ip))
+            return true;
+    }
+    return false;
+}
+
 net_err_t tcp_bind(struct tcp_sock *sock, uint32_t ip, uint16_t port)
 {
     if (sock == NULL)
         return NET_ERR_ARG;
 
-    /* Check for port conflict among bound/listening sockets. */
-    struct tcp_sock *it;
-    dlist_for_each_entry(&tcp_socks, it, struct tcp_sock, list_node) {
-        if (it->local_port == port && (it->local_ip == 0 || ip == 0 || it->local_ip == ip))
+    if (port == 0) {
+        port = net_ephemeral_port();
+        if (port == 0)
             return NET_ERR_USE;
     }
+
+    if (tcp_port_in_use(port, ip))
+        return NET_ERR_USE;
 
     sock->local_ip   = ip;
     sock->local_port = port;
