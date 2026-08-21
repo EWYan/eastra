@@ -4,24 +4,23 @@
 
 /**
  * @file
- * @brief "test_tcp" shell command -- on-wire TCP handshake tests
+ * @brief "test_tcp" shell command -- TCP handshake tests
  *
- * Two end-to-end TCP handshakes against host-side peers (requires
- * CONFIG_E1000 and helper scripts running on the host):
+ * Two layers:
  *
- *   1. eastra as client: tcp_connect() to a host TCP server on
- *      10.0.2.2:8888.
- *   2. eastra as server: tcp_listen() on port 9999; a host TCP
- *      client connects to localhost:9999 (QEMU hostfwd forwards to
- *      the guest).
+ *   - A loopback-free unit test (test_tcp_passive_handshake) using a
+ *     fake interface that captures TX'd segments instead of going to
+ *     a real driver.  Verifies the three-way handshake state machine
+ *     (LISTEN -> SYN_RCVD -> ESTABLISHED) without hardware.
  *
- * Both only check that the socket reaches ESTABLISHED; no data or
- * teardown.
+ *   - Two on-wire TCP handshakes against host-side peers (requires
+ *     CONFIG_E1000 and scripts/test_tcp_helper.py on the host):
+ *       1. eastra as client: tcp_connect() to 10.0.2.2:8888.
+ *       2. eastra as server: tcp_listen() on :9999; a host TCP
+ *          client connects via QEMU hostfwd.
  *
- * Run separately from test_kernel so the host-side helpers can be
- * started first and timing is not affected by the other test suites:
- *
- *   python3 scripts/test_helpers.py &  cmake --build ... --target qemu
+ *   python3 scripts/test_tcp_helper.py &
+ *   cmake --build build/qemu_riscv64 --target qemu
  *   $ test_tcp
  */
 
@@ -33,14 +32,143 @@
 #include <eas/sys/printk.h>
 #include <eas/thread.h>
 
+#include <eas/net/checksum.h>
 #include <eas/net/err.h>
+#include <eas/net/ethernet.h>
+#include <eas/net/ipv4.h>
 #include <eas/net/net.h>
 #include <eas/net/net_if.h>
+#include <eas/net/nbuf.h>
+#include <eas/net/prot.h>
 #include <eas/net/tcp.h>
 
 #include "test_kernel.h"
 
 EAS_TEST_DEFINE_COUNTER();
+
+/* ---- TCP passive handshake (unit, no hardware) -------------------------- */
+
+static struct device tcp_fake_dev;
+static struct net_if tcp_fake_if;
+static struct nbuf *tcp_tx_capture;
+static uint32_t tcp_tx_count;
+
+static net_err_t tcp_capture_output(struct net_if *iface, struct nbuf *nb, uint32_t dst_ip)
+{
+    (void)iface;
+    (void)dst_ip;
+    if (tcp_tx_capture != NULL)
+        nbuf_free(tcp_tx_capture);
+    tcp_tx_capture = nb;
+    tcp_tx_count++;
+    return NET_ERR_OK;
+}
+
+static void tcp_inject(struct net_if *iface, uint32_t src_ip, uint32_t dst_ip,
+                        uint16_t src_port, uint16_t dst_port, uint8_t flags, uint32_t seq,
+                        uint32_t ack, const void *payload, size_t plen)
+{
+    uint16_t tcp_len = (uint16_t)(TCP_HDR_LEN + plen);
+    uint16_t ip_len  = (uint16_t)(IPv4_HDR_LEN + tcp_len);
+    uint16_t frame_len = (uint16_t)(ETH_HDR_LEN + ip_len);
+
+    struct nbuf *nb = nbuf_alloc(0, frame_len);
+    TEST_ASSERT_NOT_NULL(nb, "inject nbuf_alloc failed");
+
+    struct eth_hdr *eth = nbuf_put(nb, ETH_HDR_LEN);
+    memset(eth->dst, 0x02, ETH_ADDR_LEN);
+    memset(eth->src, 0x03, ETH_ADDR_LEN);
+    eth->type = net_htons(ETH_TYPE_IPv4);
+
+    struct ipv4_hdr *ip = nbuf_put(nb, IPv4_HDR_LEN);
+    ip->ver_ihl  = (4u << 4) | 5u;
+    ip->tos      = 0;
+    ip->tot_len  = net_htons(ip_len);
+    ip->id       = 0;
+    ip->frag_off = 0;
+    ip->ttl      = 64;
+    ip->proto    = IPv4_PROTO_TCP;
+    ip->chksum   = 0;
+    ip->src      = src_ip;
+    ip->dst      = dst_ip;
+    ip->chksum   = net_chksum_ip(ip, IPv4_HDR_LEN);
+
+    struct tcp_hdr *tcp = nbuf_put(nb, TCP_HDR_LEN);
+    tcp->src_port  = net_htons(src_port);
+    tcp->dst_port  = net_htons(dst_port);
+    tcp->seq       = net_htonl(seq);
+    tcp->ack       = net_htonl(ack);
+    tcp->data_off = (uint8_t)((TCP_HDR_LEN / 4u) << 4);
+    tcp->flags     = flags;
+    tcp->window    = net_htons(0xFFFF);
+    tcp->urg_ptr   = 0;
+    tcp->chksum    = 0;
+    if (plen > 0)
+        memcpy(nbuf_put(nb, (uint16_t)plen), payload, plen);
+
+    void *p = nbuf_data(nb, ETH_HDR_LEN + IPv4_HDR_LEN);
+    (void)p;
+    nbuf_pull(nb, ETH_HDR_LEN + IPv4_HDR_LEN);
+    tcp->chksum = net_chksum_tcp(nb, src_ip, dst_ip, tcp_len);
+    nbuf_push(nb, ETH_HDR_LEN + IPv4_HDR_LEN);
+
+    net_lock();
+    ethernet_input(nb, iface);
+    net_unlock();
+}
+
+static void test_tcp_passive_handshake(void)
+{
+    memset(&tcp_fake_dev, 0, sizeof(tcp_fake_dev));
+    net_if_add(&tcp_fake_if, &tcp_fake_dev, NET_MAKE_IP(192, 168, 99, 1),
+               NET_MAKE_IP(255, 255, 255, 0), 0);
+    net_if_set_up(&tcp_fake_if);
+    tcp_fake_if.link_flags = 0;
+    tcp_fake_if.output = tcp_capture_output;
+
+    struct tcp_sock *sock = tcp_new();
+    TEST_ASSERT_NOT_NULL(sock, "tcp_new failed");
+    TEST_ASSERT_EQ(tcp_listen(sock, NET_MAKE_IP(192, 168, 99, 1), 8080), NET_ERR_OK,
+                  "tcp_listen failed");
+
+    uint32_t peer_ip  = NET_MAKE_IP(192, 168, 99, 7);
+    uint32_t our_ip   = NET_MAKE_IP(192, 168, 99, 1);
+    uint16_t peer_port = 5000;
+
+    uint32_t saved_count = tcp_tx_count;
+    tcp_inject(&tcp_fake_if, peer_ip, our_ip, peer_port, 8080, TCP_SYN, 1000, 0, NULL, 0);
+
+    TEST_ASSERT_EQ(sock->state, (long)TCP_SYN_RCVD, "state after SYN");
+    TEST_ASSERT_EQ(tcp_tx_count, saved_count + 1, "SYN-ACK emitted");
+    TEST_ASSERT_NOT_NULL(tcp_tx_capture, "no SYN-ACK captured");
+
+    struct nbuf *cap = tcp_tx_capture;
+    TEST_ASSERT_GE(cap->len, (long)(IPv4_HDR_LEN + TCP_HDR_LEN), "captured too short");
+    struct ipv4_hdr *ip_cap = nbuf_data(cap, 0);
+    TEST_ASSERT_EQ(ip_cap->proto, (long)IPv4_PROTO_TCP, "captured proto");
+    nbuf_pull(cap, IPv4_HDR_LEN);
+    struct tcp_hdr *sa = nbuf_data(cap, 0);
+    TEST_ASSERT_EQ(sa->flags, (long)(TCP_SYN | TCP_ACK), "SYN-ACK flags");
+    TEST_ASSERT_EQ(net_ntohl(sa->ack), 1001u, "SYN-ACK ack number");
+    uint32_t isn = net_ntohl(sa->seq);
+    nbuf_push(cap, IPv4_HDR_LEN);
+
+    saved_count = tcp_tx_count;
+    tcp_inject(&tcp_fake_if, peer_ip, our_ip, peer_port, 8080, TCP_ACK, 1001, isn + 1, NULL, 0);
+
+    TEST_ASSERT_EQ(sock->state, (long)TCP_ESTABLISHED, "state after ACK");
+    TEST_ASSERT_EQ(tcp_tx_count, saved_count, "no TX expected on final ACK");
+
+    if (tcp_tx_capture != NULL) {
+        nbuf_free(tcp_tx_capture);
+        tcp_tx_capture = NULL;
+    }
+    tcp_remove(sock);
+    net_if_remove(&tcp_fake_if);
+    printk("  tcp passive handshake OK\n");
+}
+
+/* ---- TCP on-wire handshake tests ---------------------------------------- */
 
 #define TCP_SRV_PORT  8888u
 #define TCP_SRV_WAIT  5000u
@@ -106,8 +234,9 @@ static void test_tcp_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[]
 
     EAS_TEST_RESET();
 
-    printk("\n[test_tcp] running on-wire TCP handshake tests...\n");
+    printk("\n[test_tcp] running TCP handshake tests...\n");
 
+    test_tcp_passive_handshake();
     test_tcp_client_handshake();
     test_tcp_server_handshake();
 
@@ -117,4 +246,4 @@ static void test_tcp_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[]
         printk("\n[test_tcp] %d FAILURE(S)\n", EAS_TEST_FAILURES());
 }
 
-EAS_SHELL_CMD_ADD(test_tcp, test_tcp_cmd, "run on-wire TCP handshake tests");
+EAS_SHELL_CMD_ADD(test_tcp, test_tcp_cmd, "run TCP handshake tests");

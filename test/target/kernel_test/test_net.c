@@ -8,12 +8,11 @@
  *
  * Loopback-free unit checks of the stack plumbing that need no
  * hardware: nbuf push/pull/put semantics, net_if add/route/
- * broadcast, byte-order helpers, and a TCP passive-handshake
- * unit test (fake interface).
+ * broadcast, byte-order helpers.
  *
- * The on-wire tests (UDP echo, TCP client/server handshake) live in
- * test_udp.c and test_tcp.c as separate shell commands so they can
- * be run independently after starting the host-side helper scripts.
+ * TCP tests (passive handshake unit test + on-wire client/server
+ * handshake) live in test_tcp.c as a separate "test_tcp" shell
+ * command.  The on-wire UDP echo test lives in test_udp.c.
  */
 
 #include <stddef.h>
@@ -23,15 +22,11 @@
 #include <eas/shell.h>
 #include <eas/sys/printk.h>
 
-#include <eas/net/checksum.h>
 #include <eas/net/err.h>
-#include <eas/net/ethernet.h>
 #include <eas/net/ipv4.h>
 #include <eas/net/net.h>
 #include <eas/net/net_if.h>
 #include <eas/net/nbuf.h>
-#include <eas/net/prot.h>
-#include <eas/net/tcp.h>
 
 #include "test_kernel.h"
 
@@ -155,155 +150,6 @@ static void test_net_if_route(void)
     printk("  net_if route/broadcast OK\n");
 }
 
-/* ---- TCP passive handshake (unit, no hardware) -------------------------- */
-
-/* A fake interface used only to route TX'd segments into a captured
- * nbuf instead of the real driver.  Registered so ipv4_output() can
- * pick its src IP without going through arp_output(). */
-static struct device tcp_fake_dev;
-static struct net_if tcp_fake_if;
-static struct nbuf *tcp_tx_capture;
-static uint32_t tcp_tx_count;
-
-static net_err_t tcp_capture_output(struct net_if *iface, struct nbuf *nb, uint32_t dst_ip)
-{
-    (void)iface;
-    (void)dst_ip;
-    /* Free the previous capture (test code inspects after each step). */
-    if (tcp_tx_capture != NULL)
-        nbuf_free(tcp_tx_capture);
-    tcp_tx_capture = nb;
-    tcp_tx_count++;
-    return NET_ERR_OK;
-}
-
-/* Build an Ethernet+IP+TCP segment nbuf and feed it to the stack via
- * ethernet_input().  @p payload/plen may be 0/NULL for control segs.
- * The TCP checksum is computed over the pseudo-header. */
-static void tcp_inject(struct net_if *iface, uint32_t src_ip, uint32_t dst_ip,
-                        uint16_t src_port, uint16_t dst_port, uint8_t flags, uint32_t seq,
-                        uint32_t ack, const void *payload, size_t plen)
-{
-    uint16_t tcp_len = (uint16_t)(TCP_HDR_LEN + plen);
-    uint16_t ip_len  = (uint16_t)(IPv4_HDR_LEN + tcp_len);
-    uint16_t frame_len = (uint16_t)(ETH_HDR_LEN + ip_len);
-
-    struct nbuf *nb = nbuf_alloc(0, frame_len);
-    TEST_ASSERT_NOT_NULL(nb, "inject nbuf_alloc failed");
-
-    /* Ethernet header. */
-    struct eth_hdr *eth = nbuf_put(nb, ETH_HDR_LEN);
-    memset(eth->dst, 0x02, ETH_ADDR_LEN);   /* any non-broadcast */
-    memset(eth->src, 0x03, ETH_ADDR_LEN);
-    eth->type = net_htons(ETH_TYPE_IPv4);
-
-    /* IPv4 header. */
-    struct ipv4_hdr *ip = nbuf_put(nb, IPv4_HDR_LEN);
-    ip->ver_ihl  = (4u << 4) | 5u;
-    ip->tos      = 0;
-    ip->tot_len  = net_htons(ip_len);
-    ip->id       = 0;
-    ip->frag_off = 0;
-    ip->ttl      = 64;
-    ip->proto    = IPv4_PROTO_TCP;
-    ip->chksum   = 0;
-    ip->src      = src_ip;
-    ip->dst      = dst_ip;
-    ip->chksum   = net_chksum_ip(ip, IPv4_HDR_LEN);
-
-    /* TCP header. */
-    struct tcp_hdr *tcp = nbuf_put(nb, TCP_HDR_LEN);
-    tcp->src_port  = net_htons(src_port);
-    tcp->dst_port  = net_htons(dst_port);
-    tcp->seq       = net_htonl(seq);
-    tcp->ack       = net_htonl(ack);
-    tcp->data_off = (uint8_t)((TCP_HDR_LEN / 4u) << 4);
-    tcp->flags     = flags;
-    tcp->window    = net_htons(0xFFFF);
-    tcp->urg_ptr   = 0;
-    tcp->chksum    = 0;
-    if (plen > 0)
-        memcpy(nbuf_put(nb, (uint16_t)plen), payload, plen);
-
-    /* TCP checksum covers the whole segment we just built. */
-    /* Rewind to the TCP header for the checksum call. */
-    void *p = nbuf_data(nb, ETH_HDR_LEN + IPv4_HDR_LEN);
-    (void)p;
-    /* net_chksum_tcp reads from nb->payload; we need payload pointing
-     * at the TCP header.  Use a separate nbuf view by pulling ETH+IP. */
-    nbuf_pull(nb, ETH_HDR_LEN + IPv4_HDR_LEN);
-    tcp->chksum = net_chksum_tcp(nb, src_ip, dst_ip, tcp_len);
-    /* Restore payload so ethernet_input sees the Ethernet header. */
-    nbuf_push(nb, ETH_HDR_LEN + IPv4_HDR_LEN);
-
-    net_lock();
-    ethernet_input(nb, iface);
-    net_unlock();
-}
-
-static void test_tcp_passive_handshake(void)
-{
-    memset(&tcp_fake_dev, 0, sizeof(tcp_fake_dev));
-    net_if_add(&tcp_fake_if, &tcp_fake_dev, NET_MAKE_IP(192, 168, 99, 1),
-               NET_MAKE_IP(255, 255, 255, 0), 0);
-    net_if_set_up(&tcp_fake_if);
-    /* Override the ARP output hook with our capture so TX'd segments
-     * land in tcp_tx_capture instead of going to a real driver. */
-    tcp_fake_if.link_flags = 0;
-    tcp_fake_if.output = tcp_capture_output;
-
-    struct tcp_sock *sock = tcp_new();
-    TEST_ASSERT_NOT_NULL(sock, "tcp_new failed");
-    TEST_ASSERT_EQ(tcp_listen(sock, NET_MAKE_IP(192, 168, 99, 1), 8080), NET_ERR_OK,
-                  "tcp_listen failed");
-
-    /* Peer is on the fake interface's subnet so ipv4_route() returns
-     * tcp_fake_if (and thus our capture_output) for the SYN-ACK. */
-    uint32_t peer_ip  = NET_MAKE_IP(192, 168, 99, 7);
-    uint32_t our_ip   = NET_MAKE_IP(192, 168, 99, 1);
-    uint16_t peer_port = 5000;
-
-    /* Step 1: feed SYN.  Should flip the socket to SYN_RCVD and emit a
-     * SYN-ACK. */
-    uint32_t saved_count = tcp_tx_count;
-    tcp_inject(&tcp_fake_if, peer_ip, our_ip, peer_port, 8080, TCP_SYN, 1000, 0, NULL, 0);
-
-    TEST_ASSERT_EQ(sock->state, (long)TCP_SYN_RCVD, "state after SYN");
-    TEST_ASSERT_EQ(tcp_tx_count, saved_count + 1, "SYN-ACK emitted");
-    TEST_ASSERT_NOT_NULL(tcp_tx_capture, "no SYN-ACK captured");
-
-    /* The captured TX nbuf was handed to ipv4_output() which pushed
-     * the IP header on top of the TCP segment.  Strip it to inspect. */
-    /* Capture path: ipv4_output -> iface->output (= tcp_capture_output).
-     * The nbuf at that point has IP header at head; pull it. */
-    struct nbuf *cap = tcp_tx_capture;
-    TEST_ASSERT_GE(cap->len, (long)(IPv4_HDR_LEN + TCP_HDR_LEN), "captured too short");
-    struct ipv4_hdr *ip_cap = nbuf_data(cap, 0);
-    TEST_ASSERT_EQ(ip_cap->proto, (long)IPv4_PROTO_TCP, "captured proto");
-    nbuf_pull(cap, IPv4_HDR_LEN);
-    struct tcp_hdr *sa = nbuf_data(cap, 0);
-    TEST_ASSERT_EQ(sa->flags, (long)(TCP_SYN | TCP_ACK), "SYN-ACK flags");
-    TEST_ASSERT_EQ(net_ntohl(sa->ack), 1001u, "SYN-ACK ack number");
-    uint32_t isn = net_ntohl(sa->seq);
-    /* Restore cap->payload for the next free. */
-    nbuf_push(cap, IPv4_HDR_LEN);
-
-    /* Step 2: feed the matching ACK.  Should flip to ESTABLISHED. */
-    saved_count = tcp_tx_count;
-    tcp_inject(&tcp_fake_if, peer_ip, our_ip, peer_port, 8080, TCP_ACK, 1001, isn + 1, NULL, 0);
-
-    TEST_ASSERT_EQ(sock->state, (long)TCP_ESTABLISHED, "state after ACK");
-    TEST_ASSERT_EQ(tcp_tx_count, saved_count, "no TX expected on final ACK");
-
-    if (tcp_tx_capture != NULL) {
-        nbuf_free(tcp_tx_capture);
-        tcp_tx_capture = NULL;
-    }
-    tcp_remove(sock);
-    net_if_remove(&tcp_fake_if);
-    printk("  tcp passive handshake OK\n");
-}
-
 /* ---- suite entry --------------------------------------------------------- */
 
 static void test_net_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
@@ -320,7 +166,6 @@ static void test_net_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[]
     test_nbuf_refcount();
     test_byteorder();
     test_net_if_route();
-    test_tcp_passive_handshake();
 
     if (EAS_TEST_FAILURES() == 0)
         printk("\n[test_net] ALL PASSED\n");
