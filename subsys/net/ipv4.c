@@ -26,7 +26,7 @@
 #include "udp.h"
 #include "tcp.h"
 
-struct net_if *ipv4_route(uint32_t dst_ip, uint32_t *next_hop)
+struct net_if *ipv4_route(uint32_t dst_ip)
 {
     struct net_if *iface;
 
@@ -34,19 +34,13 @@ struct net_if *ipv4_route(uint32_t dst_ip, uint32_t *next_hop)
     dlist_for_each_entry(&net_if_list, iface, struct net_if, list_node) {
         if (!net_if_is_up(iface))
             continue;
-        if ((dst_ip & iface->netmask) == (iface->ip_addr & iface->netmask)) {
-            if (next_hop != NULL)
-                *next_hop = dst_ip;
+        if ((dst_ip & iface->netmask) == (iface->ip_addr & iface->netmask))
             return iface;
-        }
     }
 
-    /* Off-subnet: fall back to the default interface via its gateway. */
-    if (net_if_default != NULL && net_if_is_up(net_if_default)) {
-        if (next_hop != NULL)
-            *next_hop = (net_if_default->gw != 0) ? net_if_default->gw : dst_ip;
+    /* Off-subnet: fall back to the default interface. */
+    if (net_if_default != NULL && net_if_is_up(net_if_default))
         return net_if_default;
-    }
     return NULL;
 }
 
@@ -147,16 +141,21 @@ net_err_t ipv4_output(struct nbuf *nb, uint32_t src, uint32_t dst, uint8_t proto
     if (nb == NULL)
         return NET_ERR_ARG;
 
-    /* Route: select the outgoing interface and the next-hop address
-     * (destination itself, or the gateway when off-subnet).  The
-     * caller may pass a pre-routed interface (e.g. UDP, which needs
-     * the source IP for its checksum before calling here). */
-    uint32_t next_hop = dst;
+    /* Route: select the outgoing interface if not given, and compute
+     * the next-hop address (destination itself, or the gateway when
+     * off-subnet) for ARP.  Callers that pre-route (UDP, TCP) pass
+     * iface != NULL to skip the lookup; next_hop is still computed
+     * here so the subnet/gateway logic lives in one place. */
     if (iface == NULL) {
-        iface = ipv4_route(dst, &next_hop);
+        iface = ipv4_route(dst);
         if (iface == NULL)
             return NET_ERR_RTE;
     }
+
+    uint32_t next_hop = dst;
+    if (iface->gw != 0 &&
+        (dst & iface->netmask) != (iface->ip_addr & iface->netmask))
+        next_hop = iface->gw;
 
     if (src == 0)
         src = iface->ip_addr;

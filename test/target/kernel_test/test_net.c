@@ -146,12 +146,12 @@ static void test_net_if_route(void)
     net_if_set_up(&fake_if);
 
     /* On-subnet destination routes to our only interface. */
-    struct net_if *r = ipv4_route(NET_MAKE_IP(192, 168, 50, 77), NULL);
+    struct net_if *r = ipv4_route(NET_MAKE_IP(192, 168, 50, 77));
     TEST_ASSERT_NOT_NULL(r, "no route to on-subnet dst");
     TEST_ASSERT_EQ(r, (long)&fake_if, "on-subnet dst routed elsewhere");
 
     /* Off-subnet destination falls back to the default interface. */
-    r = ipv4_route(NET_MAKE_IP(8, 8, 8, 8), NULL);
+    r = ipv4_route(NET_MAKE_IP(8, 8, 8, 8));
     TEST_ASSERT_NOT_NULL(r, "no default route");
 
     /* Directed broadcast for our subnet. */
@@ -165,7 +165,7 @@ static void test_net_if_route(void)
      * real (default) interface and our fake up, the fake is down so
      * off-subnet traffic must NOT route to it. */
     net_if_set_down(&fake_if);
-    r = ipv4_route(NET_MAKE_IP(192, 168, 50, 77), NULL);
+    r = ipv4_route(NET_MAKE_IP(192, 168, 50, 77));
     TEST_ASSERT_NE(r, (long)&fake_if, "routed via down iface");
     net_if_set_up(&fake_if);
 

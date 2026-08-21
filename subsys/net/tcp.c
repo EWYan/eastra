@@ -160,11 +160,13 @@ static net_err_t tcp_send_segment(struct tcp_sock *sock, uint8_t flags, uint32_t
     tcp->chksum    = 0;
     tcp->urg_ptr   = 0;
 
-    /* Source IP: pick the outgoing interface's address if the socket
-     * is bound to any (0). */
+    /* Route once: we need the source IP for the TCP checksum, and
+     * the same interface is passed to ipv4_output to avoid a second
+     * route lookup (mirrors the UDP path). */
+    struct net_if *iface = NULL;
     uint32_t src_ip = sock->local_ip;
     if (src_ip == 0) {
-        struct net_if *iface = ipv4_route(sock->remote_ip, NULL);
+        iface = ipv4_route(sock->remote_ip);
         if (iface == NULL) {
             nbuf_free(nb);
             return NET_ERR_RTE;
@@ -174,7 +176,7 @@ static net_err_t tcp_send_segment(struct tcp_sock *sock, uint8_t flags, uint32_t
 
     tcp->chksum = net_chksum_tcp(nb, src_ip, sock->remote_ip, (uint16_t)nb->len);
 
-    return ipv4_output(nb, src_ip, sock->remote_ip, IPv4_PROTO_TCP, 0, 0, NULL);
+    return ipv4_output(nb, src_ip, sock->remote_ip, IPv4_PROTO_TCP, 0, 0, iface);
 }
 
 /* Send a bare control segment (no payload).  The nbuf must have
