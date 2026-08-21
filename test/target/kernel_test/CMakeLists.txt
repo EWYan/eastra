@@ -12,6 +12,8 @@
 eas_library(eas_test_target
     SOURCES
         test_kernel.c
+        test_tcp.c
+        test_udp.c
         test_thread.c
         test_sem.c
         test_mm.c

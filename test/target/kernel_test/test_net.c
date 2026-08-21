@@ -4,43 +4,24 @@
 
 /**
  * @file
- * @brief Target-side net stack tests (part of test_kernel)
+ * @brief "test_net" shell command -- net stack unit tests
  *
- * Runs on the real target (QEMU virt + e1000, user-mode networking).
- * Two layers:
+ * Loopback-free unit checks of the stack plumbing that need no
+ * hardware: nbuf push/pull/put semantics, net_if add/route/
+ * broadcast, byte-order helpers, and a TCP passive-handshake
+ * unit test (fake interface).
  *
- *   - Loopback-free unit checks of the stack plumbing that need no
- *     hardware: nbuf push/pull/put semantics, net_if add/route/
- *     broadcast, byte-order helpers.
- *
- *   - An on-wire UDP echo round-trip against the QEMU user-network
- *     gateway (10.0.2.2), skipped with a message when no NIC was
- *     registered (CONFIG_E1000 off, or device probe failed).
- *
- *   - Two on-wire TCP handshake round-trips against host-side peers:
- *     eastra as client (connecting to 10.0.2.2:8888) and eastra
- *     as server (listening on :9999, reached via QEMU hostfwd).  Both
- *     require the helper python one-liners started on the host first:
- *
- *       python3 -c "import socket,time;s=socket.socket();s.setsockopt(1,2,1);\
- *       s.bind(('',8888));s.listen(1);a,_=s.accept();time.sleep(5);a.close()" &
- *       (sleep 3; python3 -c "import socket,sys;s=socket.socket();\
- *       s.connect(('127.0.0.1',9999));time.sleep(5);s.close()") &
- *
- * The echo test requires a UDP echo server on the host: QEMU's user
- * networking forwards guest->host traffic, and 10.0.2.2 is the host
- * alias seen from the guest.  Start one with:
- *
- *   python3 -c "import socket;s=socket.socket(2,2);s.bind(('',7777));\
- *   d,a=s.recvfrom(2048);s.sendto(d,a)" & cmake --build ... --target qemu
+ * The on-wire tests (UDP echo, TCP client/server handshake) live in
+ * test_udp.c and test_tcp.c as separate shell commands so they can
+ * be run independently after starting the host-side helper scripts.
  */
 
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
+#include <eas/shell.h>
 #include <eas/sys/printk.h>
-#include <eas/thread.h>
 
 #include <eas/net/checksum.h>
 #include <eas/net/err.h>
@@ -51,7 +32,6 @@
 #include <eas/net/nbuf.h>
 #include <eas/net/prot.h>
 #include <eas/net/tcp.h>
-#include <eas/net/udp.h>
 
 #include "test_kernel.h"
 
@@ -173,73 +153,6 @@ static void test_net_if_route(void)
      * any later suites) see only the real e1000 interface. */
     net_if_remove(&fake_if);
     printk("  net_if route/broadcast OK\n");
-}
-
-/* ---- UDP echo round-trip over the e1000 --------------------------------- */
-
-#define ECHO_PORT    7777u
-#define ECHO_WAIT_MS 4000u
-
-static struct nbuf *g_echo_nb;
-static uint32_t g_echo_src_ip;
-static uint16_t g_echo_src_port;
-static volatile bool g_echo_got;
-
-static void echo_recv(void *arg, struct udp_sock *sock, struct nbuf *nb, uint32_t src_ip,
-                      uint16_t src_port)
-{
-    (void)arg;
-    (void)sock;
-    g_echo_nb       = nb;
-    g_echo_src_ip   = src_ip;
-    g_echo_src_port = src_port;
-    g_echo_got      = true;
-}
-
-static void test_udp_echo(void)
-{
-    /* Needs a registered, up interface -- i.e. the e1000 came up. */
-    struct net_if *iface = net_if_default;
-    if (iface == NULL) {
-        printk("  udp echo: SKIPPED (no network device)\n");
-        return;
-    }
-
-    static const uint8_t payload[] = "eastra udp echo test";
-
-    struct udp_sock *sock = udp_new();
-    TEST_ASSERT_NOT_NULL(sock, "udp_new failed");
-    TEST_ASSERT_EQ(udp_bind(sock, 0, ECHO_PORT), NET_ERR_OK, "udp_bind failed");
-    udp_recv(sock, echo_recv, NULL);
-
-    /* QEMU user networking: 10.0.2.2 is the host. */
-    struct nbuf *tx = nbuf_alloc(NET_NBUF_HEADROOM, sizeof(payload) - 1);
-    TEST_ASSERT_NOT_NULL(tx, "tx nbuf_alloc failed");
-    memcpy(nbuf_put(tx, sizeof(payload) - 1), payload, sizeof(payload) - 1);
-
-    net_err_t err = udp_sendto(sock, tx, NET_MAKE_IP(10, 0, 2, 2), ECHO_PORT);
-    TEST_ASSERT_EQ(err, NET_ERR_OK, "udp_sendto failed");
-
-    /* The net thread processes the reply asynchronously. */
-    for (uint32_t waited = 0; waited < ECHO_WAIT_MS && !g_echo_got; waited += 50)
-        eas_thread_sleep(50);
-
-    if (!g_echo_got) {
-        /* Host echo server absent -- count as failure so CI notices,
-         * the run command starts one automatically. */
-        TEST_CHECK(false, "no echo reply within timeout (host echo server running?)");
-        udp_remove(sock);
-        return;
-    }
-
-    TEST_ASSERT_TRUE(g_echo_nb->len == sizeof(payload) - 1 &&
-                         memcmp(g_echo_nb->payload, payload, g_echo_nb->len) == 0,
-                     "echo payload mismatch");
-    nbuf_free(g_echo_nb);
-    g_echo_nb = NULL;
-    printk("  udp echo round-trip OK (host 10.0.2.2:%u)\n", ECHO_PORT);
-
-    udp_remove(sock);
 }
 
 /* ---- TCP passive handshake (unit, no hardware) -------------------------- */
@@ -391,96 +304,28 @@ static void test_tcp_passive_handshake(void)
     printk("  tcp passive handshake OK\n");
 }
 
-/* ---- TCP end-to-end handshake over the e1000 ---------------------------- */
-
-/* Two on-wire TCP handshakes against host-side peers (started by the
- * test script):
- *
- *   1. eastra as client: tcp_connect() to a host TCP server on
- *      10.0.2.2:8888.
- *   2. eastra as server: tcp_listen() on port 9999; a host TCP
- *      client connects to localhost:9999 (QEMU hostfwd forwards to
- *      the guest).
- *
- * Both only check that the socket reaches ESTABLISHED; no data or
- * teardown.  Requires CONFIG_E1000 and the helper python script
- * running on the host.
- */
-#define TCP_SRV_PORT  8888u   /* host-side server port (client test)  */
-#define TCP_SRV_WAIT  5000u   /* max ms for the client handshake     */
-#define TCP_CLI_PORT  9999u   /* guest-side server port (server test)*/
-#define TCP_CLI_WAIT  5000u   /* max ms for the server handshake     */
-
-static void test_tcp_client_handshake(void)
-{
-    struct net_if *iface = net_if_default;
-    if (iface == NULL) {
-        printk("  tcp client handshake: SKIPPED (no network device)\n");
-        return;
-    }
-
-    struct tcp_sock *sock = tcp_new();
-    TEST_ASSERT_NOT_NULL(sock, "tcp_new failed");
-    /* Bind to any local address so ipv4_output picks the route's
-     * source IP; use an ephemeral port that the host won't collide
-     * with. */
-    TEST_ASSERT_EQ(tcp_bind(sock, 0, 4242), NET_ERR_OK, "tcp_bind failed");
-
-    net_lock();
-    net_err_t err = tcp_connect(sock, NET_MAKE_IP(10, 0, 2, 2), TCP_SRV_PORT);
-    net_unlock();
-    TEST_ASSERT_EQ(err, NET_ERR_OK, "tcp_connect failed");
-
-    for (uint32_t w = 0; w < TCP_SRV_WAIT && sock->state != TCP_ESTABLISHED; w += 50)
-        eas_thread_sleep(50);
-
-    TEST_ASSERT_EQ(sock->state, (long)TCP_ESTABLISHED,
-                  "client handshake did not complete (host server on 10.0.2.2:8888?)");
-
-    tcp_remove(sock);
-    if (sock->state == TCP_ESTABLISHED)
-        printk("  tcp client handshake OK (host 10.0.2.2:%u)\n", TCP_SRV_PORT);
-}
-
-static void test_tcp_server_handshake(void)
-{
-    struct net_if *iface = net_if_default;
-    if (iface == NULL) {
-        printk("  tcp server handshake: SKIPPED (no network device)\n");
-        return;
-    }
-
-    struct tcp_sock *sock = tcp_new();
-    TEST_ASSERT_NOT_NULL(sock, "tcp_new failed");
-    TEST_ASSERT_EQ(tcp_listen(sock, 0, TCP_CLI_PORT), NET_ERR_OK, "tcp_listen failed");
-
-    for (uint32_t w = 0; w < TCP_CLI_WAIT && sock->state != TCP_ESTABLISHED; w += 50)
-        eas_thread_sleep(50);
-
-    TEST_ASSERT_EQ(sock->state, (long)TCP_ESTABLISHED,
-                  "server handshake did not complete (host client on :9999?)");
-
-    tcp_remove(sock);
-    if (sock->state == TCP_ESTABLISHED)
-        printk("  tcp server handshake OK (guest :%u)\n", TCP_CLI_PORT);
-}
-
 /* ---- suite entry --------------------------------------------------------- */
 
-int test_net_run(void)
+static void test_net_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 {
+    (void)self;
+    (void)argc;
+    (void)argv;
+
     EAS_TEST_RESET();
 
-    printk("\n[test_net] running net stack tests...\n");
+    printk("\n[test_net] running net stack unit tests...\n");
 
     test_nbuf_put_push_pull();
     test_nbuf_refcount();
     test_byteorder();
     test_net_if_route();
-    test_udp_echo();
     test_tcp_passive_handshake();
-    test_tcp_client_handshake();
-    test_tcp_server_handshake();
 
-    return EAS_TEST_FAILURES();
+    if (EAS_TEST_FAILURES() == 0)
+        printk("\n[test_net] ALL PASSED\n");
+    else
+        printk("\n[test_net] %d FAILURE(S)\n", EAS_TEST_FAILURES());
 }
+
+EAS_SHELL_CMD_ADD(test_net, test_net_cmd, "run net stack unit tests");
