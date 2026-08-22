@@ -91,10 +91,10 @@ net_err_t tcp_bind(struct tcp_sock *sock, uint32_t ip, uint16_t port)
         port = net_ephemeral_port();
         if (port == 0)
             return NET_ERR_USE;
+    } else {
+        if (tcp_port_in_use(port, ip))
+            return NET_ERR_USE;
     }
-
-    if (tcp_port_in_use(port, ip))
-        return NET_ERR_USE;
 
     sock->local_ip   = ip;
     sock->local_port = port;

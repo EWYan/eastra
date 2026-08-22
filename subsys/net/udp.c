@@ -71,10 +71,10 @@ net_err_t udp_bind(struct udp_sock *sock, uint32_t ip, uint16_t port)
         port = net_ephemeral_port();
         if (port == 0)
             return NET_ERR_USE;
+    } else {
+        if (udp_port_in_use(port, ip))
+            return NET_ERR_USE;
     }
-
-    if (udp_port_in_use(port, ip))
-        return NET_ERR_USE;
 
     sock->local_ip   = ip;
     sock->local_port = port;
