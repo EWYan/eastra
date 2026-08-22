@@ -21,6 +21,7 @@
  * entries and retransmits / drops PENDING ones.
  */
 
+#include "eas/mm.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -44,6 +45,10 @@ enum arp_state {
     ARP_STATE_EMPTY = 0,
     ARP_STATE_PENDING,
     ARP_STATE_STABLE,
+};
+struct arp_pend {
+    struct slist_node node;
+    struct nbuf *nb;
 };
 
 /** Maximum age (in timer ticks) for a stable entry. */
@@ -113,8 +118,11 @@ static void make_stable(struct arp_entry *e, const uint8_t *mac)
 static void free_pending(struct arp_entry *e)
 {
     struct slist_node *node;
-    while ((node = slist_remove_head(&e->pending)) != NULL)
-        nbuf_free(slist_entry(node, struct nbuf, node));
+    while ((node = slist_remove_head(&e->pending)) != NULL) {
+        struct arp_pend *p = slist_entry(node, struct arp_pend, node);
+        nbuf_free(p->nb);
+        eas_free(p);
+    }
 }
 
 /* Caller must hold net_lock.  Transmit every nbuf queued on @p e using
@@ -123,8 +131,9 @@ static void flush_pending(struct arp_entry *e)
 {
     struct slist_node *node;
     while ((node = slist_remove_head(&e->pending)) != NULL) {
-        struct nbuf *nb = slist_entry(node, struct nbuf, node);
-        ethernet_output(e->iface, e->mac, nb, ETH_TYPE_IPv4);
+        struct arp_pend *p = slist_entry(node, struct arp_pend, node);
+        ethernet_output(e->iface, e->mac, p->nb, ETH_TYPE_IPv4);
+        eas_free(p);
     }
 }
 
@@ -197,6 +206,12 @@ static net_err_t enqueue_pending(struct net_if *iface, uint32_t ip, struct nbuf 
 
     struct arp_entry *e = &arp_table[idx];
 
+    struct arp_pend *p = eas_malloc(sizeof(struct arp_pend));
+    if(p == NULL)
+        return NET_ERR_MEM;
+    slist_node_init(&p->node);
+    p->nb = nb;
+
     /* Matched an existing entry. */
     if (e->ip == ip && (iface == NULL || e->iface == iface)) {
         if (e->state == ARP_STATE_STABLE) {
@@ -205,7 +220,7 @@ static net_err_t enqueue_pending(struct net_if *iface, uint32_t ip, struct nbuf 
             return NET_ERR_OK;
         }
         /* PENDING: just queue on the existing entry. */
-        slist_append(&e->pending, &nb->node);
+        slist_append(&e->pending, &p->node);
         return NET_ERR_OK;
     }
 
@@ -218,7 +233,7 @@ static net_err_t enqueue_pending(struct net_if *iface, uint32_t ip, struct nbuf 
     e->state   = ARP_STATE_PENDING;
     e->retries = ARP_REQUEST_RETRY;
 
-    slist_append(&e->pending, &nb->node);
+    slist_append(&e->pending, &p->node);
 
     return send_arp(iface, ARP_REQUEST, NULL, ip);
 }

@@ -42,7 +42,6 @@ struct nbuf *nbuf_alloc(uint16_t headroom, uint16_t size)
     nb->len     = 0;
     nb->ref     = 1;
     nb->flags   = 0;
-    slist_node_init(&nb->node);
     return nb;
 }
 

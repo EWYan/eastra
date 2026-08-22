@@ -68,7 +68,6 @@ extern "C" {
 #define NET_NBUF_PAYLOAD_SIZE 1600u
 
 struct nbuf {
-    struct slist_node node;
     uint8_t *head;
     uint8_t *payload;
     uint16_t len;
