@@ -14,6 +14,7 @@ eas_library(net
         udp.c
         tcp.c
         net.c
+        memp.c
     CONFIG NET
     DEPENDS eas_kernel
 )

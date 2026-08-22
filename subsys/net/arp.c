@@ -39,6 +39,13 @@
 #include <eas/net/nbuf.h>
 #include <eas/net/net_if.h>
 #include <eas/net/prot.h>
+#include "memp.h"
+
+/** Maximum age (in timer ticks) for a stable entry. */
+#define ARP_MAX_AGE CONFIG_NET_ARP_MAX_AGE
+
+/** Number of ARP request retransmissions before dropping a pending entry. */
+#define ARP_REQUEST_RETRY CONFIG_NET_ARP_REQUEST_RETRY
 
 /** ARP cache entry states. */
 enum arp_state {
@@ -51,12 +58,6 @@ struct arp_pend {
     struct nbuf *nb;
 };
 
-/** Maximum age (in timer ticks) for a stable entry. */
-#define ARP_MAX_AGE CONFIG_NET_ARP_MAX_AGE
-
-/** Number of ARP request retransmissions before dropping a pending entry. */
-#define ARP_REQUEST_RETRY CONFIG_NET_ARP_REQUEST_RETRY
-
 struct arp_entry {
     uint32_t ip;
     uint8_t mac[ETH_ADDR_LEN];
@@ -68,12 +69,16 @@ struct arp_entry {
 };
 
 static struct arp_entry arp_table[CONFIG_NET_ARP_TABLE_SIZE];
+MEMPOOL_DECLARE(arp_pend_pool, CONFIG_NET_ARP_PENDERPOOL_SIZE, sizeof(struct arp_pend));
+#define ARP_PEND_POOL MEMPOOL_DESC(arp_pend_pool)
 
 void arp_init(void)
 {
     memset(arp_table, 0, sizeof(arp_table));
     for (int i = 0; i < CONFIG_NET_ARP_TABLE_SIZE; i++)
         slist_init(&arp_table[i].pending);
+
+    memp_init(ARP_PEND_POOL);
 }
 
 /* Caller must hold net_lock.  One pass over the table:
@@ -121,7 +126,7 @@ static void free_pending(struct arp_entry *e)
     while ((node = slist_remove_head(&e->pending)) != NULL) {
         struct arp_pend *p = slist_entry(node, struct arp_pend, node);
         nbuf_free(p->nb);
-        eas_free(p);
+        memp_free(ARP_PEND_POOL, p);
     }
 }
 
@@ -133,7 +138,7 @@ static void flush_pending(struct arp_entry *e)
     while ((node = slist_remove_head(&e->pending)) != NULL) {
         struct arp_pend *p = slist_entry(node, struct arp_pend, node);
         ethernet_output(e->iface, e->mac, p->nb, ETH_TYPE_IPv4);
-        eas_free(p);
+        memp_free(ARP_PEND_POOL, p);
     }
 }
 
@@ -206,7 +211,7 @@ static net_err_t enqueue_pending(struct net_if *iface, uint32_t ip, struct nbuf 
 
     struct arp_entry *e = &arp_table[idx];
 
-    struct arp_pend *p = eas_malloc(sizeof(struct arp_pend));
+    struct arp_pend *p = memp_alloc(ARP_PEND_POOL);
     if(p == NULL)
         return NET_ERR_MEM;
     slist_node_init(&p->node);

@@ -63,6 +63,13 @@ config NET_ARP_PENDING_TIMEOUT
 	  Time in seconds to wait for an ARP reply before dropping
 	  the pending packet.
 
+config NET_ARP_PENDERPOOL_SIZE
+	int "ARP pender pool size"
+	default 5
+	depends on NET
+	help
+	  Number of arp pender pool
+
 config NET_ARP_REQUEST_RETRY
 	int "ARP request retries"
 	default 3
