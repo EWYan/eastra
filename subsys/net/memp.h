@@ -39,7 +39,7 @@ void memp_free(const struct memp_des *memp, void *mem);
     static __attribute__((aligned(align))) uint8_t pool##mem[block_num][eas_align_up(block_size, align)]; \
     static struct memp_block * pool##_free = NULL; \
     static const struct memp_des pool##_pool_des = {\
-        .size = (block_size), \
+        .size = (eas_align_up(block_size, align)), \
         .num = (block_num), \
         .free = &pool##_free, \
         .mem = (uint8_t *)pool##mem, \
