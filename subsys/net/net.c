@@ -101,13 +101,11 @@ static void net_thread_main(void *arg)
 
     printk("eas_net: thread started\n");
 
-    ntimer_start_ms(&arp_timer, NET_ARP_TMR_INTERVAL_MS);
+    ntimer_start(&arp_timer, EAS_MS_TO_TICKS(NET_ARP_TMR_INTERVAL_MS), EAS_MS_TO_TICKS(NET_ARP_TMR_INTERVAL_MS));
 
     for (;;) {
-        eas_tick_t now = eas_tick_get();
-
         /* Check for timer expiry. */
-        if (ntimer_expired(&arp_timer, now)) {
+        if (ntimer_check(&arp_timer)) {
             net_lock();
             arp_tmr();
             net_unlock();
@@ -115,12 +113,10 @@ static void net_thread_main(void *arg)
 
         /* Block until the next event or the next timer expiry,
          * whichever comes first. */
-        eas_tick_t wait_ticks = ntimer_remaining(&arp_timer, now);
-        eas_tick_t max_wait   = EAS_MS_TO_TICKS(100);
+        eas_tick_t wait_ticks = ntimer_remaining(&arp_timer, eas_tick_get());
 
         struct net_event *evt = NULL;
-        int ret               = eas_msgq_get(&net_mbox, &evt,
-                                             wait_ticks < max_wait ? wait_ticks : max_wait);
+        int ret = eas_msgq_get(&net_mbox, &evt, wait_ticks);
 
         if (ret == 0 && evt != NULL) {
             net_lock();

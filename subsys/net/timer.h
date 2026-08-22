@@ -22,21 +22,23 @@
 #include <eas/clock.h>
 
 struct ntimer {
-    eas_tick_t next_expire;  /* tick at which the timer next fires */
-    eas_tick_t period;       /* ticks between firings (0 = one-shot) */
+    eas_tick_t last;  
+    eas_tick_t timeout;
+    eas_tick_t period;
+    bool active;
 };
 
 /**
- * @brief Start (or restart) @p t with a period given in milliseconds.
+ * @brief Start (or restart) @p t with a timeout given in milliseconds.
  *
- * Records the first expiry @c period_ms from now.  A @p period_ms of
- * 0 arms a one-shot timer that never re-arms after firing.
+ * Records the first expiry @c ms from now.  
  */
-static inline void ntimer_start_ms(struct ntimer *t, uint32_t period_ms)
+static inline void ntimer_start(struct ntimer *t, eas_tick_t timeout, eas_tick_t period)
 {
-    eas_tick_t period = EAS_MS_TO_TICKS(period_ms);
-    t->period      = period;
-    t->next_expire = eas_tick_get() + period;
+    t->last = eas_tick_get();
+    t->timeout  = timeout;
+    t->period = period;
+    t->active = true;
 }
 
 /**
@@ -47,14 +49,25 @@ static inline void ntimer_start_ms(struct ntimer *t, uint32_t period_ms)
  * hardware-timer read).  One-shot timers (period == 0) report expiry
  * once and then stay idle until re-started.
  */
-static inline bool ntimer_expired(struct ntimer *t, eas_tick_t now)
+static inline bool ntimer_check(struct ntimer *t)
 {
-    if (!CLOCK_EXPIRED(t->next_expire, now))
+    if (!t->active ) {
         return false;
-    if (t->period != 0)
-        t->next_expire = now + t->period;
-    else
-        t->next_expire = now; /* stay expired until restarted */
+    }
+
+    eas_tick_t now = eas_tick_get();
+    eas_tick_t expired = t->last + t->timeout;
+
+    if (!CLOCK_EXPIRED(expired, now)) {
+        return false;
+    }
+
+    if(t->period > 0) {
+        t->last = now;
+        t->timeout  = t->period;
+    } else {
+        t->active = false;
+    }
     return true;
 }
 
@@ -68,9 +81,12 @@ static inline bool ntimer_expired(struct ntimer *t, eas_tick_t now)
  */
 static inline eas_tick_t ntimer_remaining(const struct ntimer *t, eas_tick_t now)
 {
-    if (CLOCK_EXPIRED(t->next_expire, now))
+    eas_tick_t expired = t->last + t->timeout;
+    if (CLOCK_EXPIRED(expired, now)) {
         return 0;
-    return t->next_expire - now;
+    } else {
+        return (expired - now);
+   }
 }
 
 #endif /* NET_TIMER_H */
