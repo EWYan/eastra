@@ -28,7 +28,6 @@
 #include <string.h>
 
 #include <eas/config.h>
-#include <eas/slist.h>
 #include <eas/sys/printk.h>
 
 #include <eas/net/arp.h>
@@ -38,8 +37,8 @@
 #include <eas/net/net.h>
 #include <eas/net/nbuf.h>
 #include <eas/net/net_if.h>
-#include <eas/net/prot.h>
 #include "memp.h"
+#include "arp.h"
 
 /** Maximum age (in timer ticks) for a stable entry. */
 #define ARP_MAX_AGE CONFIG_NET_ARP_MAX_AGE
@@ -47,30 +46,10 @@
 /** Number of ARP request retransmissions before dropping a pending entry. */
 #define ARP_REQUEST_RETRY CONFIG_NET_ARP_REQUEST_RETRY
 
-/** ARP cache entry states. */
-enum arp_state {
-    ARP_STATE_EMPTY = 0,
-    ARP_STATE_PENDING,
-    ARP_STATE_STABLE,
-};
-struct arp_pend {
-    struct slist_node node;
-    struct nbuf *nb;
-};
-
-struct arp_entry {
-    uint32_t ip;
-    uint8_t mac[ETH_ADDR_LEN];
-    uint8_t state;
-    uint8_t retries;    /* PENDING: requests left to send            */
-    uint16_t age;       /* STABLE: ticks until expiry                */
-    struct net_if *iface;
-    struct slist pending; /* PENDING: queued nbufs awaiting resolution */
-};
+#define ARP_PEND_POOL MEMPOOL_DESC(arp_pend_pool)
 
 static struct arp_entry arp_table[CONFIG_NET_ARP_TABLE_SIZE];
 MEMPOOL_DECLARE(arp_pend_pool, CONFIG_NET_ARP_PENDERPOOL_SIZE, sizeof(struct arp_pend));
-#define ARP_PEND_POOL MEMPOOL_DESC(arp_pend_pool)
 
 void arp_init(void)
 {
