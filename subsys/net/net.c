@@ -81,7 +81,7 @@ uint16_t net_ephemeral_port(void)
 #define NET_MBOX_SIZE CONFIG_NET_MBOX_SIZE
 
 static struct eas_msgq net_mbox;
-static void *net_mbox_storage[NET_MBOX_SIZE];
+static struct net_event net_mbox_storage[NET_MBOX_SIZE];
 static struct eas_thread *net_thread;
 
 bool net_is_net_thread(void)
@@ -115,26 +115,25 @@ static void net_thread_main(void *arg)
          * whichever comes first. */
         eas_tick_t wait_ticks = ntimer_remaining(&arp_timer, eas_tick_get());
 
-        struct net_event *evt = NULL;
+        struct net_event evt;
         int ret = eas_msgq_get(&net_mbox, &evt, wait_ticks);
 
-        if (ret == 0 && evt != NULL) {
+        if (ret == 0) {
             net_lock();
-            switch (evt->type) {
+            switch (evt.type) {
             case NET_EVENT_RX:
-                if (evt->nb != NULL && evt->iface != NULL)
-                    ethernet_input(evt->nb, evt->iface);
+                if (evt.nb != NULL && evt.iface != NULL)
+                    ethernet_input(evt.nb, evt.iface);
                 else
-                    nbuf_free(evt->nb);
+                    nbuf_free(evt.nb);
                 break;
             case NET_EVENT_TIMER:
                 break;
             default:
-                nbuf_free(evt->nb);
+                nbuf_free(evt.nb);
                 break;
             }
             net_unlock();
-            eas_free(evt);
         }
     }
 }
@@ -146,19 +145,14 @@ int net_input(struct net_if *iface, struct nbuf *nb)
     if (iface == NULL || nb == NULL)
         return -EINVAL;
 
-    struct net_event *evt = eas_malloc(sizeof(*evt));
-    if (evt == NULL) {
-        nbuf_free(nb);
-        return -ENOMEM;
-    }
+    struct net_event evt;
 
-    evt->type  = NET_EVENT_RX;
-    evt->iface = iface;
-    evt->nb    = nb;
+    evt.type  = NET_EVENT_RX;
+    evt.iface = iface;
+    evt.nb    = nb;
 
     int ret = eas_msgq_put(&net_mbox, &evt, EAS_MSGQ_NO_WAIT);
     if (ret != 0) {
-        eas_free(evt);
         nbuf_free(nb);
         return -ENOMEM;
     }
@@ -169,7 +163,7 @@ int net_init(void)
 {
     eas_mutex_init(&net_core_mutex);
 
-    int ret = eas_msgq_init(&net_mbox, sizeof(void *), NET_MBOX_SIZE, net_mbox_storage);
+    int ret = eas_msgq_init(&net_mbox, sizeof(struct net_event), NET_MBOX_SIZE, net_mbox_storage);
     if (ret != 0) {
         printk("eas_net: mbox init failed\n");
         return -ENOMEM;
