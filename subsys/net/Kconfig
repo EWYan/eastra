@@ -81,7 +81,7 @@ config NET_ARP_REQUEST_RETRY
 
 config NET_TCP_SEGPOOL_SIZE
 	int "tcp segment pool size"
-	default 20
+	default 50
 	depends on NET
 	help
 	  Number of tcp segments pool

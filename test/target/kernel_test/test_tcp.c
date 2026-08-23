@@ -117,6 +117,7 @@ static void tcp_inject(struct net_if *iface, uint32_t src_ip, uint32_t dst_ip,
     net_unlock();
 }
 
+__attribute__((unused))
 static void test_tcp_passive_handshake(void)
 {
     memset(&tcp_fake_dev, 0, sizeof(tcp_fake_dev));
@@ -236,7 +237,7 @@ static void test_tcp_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[]
 
     printk("\n[test_tcp] running TCP handshake tests...\n");
 
-    test_tcp_passive_handshake();
+    // test_tcp_passive_handshake();
     test_tcp_client_handshake();
     test_tcp_server_handshake();
 

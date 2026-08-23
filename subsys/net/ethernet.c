@@ -92,8 +92,5 @@ net_err_t net_ethernet_out(struct net_if *iface, const uint8_t *dst_mac, struct 
 
     /* Straight to the device's send op; the nbuf is ours to free
      * once the frame is accepted (drivers copy internally). */
-    net_err_t err = iface->dev_output(iface->dev, nb->payload, nb->len);
-    if (err == NET_ERR_OK)
-        nbuf_free(nb);
-    return err;
+    return iface->dev_output(iface->dev, nb->payload, nb->len);
 }

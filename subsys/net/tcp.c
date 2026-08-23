@@ -51,7 +51,66 @@ static uint32_t tcp_new_iss(void)
 
 static struct dlist tcp_socks = DLIST_INIT(tcp_socks);
 
-static net_err_t tcp_send_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack);
+static net_err_t tcp_send_payload(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack, struct nbuf *nb, struct tcp_seg *seg);
+static net_err_t tcp_send_untracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack);
+static net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack);
+static net_err_t tcp_send_con_sync(struct tcp_sock *sock);
+static void tcp_sync_sent_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack);
+static void tcp_simultaneous_open_ack(struct tcp_sock *sock, uint32_t seg_seq);
+
+static struct tcp_seg *tcp_seg_alloc(void)
+{
+    struct tcp_seg *seg = memp_alloc(TCP_SEGS_POOL);
+    if (seg == NULL)
+        return NULL;
+    dlist_node_init(&seg->node);
+    return seg;
+}
+
+static void tcp_seg_free(struct tcp_seg *seg)
+{
+    if (seg == NULL)
+        return;
+
+    if (dlist_node_in_list(&seg->node))
+        dlist_remove(&seg->node);
+
+    if(seg->nb != NULL)
+        nbuf_free(seg->nb);
+    
+    memp_free(TCP_SEGS_POOL, seg);
+}
+
+void tcp_sync_sent_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack)
+{
+    if (sock == NULL || sock->unacked_ctl == NULL)
+        return;
+
+    struct tcp_seg *seg = sock->unacked_ctl;
+
+    sock->snd_una = seg_ack;
+    sock->rcv_nxt = seg_seq + 1u;
+    sock->state   = TCP_ESTABLISHED;
+    sock->unacked_ctl = NULL;
+    tcp_seg_free(seg);
+
+    tcp_send_untracked_ctl(sock, TCP_ACK, sock->snd_nxt, sock->rcv_nxt);
+}
+
+void tcp_simultaneous_open_ack(struct tcp_sock *sock, uint32_t seg_seq)
+{    
+    if (sock == NULL || sock->unacked_ctl == NULL)
+        return;
+
+    struct tcp_seg *seg = sock->unacked_ctl;
+
+    sock->rcv_nxt = seg_seq + 1u;
+    sock->state   = TCP_SYN_RCVD;
+    sock->unacked_ctl = NULL;
+    tcp_seg_free(seg);
+    
+    tcp_send_tracked_ctl(sock, TCP_SYN | TCP_ACK, sock->snd_una, sock->rcv_nxt);
+}
 
 void tcp_init(void)
 {
@@ -128,13 +187,11 @@ net_err_t tcp_connect(struct tcp_sock *sock, uint32_t ip, uint16_t port)
 
     sock->remote_ip   = ip;
     sock->remote_port = port;
-    sock->flags |= TCP_FLAGS_CONNECTED;
-
-    /* Active open: pick our ISN, send SYN, move to SYN_SENT. */
     sock->snd_una = tcp_new_iss();
     sock->snd_nxt = sock->snd_una + 1u;
-    sock->state   = TCP_SYN_SENT;
-    return tcp_send_ctl(sock, TCP_SYN, sock->snd_una, 0);
+
+    /* Active open: pick our ISN, send SYN, move to SYN_SENT. */
+    return tcp_send_con_sync(sock);
 }
 
 void tcp_disconnect(struct tcp_sock *sock)
@@ -156,9 +213,50 @@ void tcp_recv(struct tcp_sock *sock, tcp_recv_fn recv, void *arg)
 
 /* ---- Output path ----------------------------------------------------- */
 
-/* Build and send a TCP segment.  The nbuf's payload area already
- * holds the user data (if any); @p flags, @p seq, @p ack are placed
- * in the TCP header that this function pushes.  Consumes @p nb. */
+static net_err_t tcp_send_con_sync(struct tcp_sock *sock)
+{
+    net_err_t ret = tcp_send_tracked_ctl(sock, TCP_SYN, sock->snd_una, 0);
+    if (ret == NET_ERR_OK) {
+        sock->state = TCP_SYN_SENT;
+        sock->flags |= TCP_FLAGS_CONNECTED;
+    } 
+
+    return ret;
+}
+
+static net_err_t tcp_send_untracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack)
+{
+    struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, 0);
+    if (nb == NULL)
+        return NET_ERR_MEM;
+    net_err_t ret = tcp_send_payload(sock, flags, seq, ack, nb, NULL);
+    nbuf_free(nb);
+    return ret;
+}
+
+net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack)
+{
+    struct tcp_seg *seg = tcp_seg_alloc();
+    if (seg == NULL)
+        return NET_ERR_MEM;
+
+    seg->nb = nbuf_alloc(NET_NBUF_HEADROOM, 0);
+    if(seg->nb == NULL) {
+        memp_free(TCP_SEGS_POOL, seg);
+        return NET_ERR_MEM;
+    }
+
+    net_err_t ret = tcp_send_payload(sock, flags, seq, ack, seg->nb, seg);
+    if (ret != NET_ERR_OK) {
+        nbuf_free(seg->nb);
+        memp_free(TCP_SEGS_POOL, seg);
+    } else {
+        sock->unacked_ctl = seg;
+    }
+
+    return ret;
+}
+
 static net_err_t tcp_send_payload(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack,
                                  struct nbuf *nb, struct tcp_seg *seg)
 {
@@ -167,7 +265,6 @@ static net_err_t tcp_send_payload(struct tcp_sock *sock, uint8_t flags, uint32_t
 
     struct tcp_hdr *tcp = nbuf_push(nb, TCP_HDR_LEN);
     if (tcp == NULL) {
-        nbuf_free(nb);
         return NET_ERR_BUF;
     }
 
@@ -189,7 +286,6 @@ static net_err_t tcp_send_payload(struct tcp_sock *sock, uint8_t flags, uint32_t
     if (src_ip == 0) {
         iface = ipv4_route(sock->remote_ip);
         if (iface == NULL) {
-            nbuf_free(nb);
             return NET_ERR_RTE;
         }
         src_ip = iface->ip_addr;
@@ -216,6 +312,8 @@ static net_err_t tcp_send_unsent(struct tcp_sock *sock, uint8_t flags, struct tc
         return err;
 
     sock->snd_nxt += (uint32_t)seg->nb->len;
+
+    dlist_append(&sock->unacked, &seg->node);
     return NET_ERR_OK;
 }
 
@@ -234,18 +332,6 @@ static net_err_t tcp_send_unacked(struct tcp_sock *sock, uint8_t flags, uint32_t
 
     tcp->chksum = net_chksum_tcp(nb, iface->ip_addr, sock->remote_ip, (uint16_t)nb->len);
     return iface->dev_output(iface->dev, nb->payload, nb->len);
-}
-
-
-/* Send a bare control segment (no payload).  The nbuf must have
- * enough headroom for the TCP, IP, and Ethernet headers that get
- * pushed on the TX path (NET_NBUF_HEADROOM covers all of them). */
-static net_err_t tcp_send_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack)
-{
-    struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, 0);
-    if (nb == NULL)
-        return NET_ERR_MEM;
-    return tcp_send_payload(sock, flags, seq, ack, nb, NULL);
 }
 
 /* ---- Input path ------------------------------------------------------ */
@@ -325,16 +411,9 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
     case TCP_SYN_SENT:
         /* Expect SYN-ACK from the server. */
         if ((flags & TCP_SYN) && (flags & TCP_ACK) && seg_ack == match->snd_nxt) {
-            match->snd_una = seg_ack;
-            match->rcv_nxt = seg_seq + 1u;
-            match->state   = TCP_ESTABLISHED;
-            tcp_send_ctl(match, TCP_ACK, match->snd_nxt, match->rcv_nxt);
+            tcp_sync_sent_ack(match, seg_seq, seg_ack);
         } else if (flags & TCP_SYN) {
-            /* Simultaneous open: peer sent a bare SYN.  Reply SYN-ACK
-             * and move to SYN_RCVD. */
-            match->rcv_nxt = seg_seq + 1u;
-            match->state   = TCP_SYN_RCVD;
-            tcp_send_ctl(match, TCP_SYN | TCP_ACK, match->snd_una, match->rcv_nxt);
+            tcp_simultaneous_open_ack(match, seg_seq);
         }
         break;
 
@@ -348,7 +427,7 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
             match->snd_nxt     = match->snd_una + 1u;
             match->rcv_nxt     = seg_seq + 1u;
             match->state       = TCP_SYN_RCVD;
-            tcp_send_ctl(match, TCP_SYN | TCP_ACK, match->snd_una, match->rcv_nxt);
+            tcp_send_untracked_ctl(match, TCP_SYN | TCP_ACK, match->snd_una, match->rcv_nxt);
         }
         break;
 
