@@ -7,13 +7,12 @@
  * @brief Ethernet framing layer
  *
  * Handles Ethernet header construction (TX) and demultiplexing (RX).
- * On RX, @c ethernet_input() strips the Ethernet header and passes
+ * On RX, @c net_ethernet_in() strips the Ethernet header and passes
  * the payload to the appropriate upper-layer input (ARP or IPv4).
- * On TX, @c ethernet_output() prepends the Ethernet header and sends
+ * On TX, @c net_ethernet_out() prepends the Ethernet header and sends
  * the frame through the bound device's send op.
  *
- * NIC drivers are @c struct device drivers publishing a @ref
- * ethernet_driver_ops table -- see <eas/drivers/ethernet.h>.
+ * NIC drivers are @c struct device drivers publishing>.
  */
 
 #ifndef NET_ETHERNET_H
@@ -31,6 +30,8 @@ extern "C" {
 
 struct nbuf;
 
+void net_eth_dev_init(struct net_if *iface);
+
 /**
  * @brief Process a received Ethernet frame.
  *
@@ -41,7 +42,7 @@ struct nbuf;
  * @param nb    Received frame (Ethernet header at head).
  * @param iface Interface that received the frame.
  */
-void ethernet_input(struct nbuf *nb, struct net_if *iface);
+void net_ethernet_in(struct nbuf *nb, struct net_if *iface);
 
 /**
  * @brief Transmit an nbuf as an Ethernet frame.
@@ -57,7 +58,7 @@ void ethernet_input(struct nbuf *nb, struct net_if *iface);
  * @param type     EtherType (ETH_TYPE_*).
  * @return NET_ERR_OK on success, error code on failure.
  */
-net_err_t ethernet_output(struct net_if *iface, const uint8_t *dst_mac, struct nbuf *nb,
+net_err_t net_ethernet_out(struct net_if *iface, const uint8_t *dst_mac, struct nbuf *nb,
                           uint16_t type);
 
 #ifdef __cplusplus

@@ -25,6 +25,7 @@
 
 #include "udp.h"
 #include "tcp.h"
+#include "net_if.h"
 
 struct net_if *ipv4_route(uint32_t dst_ip)
 {
@@ -152,11 +153,6 @@ net_err_t ipv4_output(struct nbuf *nb, uint32_t src, uint32_t dst, uint8_t proto
             return NET_ERR_RTE;
     }
 
-    uint32_t next_hop = dst;
-    if (iface->gw != 0 &&
-        (dst & iface->netmask) != (iface->ip_addr & iface->netmask))
-        next_hop = iface->gw;
-
     if (src == 0)
         src = iface->ip_addr;
 
@@ -183,5 +179,5 @@ net_err_t ipv4_output(struct nbuf *nb, uint32_t src, uint32_t dst, uint8_t proto
     net_if_output_fn output = iface->output;
     if (output == NULL)
         return NET_ERR_IF; /* no link-layer output installed */
-    return output(iface, nb, next_hop);
+    return output(iface, nb, dst);
 }

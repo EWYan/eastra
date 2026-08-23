@@ -113,7 +113,7 @@ static void test_net_if_route(void)
 
     /* First registered interface becomes the default automatically. */
     TEST_ASSERT_NULL(net_if_get_by_dev(&fake_dev), "no iface bound yet");
-    net_if_add(&fake_if, &fake_dev, NET_MAKE_IP(192, 168, 50, 1), NET_MAKE_IP(255, 255, 255, 0),
+    net_if_add(&fake_if, &fake_dev, NULL, NULL, NET_MAKE_IP(192, 168, 50, 1), NET_MAKE_IP(255, 255, 255, 0),
                0);
     TEST_ASSERT_NOT_NULL(net_if_get_by_dev(&fake_dev), "bound iface not found");
     TEST_ASSERT_EQ(net_if_get_by_dev(&fake_dev), (long)&fake_if, "wrong iface found");

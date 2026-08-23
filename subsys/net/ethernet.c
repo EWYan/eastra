@@ -25,7 +25,16 @@
 #include "arp.h"
 #include "ipv4.h"
 
-void ethernet_input(struct nbuf *nb, struct net_if *iface)
+void net_eth_dev_init(struct net_if *iface)
+{
+    const struct device *dev = net_if_get_dev(iface);
+    ethernet_get_mac(dev, iface->hwaddr);
+    iface->mtu = ethernet_get_mtu(dev);
+    iface->dev_output = ethernet_get_send_fn(dev);
+    net_if_set_link_up(iface);
+}
+
+void net_ethernet_in(struct nbuf *nb, struct net_if *iface)
 {
     if (nb == NULL || iface == NULL) {
         nbuf_free(nb);
@@ -67,7 +76,7 @@ void ethernet_input(struct nbuf *nb, struct net_if *iface)
     }
 }
 
-net_err_t ethernet_output(struct net_if *iface, const uint8_t *dst_mac, struct nbuf *nb,
+net_err_t net_ethernet_out(struct net_if *iface, const uint8_t *dst_mac, struct nbuf *nb,
                           uint16_t type)
 {
     if (iface == NULL || dst_mac == NULL || nb == NULL)
@@ -83,7 +92,7 @@ net_err_t ethernet_output(struct net_if *iface, const uint8_t *dst_mac, struct n
 
     /* Straight to the device's send op; the nbuf is ours to free
      * once the frame is accepted (drivers copy internally). */
-    net_err_t err = ethernet_send(iface->dev, nb->payload, nb->len);
+    net_err_t err = iface->dev_output(iface->dev, nb->payload, nb->len);
     if (err == NET_ERR_OK)
         nbuf_free(nb);
     return err;

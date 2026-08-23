@@ -52,6 +52,8 @@ struct net_if;
 
 /** IP-layer output: build Ethernet header (via ARP) and send. */
 typedef net_err_t (*net_if_output_fn)(struct net_if *iface, struct nbuf *nb, uint32_t dst_ip);
+typedef net_err_t (*net_dev_output_fn)(const struct device *dev, const void *buf, size_t len);
+typedef void (*net_dev_init_fn)(struct net_if *iface);
 
 /** Status callback (link up/down, IP change). */
 typedef void (*net_if_status_cb_fn)(struct net_if *iface);
@@ -68,6 +70,7 @@ struct net_if {
     uint32_t gw;
     uint8_t flags;                         /**< NET_IF_FLAG_UP, ...      */
     net_if_output_fn output;
+    net_dev_output_fn dev_output;
     net_if_status_cb_fn status_cb;
 };
 
@@ -97,8 +100,8 @@ void net_if_init(void);
  * link types must install their own hook before bringing the
  * interface up.
  */
-struct net_if *net_if_add(struct net_if *iface, const struct device *dev, uint32_t ipaddr,
-                          uint32_t netmask, uint32_t gw);
+struct net_if *net_if_add(struct net_if *iface, const struct device *dev, net_dev_init_fn init, net_if_output_fn output,
+                        uint32_t ipaddr, uint32_t netmask, uint32_t gw);
 
 /**
  * @brief Hand a received frame up the stack.

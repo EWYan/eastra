@@ -160,7 +160,7 @@ void tcp_recv(struct tcp_sock *sock, tcp_recv_fn recv, void *arg)
  * holds the user data (if any); @p flags, @p seq, @p ack are placed
  * in the TCP header that this function pushes.  Consumes @p nb. */
 static net_err_t tcp_send_payload(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack,
-                                 struct nbuf *nb, struct net_if **netif)
+                                 struct nbuf *nb, struct tcp_seg *seg)
 {
     if (nb == NULL)
         return NET_ERR_ARG;
@@ -195,14 +195,47 @@ static net_err_t tcp_send_payload(struct tcp_sock *sock, uint8_t flags, uint32_t
         src_ip = iface->ip_addr;
     }
 
-    if (netif != NULL) {
-        *netif = iface;
+    if (seg != NULL) {
+        seg->iface = iface;
+        seg->tcp   = tcp;
     }
 
     tcp->chksum = net_chksum_tcp(nb, src_ip, sock->remote_ip, (uint16_t)nb->len);
 
     return ipv4_output(nb, src_ip, sock->remote_ip, IPv4_PROTO_TCP, 0, 0, iface);
 }
+
+__attribute__((unused))
+static net_err_t tcp_send_unsent(struct tcp_sock *sock, uint8_t flags, struct tcp_seg *seg)
+{
+    if (sock == NULL || seg == NULL || seg->nb == NULL)
+        return NET_ERR_ARG;
+
+    net_err_t err = tcp_send_payload(sock, flags, sock->snd_nxt, sock->rcv_nxt, seg->nb, seg);
+    if (err != NET_ERR_OK)
+        return err;
+
+    sock->snd_nxt += (uint32_t)seg->nb->len;
+    return NET_ERR_OK;
+}
+
+__attribute__((unused))
+static net_err_t tcp_send_unacked(struct tcp_sock *sock, uint8_t flags, uint32_t ack, struct tcp_seg *seg)
+{
+    struct nbuf *nb = seg->nb;
+    if (sock == NULL || seg == NULL || nb == NULL || seg->iface == NULL || seg->tcp == NULL)
+        return NET_ERR_ARG;
+
+    struct tcp_hdr *tcp = seg->tcp;
+    struct net_if *iface = seg->iface;
+
+    tcp->flags = flags;
+    tcp->ack   = net_htonl(ack);
+
+    tcp->chksum = net_chksum_tcp(nb, iface->ip_addr, sock->remote_ip, (uint16_t)nb->len);
+    return iface->dev_output(iface->dev, nb->payload, nb->len);
+}
+
 
 /* Send a bare control segment (no payload).  The nbuf must have
  * enough headroom for the TCP, IP, and Ethernet headers that get

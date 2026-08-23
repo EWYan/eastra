@@ -23,13 +23,13 @@
 
 #include <eas/dlist.h>
 #include <eas/net/err.h>
-#include <eas/net/net_if.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 struct nbuf;
+struct net_if;
 struct tcp_sock;
 
 /** TCP socket states (RFC 9293). */
@@ -62,6 +62,12 @@ enum tcp_state {
  */
 typedef void (*tcp_recv_fn)(void *arg, struct tcp_sock *sock, struct nbuf *nb, uint32_t src_ip,
                             uint16_t src_port);
+struct tcp_seg{
+    struct dlist_node node;
+    struct net_if *iface;
+    struct tcp_hdr *tcp;
+    struct nbuf *nb;
+};
 
 struct tcp_sock {
     struct dlist_node list_node; /**< Global TCP socket list.              */

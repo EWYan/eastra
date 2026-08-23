@@ -13,7 +13,6 @@
 #include <string.h>
 
 #include <eas/dlist.h>
-#include <eas/drivers/ethernet.h>
 
 #include <eas/net/arp.h>
 #include <eas/net/err.h>
@@ -38,8 +37,8 @@ void net_if_init(void)
     net_if_default = NULL;
 }
 
-struct net_if *net_if_add(struct net_if *iface, const struct device *dev, uint32_t ipaddr,
-                          uint32_t netmask, uint32_t gw)
+struct net_if *net_if_add(struct net_if *iface, const struct device *dev, net_dev_init_fn init, net_if_output_fn output, 
+                        uint32_t ipaddr, uint32_t netmask, uint32_t gw)
 {
     if (iface == NULL || dev == NULL)
         return NULL;
@@ -53,20 +52,22 @@ struct net_if *net_if_add(struct net_if *iface, const struct device *dev, uint32
     iface->hwaddr_len = NET_IF_MAC_LEN;
     iface->link_flags = NET_IF_FLAG_ETHERNET | NET_IF_FLAG_ETHARP |
                         NET_IF_FLAG_BROADCAST;
-    ethernet_get_mac(dev, iface->hwaddr);
-    iface->mtu = ethernet_get_mtu(dev);
-    net_if_set_link_up(iface);
 
     iface->ip_addr = ipaddr;
     iface->netmask = netmask;
     iface->gw      = gw;
+    
+    if (init != NULL)
+        init(iface);
 
     /* Link-layer output is picked by device type: Ethernet devices
      * resolve the next hop through ARP.  Other link types (PPP,
      * loopback, ...) leave output NULL and must install their own
      * before the interface is brought up. */
-    if (iface->link_flags & NET_IF_FLAG_ETHARP)
+    if (output == NULL && (iface->link_flags & NET_IF_FLAG_ETHERNET))
         iface->output = arp_output;
+    else
+        iface->output = output;
 
     dlist_node_init(&iface->list_node);
 

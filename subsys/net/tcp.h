@@ -19,11 +19,6 @@
 
 struct nbuf;
 struct net_if;
-struct tcp_seg{
-    struct dlist_node node;
-    struct net_if *iface;
-    struct nbuf *nb;
-};
 
 void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t dst_ip);
 

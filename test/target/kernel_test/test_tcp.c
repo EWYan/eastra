@@ -113,14 +113,14 @@ static void tcp_inject(struct net_if *iface, uint32_t src_ip, uint32_t dst_ip,
     nbuf_push(nb, ETH_HDR_LEN + IPv4_HDR_LEN);
 
     net_lock();
-    ethernet_input(nb, iface);
+    net_ethernet_in(nb, iface);
     net_unlock();
 }
 
 static void test_tcp_passive_handshake(void)
 {
     memset(&tcp_fake_dev, 0, sizeof(tcp_fake_dev));
-    net_if_add(&tcp_fake_if, &tcp_fake_dev, NET_MAKE_IP(192, 168, 99, 1),
+    net_if_add(&tcp_fake_if, &tcp_fake_dev, NULL, NULL, NET_MAKE_IP(192, 168, 99, 1),
                NET_MAKE_IP(255, 255, 255, 0), 0);
     net_if_set_up(&tcp_fake_if);
     tcp_fake_if.link_flags = 0;

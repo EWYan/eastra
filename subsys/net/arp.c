@@ -21,7 +21,6 @@
  * entries and retransmits / drops PENDING ones.
  */
 
-#include "eas/mm.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -39,6 +38,7 @@
 #include <eas/net/net_if.h>
 #include "memp.h"
 #include "arp.h"
+#include "net_if.h"
 
 /** Maximum age (in timer ticks) for a stable entry. */
 #define ARP_MAX_AGE CONFIG_NET_ARP_MAX_AGE
@@ -116,7 +116,7 @@ static void flush_pending(struct arp_entry *e)
     struct slist_node *node;
     while ((node = slist_remove_head(&e->pending)) != NULL) {
         struct arp_pend *p = slist_entry(node, struct arp_pend, node);
-        ethernet_output(e->iface, e->mac, p->nb, ETH_TYPE_IPv4);
+        net_ethernet_out(e->iface, e->mac, p->nb, ETH_TYPE_IPv4);
         memp_free(ARP_PEND_POOL, p);
     }
 }
@@ -140,7 +140,7 @@ bool arp_lookup(struct net_if *iface, uint32_t ip, uint8_t *mac)
 static net_err_t send_arp(struct net_if *iface, uint16_t opcode, const uint8_t *dst_hw,
                           uint32_t dst_ip)
 {
-    /* ethernet_output() pushes another ETH_HDR_LEN below the ARP
+    /* net_ethernet_out() pushes another ETH_HDR_LEN below the ARP
      * header, so reserve room for both: pushing ETHARP_HDR_LEN here
      * plus the Ethernet header later needs ETH_HDR_LEN + ETHARP_HDR_LEN
      * bytes of headroom. */
@@ -173,7 +173,7 @@ static net_err_t send_arp(struct net_if *iface, uint16_t opcode, const uint8_t *
     else
         memset(dst_mac, 0xFF, ETH_ADDR_LEN);
 
-    net_err_t err = ethernet_output(iface, dst_mac, nb, ETH_TYPE_ARP);
+    net_err_t err = net_ethernet_out(iface, dst_mac, nb, ETH_TYPE_ARP);
     if (err != NET_ERR_OK)
         nbuf_free(nb);
     return err;
@@ -200,7 +200,7 @@ static net_err_t enqueue_pending(struct net_if *iface, uint32_t ip, struct nbuf 
     if (e->ip == ip && (iface == NULL || e->iface == iface)) {
         if (e->state == ARP_STATE_STABLE) {
             /* Resolved between the lookup and the lock; send directly. */
-            ethernet_output(iface, e->mac, nb, ETH_TYPE_IPv4);
+            net_ethernet_out(iface, e->mac, nb, ETH_TYPE_IPv4);
             return NET_ERR_OK;
         }
         /* PENDING: just queue on the existing entry. */
@@ -284,16 +284,18 @@ net_err_t arp_output(struct net_if *iface, struct nbuf *nb, uint32_t dst_ip)
     if (iface == NULL || nb == NULL)
         return NET_ERR_ARG;
 
+    dst_ip = net_if_next_hop(iface, dst_ip);
+
     /* If destination is broadcast, use broadcast MAC. */
     if (ipv4_is_broadcast(iface, dst_ip) || dst_ip == 0xFFFFFFFFu) {
         uint8_t bcast[ETH_ADDR_LEN];
         memset(bcast, 0xFF, ETH_ADDR_LEN);
-        return ethernet_output(iface, bcast, nb, ETH_TYPE_IPv4);
+        return net_ethernet_out(iface, bcast, nb, ETH_TYPE_IPv4);
     }
 
     uint8_t mac[ETH_ADDR_LEN];
     if (arp_lookup(iface, dst_ip, mac))
-        return ethernet_output(iface, mac, nb, ETH_TYPE_IPv4);
+        return net_ethernet_out(iface, mac, nb, ETH_TYPE_IPv4);
 
     /* Cache miss: queue on the pending entry and send a request. */
     net_lock();

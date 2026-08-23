@@ -12,7 +12,6 @@
 
 #include <eas/config.h>
 #include "eas/shell.h"
-#include "board.h"
 #include <eas/sys/printk.h>
 
 #include <eas/thread.h>
@@ -45,7 +44,7 @@ static void main_entry(void *arg)
 
     if (DT_NODE_eth0_INIT() == 0) {
         static struct net_if e1000_if;
-        net_if_add(&e1000_if, &DT_NODE_eth0, NET_MAKE_IP(10, 0, 2, 15),
+        net_if_add(&e1000_if, &DT_NODE_eth0, net_eth_dev_init, NULL, NET_MAKE_IP(10, 0, 2, 15), 
                    NET_MAKE_IP(255, 255, 255, 0), 0);
         net_if_set_up(&e1000_if);
         net_if_set_default(&e1000_if);

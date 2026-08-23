@@ -136,6 +136,14 @@ static inline uint16_t ethernet_get_mtu(const struct device *dev)
     return ops->get_mtu(dev);
 }
 
+static inline void *ethernet_get_send_fn(const struct device *dev)
+{
+    const struct ethernet_driver_ops *ops = ethernet_ops(dev);
+    if (ops == NULL || ops->send == NULL)
+        return NULL;
+    return ops->send;
+}
+
 #ifdef __cplusplus
 }
 #endif
