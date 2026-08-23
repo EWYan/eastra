@@ -318,7 +318,7 @@ static net_err_t tcp_send_unsent(struct tcp_sock *sock, uint8_t flags, struct tc
 }
 
 __attribute__((unused))
-static net_err_t tcp_send_unacked(struct tcp_sock *sock, uint8_t flags, uint32_t ack, struct tcp_seg *seg)
+static net_err_t tcp_resend_unacked(struct tcp_sock *sock, uint8_t flags, uint32_t ack, struct tcp_seg *seg)
 {
     struct nbuf *nb = seg->nb;
     if (sock == NULL || seg == NULL || nb == NULL || seg->iface == NULL || seg->tcp == NULL)
