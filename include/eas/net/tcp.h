@@ -79,6 +79,9 @@ struct tcp_sock {
     uint32_t snd_una;            /**< Oldest unacknowledged byte.          */
     uint32_t snd_nxt;            /**< Next byte to send.                   */
     uint32_t rcv_nxt;            /**< Next byte expected from peer.        */
+
+    struct dlist unsent;         /**< Segments queued for sending.         */
+    struct dlist unacked;        /**< Segments sent but not yet acked.     */
 };
 
 /**

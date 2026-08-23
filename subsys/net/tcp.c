@@ -30,13 +30,18 @@
 #include <eas/net/prot.h>
 #include <eas/net/tcp.h>
 
+#include "memp.h"
 #include "net.h"
 #include "tcp.h"
+
+#define TCP_SEGS_POOL MEMPOOL_DESC(tcp_segs_pool)
 
 /* Initial sequence number generator.  A monotonic counter mixed with
  * the tick count is good enough for bring-up; a conformant ISN is
  * crypto-stable per RFC 6528. */
 static uint32_t tcp_iss_counter;
+
+MEMPOOL_DECLARE(tcp_segs_pool, CONFIG_NET_TCP_SEGPOOL_SIZE, sizeof(struct tcp_seg));
 
 static uint32_t tcp_new_iss(void)
 {
@@ -52,6 +57,7 @@ void tcp_init(void)
 {
     dlist_init(&tcp_socks);
     tcp_iss_counter = 0;
+    memp_init(TCP_SEGS_POOL);
 }
 
 struct tcp_sock *tcp_new(void)
@@ -60,6 +66,8 @@ struct tcp_sock *tcp_new(void)
     if (sock == NULL)
         return NULL;
     dlist_node_init(&sock->list_node);
+    dlist_init(&sock->unacked);
+    dlist_init(&sock->unsent);
     return sock;
 }
 
@@ -151,8 +159,8 @@ void tcp_recv(struct tcp_sock *sock, tcp_recv_fn recv, void *arg)
 /* Build and send a TCP segment.  The nbuf's payload area already
  * holds the user data (if any); @p flags, @p seq, @p ack are placed
  * in the TCP header that this function pushes.  Consumes @p nb. */
-static net_err_t tcp_send_segment(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack,
-                                 struct nbuf *nb)
+static net_err_t tcp_send_payload(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack,
+                                 struct nbuf *nb, struct net_if **netif)
 {
     if (nb == NULL)
         return NET_ERR_ARG;
@@ -187,6 +195,10 @@ static net_err_t tcp_send_segment(struct tcp_sock *sock, uint8_t flags, uint32_t
         src_ip = iface->ip_addr;
     }
 
+    if (netif != NULL) {
+        *netif = iface;
+    }
+
     tcp->chksum = net_chksum_tcp(nb, src_ip, sock->remote_ip, (uint16_t)nb->len);
 
     return ipv4_output(nb, src_ip, sock->remote_ip, IPv4_PROTO_TCP, 0, 0, iface);
@@ -200,7 +212,7 @@ static net_err_t tcp_send_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t seq
     struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, 0);
     if (nb == NULL)
         return NET_ERR_MEM;
-    return tcp_send_segment(sock, flags, seq, ack, nb);
+    return tcp_send_payload(sock, flags, seq, ack, nb, NULL);
 }
 
 /* ---- Input path ------------------------------------------------------ */

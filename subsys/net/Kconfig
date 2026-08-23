@@ -79,6 +79,13 @@ config NET_ARP_REQUEST_RETRY
 	  pending entry is dropped.  Each retry happens at one-second
 	  intervals (aligned with the ARP timer tick).
 
+config NET_TCP_SEGPOOL_SIZE
+	int "tcp segment pool size"
+	default 20
+	depends on NET
+	help
+	  Number of tcp segments pool
+
 config NET_NBUF_ALIGN
 	int "nbuf data alignment (bytes)"
 	default 4
