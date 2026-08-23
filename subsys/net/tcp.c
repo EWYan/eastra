@@ -83,32 +83,27 @@ static void tcp_seg_free(struct tcp_seg *seg)
 
 void tcp_sync_sent_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack)
 {
-    if (sock == NULL || sock->unacked_ctl == NULL)
+    if (sock == NULL || sock->last_sent == NULL)
         return;
 
-    struct tcp_seg *seg = sock->unacked_ctl;
+    struct tcp_seg *seg = sock->last_sent;
 
     sock->snd_una = seg_ack;
     sock->rcv_nxt = seg_seq + 1u;
     sock->state   = TCP_ESTABLISHED;
-    sock->unacked_ctl = NULL;
     tcp_seg_free(seg);
+    sock->last_sent = NULL;
 
     tcp_send_untracked_ctl(sock, TCP_ACK, sock->snd_nxt, sock->rcv_nxt);
 }
 
 void tcp_simultaneous_open_ack(struct tcp_sock *sock, uint32_t seg_seq)
 {    
-    if (sock == NULL || sock->unacked_ctl == NULL)
+    if (sock == NULL || sock->last_sent == NULL)
         return;
-
-    struct tcp_seg *seg = sock->unacked_ctl;
 
     sock->rcv_nxt = seg_seq + 1u;
     sock->state   = TCP_SYN_RCVD;
-    sock->unacked_ctl = NULL;
-    tcp_seg_free(seg);
-    
     tcp_send_tracked_ctl(sock, TCP_SYN | TCP_ACK, sock->snd_una, sock->rcv_nxt);
 }
 
@@ -236,14 +231,19 @@ static net_err_t tcp_send_untracked_ctl(struct tcp_sock *sock, uint8_t flags, ui
 
 net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack)
 {
-    struct tcp_seg *seg = tcp_seg_alloc();
-    if (seg == NULL)
-        return NET_ERR_MEM;
+    struct tcp_seg *seg = NULL;
+    if(sock->last_sent != NULL) {
+        seg = sock->last_sent;
+    } else {
+        seg = tcp_seg_alloc();
+        if (seg == NULL)
+            return NET_ERR_MEM;
 
-    seg->nb = nbuf_alloc(NET_NBUF_HEADROOM, 0);
-    if(seg->nb == NULL) {
-        memp_free(TCP_SEGS_POOL, seg);
-        return NET_ERR_MEM;
+        seg->nb = nbuf_alloc(NET_NBUF_HEADROOM, 0);
+        if(seg->nb == NULL) {
+            memp_free(TCP_SEGS_POOL, seg);
+            return NET_ERR_MEM;
+        }
     }
 
     net_err_t ret = tcp_send_payload(sock, flags, seq, ack, seg->nb, seg);
@@ -251,7 +251,7 @@ net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t se
         nbuf_free(seg->nb);
         memp_free(TCP_SEGS_POOL, seg);
     } else {
-        sock->unacked_ctl = seg;
+        sock->last_sent = seg;
     }
 
     return ret;
@@ -427,7 +427,7 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
             match->snd_nxt     = match->snd_una + 1u;
             match->rcv_nxt     = seg_seq + 1u;
             match->state       = TCP_SYN_RCVD;
-            tcp_send_untracked_ctl(match, TCP_SYN | TCP_ACK, match->snd_una, match->rcv_nxt);
+            tcp_send_tracked_ctl(match, TCP_SYN | TCP_ACK, match->snd_una, match->rcv_nxt);
         }
         break;
 
@@ -439,6 +439,12 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
         } else if (flags & TCP_RST) {
             match->state = TCP_LISTEN;
         }
+
+        if(match->last_sent != NULL) {
+            tcp_seg_free(match->last_sent);
+            match->last_sent = NULL;
+        }
+
         break;
 
     default:

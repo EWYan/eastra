@@ -80,7 +80,7 @@ struct tcp_sock {
     tcp_recv_fn recv;            /**< Receive callback.                   */
     void *recv_arg;              /**< Callback argument.                   */
 
-    struct tcp_seg *unacked_ctl;         /**< Ctl sent but not yet acked.     */
+    struct tcp_seg *last_sent;         /**< last sent but not yet acked.     */
 
     /* Send / receive sequence numbers (host byte order).  Filled in
      * during the handshake; meaningful once state >= SYN_RCVD. */
