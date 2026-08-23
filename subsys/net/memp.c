@@ -13,7 +13,8 @@
 void memp_init(const struct memp_des *memp)
 {
     struct memp_block **free = memp->free;
-    for (int i = 0; i < memp->size; i++) {
+    *free = NULL;
+    for (int i = 0; i < memp->num; i++) {
         struct memp_block *b = (struct memp_block *)(memp->mem + memp->size * i);
         b->next = *free;
         *free = b;
@@ -23,10 +24,11 @@ void memp_init(const struct memp_des *memp)
 void *memp_alloc(const struct memp_des *memp)
 {
     struct memp_block **free = memp->free;
-    if (*free != NULL) {
-        *free = (*free)->next;
-    }
-    return *free;
+    if (*free == NULL)
+        return NULL;
+    struct memp_block *b = *free;
+    *free = b->next;
+    return b;
 }
 
 void memp_free(const struct memp_des *memp, void *mem)
