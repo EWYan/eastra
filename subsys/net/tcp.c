@@ -244,17 +244,11 @@ net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t se
             memp_free(TCP_SEGS_POOL, seg);
             return NET_ERR_MEM;
         }
-    }
 
-    net_err_t ret = tcp_send_payload(sock, flags, seq, ack, seg->nb, seg);
-    if (ret != NET_ERR_OK) {
-        nbuf_free(seg->nb);
-        memp_free(TCP_SEGS_POOL, seg);
-    } else {
         sock->last_sent = seg;
     }
 
-    return ret;
+    return tcp_send_payload(sock, flags, seq, ack, seg->nb, seg);
 }
 
 static net_err_t tcp_send_payload(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack,
