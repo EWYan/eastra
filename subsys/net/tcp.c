@@ -225,7 +225,8 @@ static net_err_t tcp_send_untracked_ctl(struct tcp_sock *sock, uint8_t flags, ui
     if (nb == NULL)
         return NET_ERR_MEM;
     net_err_t ret = tcp_send_payload(sock, flags, seq, ack, nb, NULL);
-    nbuf_free(nb);
+    if (ret != NET_ERR_OK)
+        nbuf_free(nb);
     return ret;
 }
 
@@ -251,9 +252,13 @@ net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t se
         return NET_ERR_MEM;
     }
 
+    /* seg holds one reference; the TX path consumes another. */
+    nbuf_ref(seg->nb);
     net_err_t ret = tcp_send_payload(sock, flags, seq, ack, seg->nb, seg);
+    if (ret != NET_ERR_OK)
+        nbuf_free(seg->nb);  /* drop the TX path's reference on failure */
+
     if (ret != NET_ERR_OK) {
-        nbuf_free(seg->nb);
         seg->nb = NULL;
         tcp_seg_free(seg);
     } else {
@@ -313,9 +318,12 @@ static net_err_t tcp_send_unsent(struct tcp_sock *sock, uint8_t flags, struct tc
     if (sock == NULL || seg == NULL || seg->nb == NULL)
         return NET_ERR_ARG;
 
+    nbuf_ref(seg->nb);
     net_err_t err = tcp_send_payload(sock, flags, sock->snd_nxt, sock->rcv_nxt, seg->nb, seg);
-    if (err != NET_ERR_OK)
+    if (err != NET_ERR_OK) {
+        nbuf_free(seg->nb);
         return err;
+    }
 
     sock->snd_nxt += (uint32_t)seg->nb->len;
 
@@ -337,7 +345,11 @@ static net_err_t tcp_resend_unacked(struct tcp_sock *sock, uint8_t flags, uint32
     tcp->ack   = net_htonl(ack);
 
     tcp->chksum = net_chksum_tcp(nb, iface->ip_addr, sock->remote_ip, (uint16_t)nb->len);
-    return iface->dev_output(iface->dev, nb->payload, nb->len);
+    nbuf_ref(nb);
+    net_err_t err = iface->dev_output(iface->dev, nb->payload, nb->len);
+    if (err == NET_ERR_OK)
+        nbuf_free(nb);
+    return err;
 }
 
 /* ---- Input path ------------------------------------------------------ */

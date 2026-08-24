@@ -150,6 +150,15 @@ static inline uint16_t nbuf_headroom(const struct nbuf *nb)
     return (uint16_t)(nb->payload - nb->head);
 }
 
+/** Increment the reference count.  Use when multiple owners need to
+ * retain the same buffer (e.g. a tracked TCP segment that must survive
+ * past the TX path which also consumes a reference). */
+static inline void nbuf_ref(struct nbuf *nb)
+{
+    if (nb != NULL)
+        nb->ref++;
+}
+
 #ifdef __cplusplus
 }
 #endif

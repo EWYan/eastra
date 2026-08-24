@@ -59,8 +59,10 @@ static net_err_t tcp_capture_output(struct net_if *iface, struct nbuf *nb, uint3
     (void)dst_ip;
     if (tcp_tx_capture != NULL)
         nbuf_free(tcp_tx_capture);
+    nbuf_ref(nb);
     tcp_tx_capture = nb;
     tcp_tx_count++;
+    nbuf_free(nb);
     return NET_ERR_OK;
 }
 
@@ -237,7 +239,7 @@ static void test_tcp_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[]
 
     printk("\n[test_tcp] running TCP handshake tests...\n");
 
-    // test_tcp_passive_handshake();
+    test_tcp_passive_handshake();
     test_tcp_client_handshake();
     test_tcp_server_handshake();
 
