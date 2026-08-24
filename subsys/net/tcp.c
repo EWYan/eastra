@@ -232,23 +232,35 @@ static net_err_t tcp_send_untracked_ctl(struct tcp_sock *sock, uint8_t flags, ui
 net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack)
 {
     struct tcp_seg *seg = NULL;
-    if(sock->last_sent != NULL) {
+    if (sock->last_sent != NULL) {
         seg = sock->last_sent;
-    } else {
+        nbuf_free(seg->nb);
+        seg->nb = NULL;
+        sock->last_sent = NULL;
+    }
+
+    if (seg == NULL) {
         seg = tcp_seg_alloc();
         if (seg == NULL)
             return NET_ERR_MEM;
+    }
 
-        seg->nb = nbuf_alloc(NET_NBUF_HEADROOM, 0);
-        if(seg->nb == NULL) {
-            memp_free(TCP_SEGS_POOL, seg);
-            return NET_ERR_MEM;
-        }
+    seg->nb = nbuf_alloc(NET_NBUF_HEADROOM, 0);
+    if (seg->nb == NULL) {
+        tcp_seg_free(seg);
+        return NET_ERR_MEM;
+    }
 
+    net_err_t ret = tcp_send_payload(sock, flags, seq, ack, seg->nb, seg);
+    if (ret != NET_ERR_OK) {
+        nbuf_free(seg->nb);
+        seg->nb = NULL;
+        tcp_seg_free(seg);
+    } else {
         sock->last_sent = seg;
     }
 
-    return tcp_send_payload(sock, flags, seq, ack, seg->nb, seg);
+    return ret;
 }
 
 static net_err_t tcp_send_payload(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack,
