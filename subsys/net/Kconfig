@@ -86,6 +86,43 @@ config NET_TCP_SEGPOOL_SIZE
 	help
 	  Number of tcp segments pool
 
+config NET_TCP_TMR_INTERVAL_MS
+	int "TCP timer tick interval (ms)"
+	default 200
+	depends on NET
+	help
+	  Interval at which the TCP retransmit timer is polled.
+
+config NET_TCP_SYN_RTO_MS
+	int "TCP SYN retransmit timeout (ms)"
+	default 1000
+	depends on NET
+	help
+	  Initial retransmit timeout for SYN / SYN-ACK segments.
+
+config NET_TCP_SYN_RETRIES
+	int "TCP SYN retransmit retries"
+	default 3
+	depends on NET
+	help
+	  Maximum SYN / SYN-ACK retransmissions before aborting the
+	  handshake.
+
+config NET_TCP_DATA_RTO_MS
+	int "TCP data retransmit timeout (ms)"
+	default 1000
+	depends on NET
+	help
+	  Initial retransmit timeout for data segments.
+
+config NET_TCP_DATA_RETRIES
+	int "TCP data retransmit retries"
+	default 5
+	depends on NET
+	help
+	  Maximum data segment retransmissions before resetting the
+	  connection.
+
 config NET_NBUF_ALIGN
 	int "nbuf data alignment (bytes)"
 	default 4

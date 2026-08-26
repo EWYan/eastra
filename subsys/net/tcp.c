@@ -6,11 +6,16 @@
  * @file
  * @brief TCP layer implementation
  *
- * Step 2 adds checksum validation and the passive-open handshake: a
- * socket in LISTEN that receives a SYN replies with SYN-ACK and
- * transitions to SYN_RCVD; the matching ACK then flips it to
- * ESTABLISHED.  Active open (sending SYN from CLOSED) and data
- * transfer are deferred to step 3.
+ * Provides the three-way handshake (active and passive open) with
+ * per-segment retransmission.  Every in-flight segment -- whether a
+ * SYN, SYN-ACK, or data segment -- is tracked on the socket's
+ * @c unacked list, each carrying its own deadline and retry count.
+ * A single per-socket timer ( @c rtx_deadline ) tracks the earliest
+ * segment deadline; @c tcp_tmr fires it, retransmits all expired
+ * segments via @c dev_output (the frame is already complete from the
+ * initial send), and re-arms to the next earliest deadline.
+ *
+ * Data transfer and four-way close are deferred to subsequent steps.
  */
 
 #include <stddef.h>
@@ -36,6 +41,11 @@
 
 #define TCP_SEGS_POOL MEMPOOL_DESC(tcp_segs_pool)
 
+#define TCP_SYN_RTO_TICKS    EAS_MS_TO_TICKS(CONFIG_NET_TCP_SYN_RTO_MS)
+#define TCP_SYN_MAX_RETRIES  CONFIG_NET_TCP_SYN_RETRIES
+#define TCP_DATA_RTO_TICKS   EAS_MS_TO_TICKS(CONFIG_NET_TCP_DATA_RTO_MS)
+#define TCP_DATA_MAX_RETRIES CONFIG_NET_TCP_DATA_RETRIES
+
 /* Initial sequence number generator.  A monotonic counter mixed with
  * the tick count is good enough for bring-up; a conformant ISN is
  * crypto-stable per RFC 6528. */
@@ -57,6 +67,11 @@ static net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint
 static net_err_t tcp_send_con_sync(struct tcp_sock *sock);
 static void tcp_sync_sent_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack);
 static void tcp_simultaneous_open_ack(struct tcp_sock *sock, uint32_t seg_seq);
+static void tcp_rtx_arm(struct tcp_sock *sock);
+static void tcp_rtx_disarm(struct tcp_sock *sock);
+static void tcp_rtx_fire(struct tcp_sock *sock);
+static void tcp_unacked_append(struct tcp_sock *sock, struct tcp_seg *seg, bool is_syn);
+static void tcp_unacked_ack(struct tcp_sock *sock, uint32_t ack_no);
 
 static struct tcp_seg *tcp_seg_alloc(void)
 {
@@ -64,6 +79,10 @@ static struct tcp_seg *tcp_seg_alloc(void)
     if (seg == NULL)
         return NULL;
     dlist_node_init(&seg->node);
+    seg->nb = NULL;
+    seg->iface = NULL;
+    seg->tcp = NULL;
+    seg->rtx_retries = 0;
     return seg;
 }
 
@@ -75,31 +94,128 @@ static void tcp_seg_free(struct tcp_seg *seg)
     if (dlist_node_in_list(&seg->node))
         dlist_remove(&seg->node);
 
-    if(seg->nb != NULL)
+    if (seg->nb != NULL)
         nbuf_free(seg->nb);
-    
+
     memp_free(TCP_SEGS_POOL, seg);
+}
+
+/* ---- Retransmit timer ------------------------------------------------- */
+
+/* Re-arm the socket-level timer to the head of the unacked list.
+ * The list is kept sorted by rtx_deadline (earliest first), so the
+ * head is always the next segment to expire. */
+static void tcp_rtx_arm(struct tcp_sock *sock)
+{
+    if (dlist_is_empty(&sock->unacked)) {
+        sock->rtx_active = false;
+        return;
+    }
+    struct tcp_seg *first = dlist_entry(sock->unacked.head.next,
+                                        struct tcp_seg, node);
+    sock->rtx_active  = true;
+    sock->rtx_deadline = first->rtx_deadline;
+}
+
+static void tcp_rtx_disarm(struct tcp_sock *sock)
+{
+    sock->rtx_active = false;
+}
+
+/* Insert @p seg into the unacked list sorted by rtx_deadline (earliest
+ * at head).  Arms the timer if the new seg becomes the head. */
+static void tcp_unacked_append(struct tcp_sock *sock, struct tcp_seg *seg, bool is_syn)
+{
+    eas_tick_t rto = is_syn ? TCP_SYN_RTO_TICKS : TCP_DATA_RTO_TICKS;
+    seg->rtx_retries  = 0;
+    seg->rtx_deadline = eas_tick_get() + rto;
+
+    struct tcp_seg *it;
+    dlist_for_each_entry(&sock->unacked, it, struct tcp_seg, node) {
+        if (!CLOCK_EXPIRED(it->rtx_deadline, seg->rtx_deadline))
+            break;
+    }
+    dlist_insert_before(&it->node, &seg->node);
+
+    tcp_rtx_arm(sock);
+}
+
+/* Remove and free all segments that are fully acknowledged by
+ * @p ack_no.  For handshake segments (SYN / SYN-ACK), a single seg
+ * is on the list and any matching ACK clears it.  For data segments
+ * the comparison would check sequence ranges; data transfer is not
+ * implemented yet so any ACK that reaches here clears the list.
+ * Re-arms the timer afterwards. */
+static void tcp_unacked_ack(struct tcp_sock *sock, uint32_t ack_no)
+{
+    (void)ack_no;
+    struct tcp_seg *seg, *tmp;
+    dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node)
+        tcp_seg_free(seg);
+    tcp_rtx_arm(sock);
+}
+
+static void tcp_rtx_fire(struct tcp_sock *sock)
+{
+    if (!sock->rtx_active)
+        return;
+
+    eas_tick_t now = eas_tick_get();
+    struct tcp_seg *seg, *tmp;
+
+    dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node) {
+        if (!CLOCK_EXPIRED(seg->rtx_deadline, now))
+            break;
+
+        bool is_syn = (seg->tcp != NULL && (seg->tcp->flags & TCP_SYN));
+        uint8_t max_retries = is_syn ? TCP_SYN_MAX_RETRIES : TCP_DATA_MAX_RETRIES;
+        eas_tick_t rto = is_syn ? TCP_SYN_RTO_TICKS : TCP_DATA_RTO_TICKS;
+
+        if (seg->rtx_retries >= max_retries) {
+            tcp_seg_free(seg);
+            sock->state = TCP_CLOSED;
+            tcp_rtx_disarm(sock);
+            return;
+        }
+
+        seg->rtx_retries++;
+        seg->rtx_deadline = now + rto;
+
+        if (seg->nb != NULL && seg->iface != NULL && seg->iface->dev_output != NULL)
+            seg->iface->dev_output(seg->iface->dev, seg->nb->payload, seg->nb->len);
+
+        struct dlist_node *after = seg->node.next;
+        dlist_remove(&seg->node);
+
+        struct tcp_seg *it;
+        for (it = dlist_entry(after, struct tcp_seg, node);
+             &it->node != &sock->unacked.head;
+             it = dlist_entry(it->node.next, struct tcp_seg, node)) {
+            if (!CLOCK_EXPIRED(it->rtx_deadline, seg->rtx_deadline))
+                break;
+        }
+        dlist_insert_before(&it->node, &seg->node);
+    }
+
+    tcp_rtx_arm(sock);
 }
 
 void tcp_sync_sent_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack)
 {
-    if (sock == NULL || sock->last_sent == NULL)
+    if (sock == NULL)
         return;
-
-    struct tcp_seg *seg = sock->last_sent;
 
     sock->snd_una = seg_ack;
     sock->rcv_nxt = seg_seq + 1u;
     sock->state   = TCP_ESTABLISHED;
-    tcp_seg_free(seg);
-    sock->last_sent = NULL;
+    tcp_unacked_ack(sock, seg_ack);
 
     tcp_send_untracked_ctl(sock, TCP_ACK, sock->snd_nxt, sock->rcv_nxt);
 }
 
 void tcp_simultaneous_open_ack(struct tcp_sock *sock, uint32_t seg_seq)
-{    
-    if (sock == NULL || sock->last_sent == NULL)
+{
+    if (sock == NULL)
         return;
 
     sock->rcv_nxt = seg_seq + 1u;
@@ -112,6 +228,19 @@ void tcp_init(void)
     dlist_init(&tcp_socks);
     tcp_iss_counter = 0;
     memp_init(TCP_SEGS_POOL);
+}
+
+void tcp_tmr(void)
+{
+    eas_tick_t now = eas_tick_get();
+    struct tcp_sock *it;
+    dlist_for_each_entry(&tcp_socks, it, struct tcp_sock, list_node) {
+        if (!it->rtx_active)
+            continue;
+        if (!CLOCK_EXPIRED(it->rtx_deadline, now))
+            continue;
+        tcp_rtx_fire(it);
+    }
 }
 
 struct tcp_sock *tcp_new(void)
@@ -129,6 +258,10 @@ void tcp_remove(struct tcp_sock *sock)
 {
     if (sock == NULL)
         return;
+    tcp_rtx_disarm(sock);
+    struct tcp_seg *seg, *tmp;
+    dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node)
+        tcp_seg_free(seg);
     if (dlist_node_in_list(&sock->list_node))
         dlist_remove(&sock->list_node);
     eas_free(sock);
@@ -214,7 +347,7 @@ static net_err_t tcp_send_con_sync(struct tcp_sock *sock)
     if (ret == NET_ERR_OK) {
         sock->state = TCP_SYN_SENT;
         sock->flags |= TCP_FLAGS_CONNECTED;
-    } 
+    }
 
     return ret;
 }
@@ -232,19 +365,9 @@ static net_err_t tcp_send_untracked_ctl(struct tcp_sock *sock, uint8_t flags, ui
 
 net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack)
 {
-    struct tcp_seg *seg = NULL;
-    if (sock->last_sent != NULL) {
-        seg = sock->last_sent;
-        nbuf_free(seg->nb);
-        seg->nb = NULL;
-        sock->last_sent = NULL;
-    }
-
-    if (seg == NULL) {
-        seg = tcp_seg_alloc();
-        if (seg == NULL)
-            return NET_ERR_MEM;
-    }
+    struct tcp_seg *seg = tcp_seg_alloc();
+    if (seg == NULL)
+        return NET_ERR_MEM;
 
     seg->nb = nbuf_alloc(NET_NBUF_HEADROOM, 0);
     if (seg->nb == NULL) {
@@ -256,13 +379,14 @@ net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t se
     nbuf_ref(seg->nb);
     net_err_t ret = tcp_send_payload(sock, flags, seq, ack, seg->nb, seg);
     if (ret != NET_ERR_OK)
-        nbuf_free(seg->nb);  /* drop the TX path's reference on failure */
+        nbuf_free(seg->nb);
 
     if (ret != NET_ERR_OK) {
         seg->nb = NULL;
         tcp_seg_free(seg);
     } else {
-        sock->last_sent = seg;
+        bool is_syn = (flags & TCP_SYN);
+        tcp_unacked_append(sock, seg, is_syn);
     }
 
     return ret;
@@ -327,29 +451,8 @@ static net_err_t tcp_send_unsent(struct tcp_sock *sock, uint8_t flags, struct tc
 
     sock->snd_nxt += (uint32_t)seg->nb->len;
 
-    dlist_append(&sock->unacked, &seg->node);
+    tcp_unacked_append(sock, seg, false);
     return NET_ERR_OK;
-}
-
-__attribute__((unused))
-static net_err_t tcp_resend_unacked(struct tcp_sock *sock, uint8_t flags, uint32_t ack, struct tcp_seg *seg)
-{
-    struct nbuf *nb = seg->nb;
-    if (sock == NULL || seg == NULL || nb == NULL || seg->iface == NULL || seg->tcp == NULL)
-        return NET_ERR_ARG;
-
-    struct tcp_hdr *tcp = seg->tcp;
-    struct net_if *iface = seg->iface;
-
-    tcp->flags = flags;
-    tcp->ack   = net_htonl(ack);
-
-    tcp->chksum = net_chksum_tcp(nb, iface->ip_addr, sock->remote_ip, (uint16_t)nb->len);
-    nbuf_ref(nb);
-    net_err_t err = iface->dev_output(iface->dev, nb->payload, nb->len);
-    if (err == NET_ERR_OK)
-        nbuf_free(nb);
-    return err;
 }
 
 /* ---- Input path ------------------------------------------------------ */
@@ -430,7 +533,7 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
         /* Expect SYN-ACK from the server. */
         if ((flags & TCP_SYN) && (flags & TCP_ACK) && seg_ack == match->snd_nxt) {
             tcp_sync_sent_ack(match, seg_seq, seg_ack);
-        } else if (flags & TCP_SYN) {
+        } else if ((flags & TCP_SYN) && !(flags & TCP_ACK)) {
             tcp_simultaneous_open_ack(match, seg_seq);
         }
         break;
@@ -454,13 +557,10 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
         if ((flags & TCP_ACK) && seg_ack == match->snd_nxt) {
             match->snd_una = seg_ack;
             match->state   = TCP_ESTABLISHED;
+            tcp_unacked_ack(match, seg_ack);
         } else if (flags & TCP_RST) {
+            tcp_unacked_ack(match, 0);
             match->state = TCP_LISTEN;
-        }
-
-        if(match->last_sent != NULL) {
-            tcp_seg_free(match->last_sent);
-            match->last_sent = NULL;
         }
 
         break;

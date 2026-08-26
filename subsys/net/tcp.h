@@ -24,4 +24,6 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
 
 bool tcp_port_in_use(uint16_t port, uint32_t ip);
 
+void tcp_tmr(void);
+
 #endif /* TCP_INTERNAL_H */

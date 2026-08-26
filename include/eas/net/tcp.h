@@ -50,6 +50,8 @@ enum tcp_state {
 /** TCP socket flags. */
 #define TCP_FLAGS_CONNECTED 0x01u
 
+#include <eas/clock.h>
+
 /**
  * @brief Receive callback invoked when a segment arrives for @p sock.
  *
@@ -67,6 +69,8 @@ struct tcp_seg{
     struct net_if *iface;
     struct tcp_hdr *tcp;
     struct nbuf *nb;
+    eas_tick_t rtx_deadline;  /**< Tick at which the next retransmit fires. */
+    uint8_t rtx_retries;      /**< Retransmit attempts so far.             */
 };
 
 struct tcp_sock {
@@ -80,7 +84,12 @@ struct tcp_sock {
     tcp_recv_fn recv;            /**< Receive callback.                   */
     void *recv_arg;              /**< Callback argument.                   */
 
-    struct tcp_seg *last_sent;         /**< last sent but not yet acked.     */
+    /* Retransmit timer.  A single timer per socket tracks the
+     * earliest unacked segment deadline.  When it fires, tcp_tmr
+     * retransmits every segment whose deadline has expired and
+     * re-arms the timer to the next earliest deadline. */
+    bool rtx_active;
+    eas_tick_t rtx_deadline;
 
     /* Send / receive sequence numbers (host byte order).  Filled in
      * during the handshake; meaningful once state >= SYN_RCVD. */

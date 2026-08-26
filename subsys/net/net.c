@@ -91,7 +91,9 @@ bool net_is_net_thread(void)
 
 /* Periodic timers polled by the net thread. */
 #define NET_ARP_TMR_INTERVAL_MS 1000u
+#define NET_TCP_TMR_INTERVAL_MS CONFIG_NET_TCP_TMR_INTERVAL_MS
 static struct ntimer arp_timer;
+static struct ntimer tcp_timer;
 
 static void net_thread_main(void *arg)
 {
@@ -102,6 +104,7 @@ static void net_thread_main(void *arg)
     printk("eas_net: thread started\n");
 
     ntimer_start(&arp_timer, EAS_MS_TO_TICKS(NET_ARP_TMR_INTERVAL_MS), EAS_MS_TO_TICKS(NET_ARP_TMR_INTERVAL_MS));
+    ntimer_start(&tcp_timer, EAS_MS_TO_TICKS(NET_TCP_TMR_INTERVAL_MS), EAS_MS_TO_TICKS(NET_TCP_TMR_INTERVAL_MS));
 
     for (;;) {
         /* Check for timer expiry. */
@@ -110,10 +113,18 @@ static void net_thread_main(void *arg)
             arp_tmr();
             net_unlock();
         }
+        if (ntimer_check(&tcp_timer)) {
+            net_lock();
+            tcp_tmr();
+            net_unlock();
+        }
 
         /* Block until the next event or the next timer expiry,
          * whichever comes first. */
-        eas_tick_t wait_ticks = ntimer_remaining(&arp_timer, eas_tick_get());
+        eas_tick_t now = eas_tick_get();
+        eas_tick_t wait_arp = ntimer_remaining(&arp_timer, now);
+        eas_tick_t wait_tcp = ntimer_remaining(&tcp_timer, now);
+        eas_tick_t wait_ticks = (wait_arp < wait_tcp) ? wait_arp : wait_tcp;
 
         struct net_event evt;
         int ret = eas_msgq_get(&net_mbox, &evt, wait_ticks);
