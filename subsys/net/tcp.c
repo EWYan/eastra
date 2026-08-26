@@ -38,6 +38,7 @@
 #include "memp.h"
 #include "net.h"
 #include "tcp.h"
+#include "debug.h"
 
 #define TCP_SEGS_POOL MEMPOOL_DESC(tcp_segs_pool)
 
@@ -180,6 +181,9 @@ static void tcp_rtx_fire(struct tcp_sock *sock)
 
         seg->rtx_retries++;
         seg->rtx_deadline = now + rto;
+
+        NET_DBG("rtx_fire: retransmitting seg seq=%u, retries=%u\n",
+                net_ntohl(seg->tcp->seq), seg->rtx_retries);
 
         if (seg->nb != NULL && seg->iface != NULL && seg->iface->dev_output != NULL)
             seg->iface->dev_output(seg->iface->dev, seg->nb->payload, seg->nb->len);

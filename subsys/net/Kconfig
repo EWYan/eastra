@@ -86,6 +86,14 @@ config NET_TCP_SEGPOOL_SIZE
 	help
 	  Number of tcp segments pool
 
+config NET_DEBUG
+	bool "Network stack debug logging"
+	default n
+	depends on NET
+	help
+	  Enable verbose debug printk messages in the network stack
+	  (retransmit, handshake, ARP, etc.).
+
 config NET_TCP_TMR_INTERVAL_MS
 	int "TCP timer tick interval (ms)"
 	default 200
