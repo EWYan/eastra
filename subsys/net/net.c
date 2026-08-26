@@ -95,6 +95,23 @@ bool net_is_net_thread(void)
 static struct ntimer arp_timer;
 static struct ntimer tcp_timer;
 
+static eas_tick_t net_process_timers(void)
+{
+    if (ntimer_check(&arp_timer)) {
+        arp_tmr();
+    }
+    if (ntimer_check(&tcp_timer)) {
+        tcp_tmr();
+    }
+
+    eas_tick_t now = eas_tick_get();
+    eas_tick_t next_timer_remaining = ntimer_remaining(&arp_timer, now);
+    if (ntimer_remaining(&tcp_timer, now) < next_timer_remaining)
+        next_timer_remaining = ntimer_remaining(&tcp_timer, now);
+    
+    return next_timer_remaining;
+}
+
 static void net_thread_main(void *arg)
 {
     (void)arg;
@@ -107,24 +124,8 @@ static void net_thread_main(void *arg)
     ntimer_start(&tcp_timer, EAS_MS_TO_TICKS(NET_TCP_TMR_INTERVAL_MS), EAS_MS_TO_TICKS(NET_TCP_TMR_INTERVAL_MS));
 
     for (;;) {
-        /* Check for timer expiry. */
-        if (ntimer_check(&arp_timer)) {
-            net_lock();
-            arp_tmr();
-            net_unlock();
-        }
-        if (ntimer_check(&tcp_timer)) {
-            net_lock();
-            tcp_tmr();
-            net_unlock();
-        }
 
-        /* Block until the next event or the next timer expiry,
-         * whichever comes first. */
-        eas_tick_t now = eas_tick_get();
-        eas_tick_t wait_arp = ntimer_remaining(&arp_timer, now);
-        eas_tick_t wait_tcp = ntimer_remaining(&tcp_timer, now);
-        eas_tick_t wait_ticks = (wait_arp < wait_tcp) ? wait_arp : wait_tcp;
+        eas_tick_t wait_ticks = net_process_timers();
 
         struct net_event evt;
         int ret = eas_msgq_get(&net_mbox, &evt, wait_ticks);

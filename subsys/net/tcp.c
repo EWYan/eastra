@@ -238,6 +238,7 @@ void tcp_tmr(void)
 {
     eas_tick_t now = eas_tick_get();
     struct tcp_sock *it;
+    net_lock();
     dlist_for_each_entry(&tcp_socks, it, struct tcp_sock, list_node) {
         if (!it->rtx_active)
             continue;
@@ -245,6 +246,7 @@ void tcp_tmr(void)
             continue;
         tcp_rtx_fire(it);
     }
+    net_unlock();
 }
 
 struct tcp_sock *tcp_new(void)
