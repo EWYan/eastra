@@ -551,8 +551,14 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
             match->snd_una     = tcp_new_iss();
             match->snd_nxt     = match->snd_una + 1u;
             match->rcv_nxt     = seg_seq + 1u;
-            match->state       = TCP_SYN_RCVD;
-            tcp_send_tracked_ctl(match, TCP_SYN | TCP_ACK, match->snd_una, match->rcv_nxt);
+            net_err_t err = tcp_send_tracked_ctl(match, TCP_SYN | TCP_ACK,
+                                                 match->snd_una, match->rcv_nxt);
+            if (err == NET_ERR_OK)
+                match->state = TCP_SYN_RCVD;
+            else {
+                match->remote_ip   = 0;
+                match->remote_port = 0;
+            }
         }
         break;
 
