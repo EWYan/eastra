@@ -28,6 +28,11 @@
 void net_eth_dev_init(struct net_if *iface)
 {
     const struct device *dev = net_if_get_dev(iface);
+    
+    iface->hwaddr_len = NET_IF_MAC_LEN;
+    iface->link_flags = NET_IF_FLAG_ETHERNET | NET_IF_FLAG_ETHARP |
+                        NET_IF_FLAG_BROADCAST;
+
     ethernet_get_mac(dev, iface->hwaddr);
     iface->mtu = ethernet_get_mtu(dev);
     iface->dev_output = ethernet_get_send_fn(dev);

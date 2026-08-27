@@ -49,9 +49,6 @@ struct net_if *net_if_add(struct net_if *iface, const struct device *dev, net_de
      * devices only for now).  The link starts down; QEMU's e1000 has
      * carrier as soon as CTL_SLU is set, so report it up right away. */
     iface->dev        = dev;
-    iface->hwaddr_len = NET_IF_MAC_LEN;
-    iface->link_flags = NET_IF_FLAG_ETHERNET | NET_IF_FLAG_ETHARP |
-                        NET_IF_FLAG_BROADCAST;
 
     iface->ip_addr = ipaddr;
     iface->netmask = netmask;
