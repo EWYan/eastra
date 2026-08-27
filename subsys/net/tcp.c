@@ -223,8 +223,9 @@ void tcp_simultaneous_open_ack(struct tcp_sock *sock, uint32_t seg_seq)
         return;
 
     sock->rcv_nxt = seg_seq + 1u;
-    sock->state   = TCP_SYN_RCVD;
-    tcp_send_tracked_ctl(sock, TCP_SYN | TCP_ACK, sock->snd_una, sock->rcv_nxt);
+    net_err_t err = tcp_send_tracked_ctl(sock, TCP_SYN | TCP_ACK, sock->snd_una, sock->rcv_nxt);
+    if (err == NET_ERR_OK)
+        sock->state = TCP_SYN_RCVD;
 }
 
 void tcp_init(void)
@@ -267,6 +268,8 @@ void tcp_remove(struct tcp_sock *sock)
     tcp_rtx_disarm(sock);
     struct tcp_seg *seg, *tmp;
     dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node)
+        tcp_seg_free(seg);
+    dlist_for_each_entry_safe(&sock->unsent, seg, tmp, struct tcp_seg, node)
         tcp_seg_free(seg);
     if (dlist_node_in_list(&sock->list_node))
         dlist_remove(&sock->list_node);
@@ -325,7 +328,12 @@ net_err_t tcp_connect(struct tcp_sock *sock, uint32_t ip, uint16_t port)
     sock->snd_nxt = sock->snd_una + 1u;
 
     /* Active open: pick our ISN, send SYN, move to SYN_SENT. */
-    return tcp_send_con_sync(sock);
+    net_err_t err = tcp_send_con_sync(sock);
+    if (err != NET_ERR_OK) {
+        sock->remote_ip   = 0;
+        sock->remote_port = 0;
+    }
+    return err;
 }
 
 void tcp_disconnect(struct tcp_sock *sock)
@@ -384,10 +392,9 @@ net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t se
     /* seg holds one reference; the TX path consumes another. */
     nbuf_ref(seg->nb);
     net_err_t ret = tcp_send_payload(sock, flags, seq, ack, seg->nb, seg);
-    if (ret != NET_ERR_OK)
-        nbuf_free(seg->nb);
 
     if (ret != NET_ERR_OK) {
+        nbuf_free(seg->nb);
         seg->nb = NULL;
         tcp_seg_free(seg);
     } else {
