@@ -553,20 +553,30 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
 
     case TCP_LISTEN:
         if (flags & TCP_SYN) {
-            /* Commit the remote endpoint, pick our ISN, and reply
-             * SYN-ACK. */
-            match->remote_ip   = src_ip;
-            match->remote_port = src_port;
-            match->snd_una     = tcp_new_iss();
-            match->snd_nxt     = match->snd_una + 1u;
-            match->rcv_nxt     = seg_seq + 1u;
-            net_err_t err = tcp_send_tracked_ctl(match, TCP_SYN | TCP_ACK,
-                                                 match->snd_una, match->rcv_nxt);
+            /* Fork a new socket so the LISTEN socket stays available
+             * for further connections.  The child inherits the
+             * local endpoint and recv callback. */
+            struct tcp_sock *child = tcp_new();
+            if (child == NULL)
+                break;
+
+            child->local_ip   = match->local_ip;
+            child->local_port = match->local_port;
+            child->recv       = match->recv;
+            child->recv_arg   = match->recv_arg;
+            child->remote_ip  = src_ip;
+            child->remote_port = src_port;
+            child->snd_una     = tcp_new_iss();
+            child->snd_nxt     = child->snd_una + 1u;
+            child->rcv_nxt     = seg_seq + 1u;
+            dlist_append(&tcp_socks, &child->list_node);
+
+            net_err_t err = tcp_send_tracked_ctl(child, TCP_SYN | TCP_ACK,
+                                                 child->snd_una, child->rcv_nxt);
             if (err == NET_ERR_OK)
-                match->state = TCP_SYN_RCVD;
+                child->state = TCP_SYN_RCVD;
             else {
-                match->remote_ip   = 0;
-                match->remote_port = 0;
+                tcp_remove(child);
             }
         }
         break;
