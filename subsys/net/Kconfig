@@ -144,6 +144,16 @@ config NET_TCP_DATA_RETRIES
 	  Maximum data segment retransmissions before resetting the
 	  connection.
 
+config NET_TCP_MSS
+	int "TCP maximum segment size (bytes)"
+	default 1460
+	range 536 1460
+	depends on NET
+	help
+	  Maximum TCP payload bytes per segment.  The default matches the
+	  Ethernet MTU (1500) minus the IPv4 and TCP headers (40).  Data
+	  sends larger than this are split into MSS-sized segments.
+
 config NET_NBUF_ALIGN
 	int "nbuf data alignment (bytes)"
 	default 4

@@ -13,6 +13,9 @@ eas_library(net
         ipv4.c
         udp.c
         tcp.c
+        tcp_recv.c
+        tcp_send.c
+        tcp_window.c
         net.c
         memp.c
     CONFIG NET

@@ -11,9 +11,10 @@
  * optional remote endpoint; incoming segments are demultiplexed by the
  * 4-tuple and dispatched to a registered @c recv callback.
  *
- * This header currently exposes the socket lifecycle and the receive
- * callback.  The send path and the full TCP state machine (SYN /
- * handshake / FIN / retransmit) are added in subsequent steps.
+ * This header currently exposes the socket lifecycle, the receive
+ * callback and the data-send path.  The handshake and per-segment
+ * retransmission are in; flow control, out-of-order reception and
+ * the FIN state machine are added in subsequent steps.
  */
 
 #ifndef NET_TCP_H
@@ -81,6 +82,8 @@ struct tcp_seg{
     struct net_if *iface;
     struct tcp_hdr *tcp;
     struct nbuf *nb;
+    uint32_t len;              /**< Sequence-space length: payload bytes,
+                                     plus one for SYN and FIN.          */
     eas_tick_t rtx_deadline;  /**< Tick at which the next retransmit fires. */
     uint8_t rtx_retries;      /**< Retransmit attempts so far.             */
 };
@@ -121,6 +124,13 @@ struct tcp_sock {
     uint32_t snd_una;            /**< Oldest unacknowledged byte.          */
     uint32_t snd_nxt;            /**< Next byte to send.                   */
     uint32_t rcv_nxt;            /**< Next byte expected from peer.        */
+
+    /* Peer's advertised window and the SND.WL1/SND.WL2 bookkeeping
+     * that guards it against updates from old reordered segments
+     * (RFC 9293).  Managed by tcp_window.c. */
+    uint32_t snd_wnd;            /**< Peer's receive window (SND.WND).     */
+    uint32_t snd_wl1;            /**< Seq of the last window-setting seg.  */
+    uint32_t snd_wl2;            /**< Ack of the last window-setting seg.  */
 
     struct dlist unsent;         /**< Segments queued for sending.         */
     struct dlist unacked;        /**< Segments sent but not yet acked.     */
@@ -202,6 +212,24 @@ void tcp_disconnect(struct tcp_sock *sock);
  * @brief Set the receive callback.
  */
 void tcp_recv(struct tcp_sock *sock, tcp_recv_fn recv, void *arg);
+
+/**
+ * @brief Send data on an established connection.
+ *
+ * Splits @p data into MSS-sized segments (CONFIG_NET_TCP_MSS), sends
+ * them and tracks each on the socket's unacked list for
+ * retransmission.  Flow control is not implemented yet: segments are
+ * sent regardless of the peer's advertised window.
+ *
+ * @param sock Connected socket.
+ * @param data Payload to send.
+ * @param len  Payload length in bytes.
+ * @return NET_ERR_OK on success (all segments queued and sent),
+ *         NET_ERR_CONN if not established, NET_ERR_MEM/NET_ERR_RTE on
+ *         allocation or routing failure (segments already sent stay
+ *         tracked for retransmission).
+ */
+net_err_t tcp_send(struct tcp_sock *sock, const void *data, uint16_t len);
 
 #ifdef __cplusplus
 }

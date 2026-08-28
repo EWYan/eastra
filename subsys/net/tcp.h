@@ -7,7 +7,10 @@
  * @brief TCP layer internal interface
  *
  * Declared in subsys/net (not the public include tree); entries here
- * are only used by other net-subsystem translation units.
+ * are only used by other net-subsystem translation units.  The TCP
+ * layer is split into tcp.c (sockets, segments, retransmit timer),
+ * tcp_recv.c (segment input), tcp_send.c (segment output) and
+ * tcp_window.c (window bookkeeping).
  */
 
 #ifndef TCP_INTERNAL_H
@@ -15,15 +18,77 @@
 
 #include <stdint.h>
 
+#include <eas/clock.h>
 #include <eas/dlist.h>
+#include <eas/net/err.h>
 
 struct nbuf;
 struct net_if;
+struct tcp_sock;
+struct tcp_seg;
 
 void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t dst_ip);
 
 bool tcp_port_in_use(uint16_t port, uint32_t ip);
 
 void tcp_tmr(void);
+
+/* ---- Shared configuration --------------------------------------------- */
+
+/* Retransmission timing, shared by the timer (tcp.c) and the send
+ * path that stamps deadlines (tcp_send.c). */
+#define TCP_SYN_RTO_TICKS    EAS_MS_TO_TICKS(CONFIG_NET_TCP_SYN_RTO_MS)
+#define TCP_SYN_MAX_RETRIES  CONFIG_NET_TCP_SYN_RETRIES
+#define TCP_DATA_RTO_TICKS   EAS_MS_TO_TICKS(CONFIG_NET_TCP_DATA_RTO_MS)
+#define TCP_DATA_MAX_RETRIES CONFIG_NET_TCP_DATA_RETRIES
+
+/* ---- Sequence-number ordering (RFC 9293) ------------------------------- */
+
+#define TCP_SEQ_LT(a, b)  ((int32_t)((uint32_t)(a) - (uint32_t)(b)) < 0)
+#define TCP_SEQ_LEQ(a, b) ((int32_t)((uint32_t)(a) - (uint32_t)(b)) <= 0)
+
+/* ---- tcp.c: sockets, segment pool, retransmit timer -------------------- */
+
+/* Global TCP socket list (demux and backlog walk it). */
+extern struct dlist tcp_socks;
+
+uint32_t tcp_new_iss(void);
+struct tcp_seg *tcp_seg_alloc(void);
+
+/* Drops any list membership together with the segment's nbuf
+ * reference. */
+void tcp_seg_free(struct tcp_seg *seg);
+
+/* Re-arm the socket-level retransmit timer to the head of the
+ * unacked list. */
+void tcp_rtx_arm(struct tcp_sock *sock);
+
+/* ---- tcp_send.c: segment output ---------------------------------------- */
+
+/* Active open: send the SYN and move to SYN_SENT. */
+net_err_t tcp_send_con_sync(struct tcp_sock *sock);
+
+/* Send a control segment that needs no retransmission tracking
+ * (pure ACKs). */
+net_err_t tcp_send_untracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack);
+
+/* Send a control segment tracked for retransmission (SYN, SYN-ACK,
+ * later FIN). */
+net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack);
+
+/* ---- tcp_window.c: send/receive window management ---------------------- */
+
+/* Advertised receive window for @p sock, host byte order. */
+uint16_t tcp_window_advertise(const struct tcp_sock *sock);
+
+/* Record the window advertised by an incoming segment (RFC 9293
+ * SND.WND update, guarded by snd_wl1/snd_wl2 against old segments). */
+void tcp_window_update(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
+                       uint32_t seg_wnd);
+
+/* Slide the send window on an ACK: retire fully-acknowledged segments
+ * from the unacked list, advance snd_una and re-arm the retransmit
+ * timer.  ACKs outside [snd_una, snd_nxt] are ignored. */
+void tcp_window_ack(struct tcp_sock *sock, uint32_t ack_no);
 
 #endif /* TCP_INTERNAL_H */
