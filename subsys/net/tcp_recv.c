@@ -50,7 +50,7 @@ static void tcp_sync_sent_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t 
 
     tcp_window_seed(sock, seg_seq, seg_ack, seg_wnd);
     sock->state = TCP_ESTABLISHED;
-    tcp_window_ack(sock, seg_ack);
+    tcp_window_unacked_ack(sock, seg_ack);
 
     tcp_send_untracked_ctl(sock, TCP_ACK, sock->snd_nxt, sock->rcv_nxt);
 }
@@ -105,7 +105,7 @@ static void tcp_handle_listen(struct tcp_sock *listener, uint8_t flags, uint32_t
     child->remote_ip  = src_ip;
     child->remote_port = src_port;
     child->snd_una     = tcp_new_iss();
-    child->snd_nxt     = child->snd_una + 1u;
+    child->snd_nxt     = child->snd_una;
     child->rcv_nxt     = seg_seq + 1u;
     /* Seed the send window from the client's SYN (it carries no
      * ack, so snd_wl2 stays zero). */
@@ -169,7 +169,7 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
         if ((flags & TCP_ACK) && seg_ack == sock->snd_nxt) {
             sock->snd_una = seg_ack;
             sock->state   = TCP_ESTABLISHED;
-            tcp_window_ack(sock, seg_ack);
+            tcp_window_unacked_ack(sock, seg_ack);
 
             /* Handshake complete: hand the child to its listener's
              * accept callback.  Detach first so the connection stops
@@ -205,7 +205,7 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
          * slide retires acknowledged segments). */
         tcp_window_update(sock, seg_seq, seg_ack, seg_wnd);
         if (flags & TCP_ACK)
-            tcp_window_ack(sock, seg_ack);
+            tcp_window_unacked_ack(sock, seg_ack);
 
         /* In-order data: advance rcv_nxt, acknowledge, and hand the
          * payload to the recv callback (which owns the nbuf from

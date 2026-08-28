@@ -31,7 +31,6 @@
 
 static net_err_t tcp_send_payload(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack,
                                   struct nbuf *nb, struct tcp_seg *seg);
-static void tcp_unacked_append(struct tcp_sock *sock, struct tcp_seg *seg, bool is_syn);
 
 /* Active open: send the SYN and move to SYN_SENT. */
 net_err_t tcp_send_con_sync(struct tcp_sock *sock)
@@ -86,28 +85,10 @@ net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t se
         tcp_seg_free(seg);
     } else {
         bool is_syn = (flags & TCP_SYN);
-        tcp_unacked_append(sock, seg, is_syn);
+        tcp_window_unacked_apend(sock, seg, is_syn);
     }
 
     return ret;
-}
-
-/* Insert @p seg into the unacked list sorted by rtx_deadline (earliest
- * at head).  Arms the timer if the new seg becomes the head. */
-static void tcp_unacked_append(struct tcp_sock *sock, struct tcp_seg *seg, bool is_syn)
-{
-    eas_tick_t rto = is_syn ? TCP_SYN_RTO_TICKS : TCP_DATA_RTO_TICKS;
-    seg->rtx_retries  = 0;
-    seg->rtx_deadline = eas_tick_get() + rto;
-
-    struct tcp_seg *it;
-    dlist_for_each_entry(&sock->unacked, it, struct tcp_seg, node) {
-        if (!CLOCK_EXPIRED(it->rtx_deadline, seg->rtx_deadline))
-            break;
-    }
-    dlist_insert_before(&it->node, &seg->node);
-
-    tcp_rtx_arm(sock);
 }
 
 /* Build the TCP header around the payload already in @p nb and hand
@@ -206,8 +187,7 @@ net_err_t tcp_send(struct tcp_sock *sock, const void *data, uint16_t len)
             return err;
         }
 
-        sock->snd_nxt += chunk;
-        tcp_unacked_append(sock, seg, false);
+        tcp_window_unacked_apend(sock, seg, false);
 
         pos  += chunk;
         left -= chunk;

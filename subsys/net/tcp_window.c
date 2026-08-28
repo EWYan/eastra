@@ -100,7 +100,7 @@ void tcp_window_update(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack
  * ACK leave the unacked list; partial coverage keeps the segment for
  * retransmission.  Re-arms the retransmit timer to whatever is still
  * outstanding. */
-void tcp_window_ack(struct tcp_sock *sock, uint32_t ack_no)
+void tcp_window_unacked_ack(struct tcp_sock *sock, uint32_t ack_no)
 {
     if (TCP_SEQ_LT(ack_no, sock->snd_una) || TCP_SEQ_LT(sock->snd_nxt, ack_no))
         return;
@@ -113,5 +113,23 @@ void tcp_window_ack(struct tcp_sock *sock, uint32_t ack_no)
     }
 
     sock->snd_una = ack_no;
+    tcp_rtx_arm(sock);
+}
+
+void tcp_window_unacked_apend(struct tcp_sock *sock, struct tcp_seg *seg, bool is_syn)
+{
+    eas_tick_t rto = is_syn ? TCP_SYN_RTO_TICKS : TCP_DATA_RTO_TICKS;
+    seg->rtx_retries  = 0;
+    seg->rtx_deadline = eas_tick_get() + rto;
+
+    sock->snd_nxt += seg->len;
+
+    struct tcp_seg *it;
+    dlist_for_each_entry(&sock->unacked, it, struct tcp_seg, node) {
+        if (!CLOCK_EXPIRED(it->rtx_deadline, seg->rtx_deadline))
+            break;
+    }
+    dlist_insert_before(&it->node, &seg->node);
+
     tcp_rtx_arm(sock);
 }

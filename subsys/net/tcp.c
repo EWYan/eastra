@@ -283,7 +283,7 @@ net_err_t tcp_connect(struct tcp_sock *sock, uint32_t ip, uint16_t port)
     sock->remote_ip   = ip;
     sock->remote_port = port;
     sock->snd_una = tcp_new_iss();
-    sock->snd_nxt = sock->snd_una + 1u;
+    sock->snd_nxt = sock->snd_una;
 
     /* Active open: pick our ISN, send SYN, move to SYN_SENT. */
     net_err_t err = tcp_send_con_sync(sock);
