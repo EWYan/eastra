@@ -77,16 +77,6 @@ typedef void (*tcp_recv_fn)(void *arg, struct tcp_sock *sock, struct nbuf *nb, u
  * tcp_remove().
  */
 typedef void (*tcp_accept_fn)(void *arg, struct tcp_sock *listener, struct tcp_sock *newsock);
-struct tcp_seg{
-    struct dlist_node node;
-    struct net_if *iface;
-    struct tcp_hdr *tcp;
-    struct nbuf *nb;
-    uint32_t len;              /**< Sequence-space length: payload bytes,
-                                     plus one for SYN and FIN.          */
-    eas_tick_t rtx_deadline;  /**< Tick at which the next retransmit fires. */
-    uint8_t rtx_retries;      /**< Retransmit attempts so far.             */
-};
 
 struct tcp_sock {
     struct dlist_node list_node; /**< Global TCP socket list.              */

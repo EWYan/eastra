@@ -25,7 +25,20 @@
 struct nbuf;
 struct net_if;
 struct tcp_sock;
-struct tcp_seg;
+
+/* One tracked outbound segment (retransmission bookkeeping).  Not
+ * part of the public API: applications only see tcp_sock and the
+ * send/recv callbacks. */
+struct tcp_seg {
+    struct dlist_node node;
+    struct net_if *iface;
+    struct tcp_hdr *tcp;
+    struct nbuf *nb;
+    uint32_t len;              /**< Sequence-space length: payload bytes,
+                                     plus one for SYN and FIN.           */
+    eas_tick_t rtx_deadline;   /**< Tick at which the next retransmit fires. */
+    uint8_t rtx_retries;       /**< Retransmit attempts so far.             */
+};
 
 void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t dst_ip);
 
