@@ -34,8 +34,7 @@ static void tcp_simultaneous_open_ack(struct tcp_sock *sock, uint32_t seg_seq, u
 static void tcp_handle_listen(struct tcp_sock *listener, uint8_t flags, uint32_t src_ip,
                               uint16_t src_port, uint32_t seg_seq, uint32_t seg_wnd);
 static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_seq,
-                             uint32_t seg_ack, uint32_t seg_wnd, struct nbuf *nb,
-                             uint16_t hdr_len);
+                             uint32_t seg_ack, uint32_t seg_wnd, struct nbuf *nb);
 static unsigned int tcp_listen_pending(struct tcp_sock *listener);
 
 /* ---- Handshake reactions ----------------------------------------------- */
@@ -151,8 +150,7 @@ static unsigned int tcp_listen_pending(struct tcp_sock *listener)
  * hold net_lock.  @p sock is not referenced after a child-discard
  * path removes it. */
 static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_seq,
-                             uint32_t seg_ack, uint32_t seg_wnd, struct nbuf *nb,
-                             uint16_t hdr_len)
+                             uint32_t seg_ack, uint32_t seg_wnd, struct nbuf *nb)
 {
     switch (sock->state) {
     case TCP_SYN_SENT:
@@ -211,13 +209,11 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
          * payload to the recv callback (which owns the nbuf from
          * here).  Out-of-order segments are dropped -- no reorder
          * queue yet; the peer retransmits. */
-        uint16_t payload_len = (uint16_t)(nb->len - hdr_len);
-        if (payload_len > 0 && seg_seq == sock->rcv_nxt) {
-            sock->rcv_nxt += payload_len;
+        if(tcp_window_recv(sock, seg_seq, nb->len)) {
+        
             tcp_send_untracked_ctl(sock, TCP_ACK, sock->snd_nxt, sock->rcv_nxt);
 
             if (sock->recv != NULL) {
-                nbuf_pull(nb, hdr_len);
                 sock->recv(sock->arg, sock, nb, sock->remote_ip, sock->remote_port);
                 return true;
             }
@@ -278,6 +274,8 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
         return;
     }
 
+    nbuf_pull(nb, hdr_len);
+
     /* Find a matching socket.  Prefer a full 4-tuple match: an
      * existing connection or a handshake in progress, handled by
      * the state machine.  Otherwise fall back to a LISTEN socket
@@ -300,7 +298,7 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
     }
 
     if (match != NULL) {
-        if (!tcp_handle_state(match, flags, seg_seq, seg_ack, seg_wnd, nb, hdr_len))
+        if (!tcp_handle_state(match, flags, seg_seq, seg_ack, seg_wnd, nb))
             nbuf_free(nb);
     } else if (wild != NULL) {
         tcp_handle_listen(wild, flags, src_ip, src_port, seg_seq, seg_wnd);

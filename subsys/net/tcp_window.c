@@ -71,10 +71,11 @@ void tcp_window_sent(struct tcp_sock *sock, uint32_t len)
  * advances the edge.  Returns false for out-of-order segments. */
 bool tcp_window_recv(struct tcp_sock *sock, uint32_t seg_seq, uint32_t len)
 {
-    if (seg_seq != sock->rcv_nxt)
-        return false;
-    sock->rcv_nxt += len;
-    return true;
+    if (len > 0 && seg_seq == sock->rcv_nxt) {
+        sock->rcv_nxt += len;
+        return true; /* caller must not free nb */
+    }
+    return false;
 }
 
 /* RFC 9293 SND.WND update: accept the advertised window only from a
