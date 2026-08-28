@@ -86,6 +86,19 @@ config NET_TCP_SEGPOOL_SIZE
 	help
 	  Number of tcp segments pool
 
+config NET_TCP_BACKLOG
+	int "TCP listen backlog"
+	default 8
+	range 1 255
+	depends on NET
+	help
+	  Maximum number of pending connections per listening TCP
+	  socket: children forked by a listener that are still attached,
+	  including connections completing their handshake (SYN_RCVD)
+	  and established ones not yet claimed by the accept callback.
+	  Additional SYNs are dropped while the listener is at this
+	  limit.
+
 config NET_DEBUG
 	bool "Network stack debug logging"
 	default n

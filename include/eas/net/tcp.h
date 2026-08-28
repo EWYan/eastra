@@ -64,6 +64,18 @@ enum tcp_state {
  */
 typedef void (*tcp_recv_fn)(void *arg, struct tcp_sock *sock, struct nbuf *nb, uint32_t src_ip,
                             uint16_t src_port);
+
+/**
+ * @brief Accept callback invoked when a listener's child completes
+ * its handshake.
+ *
+ * Runs in net-thread context (under the core net lock).  @p newsock
+ * is already detached from @p listener: it no longer counts against
+ * the listen backlog and outlives the listener.  The callback takes
+ * ownership of @p newsock and eventually releases it with
+ * tcp_remove().
+ */
+typedef void (*tcp_accept_fn)(void *arg, struct tcp_sock *listener, struct tcp_sock *newsock);
 struct tcp_seg{
     struct dlist_node node;
     struct net_if *iface;
@@ -81,8 +93,18 @@ struct tcp_sock {
     uint16_t remote_port;        /**< Connected remote port.               */
     uint8_t state;               /**< enum tcp_state.                      */
     uint8_t flags;               /**< TCP_FLAGS_*.                         */
-    tcp_recv_fn recv;            /**< Receive callback.                   */
-    void *recv_arg;              /**< Callback argument.                   */
+    /* One shared callback argument per socket: accept and recv are
+     * never live on the same socket (accept fires on listeners,
+     * recv on connections), and children inherit the listener's
+     * recv/arg at fork time.  The accept callback may overwrite
+     * newsock->arg when taking ownership of a connection. */
+    void *arg;                   /**< Callback argument.                   */
+
+    /* Listener-only: invoked when a forked child completes its
+     * handshake (SYN_RCVD -> ESTABLISHED).  NULL on connection
+     * sockets. */
+    tcp_accept_fn accept;        /**< Child-established callback.          */
+    tcp_recv_fn recv;            /**< Receive callback.                    */
 
     /* Retransmit timer.  A single timer per socket tracks the
      * earliest unacked segment deadline.  When it fires, tcp_tmr
@@ -144,6 +166,22 @@ net_err_t tcp_bind(struct tcp_sock *sock, uint32_t ip, uint16_t port);
  * @return NET_ERR_OK or NET_ERR_USE if port is taken.
  */
 net_err_t tcp_listen(struct tcp_sock *sock, uint32_t ip, uint16_t port);
+
+/**
+ * @brief Register the accept callback on a listening socket.
+ *
+ * The callback runs when a child forked by @p sock completes its
+ * passive handshake.  The child is detached from @p listener before
+ * the call (it stops counting against the listen backlog,
+ * CONFIG_NET_TCP_BACKLOG, and outlives the listener).  Children are
+ * handed over in net-thread context, i.e. from the same thread that
+ * drives the recv callbacks.
+ *
+ * @param sock   Listening socket.
+ * @param accept Callback, or NULL to unregister.
+ * @param arg    Opaque argument passed to the callback.
+ */
+void tcp_accept(struct tcp_sock *sock, tcp_accept_fn accept, void *arg);
 
 /**
  * @brief Connect a socket to a remote IP and port.

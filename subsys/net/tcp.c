@@ -175,7 +175,15 @@ static void tcp_rtx_fire(struct tcp_sock *sock)
         if (seg->rtx_retries >= max_retries) {
             tcp_seg_free(seg);
             sock->state = TCP_CLOSED;
-            tcp_rtx_disarm(sock);
+            if (sock->parent != NULL) {
+                /* Handshake died on a listener's child: nobody owns
+                 * it, so reclaim it.  It would otherwise hold a
+                 * backlog slot forever.  tcp_remove() also disarms
+                 * the timer and frees the remaining segments. */
+                tcp_remove(sock);
+            } else {
+                tcp_rtx_disarm(sock);
+            }
             return;
         }
 
@@ -238,9 +246,11 @@ void tcp_init(void)
 void tcp_tmr(void)
 {
     eas_tick_t now = eas_tick_get();
-    struct tcp_sock *it;
+    struct tcp_sock *it, *tmp;
     net_lock();
-    dlist_for_each_entry(&tcp_socks, it, struct tcp_sock, list_node) {
+    /* Safe iteration: tcp_rtx_fire may remove an abandoned listener
+     * child once its retransmits are exhausted. */
+    dlist_for_each_entry_safe(&tcp_socks, it, tmp, struct tcp_sock, list_node) {
         if (!it->rtx_active)
             continue;
         if (!CLOCK_EXPIRED(it->rtx_deadline, now))
@@ -295,6 +305,23 @@ bool tcp_port_in_use(uint16_t port, uint32_t ip)
     return false;
 }
 
+/* Caller must hold net_lock.  Number of a listener's children still
+ * attached: connections still handshaking, plus established ones the
+ * listener's accept callback has not claimed (none is registered, or
+ * the callback keeps ownership tied to the listener).  This is the
+ * population bounded by CONFIG_NET_TCP_BACKLOG.  Children are
+ * detached (parent cleared) when handed to the accept callback. */
+static unsigned int tcp_listen_pending(struct tcp_sock *listener)
+{
+    unsigned int pending = 0;
+    struct tcp_sock *it;
+    dlist_for_each_entry(&tcp_socks, it, struct tcp_sock, list_node) {
+        if (it->parent == listener)
+            pending++;
+    }
+    return pending;
+}
+
 net_err_t tcp_bind(struct tcp_sock *sock, uint32_t ip, uint16_t port)
 {
     if (sock == NULL)
@@ -322,6 +349,14 @@ net_err_t tcp_listen(struct tcp_sock *sock, uint32_t ip, uint16_t port)
         return err;
     sock->state = TCP_LISTEN;
     return NET_ERR_OK;
+}
+
+void tcp_accept(struct tcp_sock *sock, tcp_accept_fn accept, void *arg)
+{
+    if (sock == NULL)
+        return;
+    sock->accept = accept;
+    sock->arg    = arg;
 }
 
 net_err_t tcp_connect(struct tcp_sock *sock, uint32_t ip, uint16_t port)
@@ -358,8 +393,8 @@ void tcp_recv(struct tcp_sock *sock, tcp_recv_fn recv, void *arg)
 {
     if (sock == NULL)
         return;
-    sock->recv     = recv;
-    sock->recv_arg = arg;
+    sock->recv = recv;
+    sock->arg  = arg;
 }
 
 /* ---- Output path ----------------------------------------------------- */
@@ -563,6 +598,14 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
 
     case TCP_LISTEN:
         if (flags & TCP_SYN) {
+            if (tcp_listen_pending(match) >= CONFIG_NET_TCP_BACKLOG) {
+                /* At capacity: drop the SYN silently.  An RST would
+                 * make well-behaved clients fail immediately;
+                 * dropping lets them retry once a slot frees up. */
+                NET_DBG("tcp_input: backlog full, dropping SYN\n");
+                break;
+            }
+
             /* Fork a new socket so the LISTEN socket stays available
              * for further connections.  The child inherits the
              * local endpoint and recv callback. */
@@ -574,7 +617,7 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
             child->local_port = match->local_port;
             child->parent     = match;
             child->recv       = match->recv;
-            child->recv_arg   = match->recv_arg;
+            child->arg        = match->arg;
             child->remote_ip  = src_ip;
             child->remote_port = src_port;
             child->snd_una     = tcp_new_iss();
@@ -598,6 +641,18 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
             match->snd_una = seg_ack;
             match->state   = TCP_ESTABLISHED;
             tcp_unacked_ack(match, seg_ack);
+
+            /* Handshake complete: hand the child to its listener's
+             * accept callback.  Detach first so the connection stops
+             * counting against the backlog and outlives the
+             * listener.  Save parent: the callback may remove the
+             * listener (or the child) itself. */
+            struct tcp_sock *parent = match->parent;
+            if (parent != NULL) {
+                match->parent = NULL;
+                if (parent->accept != NULL)
+                    parent->accept(parent->arg, parent, match);
+            }
         } else if (flags & TCP_RST) {
             tcp_unacked_ack(match, 0);
             if (match->parent != NULL) {
