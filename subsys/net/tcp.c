@@ -427,18 +427,18 @@ static net_err_t tcp_send_payload(struct tcp_sock *sock, uint8_t flags, uint32_t
     tcp->chksum    = 0;
     tcp->urg_ptr   = 0;
 
-    /* Route once: we need the source IP for the TCP checksum, and
-     * the same interface is passed to ipv4_output to avoid a second
-     * route lookup (mirrors the UDP path). */
-    struct net_if *iface = NULL;
-    uint32_t src_ip = sock->local_ip;
-    if (src_ip == 0) {
-        iface = ipv4_route(sock->remote_ip);
-        if (iface == NULL) {
-            return NET_ERR_RTE;
-        }
-        src_ip = iface->ip_addr;
+    /* Route once: we need the source IP for the TCP checksum, the
+     * egress interface for later retransmits (seg->iface -- rtx
+     * silently no-ops without it), and the same interface is passed
+     * to ipv4_output to avoid a second route lookup. */
+    struct net_if *iface = ipv4_route(sock->remote_ip);
+    if (iface == NULL) {
+        return NET_ERR_RTE;
     }
+
+    uint32_t src_ip = sock->local_ip;
+    if (src_ip == 0)
+        src_ip = iface->ip_addr;
 
     if (seg != NULL) {
         seg->iface = iface;
