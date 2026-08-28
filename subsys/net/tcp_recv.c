@@ -48,16 +48,8 @@ static void tcp_sync_sent_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t 
     if (sock == NULL)
         return;
 
-    /* Seed the send window from the SYN-ACK and record it as the
-     * latest window update so older reordered segments cannot
-     * overwrite it. */
-    sock->snd_wnd = seg_wnd;
-    sock->snd_wl1 = seg_seq;
-    sock->snd_wl2 = seg_ack;
-
-    sock->snd_una = seg_ack;
-    sock->rcv_nxt = seg_seq + 1u;
-    sock->state   = TCP_ESTABLISHED;
+    tcp_window_seed(sock, seg_seq, seg_ack, seg_wnd);
+    sock->state = TCP_ESTABLISHED;
     tcp_window_ack(sock, seg_ack);
 
     tcp_send_untracked_ctl(sock, TCP_ACK, sock->snd_nxt, sock->rcv_nxt);

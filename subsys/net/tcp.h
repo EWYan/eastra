@@ -90,6 +90,22 @@ net_err_t tcp_send_untracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t 
 net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack);
 
 /* ---- tcp_window.c: send/receive window management ---------------------- */
+/* Single writer for the window members of tcp_sock (snd_una, snd_nxt,
+ * rcv_nxt, snd_wnd, snd_wl1, snd_wl2): every write happens here. */
+
+/* Open the send window at an ISN (active open, listener fork). */
+void tcp_window_open(struct tcp_sock *sock, uint32_t isn);
+
+/* Seed the window state from a handshake segment (SYN or SYN-ACK). */
+void tcp_window_seed(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
+                     uint32_t seg_wnd);
+
+/* Record that @p len sequence bytes were transmitted. */
+void tcp_window_sent(struct tcp_sock *sock, uint32_t len);
+
+/* In-order check and receive-window slide for an incoming data
+ * segment; false when out of order (dropped, peer retransmits). */
+bool tcp_window_recv(struct tcp_sock *sock, uint32_t seg_seq, uint32_t len);
 
 /* Advertised receive window for @p sock, host byte order. */
 uint16_t tcp_window_advertise(const struct tcp_sock *sock);
