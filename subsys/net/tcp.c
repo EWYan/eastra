@@ -394,8 +394,9 @@ net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t se
     net_err_t ret = tcp_send_payload(sock, flags, seq, ack, seg->nb, seg);
 
     if (ret != NET_ERR_OK) {
+        /* The TX path returns our reference unconsumed on error, so
+         * drop it here; tcp_seg_free() drops seg's own reference. */
         nbuf_free(seg->nb);
-        seg->nb = NULL;
         tcp_seg_free(seg);
     } else {
         bool is_syn = (flags & TCP_SYN);

@@ -204,8 +204,6 @@ static net_err_t enqueue_pending(struct net_if *iface, uint32_t ip, struct nbuf 
             /* Resolved between the lookup and the lock; send directly. */
             net_err_t err = net_ethernet_out(iface, e->mac, nb, ETH_TYPE_IPv4);
             memp_free(ARP_PEND_POOL, p);
-            if (err != NET_ERR_OK)
-                nbuf_free(nb);
             return err;
         }
         /* PENDING: just queue on the existing entry. */
@@ -224,7 +222,11 @@ static net_err_t enqueue_pending(struct net_if *iface, uint32_t ip, struct nbuf 
 
     slist_append(&e->pending, &p->node);
 
-    return send_arp(iface, ARP_REQUEST, NULL, ip);
+    /* nb is queued now: consumed.  A failed request is retried by
+     * arp_tmr, so its error must not propagate (the caller no longer
+     * owns nb). */
+    (void)send_arp(iface, ARP_REQUEST, NULL, ip);
+    return NET_ERR_OK;
 }
 
 void arp_input(struct nbuf *nb, struct net_if *iface)
@@ -284,6 +286,9 @@ void arp_input(struct nbuf *nb, struct net_if *iface)
     nbuf_free(nb);
 }
 
+/* TX contract: like net_ethernet_out, nb is consumed only on success;
+ * on error it is returned to the caller (ipv4_output's callers free
+ * it themselves, e.g. the TCP tracked-segment path). */
 net_err_t arp_output(struct net_if *iface, struct nbuf *nb, uint32_t dst_ip)
 {
     if (iface == NULL || nb == NULL)
@@ -295,27 +300,18 @@ net_err_t arp_output(struct net_if *iface, struct nbuf *nb, uint32_t dst_ip)
     if (ipv4_is_broadcast(iface, dst_ip) || dst_ip == 0xFFFFFFFFu) {
         uint8_t bcast[ETH_ADDR_LEN];
         memset(bcast, 0xFF, ETH_ADDR_LEN);
-        net_err_t err = net_ethernet_out(iface, bcast, nb, ETH_TYPE_IPv4);
-        if (err != NET_ERR_OK)
-            nbuf_free(nb);
-        return err;
+        return net_ethernet_out(iface, bcast, nb, ETH_TYPE_IPv4);
     }
 
     uint8_t mac[ETH_ADDR_LEN];
-    if (arp_lookup(iface, dst_ip, mac)) {
-        net_err_t err = net_ethernet_out(iface, mac, nb, ETH_TYPE_IPv4);
-        if (err != NET_ERR_OK)
-            nbuf_free(nb);
-        return err;
-    }
+    if (arp_lookup(iface, dst_ip, mac))
+        return net_ethernet_out(iface, mac, nb, ETH_TYPE_IPv4);
 
     /* Cache miss: queue on the pending entry and send a request. */
     net_lock();
     net_err_t err = enqueue_pending(iface, dst_ip, nb);
     net_unlock();
 
-    if (err != NET_ERR_OK)
-        nbuf_free(nb);
     return err;
 }
 
