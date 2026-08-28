@@ -271,6 +271,15 @@ void tcp_remove(struct tcp_sock *sock)
         tcp_seg_free(seg);
     dlist_for_each_entry_safe(&sock->unsent, seg, tmp, struct tcp_seg, node)
         tcp_seg_free(seg);
+
+    /* A listener going away: drop the parent back-pointer of every
+     * child it forked so none of them dangles at freed memory. */
+    struct tcp_sock *it;
+    dlist_for_each_entry(&tcp_socks, it, struct tcp_sock, list_node) {
+        if (it->parent == sock)
+            it->parent = NULL;
+    }
+
     if (dlist_node_in_list(&sock->list_node))
         dlist_remove(&sock->list_node);
     eas_free(sock);
@@ -563,6 +572,7 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
 
             child->local_ip   = match->local_ip;
             child->local_port = match->local_port;
+            child->parent     = match;
             child->recv       = match->recv;
             child->recv_arg   = match->recv_arg;
             child->remote_ip  = src_ip;
@@ -590,7 +600,15 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
             tcp_unacked_ack(match, seg_ack);
         } else if (flags & TCP_RST) {
             tcp_unacked_ack(match, 0);
-            match->state = TCP_LISTEN;
+            if (match->parent != NULL) {
+                /* Handshake failed on a listener's child: discard the
+                 * child entirely; the parent listener keeps serving
+                 * new connections. */
+                tcp_remove(match);
+                match = NULL;
+            } else {
+                match->state = TCP_LISTEN;
+            }
         }
 
         break;

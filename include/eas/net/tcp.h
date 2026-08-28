@@ -91,6 +91,9 @@ struct tcp_sock {
     bool rtx_active;
     eas_tick_t rtx_deadline;
 
+    struct tcp_sock *parent;     /**< Listener this child was forked from
+                                      (NULL once established / detached). */
+
     /* Send / receive sequence numbers (host byte order).  Filled in
      * during the handshake; meaningful once state >= SYN_RCVD. */
     uint32_t snd_una;            /**< Oldest unacknowledged byte.          */
