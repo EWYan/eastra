@@ -68,11 +68,16 @@ static net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint
 static net_err_t tcp_send_con_sync(struct tcp_sock *sock);
 static void tcp_sync_sent_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack);
 static void tcp_simultaneous_open_ack(struct tcp_sock *sock, uint32_t seg_seq);
+static void tcp_handle_listen(struct tcp_sock *listener, uint8_t flags, uint32_t src_ip,
+                              uint16_t src_port, uint32_t seg_seq);
+static void tcp_handle_state(struct tcp_sock *sock, uint8_t flags,
+                        uint32_t seg_seq, uint32_t seg_ack);
 static void tcp_rtx_arm(struct tcp_sock *sock);
 static void tcp_rtx_disarm(struct tcp_sock *sock);
 static void tcp_rtx_fire(struct tcp_sock *sock);
 static void tcp_unacked_append(struct tcp_sock *sock, struct tcp_seg *seg, bool is_syn);
 static void tcp_unacked_ack(struct tcp_sock *sock, uint32_t ack_no);
+static unsigned int tcp_listen_pending(struct tcp_sock *listener);
 
 static struct tcp_seg *tcp_seg_alloc(void)
 {
@@ -234,6 +239,53 @@ void tcp_simultaneous_open_ack(struct tcp_sock *sock, uint32_t seg_seq)
     net_err_t err = tcp_send_tracked_ctl(sock, TCP_SYN | TCP_ACK, sock->snd_una, sock->rcv_nxt);
     if (err == NET_ERR_OK)
         sock->state = TCP_SYN_RCVD;
+}
+
+/* Passive open: a SYN reached a LISTEN socket.  Fork a child that
+ * owns the client's 4-tuple, records @p listener as its parent, and
+ * answers with a SYN-ACK (tracked for retransmission).  Ignores
+ * non-SYN segments; drops the SYN silently when the listener is at
+ * its backlog limit or the child cannot be created.  Caller must
+ * hold net_lock. */
+static void tcp_handle_listen(struct tcp_sock *listener, uint8_t flags, uint32_t src_ip,
+                              uint16_t src_port, uint32_t seg_seq)
+{
+    if (listener == NULL || !(flags & TCP_SYN))
+        return;
+
+    if (tcp_listen_pending(listener) >= CONFIG_NET_TCP_BACKLOG) {
+        /* At capacity: drop the SYN silently.  An RST would make
+         * well-behaved clients fail immediately; dropping lets them
+         * retry once a slot frees up. */
+        NET_DBG("tcp_handle_listen: backlog full, dropping SYN\n");
+        return;
+    }
+
+    /* Fork a new socket so the LISTEN socket stays available for
+     * further connections.  The child inherits the local endpoint
+     * and recv callback. */
+    struct tcp_sock *child = tcp_new();
+    if (child == NULL)
+        return;
+
+    child->local_ip   = listener->local_ip;
+    child->local_port = listener->local_port;
+    child->parent     = listener;
+    child->recv       = listener->recv;
+    child->arg        = listener->arg;
+    child->remote_ip  = src_ip;
+    child->remote_port = src_port;
+    child->snd_una     = tcp_new_iss();
+    child->snd_nxt     = child->snd_una + 1u;
+    child->rcv_nxt     = seg_seq + 1u;
+    dlist_append(&tcp_socks, &child->list_node);
+
+    net_err_t err = tcp_send_tracked_ctl(child, TCP_SYN | TCP_ACK, child->snd_una, child->rcv_nxt);
+    if (err == NET_ERR_OK)
+        child->state = TCP_SYN_RCVD;
+    else {
+        tcp_remove(child);
+    }
 }
 
 void tcp_init(void)
@@ -515,6 +567,62 @@ static net_err_t tcp_send_unsent(struct tcp_sock *sock, uint8_t flags, struct tc
 
 /* ---- Input path ------------------------------------------------------ */
 
+/* State-machine handling.  Passive open (SYN_RCVD) and active open
+ * (SYN_SENT); data, FIN, etc. arrive in later steps.  LISTEN sockets
+ * never reach here: tcp_input routes them to tcp_handle_listen().
+ * Caller must hold net_lock.  @p sock is not referenced after a
+ * child-discard path removes it. */
+static void tcp_handle_state(struct tcp_sock *sock, uint8_t flags,
+                        uint32_t seg_seq, uint32_t seg_ack)
+{
+    switch (sock->state) {
+    case TCP_SYN_SENT:
+        /* Expect SYN-ACK from the server. */
+        if ((flags & TCP_SYN) && (flags & TCP_ACK) && seg_ack == sock->snd_nxt) {
+            tcp_sync_sent_ack(sock, seg_seq, seg_ack);
+        } else if ((flags & TCP_SYN) && !(flags & TCP_ACK)) {
+            tcp_simultaneous_open_ack(sock, seg_seq);
+        }
+        break;
+
+    case TCP_SYN_RCVD:
+        /* Expect the ACK to our SYN-ACK. */
+        if ((flags & TCP_ACK) && seg_ack == sock->snd_nxt) {
+            sock->snd_una = seg_ack;
+            sock->state   = TCP_ESTABLISHED;
+            tcp_unacked_ack(sock, seg_ack);
+
+            /* Handshake complete: hand the child to its listener's
+             * accept callback.  Detach first so the connection stops
+             * counting against the backlog and outlives the
+             * listener.  Save parent: the callback may remove the
+             * listener (or the child) itself. */
+            struct tcp_sock *parent = sock->parent;
+            if (parent != NULL) {
+                sock->parent = NULL;
+                if (parent->accept != NULL)
+                    parent->accept(parent->arg, parent, sock);
+            }
+        } else if (flags & TCP_RST) {
+            tcp_unacked_ack(sock, 0);
+            if (sock->parent != NULL) {
+                /* Handshake failed on a listener's child: discard the
+                 * child entirely; the parent listener keeps serving
+                 * new connections. */
+                tcp_remove(sock);
+            } else {
+                sock->state = TCP_LISTEN;
+            }
+        }
+
+        break;
+
+    default:
+        /* Step 2: no data/FIN handling yet.  Acknowledge nothing. */
+        break;
+    }
+}
+
 void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t dst_ip)
 {
     if (nb == NULL || iface == NULL) {
@@ -556,8 +664,11 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
         return;
     }
 
-    /* Find a matching socket.  Prefer a full 4-tuple match; fall back
-     * to a LISTEN socket on the destination port. */
+    /* Find a matching socket.  Prefer a full 4-tuple match: an
+     * existing connection or a handshake in progress, handled by
+     * the state machine.  Otherwise fall back to a LISTEN socket
+     * on the destination port: a new connection request, handled
+     * by the listener path. */
     struct tcp_sock *match = NULL;
     struct tcp_sock *wild  = NULL;
     struct tcp_sock *it;
@@ -573,104 +684,15 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
         if (wild == NULL && it->state == TCP_LISTEN)
             wild = it;
     }
-    if (match == NULL)
-        match = wild;
 
-    if (match == NULL) {
-        /* No listener: reply RST if not already a RST.  TODO: send
-         * RST (step 7). */
+    if (match != NULL) {
+        tcp_handle_state(match, flags, seg_seq, seg_ack);
+    } else if (wild != NULL) {
+        tcp_handle_listen(wild, flags, src_ip, src_port, seg_seq);
+    } else {
+        /* No socket wants this segment: reply RST if not already a
+         * RST.  TODO: send RST (step 7). */
         (void)flags;
-        nbuf_free(nb);
-        return;
-    }
-
-    /* State-machine handling.  Passive open (LISTEN / SYN_RCVD) and
-     * active open (SYN_SENT); data, FIN, etc. arrive in later steps. */
-    switch (match->state) {
-    case TCP_SYN_SENT:
-        /* Expect SYN-ACK from the server. */
-        if ((flags & TCP_SYN) && (flags & TCP_ACK) && seg_ack == match->snd_nxt) {
-            tcp_sync_sent_ack(match, seg_seq, seg_ack);
-        } else if ((flags & TCP_SYN) && !(flags & TCP_ACK)) {
-            tcp_simultaneous_open_ack(match, seg_seq);
-        }
-        break;
-
-    case TCP_LISTEN:
-        if (flags & TCP_SYN) {
-            if (tcp_listen_pending(match) >= CONFIG_NET_TCP_BACKLOG) {
-                /* At capacity: drop the SYN silently.  An RST would
-                 * make well-behaved clients fail immediately;
-                 * dropping lets them retry once a slot frees up. */
-                NET_DBG("tcp_input: backlog full, dropping SYN\n");
-                break;
-            }
-
-            /* Fork a new socket so the LISTEN socket stays available
-             * for further connections.  The child inherits the
-             * local endpoint and recv callback. */
-            struct tcp_sock *child = tcp_new();
-            if (child == NULL)
-                break;
-
-            child->local_ip   = match->local_ip;
-            child->local_port = match->local_port;
-            child->parent     = match;
-            child->recv       = match->recv;
-            child->arg        = match->arg;
-            child->remote_ip  = src_ip;
-            child->remote_port = src_port;
-            child->snd_una     = tcp_new_iss();
-            child->snd_nxt     = child->snd_una + 1u;
-            child->rcv_nxt     = seg_seq + 1u;
-            dlist_append(&tcp_socks, &child->list_node);
-
-            net_err_t err = tcp_send_tracked_ctl(child, TCP_SYN | TCP_ACK,
-                                                 child->snd_una, child->rcv_nxt);
-            if (err == NET_ERR_OK)
-                child->state = TCP_SYN_RCVD;
-            else {
-                tcp_remove(child);
-            }
-        }
-        break;
-
-    case TCP_SYN_RCVD:
-        /* Expect the ACK to our SYN-ACK. */
-        if ((flags & TCP_ACK) && seg_ack == match->snd_nxt) {
-            match->snd_una = seg_ack;
-            match->state   = TCP_ESTABLISHED;
-            tcp_unacked_ack(match, seg_ack);
-
-            /* Handshake complete: hand the child to its listener's
-             * accept callback.  Detach first so the connection stops
-             * counting against the backlog and outlives the
-             * listener.  Save parent: the callback may remove the
-             * listener (or the child) itself. */
-            struct tcp_sock *parent = match->parent;
-            if (parent != NULL) {
-                match->parent = NULL;
-                if (parent->accept != NULL)
-                    parent->accept(parent->arg, parent, match);
-            }
-        } else if (flags & TCP_RST) {
-            tcp_unacked_ack(match, 0);
-            if (match->parent != NULL) {
-                /* Handshake failed on a listener's child: discard the
-                 * child entirely; the parent listener keeps serving
-                 * new connections. */
-                tcp_remove(match);
-                match = NULL;
-            } else {
-                match->state = TCP_LISTEN;
-            }
-        }
-
-        break;
-
-    default:
-        /* Step 2: no data/FIN handling yet.  Acknowledge nothing. */
-        break;
     }
 
     nbuf_free(nb);
