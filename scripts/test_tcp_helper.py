@@ -29,8 +29,23 @@ def log(msg):
     print(f"[test_tcp_helper {ts}] {msg}", flush=True)
 
 
+def recv_exact(conn, expected):
+    """Receive exactly len(expected) bytes; return what arrived."""
+    data = b""
+    try:
+        while len(data) < len(expected):
+            chunk = conn.recv(len(expected) - len(data))
+            if not chunk:
+                break
+            data += chunk
+    except socket.timeout:
+        pass
+    return data
+
+
 def tcp_server():
-    """Accept connections from eastra on :8888."""
+    """Accept connections from eastra on :8888; verify the guest's
+    data and reply with a pong."""
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     s.bind(("", SRV_PORT))
@@ -40,19 +55,28 @@ def tcp_server():
     while True:
         try:
             conn, _ = s.accept()
-            log(f"  :{SRV_PORT} accepted connection from eastra")
-            conn.settimeout(30)
-            try:
-                conn.recv(1)
-            except socket.timeout:
-                pass
-            finally:
-                conn.close()
-                log(f"  :{SRV_PORT} connection closed")
         except socket.timeout:
             continue
         except OSError:
             break
+        log(f"  :{SRV_PORT} accepted connection from eastra")
+        conn.settimeout(10)
+        expected = b"hello eastra tcp"
+        data = recv_exact(conn, expected)
+        if data == expected:
+            log(f"  :{SRV_PORT} received {len(data)} bytes (ok): {data!r}")
+            try:
+                conn.sendall(b"pong")
+            except OSError:
+                pass
+        else:
+            log(f"  :{SRV_PORT} received {len(data)} bytes (unexpected): {data!r}")
+        try:
+            conn.recv(1)  # wait for the guest to go away
+        except OSError:
+            pass
+        conn.close()
+        log(f"  :{SRV_PORT} connection closed")
 
 
 def tcp_client():
@@ -64,11 +88,17 @@ def tcp_client():
         try:
             s.connect(("127.0.0.1", CLI_PORT))
             log(f"  connected to localhost:{CLI_PORT} (attempt {attempt})")
-            s.settimeout(60)
+            s.settimeout(10)
             try:
-                s.recv(1)
-            except socket.timeout:
-                pass
+                s.sendall(b"ping-from-host")
+                expected = b"pong-from-guest"
+                data = recv_exact(s, expected)
+                if data == expected:
+                    log(f"  :{CLI_PORT} received {len(data)} bytes (ok): {data!r}")
+                else:
+                    log(f"  :{CLI_PORT} received {len(data)} bytes (unexpected): {data!r}")
+            except OSError as e:
+                log(f"  :{CLI_PORT} exchange failed: {e}")
             s.close()
             log(f"  :{CLI_PORT} connection closed")
             return
