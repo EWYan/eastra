@@ -50,7 +50,8 @@ extern "C" {
 /** Ethernet + IP + TCP header sizes for headroom calculation. */
 #define NET_NBUF_ETH_HLEN  14u
 #define NET_NBUF_IPv4_HLEN 20u
-#define NET_NBUF_TCP_HLEN  20u
+/* TCP header plus room for a 4-byte MSS option. */
+#define NET_NBUF_TCP_HLEN  24u
 #define NET_NBUF_UDP_HLEN  8u
 
 /**

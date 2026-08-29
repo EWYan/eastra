@@ -133,8 +133,9 @@ net_err_t tcp_send_untracked_ctl(uint32_t src_ip, uint16_t src_port,
                                  uint16_t wnd, struct nbuf *nb);
 
 /* Send a control segment tracked for retransmission (SYN, SYN-ACK,
- * later FIN). */
-net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack);
+ * later FIN).  @p opt_mss > 0 appends an MSS option (SYN/SYN-ACK). */
+net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack,
+                               uint16_t opt_mss);
 
 /* ---- tcp_window.c: send/receive window management ---------------------- */
 /* Single writer for the window members of tcp_sock (snd_una, snd_nxt,
@@ -143,9 +144,10 @@ net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t se
 /* Open the send window at an ISN (active open, listener fork). */
 void tcp_window_init(struct tcp_sock *sock, uint32_t isn);
 
-/* Seed the window state from a handshake segment (SYN or SYN-ACK). */
+/* Seed the window state from a handshake segment (SYN or SYN-ACK).
+ * @p seg_mss is the peer's MSS option (0 if absent). */
 void tcp_window_seed(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
-                     uint32_t seg_wnd);
+                     uint32_t seg_wnd, uint16_t seg_mss);
 
 /* Consume an inbound data segment: in-order payload is acknowledged
  * and delivered (splicing any out-of-order segments the advance

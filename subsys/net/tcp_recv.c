@@ -68,25 +68,56 @@ static void tcp_reply_rst(struct nbuf *nb, uint32_t src_ip, uint32_t dst_ip,
 }
 
 static void tcp_sync_sent_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
-                              uint32_t seg_wnd);
-static void tcp_simultaneous_open_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_wnd);
+                              uint32_t seg_wnd, uint16_t seg_mss);
+static void tcp_simultaneous_open_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_wnd,
+                                      uint16_t seg_mss);
 static void tcp_handle_listen(struct tcp_sock *listener, uint8_t flags, uint32_t src_ip,
-                              uint16_t src_port, uint32_t seg_seq, uint32_t seg_wnd);
+                              uint16_t src_port, uint32_t seg_seq, uint32_t seg_wnd,
+                              uint16_t seg_mss);
 static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_seq,
-                             uint32_t seg_ack, uint32_t seg_wnd, struct nbuf *nb);
+                             uint32_t seg_ack, uint32_t seg_wnd, uint16_t seg_mss,
+                             struct nbuf *nb);
 static unsigned int tcp_listen_pending(struct tcp_sock *listener);
+
+/* Extract the peer's MSS option from @p tcp's header (@p hdr_len
+ * includes options).  0 when absent or malformed. */
+static uint16_t tcp_parse_mss(const struct tcp_hdr *tcp, uint16_t hdr_len)
+{
+    const uint8_t *opt = (const uint8_t *)tcp + TCP_HDR_LEN;
+    uint16_t opt_len = hdr_len - TCP_HDR_LEN;
+    uint16_t i = 0;
+
+    while (i + 1u < opt_len) {
+        uint8_t kind = opt[i];
+        if (kind == 0u)
+            break; /* end of options */
+        if (kind == 1u) {
+            i++;
+            continue; /* no-op */
+        }
+        if (i + 2u > opt_len)
+            break;
+        uint8_t len = opt[i + 1u];
+        if (len < 2u || i + len > opt_len)
+            break;
+        if (kind == 2u && len == 4u)
+            return (uint16_t)((uint16_t)opt[i + 2u] << 8 | opt[i + 3u]);
+        i += len;
+    }
+    return 0;
+}
 
 /* ---- Handshake reactions ----------------------------------------------- */
 
 /* Active open completed: the SYN-ACK is acknowledged, the SYN leaves
  * the unacked list and the connection is established. */
 static void tcp_sync_sent_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
-                              uint32_t seg_wnd)
+                              uint32_t seg_wnd, uint16_t seg_mss)
 {
     if (sock == NULL)
         return;
 
-    tcp_window_seed(sock, seg_seq, seg_ack, seg_wnd);
+    tcp_window_seed(sock, seg_seq, seg_ack, seg_wnd, seg_mss);
     sock->state = TCP_ESTABLISHED;
     NET_DBG("active open complete: local :%u <-> peer %08x:%u rcv_nxt=%u\n",
             sock->local_port, net_ntohl(sock->remote_ip), sock->remote_port,
@@ -101,15 +132,17 @@ static void tcp_sync_sent_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t 
 
 /* Simultaneous open: answer an incoming SYN on our SYN_SENT socket
  * with a tracked SYN-ACK of our own. */
-static void tcp_simultaneous_open_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_wnd)
+static void tcp_simultaneous_open_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_wnd,
+                                      uint16_t seg_mss)
 {
     if (sock == NULL)
         return;
 
     /* Bare SYN: carries no usable ack, so snd_wl2 stays zero. */
-    tcp_window_seed(sock, seg_seq, 0, seg_wnd);
+    tcp_window_seed(sock, seg_seq, 0, seg_wnd, seg_mss);
     NET_DBG("simultaneous open: syn-ack from :%u\n", sock->local_port);
-    net_err_t err = tcp_send_tracked_ctl(sock, TCP_SYN | TCP_ACK, sock->snd_una, sock->rcv_nxt);
+    net_err_t err = tcp_send_tracked_ctl(sock, TCP_SYN | TCP_ACK, sock->snd_una, sock->rcv_nxt,
+                                         CONFIG_NET_TCP_MSS);
     if (err == NET_ERR_OK)
         sock->state = TCP_SYN_RCVD;
 }
@@ -121,7 +154,8 @@ static void tcp_simultaneous_open_ack(struct tcp_sock *sock, uint32_t seg_seq, u
  * its backlog limit or the child cannot be created.  Caller must
  * hold net_lock. */
 static void tcp_handle_listen(struct tcp_sock *listener, uint8_t flags, uint32_t src_ip,
-                              uint16_t src_port, uint32_t seg_seq, uint32_t seg_wnd)
+                              uint16_t src_port, uint32_t seg_seq, uint32_t seg_wnd,
+                              uint16_t seg_mss)
 {
     if (listener == NULL || !(flags & TCP_SYN))
         return;
@@ -151,10 +185,11 @@ static void tcp_handle_listen(struct tcp_sock *listener, uint8_t flags, uint32_t
     child->remote_port = src_port;
     /* Seed the window state from the client's SYN (it carries no
      * ack, so snd_wl2 stays zero). */
-    tcp_window_seed(child, seg_seq, 0, seg_wnd);
+    tcp_window_seed(child, seg_seq, 0, seg_wnd, seg_mss);
     dlist_append(&tcp_socks, &child->list_node);
 
-    net_err_t err = tcp_send_tracked_ctl(child, TCP_SYN | TCP_ACK, child->snd_una, child->rcv_nxt);
+    net_err_t err = tcp_send_tracked_ctl(child, TCP_SYN | TCP_ACK, child->snd_una, child->rcv_nxt,
+                                         CONFIG_NET_TCP_MSS);
     if (err == NET_ERR_OK) {
         child->state = TCP_SYN_RCVD;
         NET_DBG("listen :%u forked child for %08x:%u, syn-ack isn=%u rcv_nxt=%u\n",
@@ -197,7 +232,8 @@ static unsigned int tcp_listen_pending(struct tcp_sock *listener)
  * hold net_lock.  @p sock is not referenced after a child-discard
  * path removes it. */
 static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_seq,
-                             uint32_t seg_ack, uint32_t seg_wnd, struct nbuf *nb)
+                             uint32_t seg_ack, uint32_t seg_wnd, uint16_t seg_mss,
+                             struct nbuf *nb)
 {
     switch (sock->state) {
     case TCP_SYN_SENT:
@@ -223,9 +259,9 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
                                    TCP_RST, seg_ack, 0, 0, NULL);
         } else if ((flags & TCP_SYN) && (flags & TCP_ACK) && seg_ack == sock->snd_nxt) {
             /* Expect SYN-ACK from the server. */
-            tcp_sync_sent_ack(sock, seg_seq, seg_ack, seg_wnd);
+            tcp_sync_sent_ack(sock, seg_seq, seg_ack, seg_wnd, seg_mss);
         } else if ((flags & TCP_SYN) && !(flags & TCP_ACK)) {
-            tcp_simultaneous_open_ack(sock, seg_seq, seg_wnd);
+            tcp_simultaneous_open_ack(sock, seg_seq, seg_wnd, seg_mss);
         }
         break;
 
@@ -348,6 +384,9 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
         return;
     }
 
+    /* Peer's MSS option (SYN/SYN-ACK only; 0 when absent). */
+    uint16_t seg_mss = (flags & TCP_SYN) ? tcp_parse_mss(tcp, hdr_len) : 0;
+
     nbuf_pull(nb, hdr_len);
 
     /* Find a matching socket.  Prefer a full 4-tuple match: an
@@ -372,7 +411,7 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
     }
 
     if (match != NULL) {
-        if (!tcp_handle_state(match, flags, seg_seq, seg_ack, seg_wnd, nb))
+        if (!tcp_handle_state(match, flags, seg_seq, seg_ack, seg_wnd, seg_mss, nb))
             nbuf_free(nb);
     } else if (wild != NULL) {
         if (!(flags & TCP_SYN)) {
@@ -383,7 +422,7 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
         } else {
             nbuf_free(nb);
         }
-        tcp_handle_listen(wild, flags, src_ip, src_port, seg_seq, seg_wnd);
+        tcp_handle_listen(wild, flags, src_ip, src_port, seg_seq, seg_wnd, seg_mss);
     } else {
         /* No socket wants this segment: reply RST unless it is
          * itself a RST or a broadcast/multicast frame.  Consumes

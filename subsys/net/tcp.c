@@ -249,6 +249,7 @@ struct tcp_sock *tcp_new(void)
         return NULL;
     dlist_node_init(&sock->list_node);
     tcp_window_init(sock, tcp_new_iss());
+    sock->snd_mss = CONFIG_NET_TCP_MSS;
     sock->state = TCP_CLOSED;
     return sock;
 }

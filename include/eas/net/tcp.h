@@ -121,6 +121,8 @@ struct tcp_sock {
     eas_tick_t rttvar;   /**< Round-trip-time variation.        */
     eas_tick_t rto;      /**< Current data retransmit timeout.  */
 
+    uint16_t snd_mss;            /**< Peer's receive MSS (our per-segment
+                                      send limit).                      */
     uint8_t dup_acks;            /**< Consecutive duplicate acks (fast
                                       retransmit).                      */
     struct dlist ooo;            /**< Out-of-order receive queue.       */

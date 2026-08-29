@@ -56,14 +56,17 @@ void tcp_window_init(struct tcp_sock *sock, uint32_t isn)
  * the receive-window left edge sits just past the peer's ISN, and
  * the peer's advertised window becomes snd_wnd with snd_wl1/snd_wl2
  * recorded so later reordered segments cannot overwrite it.  @p
- * seg_ack is 0 for a bare SYN (it carries no usable ack). */
+ * seg_ack is 0 for a bare SYN (it carries no usable ack); @p seg_mss
+ * is the peer's MSS option (0 keeps our configured default). */
 void tcp_window_seed(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
-                     uint32_t seg_wnd)
+                     uint32_t seg_wnd, uint16_t seg_mss)
 {
     sock->rcv_nxt = seg_seq + 1u;
     sock->snd_wnd = seg_wnd;
     sock->snd_wl1 = seg_seq;
     sock->snd_wl2 = seg_ack;
+    if (seg_mss != 0)
+        sock->snd_mss = seg_mss;
 }
 
 /* Caller must hold net_lock.  Acknowledge @p len bytes ending at
