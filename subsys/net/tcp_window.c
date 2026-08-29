@@ -20,6 +20,7 @@
 #include <stdint.h>
 
 #include <eas/dlist.h>
+#include <eas/mm.h>
 
 #include "tcp.h"
 #include "debug.h"
@@ -40,13 +41,15 @@ uint16_t tcp_window_advertise(const struct tcp_sock *sock)
 
 /* Open the send window at @p isn: the sequence-space edges every
  * connection starts from (SYN occupies isn, so first data byte is
- * isn + 1).  Called at active open and at listener-fork time. */
+ * isn + 1).  Called at active open and at listener-fork time.  Also
+ * opens the out-of-order receive queue. */
 void tcp_window_init(struct tcp_sock *sock, uint32_t isn)
 {
     sock->snd_una = isn;
     sock->snd_nxt = isn;
     dlist_init(&sock->unacked);
     dlist_init(&sock->unsent);
+    dlist_init(&sock->ooo);
 }
 
 /* Seed the window state from a handshake segment (SYN or SYN-ACK):
@@ -63,22 +66,140 @@ void tcp_window_seed(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
     sock->snd_wl2 = seg_ack;
 }
 
-/* Receive-window check and slide: @p seg_seq must sit exactly at
- * the left edge for delivery (no reorder queue yet); accepting it
- * advances the edge.  Returns false for out-of-order segments. */
-bool tcp_window_recv(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf *nb)
+/* Caller must hold net_lock.  Acknowledge @p len bytes ending at
+ * rcv_nxt and hand the payload to the recv callback (freed when
+ * nobody listens).  Consumes @p nb. */
+static void tcp_deliver(struct tcp_sock *sock, struct nbuf *nb,
+                        uint32_t seg_end)
+{
+    sock->rcv_nxt = seg_end;
+    NET_DBG("rcv :%u in-order rcv_nxt -> %u\n",
+            sock->local_port, sock->rcv_nxt);
+    tcp_send_untracked_ctl(sock->local_ip, sock->local_port,
+                           sock->remote_ip, sock->remote_port,
+                           TCP_ACK, sock->snd_nxt, sock->rcv_nxt,
+                           tcp_window_advertise(sock), NULL);
+    if (sock->recv != NULL)
+        sock->recv(sock->arg, sock, nb, sock->remote_ip, sock->remote_port);
+    else
+        nbuf_free(nb);
+}
+
+/* Free every buffered out-of-order segment. */
+void tcp_ooo_flush(struct tcp_sock *sock)
+{
+    struct tcp_ooo_entry *e, *tmp;
+    dlist_for_each_entry_safe(&sock->ooo, e, tmp, struct tcp_ooo_entry, node) {
+        nbuf_free(e->nb);
+        eas_free(e);
+    }
+    dlist_init(&sock->ooo);
+}
+
+/* Caller must hold net_lock.  Deliver queued segments that the
+ * advance of rcv_nxt just unblocked. */
+static void tcp_ooo_drain(struct tcp_sock *sock)
+{
+    struct tcp_ooo_entry *e;
+
+    while (!dlist_is_empty(&sock->ooo)) {
+        e = dlist_entry(sock->ooo.head.next, struct tcp_ooo_entry, node);
+        if (e->seq != sock->rcv_nxt)
+            break;
+
+        struct nbuf *nb = e->nb;
+        uint32_t seg_end = e->seq + e->len;
+        dlist_remove(&e->node);
+        eas_free(e);
+        tcp_deliver(sock, nb, seg_end);
+    }
+}
+
+/* Caller must hold net_lock.  Buffer a future segment (sorted by
+ * sequence, bounded by CONFIG_NET_TCP_OOO_QUEUE, overlaps dropped).
+ * Consumes @p nb on success; on failure the caller frees it. */
+static bool tcp_ooo_queue(struct tcp_sock *sock, uint32_t seg_seq,
+                          struct nbuf *nb, uint16_t len)
+{
+    struct tcp_ooo_entry *e, *prev = NULL;
+    unsigned int count = 0;
+
+    dlist_for_each_entry(&sock->ooo, e, struct tcp_ooo_entry, node) {
+        if (e->seq == seg_seq)
+            return false; /* already buffered */
+        if (e->seq > seg_seq)
+            break;
+        prev = e;
+        count++;
+    }
+    if (count >= CONFIG_NET_TCP_OOO_QUEUE)
+        return false;
+
+    /* Overlap with the preceding/following entry: drop. */
+    if (prev != NULL && prev->seq + prev->len > seg_seq)
+        return false;
+    if (&e->node != &sock->ooo.head && seg_seq + len > e->seq)
+        return false;
+
+    struct tcp_ooo_entry *new = eas_malloc(sizeof(*new));
+    if (new == NULL)
+        return false;
+    new->nb  = nb;
+    new->seq = seg_seq;
+    new->len = len;
+
+    if (prev != NULL)
+        dlist_insert_after(&prev->node, &new->node);
+    else
+        dlist_prepend(&sock->ooo, &new->node);
+    return true;
+}
+
+/* Consume an inbound data segment: in-order payload is acknowledged
+ * and delivered (splicing any out-of-order segments the advance
+ * unblocks), future payload is buffered, old payload is re-acked and
+ * dropped.  Consumes @p nb in every case. */
+void tcp_window_recv(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf *nb)
 {
     uint32_t len = nb->len;
-    if (len > 0 && seg_seq == sock->rcv_nxt) {
-        NET_DBG("rcv :%u in-order len=%u rcv_nxt %u -> %u\n",
-                sock->local_port, len, sock->rcv_nxt, sock->rcv_nxt + len);
-        sock->rcv_nxt += len;
-        return true; /* caller must not free nb */
+
+    if (len == 0) {
+        nbuf_free(nb);
+        return;
     }
-    if (len > 0)
-        NET_DBG("rcv :%u out-of-order seq=%u expected=%u, dropped\n",
+
+    if (seg_seq == sock->rcv_nxt) {
+        tcp_deliver(sock, nb, seg_seq + len);
+        tcp_ooo_drain(sock);
+        return;
+    }
+
+    if (TCP_SEQ_LT(seg_seq, sock->rcv_nxt)) {
+        /* Old or duplicated payload: nothing to buffer -- re-ack so
+         * the peer's retransmission stops. */
+        NET_DBG("rcv :%u duplicate seq=%u (rcv_nxt=%u), re-ack\n",
                 sock->local_port, seg_seq, sock->rcv_nxt);
-    return false;
+        tcp_send_untracked_ctl(sock->local_ip, sock->local_port,
+                               sock->remote_ip, sock->remote_port,
+                               TCP_ACK, sock->snd_nxt, sock->rcv_nxt,
+                               tcp_window_advertise(sock), NULL);
+        nbuf_free(nb);
+        return;
+    }
+
+    /* Future payload: hold it until the gap fills.  Either way,
+     * answer with the current left edge (a dup ack from the peer's
+     * point of view -- its fast retransmit will fill our gap). */
+    bool queued = tcp_ooo_queue(sock, seg_seq, nb, len);
+    if (!queued)
+        nbuf_free(nb);
+    NET_DBG("rcv :%u out-of-order seq=%u expected=%u, %s\n",
+            sock->local_port, seg_seq, sock->rcv_nxt,
+            queued ? "queued" : "dropped");
+    tcp_send_untracked_ctl(sock->local_ip, sock->local_port,
+                           sock->remote_ip, sock->remote_port,
+                           TCP_ACK, sock->snd_nxt, sock->rcv_nxt,
+                           tcp_window_advertise(sock), NULL);
 }
 
 /* RFC 9293 SND.WND update: accept the advertised window only from a

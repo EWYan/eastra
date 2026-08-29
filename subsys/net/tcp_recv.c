@@ -284,23 +284,11 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
         if (flags & TCP_ACK)
             tcp_window_unacked_ack(sock, seg_ack);
 
-        /* In-order data: advance rcv_nxt, acknowledge, and hand the
-         * payload to the recv callback (which owns the nbuf from
-         * here).  Out-of-order segments are dropped -- no reorder
-         * queue yet; the peer retransmits. */
-        if(tcp_window_recv(sock, seg_seq, nb)) {
-        
-    tcp_send_untracked_ctl(sock->local_ip, sock->local_port,
-                           sock->remote_ip, sock->remote_port,
-                           TCP_ACK, sock->snd_nxt, sock->rcv_nxt,
-                           tcp_window_advertise(sock), NULL);
-
-            if (sock->recv != NULL) {
-                sock->recv(sock->arg, sock, nb, sock->remote_ip, sock->remote_port);
-                return true;
-            }
-        }
-        break;
+        /* Payload handling (in-order delivery, out-of-order queueing,
+         * re-acks) lives in the window layer, which consumes nb in
+         * every case. */
+        tcp_window_recv(sock, seg_seq, nb);
+        return true;
     }
 
     default:

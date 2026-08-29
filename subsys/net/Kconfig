@@ -150,9 +150,18 @@ config NET_TCP_MSS
 	range 536 1460
 	depends on NET
 	help
-	  Maximum TCP payload bytes per segment.  The default matches the
-	  Ethernet MTU (1500) minus the IPv4 and TCP headers (40).  Data
-	  sends larger than this are split into MSS-sized segments.
+  Maximum TCP payload bytes per segment.  The default matches the
+  Ethernet MTU (1500) minus the IPv4 and TCP headers (40).  Data
+  sends larger than this are split into MSS-sized segments.
+
+config NET_TCP_OOO_QUEUE
+	int "TCP out-of-order receive queue (segments)"
+	default 4
+	depends on NET
+	help
+	  How many out-of-order payload segments to hold while a gap in
+	  the sequence space is open.  Excess segments are dropped and
+	  retransmitted by the peer.
 
 config NET_NBUF_ALIGN
 	int "nbuf data alignment (bytes)"

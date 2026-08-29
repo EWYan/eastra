@@ -123,6 +123,7 @@ struct tcp_sock {
 
     uint8_t dup_acks;            /**< Consecutive duplicate acks (fast
                                       retransmit).                      */
+    struct dlist ooo;            /**< Out-of-order receive queue.       */
 
     struct tcp_sock *parent;     /**< Listener this child was forked from
                                       (NULL once established / detached). */

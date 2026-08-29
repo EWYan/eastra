@@ -125,6 +125,7 @@ void tcp_conn_abort(struct tcp_sock *sock)
     dlist_for_each_entry_safe(&sock->unsent, seg, tmp, struct tcp_seg, node)
         tcp_seg_free(seg);
 
+    tcp_ooo_flush(sock);
     tcp_rtx_disarm(sock);
     sock->persist_active = false;
     sock->state = TCP_CLOSED;
@@ -257,6 +258,7 @@ void tcp_remove(struct tcp_sock *sock)
     if (sock == NULL)
         return;
     tcp_rtx_disarm(sock);
+    tcp_ooo_flush(sock);
     struct tcp_seg *seg, *tmp;
     dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node)
         tcp_seg_free(seg);

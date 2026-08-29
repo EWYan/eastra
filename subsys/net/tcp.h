@@ -40,6 +40,15 @@ struct tcp_seg {
                                      samples; Karn ignores later ones). */
 };
 
+/* One buffered out-of-order receive entry: payload ahead of
+ * rcv_nxt, held until the gap fills. */
+struct tcp_ooo_entry {
+    struct dlist_node node;
+    struct nbuf *nb;     /**< Payload (header stripped).             */
+    uint32_t seq;        /**< Segment sequence number.               */
+    uint16_t len;        /**< Payload bytes.                         */
+};
+
 void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t dst_ip);
 
 bool tcp_port_in_use(uint16_t port, uint32_t ip);
@@ -89,6 +98,9 @@ void tcp_rtx_arm(struct tcp_sock *sock);
 void tcp_seg_retransmit(struct tcp_sock *sock, struct tcp_seg *seg,
                         eas_tick_t now);
 
+/* Free every buffered out-of-order segment (socket teardown). */
+void tcp_ooo_flush(struct tcp_sock *sock);
+
 /* Drop every tracked/queued segment, disarm the retransmit timer and
  * park the socket in CLOSED (peer reset, retransmit failure).  The
  * PCB stays alive for its owner to release with tcp_remove(). */
@@ -135,9 +147,11 @@ void tcp_window_init(struct tcp_sock *sock, uint32_t isn);
 void tcp_window_seed(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
                      uint32_t seg_wnd);
 
-/* In-order check and receive-window slide for an incoming data
- * segment; false when out of order (dropped, peer retransmits). */
-bool tcp_window_recv(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf *nb);
+/* Consume an inbound data segment: in-order payload is acknowledged
+ * and delivered (splicing any out-of-order segments the advance
+ * unblocks), future payload is queued, old payload is re-acked and
+ * dropped.  Consumes @p nb in every case. */
+void tcp_window_recv(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf *nb);
 
 /* Advertised receive window for @p sock, host byte order. */
 uint16_t tcp_window_advertise(const struct tcp_sock *sock);
