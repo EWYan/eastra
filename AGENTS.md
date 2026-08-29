@@ -1,0 +1,19 @@
+# Agent Workflow Notes
+
+## Commit policy
+
+- **Never commit automatically.** After finishing a change, stop and report;
+  wait for the user's explicit confirmation, then commit.
+- Commit messages follow the repo style: `<subsystem>: <summary>`
+  (e.g. `kernel: ...`, `net/tcp: ...`), with a body explaining the change.
+- Always include the sign-off trailer, i.e. use `git commit -s`:
+  `Signed-off-by: Chengdong Wang <wangcd91@gmail.com>`
+
+## Build verification
+
+- Target builds (must both pass before considering work done):
+  - `cmake -B build/qemu_riscv64 -DBOARD=qemu_riscv64 && cmake --build build/qemu_riscv64`
+  - `cmake -B build/qemu_riscv32 -DBOARD=qemu_riscv32 && cmake --build build/qemu_riscv32`
+- Host unit tests: `cmake -B build_host -S test/host && cmake --build build_host`
+  (note: several test files have pre-existing -Werror unused-variable failures;
+  only regressions in files actually touched matter).
