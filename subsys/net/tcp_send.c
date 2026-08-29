@@ -239,8 +239,11 @@ void tcp_send_flush_unsent(struct tcp_sock *sock)
                                          sock->local_ip, sock->local_port,
                                          sock->remote_ip, sock->remote_port, 0, seg);
         if (err != NET_ERR_OK) {
-            /* Transient (route/interface): back on the queue; the
-             * next ack-driven flush retries. */
+            /* Transient (route/interface): the TX path did not
+             * consume our extra reference, so drop it before the
+             * segment goes back on the queue for the next
+             * ack-driven flush. */
+            nbuf_free(seg->nb);
             dlist_prepend(&sock->unsent, &seg->node);
             break;
         }
