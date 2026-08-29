@@ -10,6 +10,10 @@
  * LISTEN socket), drives the handshake state machine and delivers
  * established-connection data to the socket's recv callback,
  * acknowledging as the receive window slides.
+ *
+ * Segments no connection wants -- and unacceptable ACKs during active
+ * open -- are answered with a RST; received RSTs abort the
+ * connection.
  */
 
 #include <stdbool.h>
@@ -27,6 +31,37 @@
 
 #include "tcp.h"
 #include "debug.h"
+
+/* ---- RST replies --------------------------------------------------------- */
+
+/* Answer a segment no connection wants with a RST (RFC 9293
+ * 3.10.7.1).  For a segment carrying an ack, quote it as our
+ * sequence number; otherwise ack the segment's sequence space so the
+ * peer knows which segment was refused.  Never answer a RST, and
+ * never answer broadcast/multicast frames.  The reply's endpoints
+ * are the incoming segment's reversed; a throwaway socket carries
+ * them through the untracked-control sender. */
+static void tcp_reply_rst(struct nbuf *nb, uint32_t src_ip, uint32_t dst_ip,
+                          uint16_t src_port, uint16_t dst_port,
+                          uint8_t flags, uint32_t seg_seq, uint32_t seg_ack,
+                          uint16_t seg_len)
+{
+    if ((flags & TCP_RST) ||
+        (nb->flags & (NBUF_FLAG_BROADCAST | NBUF_FLAG_MULTICAST)))
+        return;
+
+    struct tcp_sock rst_sock = {
+        .local_ip    = dst_ip,
+        .local_port  = dst_port,
+        .remote_ip   = src_ip,
+        .remote_port = src_port,
+    };
+
+    if (flags & TCP_ACK)
+        tcp_send_untracked_ctl(&rst_sock, TCP_RST, seg_ack, 0);
+    else
+        tcp_send_untracked_ctl(&rst_sock, TCP_RST | TCP_ACK, 0, seg_seq + seg_len);
+}
 
 static void tcp_sync_sent_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
                               uint32_t seg_wnd);
@@ -149,8 +184,25 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 {
     switch (sock->state) {
     case TCP_SYN_SENT:
-        /* Expect SYN-ACK from the server. */
-        if ((flags & TCP_SYN) && (flags & TCP_ACK) && seg_ack == sock->snd_nxt) {
+        if (flags & TCP_RST) {
+            /* Connection refused: only a reset that acknowledges our
+             * SYN kills the connection (RFC 9293 3.10.7.3); the rest
+             * are stale and ignored. */
+            if (seg_ack == sock->snd_nxt) {
+                struct tcp_seg *seg, *tmp;
+                dlist_for_each_entry_safe(&sock->unacked, seg, tmp,
+                                          struct tcp_seg, node)
+                    tcp_seg_free(seg);
+                tcp_rtx_arm(sock); /* empty list -> disarms the timer */
+                sock->state = TCP_CLOSED;
+                sock->flags &= ~TCP_FLAGS_CONNECTED;
+            }
+        } else if ((flags & TCP_ACK) && seg_ack != sock->snd_nxt) {
+            /* Unacceptable ack: no connection exists for this
+             * 4-tuple -- tell the peer (RFC 9293 3.10.7.3). */
+            tcp_send_untracked_ctl(sock, TCP_RST, seg_ack, 0);
+        } else if ((flags & TCP_SYN) && (flags & TCP_ACK) && seg_ack == sock->snd_nxt) {
+            /* Expect SYN-ACK from the server. */
             tcp_sync_sent_ack(sock, seg_seq, seg_ack, seg_wnd);
         } else if ((flags & TCP_SYN) && !(flags & TCP_ACK)) {
             tcp_simultaneous_open_ack(sock, seg_seq, seg_wnd);
@@ -193,6 +245,23 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
         break;
 
     case TCP_ESTABLISHED: {
+        /* Peer aborted the connection: tear it down.  Only a reset
+         * sitting exactly at the receive edge counts (a zero-length
+         * segment is in-window only there, RFC 9293 3.10.7.2). */
+        if ((flags & TCP_RST) && seg_seq == sock->rcv_nxt) {
+            struct tcp_seg *seg, *tmp;
+            dlist_for_each_entry_safe(&sock->unacked, seg, tmp,
+                                      struct tcp_seg, node)
+                tcp_seg_free(seg);
+            dlist_for_each_entry_safe(&sock->unsent, seg, tmp,
+                                      struct tcp_seg, node)
+                tcp_seg_free(seg);
+            tcp_rtx_arm(sock); /* empty list -> disarms the timer */
+            sock->state = TCP_CLOSED;
+            sock->flags &= ~TCP_FLAGS_CONNECTED;
+            break;
+        }
+
         /* Send-window bookkeeping first, then ACK processing (the
          * slide retires acknowledged segments). */
         tcp_window_update(sock, seg_seq, seg_ack, seg_wnd);
@@ -295,13 +364,19 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
         if (!tcp_handle_state(match, flags, seg_seq, seg_ack, seg_wnd, nb))
             nbuf_free(nb);
     } else if (wild != NULL) {
+        /* A SYN opens a connection (handled by the listener);
+         * anything else it does not want is refused (RFC 9293
+         * 3.10.7.1). */
+        if (!(flags & TCP_SYN))
+            tcp_reply_rst(nb, src_ip, dst_ip, src_port, dst_port, flags,
+                          seg_seq, seg_ack, seg_len);
         tcp_handle_listen(wild, flags, src_ip, src_port, seg_seq, seg_wnd);
         nbuf_free(nb);
     } else {
-        /* No socket wants this segment: reply RST if not already a
-         * RST.  TODO: send RST (step 7). */
-        (void)flags;
-        (void)seg_len;
+        /* No socket wants this segment: reply RST unless it is
+         * itself a RST or a broadcast/multicast frame. */
+        tcp_reply_rst(nb, src_ip, dst_ip, src_port, dst_port, flags,
+                      seg_seq, seg_ack, seg_len);
         nbuf_free(nb);
     }
 }

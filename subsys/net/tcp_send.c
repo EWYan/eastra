@@ -7,9 +7,9 @@
  * @brief TCP segment output
  *
  * Builds and transmits every outgoing segment: control segments
- * (SYN / SYN-ACK / pure ACKs) and the data-send path.  Segments that
- * need reliability are tracked on the socket's unacked list with a
- * retransmit deadline; the timer itself lives in tcp.c.
+ * (SYN / SYN-ACK / pure ACKs / RST) and the data-send path.  Segments
+ * that need reliability are tracked on the socket's unacked list with
+ * a retransmit deadline; the timer itself lives in tcp.c.
  */
 
 #include <stdbool.h>
@@ -89,7 +89,7 @@ net_err_t tcp_send_con_sync(struct tcp_sock *sock)
 }
 
 /* Send a control segment that needs no retransmission tracking
- * (pure ACKs). */
+ * (pure ACKs, RST). */
 net_err_t tcp_send_untracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack)
 {
     struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, 0);
