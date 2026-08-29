@@ -6,10 +6,10 @@
 #include <eas/clock.h>
 #include <eas/sched.h>
 #include <eas/thread.h>
-#include <kclock.h>
+#include <clock.h>
 #include <eas/kernel.h>
-#include <ksched.h>
-#include <ktimer.h>
+#include <sched.h>
+#include <timer.h>
 
 static struct eas_thread threads[3];
 static char stacks[3][4096];

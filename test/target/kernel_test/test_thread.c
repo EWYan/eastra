@@ -23,7 +23,7 @@
 #include <string.h>
 
 #include <eas/kernel.h>
-#include <ksched.h>
+#include <sched.h>
 
 #include "test_kernel.h"
 

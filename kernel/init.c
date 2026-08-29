@@ -13,10 +13,10 @@
 #include <eas/config.h>
 #include <eas/thread.h>
 #include <eas/arch.h>
-#include "kthread.h"
-#include "ksched.h"
-#include "kclock.h"
-#include "ktimer.h"
+#include "thread.h"
+#include "sched.h"
+#include "clock.h"
+#include "timer.h"
 
 /* ---- Init ---------------------------------------------------------------*/
 

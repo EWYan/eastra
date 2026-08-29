@@ -16,4 +16,4 @@ eas_library(eas_arch
         timer.c
     CONFIG ARCH_RISCV
 )
-target_include_directories(eas_arch PRIVATE ${EAS_ROOT}/kernel/include)
+target_include_directories(eas_arch PRIVATE ${EAS_ROOT}/kernel)

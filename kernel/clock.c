@@ -21,8 +21,8 @@
 #include <eas/irq.h>
 #include <eas/arch.h>
 #include <stddef.h>
-#include "kclock.h"
-#include "ktimer.h"
+#include "clock.h"
+#include "timer.h"
 
 /* ---- Tick counter --------------------------------------------------------*/
 

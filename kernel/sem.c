@@ -7,7 +7,7 @@
 #include "eas/mlist.h"
 #include <eas/config.h>
 #include <eas/semphore.h>
-#include <ksched.h>
+#include <sched.h>
 #include <stdbool.h>
 #include <stdint.h>
 

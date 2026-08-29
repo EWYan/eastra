@@ -11,7 +11,7 @@
  * Existing kernel-private callers may still include this file; new
  * code (boards, tests, applications) should include <eas/kernel.h>
  * directly.  Scheduler internals (ready queue, pick_next) live in
- * ksched.h; the architecture porting interface lives in <eas/arch.h>.
+ * sched.h; the architecture porting interface lives in <eas/arch.h>.
  */
 
 #ifndef EAS_KERNEL_KTHREAD_H

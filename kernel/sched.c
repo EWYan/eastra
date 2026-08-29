@@ -18,7 +18,7 @@
 #include <eas/arch.h>
 #include <stdbool.h>
 #include "eas/clock.h"
-#include "ksched.h"
+#include "sched.h"
 
 /* ---- Global state -------------------------------------------------------*/
 

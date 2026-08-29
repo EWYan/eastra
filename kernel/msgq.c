@@ -24,7 +24,7 @@
 #include <eas/msgq.h>
 #include <eas/thread.h>
 
-#include <ksched.h>
+#include <sched.h>
 
 static void msgq_copy_in(struct eas_msgq *mq, const void *msg)
 {

@@ -29,5 +29,5 @@ eas_library(eas_test_target
 target_include_directories(eas_test_target PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${EAS_ROOT}/test/target
-    ${EAS_ROOT}/kernel/include
+    ${EAS_ROOT}/kernel
 )

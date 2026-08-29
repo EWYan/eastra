@@ -79,7 +79,7 @@ add_compile_options(-Wall -Wextra -Werror -g -O0)
 include_directories(
     ${EAS_ROOT}/include
     ${EAS_ROOT}/lib/libc/eas/include
-    ${EAS_ROOT}/kernel/include
+    ${EAS_ROOT}/kernel
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_BINARY_DIR}/include          # generated/autoconf.h
 )

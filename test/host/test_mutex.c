@@ -34,7 +34,7 @@
 #include <errno.h>
 
 #include <eas/kernel.h>
-#include <ksched.h>
+#include <sched.h>
 
 static struct eas_thread threads[4];
 static char stacks[4][4096];

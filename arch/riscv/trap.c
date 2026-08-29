@@ -32,7 +32,7 @@
 #include <eas/arch.h>
 #include <eas/irq.h>
 #include <eas/syscall.h>
-#include "ksched.h"
+#include "sched.h"
 
 static inline void puts_console(const char *s)
 {

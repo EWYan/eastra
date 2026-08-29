@@ -16,7 +16,7 @@ eas_library(eas_kernel
         msgq.c
 )
 target_include_directories(eas_kernel PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
 if(CONFIG_MALLOC_DEFAULT_HEAP)

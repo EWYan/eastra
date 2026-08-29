@@ -32,7 +32,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include <ksched.h>
+#include <sched.h>
 
 #include "test_kernel.h"
 

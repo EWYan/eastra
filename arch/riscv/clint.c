@@ -24,10 +24,6 @@
 #include "riscv_csr.h"
 #include "riscv_encoding.h"
 
-/* The kernel clock ISR calls arch_timer_rearm() after kclock_tick_inc().
- * Supply the arch implementation here. */
-#include "kclock.h"
-
 #if RISCV_XLEN == 32
 
 /*
