@@ -121,6 +121,9 @@ struct tcp_sock {
     eas_tick_t rttvar;   /**< Round-trip-time variation.        */
     eas_tick_t rto;      /**< Current data retransmit timeout.  */
 
+    uint8_t dup_acks;            /**< Consecutive duplicate acks (fast
+                                      retransmit).                      */
+
     struct tcp_sock *parent;     /**< Listener this child was forked from
                                       (NULL once established / detached). */
 

@@ -83,6 +83,12 @@ void tcp_seg_free(struct tcp_seg *seg);
  * unacked list. */
 void tcp_rtx_arm(struct tcp_sock *sock);
 
+/* Retransmit one tracked segment immediately (bumps the retry
+ * counter, re-arms the deadline with backoff, re-sorts the unacked
+ * list).  Used by the timer and by fast retransmit. */
+void tcp_seg_retransmit(struct tcp_sock *sock, struct tcp_seg *seg,
+                        eas_tick_t now);
+
 /* Drop every tracked/queued segment, disarm the retransmit timer and
  * park the socket in CLOSED (peer reset, retransmit failure).  The
  * PCB stays alive for its owner to release with tcp_remove(). */

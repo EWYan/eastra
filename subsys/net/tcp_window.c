@@ -114,13 +114,26 @@ void tcp_window_unacked_ack(struct tcp_sock *sock, uint32_t ack_no)
     if (TCP_SEQ_LT(ack_no, sock->snd_una) || TCP_SEQ_LT(sock->snd_nxt, ack_no))
         return;
 
-    /* A duplicate ack acknowledges nothing new: leave snd_una and the
-     * retransmit timer alone.  Re-arming here would point the timer
-     * at an already-expired deadline and fire spurious
-     * retransmissions (later, dup-ack counting will drive fast
-     * retransmit instead). */
-    if (ack_no == sock->snd_una)
+    /* A duplicate ack acknowledges nothing new: leave snd_una and
+     * the retransmit timer alone (re-arming here would point the
+     * timer at an already-expired deadline and fire spurious
+     * retransmissions).  Count the run instead: the third dup ack in
+     * a row means the head segment was likely lost -- fast
+     * retransmit it without waiting for its deadline. */
+    if (ack_no == sock->snd_una) {
+        if (!dlist_is_empty(&sock->unacked) && ++sock->dup_acks >= 3) {
+            struct tcp_seg *head = dlist_entry(sock->unacked.head.next,
+                                               struct tcp_seg, node);
+            NET_DBG("fast rtx :%u seq=%u after %u dup acks\n",
+                    sock->local_port, net_ntohl(head->tcp->seq),
+                    sock->dup_acks);
+            sock->dup_acks = 0;
+            tcp_seg_retransmit(sock, head, eas_tick_get());
+        }
         return;
+    }
+
+    sock->dup_acks = 0; /* fresh ack: reset the dup-ack run */
 
     struct tcp_seg *seg, *tmp;
     unsigned int retired = 0;
