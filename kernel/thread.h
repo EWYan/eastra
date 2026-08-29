@@ -14,9 +14,9 @@
  * sched.h; the architecture porting interface lives in <eas/arch.h>.
  */
 
-#ifndef EAS_KERNEL_KTHREAD_H
-#define EAS_KERNEL_KTHREAD_H
+#ifndef EAS_KERNEL_THREAD_H
+#define EAS_KERNEL_THREAD_H
 
 #include <eas/kernel.h>
 
-#endif /* EAS_KERNEL_KTHREAD_H */
+#endif /* EAS_KERNEL_THREAD_H */

@@ -16,8 +16,8 @@
  * (included via the build's arch include path).
  */
 
-#ifndef EAS_KERNEL_KCLOCK_H
-#define EAS_KERNEL_KCLOCK_H
+#ifndef EAS_KERNEL_CLOCK_H
+#define EAS_KERNEL_CLOCK_H
 
 #include <eas/clock.h>
 #include <eas/irq.h>
@@ -41,4 +41,4 @@ void kclock_tick_inc(eas_tick_t ticks);
  */
 void kclock_init(void);
 
-#endif /* EAS_KERNEL_KCLOCK_H */
+#endif /* EAS_KERNEL_CLOCK_H */

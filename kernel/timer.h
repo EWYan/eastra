@@ -1,8 +1,8 @@
 /*
  * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
  */
-#ifndef EAS_KERNEL_KTIMER_H
-#define EAS_KERNEL_KTIMER_H
+#ifndef EAS_KERNEL_TIMER_H
+#define EAS_KERNEL_TIMER_H
 
 #include <eas/timer.h>
 
@@ -17,4 +17,4 @@ void ktimer_init(void);
 
 void ktimer_process(eas_tick_t ticks);
 
-#endif /* EAS_KERNEL_KTIMER_H */
+#endif /* EAS_KERNEL_TIMER_H */

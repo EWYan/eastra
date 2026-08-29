@@ -11,8 +11,8 @@
  * in <eas/sched.h>.
  */
 
-#ifndef EAS_KERNEL_KSCHED_H
-#define EAS_KERNEL_KSCHED_H
+#ifndef EAS_KERNEL_SCHED_H
+#define EAS_KERNEL_SCHED_H
 
 #include <eas/sched.h>
 #include <eas/thread.h>
@@ -81,4 +81,4 @@ struct eas_thread *ksched_pick_next(void);
 
 void ksched_resched(void);
 
-#endif /* EAS_KERNEL_KSCHED_H */
+#endif /* EAS_KERNEL_SCHED_H */
