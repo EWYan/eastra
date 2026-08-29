@@ -296,7 +296,6 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
                 struct tcp_seg *seg, *tmp;
                 dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node)
                     tcp_seg_free(seg);
-                tcp_rtx_arm(sock);
                 sock->state = TCP_LISTEN;
             }
         }

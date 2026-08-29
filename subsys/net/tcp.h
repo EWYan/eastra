@@ -88,10 +88,6 @@ struct tcp_seg *tcp_seg_alloc(void);
  * reference. */
 void tcp_seg_free(struct tcp_seg *seg);
 
-/* Re-arm the socket-level retransmit timer to the head of the
- * unacked list. */
-void tcp_rtx_arm(struct tcp_sock *sock);
-
 /* Retransmit one tracked segment immediately (bumps the retry
  * counter, re-arms the deadline with backoff, re-sorts the unacked
  * list).  Used by the timer and by fast retransmit. */

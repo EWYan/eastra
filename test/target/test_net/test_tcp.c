@@ -36,6 +36,7 @@
 #include <eas/sys/printk.h>
 #include <eas/thread.h>
 
+#include <eas/dlist.h>
 #include <eas/net/checksum.h>
 #include <eas/net/err.h>
 #include <eas/net/ethernet.h>
@@ -291,7 +292,8 @@ static void test_tcp_data_path(void)
     TEST_ASSERT_NOT_NULL(pl, "no payload captured");
     TEST_ASSERT_EQ(memcmp(pl, "ping", 4), 0, "data segment payload mismatch");
     TEST_ASSERT_EQ(child->snd_nxt, isn + 5u, "snd_nxt advanced past payload");
-    TEST_ASSERT_EQ(child->rtx_active, 1L, "data segment tracked for retransmit");
+    TEST_ASSERT_TRUE(!dlist_is_empty(&child->unacked),
+                     "data segment tracked for retransmit");
 
     /* Peer ACK retires the segment: the send window slides. */
     saved_count = tcp_tx_count;
@@ -299,7 +301,7 @@ static void test_tcp_data_path(void)
                NULL, 0);
     TEST_ASSERT_EQ(tcp_tx_count, saved_count, "no TX expected on pure ACK");
     TEST_ASSERT_EQ(child->snd_una, isn + 5u, "snd_una advanced on ACK");
-    TEST_ASSERT_EQ(child->rtx_active, 0L, "segment retired on ACK");
+    TEST_ASSERT_TRUE(dlist_is_empty(&child->unacked), "segment retired on ACK");
 
     /* Peer data: delivered to the recv callback and acknowledged. */
     saved_count = tcp_tx_count;

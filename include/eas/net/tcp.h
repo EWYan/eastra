@@ -99,17 +99,12 @@ struct tcp_sock {
     tcp_accept_fn accept;        /**< Child-established callback.          */
     tcp_recv_fn recv;            /**< Receive callback.                    */
 
-    /* Retransmit timer.  A single timer per socket tracks the
-     * earliest unacked segment deadline.  When it fires, tcp_tmr
-     * retransmits every segment whose deadline has expired and
-     * re-arms the timer to the next earliest deadline. */
-    bool rtx_active;
-    eas_tick_t rtx_deadline;
-
-    /* Zero-window persist probe: armed while data sits in the unsent
-     * queue and the peer's window cannot take it, so a lost window
-     * update cannot deadlock the connection. */
-    bool persist_active;
+    /* Retransmission.  A segment is outstanding from the moment it
+     * is sent (tracked on the unacked list, which is kept sorted by
+     * deadline) until the peer acks it; the earliest deadline in the
+     * list is the next retransmission event.  Zero-window persist
+     * probes run on their own cadence while payload waits in the
+     * unsent queue (persist_deadline is meaningful then). */
     eas_tick_t persist_deadline;
 
     /* Round-trip-time estimation (RFC 6298), ticks.  The derived RTO

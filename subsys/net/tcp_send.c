@@ -250,10 +250,10 @@ void tcp_send_flush_unsent(struct tcp_sock *sock)
         tcp_window_unacked_append(sock, seg, false);
     }
 
-    /* Window closed (or no room for the next segment) with data
-     * still queued: schedule persist probes. */
-    sock->persist_active = !dlist_is_empty(&sock->unsent);
-    if (sock->persist_active)
+    /* Data still queued with nothing going out: schedule persist
+     * probes (deadline is only meaningful while unsent is
+     * non-empty). */
+    if (!dlist_is_empty(&sock->unsent))
         sock->persist_deadline = eas_tick_get() + TCP_PERSIST_RTO_TICKS;
 }
 

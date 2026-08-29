@@ -14,11 +14,10 @@
  *
  * Every in-flight segment -- whether a SYN, SYN-ACK, or data
  * segment -- is tracked on the socket's @c unacked list, each
- * carrying its own deadline and retry count.  A single per-socket
- * timer ( @c rtx_deadline ) tracks the earliest segment deadline;
- * @c tcp_tmr fires it, retransmits all expired segments via
- * @c dev_output (the frame is already complete from the initial
- * send), and re-arms to the next earliest deadline.
+ * carrying its own deadline and retry count (the list is kept
+ * sorted by deadline).  @c tcp_tmr drives retransmission of expired
+ * segments via @c dev_output (the frame is already complete from
+ * the initial send).
  */
 
 #include <stdbool.h>
@@ -89,31 +88,16 @@ void tcp_seg_free(struct tcp_seg *seg)
 
 /* ---- Retransmit timer ------------------------------------------------- */
 
-/* Re-arm the socket-level timer to the head of the unacked list.
- * The list is kept sorted by rtx_deadline (earliest first), so the
- * head is always the next segment to expire. */
-void tcp_rtx_arm(struct tcp_sock *sock)
-{
-    if (dlist_is_empty(&sock->unacked)) {
-        sock->rtx_active = false;
-        return;
-    }
-    struct tcp_seg *first = dlist_entry(sock->unacked.head.next,
-                                        struct tcp_seg, node);
-    sock->rtx_active  = true;
-    sock->rtx_deadline = first->rtx_deadline;
-}
-
-static void tcp_rtx_disarm(struct tcp_sock *sock)
-{
-    sock->rtx_active = false;
-}
+/* Retransmission state is fully derived from the unacked list: it is
+ * kept sorted by rtx_deadline (earliest first), so a socket has a
+ * pending retransmission iff the list is non-empty, and the head is
+ * always the next segment to expire. */
 
 /* Tear a connection down after an error (peer reset, retransmit
- * failure): flush the tracked and queued segments, disarm the
- * retransmit timer, clear connection state and park the socket in
- * CLOSED.  The PCB itself stays on the global list for its owner to
- * release with tcp_remove().  Caller must hold net_lock. */
+ * failure): flush the tracked and queued segments, clear connection
+ * state and park the socket in CLOSED.  The PCB itself stays on the
+ * global list for its owner to release with tcp_remove().  Caller
+ * must hold net_lock. */
 void tcp_conn_abort(struct tcp_sock *sock)
 {
     if (sock == NULL)
@@ -126,8 +110,6 @@ void tcp_conn_abort(struct tcp_sock *sock)
         tcp_seg_free(seg);
 
     tcp_ooo_flush(sock);
-    tcp_rtx_disarm(sock);
-    sock->persist_active = false;
     sock->state = TCP_CLOSED;
     sock->flags &= ~TCP_FLAGS_CONNECTED;
     sock->remote_ip   = 0;
@@ -170,7 +152,7 @@ void tcp_seg_retransmit(struct tcp_sock *sock, struct tcp_seg *seg,
 
 static void tcp_rtx_fire(struct tcp_sock *sock)
 {
-    if (!sock->rtx_active)
+    if (dlist_is_empty(&sock->unacked))
         return;
 
     eas_tick_t now = eas_tick_get();
@@ -195,7 +177,7 @@ static void tcp_rtx_fire(struct tcp_sock *sock)
                 tcp_remove(sock);
             } else {
                 /* Same cleanup as a peer reset: everything dropped,
-                 * timer disarmed, back to CLOSED. */
+                 * back to CLOSED. */
                 tcp_conn_abort(sock);
             }
             return;
@@ -203,8 +185,6 @@ static void tcp_rtx_fire(struct tcp_sock *sock)
 
         tcp_seg_retransmit(sock, seg, now);
     }
-
-    tcp_rtx_arm(sock);
 }
 
 /* ---- Socket lifecycle -------------------------------------------------- */
@@ -225,19 +205,18 @@ void tcp_tmr(void)
      * child once its retransmits are exhausted. */
     dlist_for_each_entry_safe(&tcp_socks, it, tmp, struct tcp_sock, list_node) {
         /* Zero-window persist probe: nudge the peer for a window
-         * update while data sits queued. */
-        if (it->persist_active && CLOCK_EXPIRED(it->persist_deadline, now)) {
-            if (dlist_is_empty(&it->unsent)) {
-                it->persist_active = false;
-            } else {
-                tcp_send_persist_probe(it);
-                it->persist_deadline = now + TCP_PERSIST_RTO_TICKS;
-            }
+         * update while payload waits in the unsent queue. */
+        if (!dlist_is_empty(&it->unsent) &&
+            CLOCK_EXPIRED(it->persist_deadline, now)) {
+            tcp_send_persist_probe(it);
+            it->persist_deadline = now + TCP_PERSIST_RTO_TICKS;
         }
 
-        if (!it->rtx_active)
+        if (dlist_is_empty(&it->unacked))
             continue;
-        if (!CLOCK_EXPIRED(it->rtx_deadline, now))
+        struct tcp_seg *head = dlist_entry(it->unacked.head.next,
+                                           struct tcp_seg, node);
+        if (!CLOCK_EXPIRED(head->rtx_deadline, now))
             continue;
         tcp_rtx_fire(it);
     }
@@ -260,7 +239,6 @@ void tcp_remove(struct tcp_sock *sock)
 {
     if (sock == NULL)
         return;
-    tcp_rtx_disarm(sock);
     tcp_ooo_flush(sock);
     struct tcp_seg *seg, *tmp;
     dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node)

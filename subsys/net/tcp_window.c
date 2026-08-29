@@ -276,7 +276,6 @@ void tcp_window_unacked_ack(struct tcp_sock *sock, uint32_t ack_no)
     NET_DBG("ack :%u ack=%u una %u -> %u, %u seg(s) retired\n",
             sock->local_port, ack_no, sock->snd_una, ack_no, retired);
     sock->snd_una = ack_no;
-    tcp_rtx_arm(sock);
 
     /* The window just slid: queued data may fit now. */
     tcp_send_flush_unsent(sock);
@@ -326,5 +325,4 @@ void tcp_window_unacked_append(struct tcp_sock *sock, struct tcp_seg *seg, bool 
     }
     dlist_insert_before(&it->node, &seg->node);
 
-    tcp_rtx_arm(sock);
 }
