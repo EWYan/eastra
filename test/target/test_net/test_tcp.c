@@ -46,7 +46,7 @@
 #include <eas/net/prot.h>
 #include <eas/net/tcp.h>
 
-#include "test_kernel.h"
+#include "test_assert.h"
 
 EAS_TEST_DEFINE_COUNTER();
 

@@ -28,7 +28,7 @@
 #include <eas/net/net_if.h>
 #include <eas/net/nbuf.h>
 
-#include "test_kernel.h"
+#include "test_assert.h"
 
 EAS_TEST_DEFINE_COUNTER();
 

@@ -29,7 +29,7 @@
 #include <eas/net/nbuf.h>
 #include <eas/net/udp.h>
 
-#include "test_kernel.h"
+#include "test_assert.h"
 
 EAS_TEST_DEFINE_COUNTER();
 

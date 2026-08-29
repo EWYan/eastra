@@ -8,12 +8,13 @@
 # --whole-archive (WHOLE_ARCHIVE below) because the shell command is
 # registered via a linker section with no symbol reference pointing at
 # these objects, so --gc-sections would otherwise drop them.
+#
+# TCP/IP stack tests live in ../test_net (test_net / test_udp /
+# test_tcp shell commands).
 
 eas_library(eas_test_target
     SOURCES
         test_kernel.c
-        test_tcp.c
-        test_udp.c
         test_thread.c
         test_sem.c
         test_mm.c
@@ -21,7 +22,6 @@ eas_library(eas_test_target
         test_mutex.c
         test_event.c
         test_msgq.c
-        test_net.c
     CONFIG TEST
     DEPENDS eas_shell
     WHOLE_ARCHIVE

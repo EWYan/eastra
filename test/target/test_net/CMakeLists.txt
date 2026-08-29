@@ -1,0 +1,28 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# Target-side TCP/IP stack tests.
+#
+# Three standalone shell commands, one library:
+#
+#   test_net  -- unit tests (nbuf, routing, byte order)
+#   test_udp  -- on-wire UDP echo round-trip
+#   test_tcp  -- TCP handshake/data unit tests + on-wire runs
+#
+# WHOLE_ARCHIVE: the shell commands are registered via a linker
+# section with no symbol reference pointing at these objects, so
+# --gc-sections would otherwise drop them.
+
+eas_library(eas_test_net
+    SOURCES
+        test_net.c
+        test_udp.c
+        test_tcp.c
+    CONFIG TEST
+    DEPENDS eas_shell
+    WHOLE_ARCHIVE
+)
+target_include_directories(eas_test_net PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${EAS_ROOT}/test/target
+)

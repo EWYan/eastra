@@ -3,3 +3,4 @@
 #
 
 add_subdirectory(kernel_test)
+add_subdirectory(test_net)
