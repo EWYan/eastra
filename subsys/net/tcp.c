@@ -130,6 +130,8 @@ void tcp_conn_abort(struct tcp_sock *sock)
     sock->persist_active = false;
     sock->state = TCP_CLOSED;
     sock->flags &= ~TCP_FLAGS_CONNECTED;
+    sock->remote_ip   = 0;
+    sock->remote_port = 0;
 }
 
 /* Retransmit one tracked segment now: bump the retry count, re-arm
@@ -283,6 +285,10 @@ bool tcp_port_in_use(uint16_t port, uint32_t ip)
 {
     struct tcp_sock *it;
     dlist_for_each_entry(&tcp_socks, it, struct tcp_sock, list_node) {
+        /* A CLOSED socket holds no connection state: its port may be
+         * reused immediately. */
+        if (it->state == TCP_CLOSED)
+            continue;
         if (it->local_port == port && (it->local_ip == 0 || ip == 0 || it->local_ip == ip))
             return true;
     }
@@ -293,6 +299,8 @@ net_err_t tcp_bind(struct tcp_sock *sock, uint32_t ip, uint16_t port)
 {
     if (sock == NULL)
         return NET_ERR_ARG;
+    if (dlist_node_in_list(&sock->list_node))
+        return NET_ERR_USE; /* already bound / listening */
 
     if (port == 0) {
         port = net_ephemeral_port();
