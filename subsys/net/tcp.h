@@ -115,6 +115,6 @@ void tcp_window_update(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack
  * timer.  ACKs outside [snd_una, snd_nxt] are ignored. */
 void tcp_window_unacked_ack(struct tcp_sock *sock, uint32_t ack_no);
 
-void tcp_window_unacked_apend(struct tcp_sock *sock, struct tcp_seg *seg, bool is_syn);
+void tcp_window_unacked_append(struct tcp_sock *sock, struct tcp_seg *seg, bool is_syn);
 
 #endif /* TCP_INTERNAL_H */

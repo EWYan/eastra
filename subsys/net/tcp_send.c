@@ -129,7 +129,7 @@ net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t se
         tcp_seg_free(seg);
     } else {
         bool is_syn = (flags & TCP_SYN);
-        tcp_window_unacked_apend(sock, seg, is_syn);
+        tcp_window_unacked_append(sock, seg, is_syn);
     }
 
     return ret;
@@ -184,7 +184,7 @@ net_err_t tcp_send(struct tcp_sock *sock, const void *data, uint16_t len)
             return err;
         }
 
-        tcp_window_unacked_apend(sock, seg, false);
+        tcp_window_unacked_append(sock, seg, false);
 
         pos  += chunk;
         left -= chunk;

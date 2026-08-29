@@ -112,7 +112,7 @@ void tcp_window_unacked_ack(struct tcp_sock *sock, uint32_t ack_no)
     tcp_rtx_arm(sock);
 }
 
-void tcp_window_unacked_apend(struct tcp_sock *sock, struct tcp_seg *seg, bool is_syn)
+void tcp_window_unacked_append(struct tcp_sock *sock, struct tcp_seg *seg, bool is_syn)
 {
     eas_tick_t rto = is_syn ? TCP_SYN_RTO_TICKS : TCP_DATA_RTO_TICKS;
     seg->rtx_retries  = 0;

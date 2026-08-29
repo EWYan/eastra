@@ -61,9 +61,8 @@ static void tcp_simultaneous_open_ack(struct tcp_sock *sock, uint32_t seg_seq, u
     if (sock == NULL)
         return;
 
-    sock->rcv_nxt = seg_seq + 1u;
-    sock->snd_wnd = seg_wnd;
-    sock->snd_wl1 = seg_seq;
+    /* Bare SYN: carries no usable ack, so snd_wl2 stays zero. */
+    tcp_window_seed(sock, seg_seq, 0, seg_wnd);
     net_err_t err = tcp_send_tracked_ctl(sock, TCP_SYN | TCP_ACK, sock->snd_una, sock->rcv_nxt);
     if (err == NET_ERR_OK)
         sock->state = TCP_SYN_RCVD;
@@ -103,11 +102,9 @@ static void tcp_handle_listen(struct tcp_sock *listener, uint8_t flags, uint32_t
     child->arg        = listener->arg;
     child->remote_ip  = src_ip;
     child->remote_port = src_port;
-    child->rcv_nxt     = seg_seq + 1u;
-    /* Seed the send window from the client's SYN (it carries no
+    /* Seed the window state from the client's SYN (it carries no
      * ack, so snd_wl2 stays zero). */
-    child->snd_wnd     = seg_wnd;
-    child->snd_wl1     = seg_seq;
+    tcp_window_seed(child, seg_seq, 0, seg_wnd);
     dlist_append(&tcp_socks, &child->list_node);
 
     net_err_t err = tcp_send_tracked_ctl(child, TCP_SYN | TCP_ACK, child->snd_una, child->rcv_nxt);
