@@ -126,6 +126,8 @@ static void tcp_rtx_fire(struct tcp_sock *sock)
         eas_tick_t rto = is_syn ? TCP_SYN_RTO_TICKS : TCP_DATA_RTO_TICKS;
 
         if (seg->rtx_retries >= max_retries) {
+            NET_DBG("rtx: seg seq=%u retries exhausted, giving up\n",
+                    net_ntohl(seg->tcp->seq));
             tcp_seg_free(seg);
             sock->state = TCP_CLOSED;
             if (sock->parent != NULL) {
@@ -143,8 +145,9 @@ static void tcp_rtx_fire(struct tcp_sock *sock)
         seg->rtx_retries++;
         seg->rtx_deadline = now + rto;
 
-        NET_DBG("rtx_fire: retransmitting seg seq=%u, retries=%u\n",
-                net_ntohl(seg->tcp->seq), seg->rtx_retries);
+        NET_DBG("rtx_fire :%u seq=%u attempt %u/%u\n",
+                sock->local_port, net_ntohl(seg->tcp->seq),
+                seg->rtx_retries, max_retries);
 
         if (seg->nb != NULL && seg->iface != NULL && seg->iface->dev_output != NULL)
             seg->iface->dev_output(seg->iface->dev, seg->nb->payload, seg->nb->len);

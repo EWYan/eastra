@@ -28,6 +28,7 @@
 #include <eas/net/tcp.h>
 
 #include "tcp.h"
+#include "debug.h"
 
 /* Build the TCP header around the payload already in @p nb and hand
  * the frame to IPv4.  The endpoints are explicit -- the RST-reply
@@ -81,6 +82,9 @@ static net_err_t tcp_send_payload(struct nbuf *nb, uint8_t flags, uint32_t seq, 
 /* Active open: send the SYN and move to SYN_SENT. */
 net_err_t tcp_send_con_sync(struct tcp_sock *sock)
 {
+    NET_DBG("active open :%u -> %08x:%u syn seq=%u\n",
+            sock->local_port, net_ntohl(sock->remote_ip), sock->remote_port,
+            sock->snd_una);
     net_err_t ret = tcp_send_tracked_ctl(sock, TCP_SYN, sock->snd_una, 0);
     if (ret == NET_ERR_OK) {
         sock->state = TCP_SYN_SENT;
@@ -191,6 +195,8 @@ net_err_t tcp_send(struct tcp_sock *sock, const void *data, uint16_t len)
 
         /* seg holds one reference; the TX path consumes another. */
         nbuf_ref(seg->nb);
+        NET_DBG("send :%u %u bytes seq=%u ack=%u\n",
+                sock->local_port, chunk, sock->snd_nxt, sock->rcv_nxt);
         net_err_t err = tcp_send_payload(seg->nb, TCP_ACK | TCP_PSH, sock->snd_nxt,
                                          sock->rcv_nxt, tcp_window_advertise(sock),
                                          sock->local_ip, sock->local_port,

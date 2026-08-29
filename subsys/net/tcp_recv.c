@@ -53,6 +53,9 @@ static void tcp_reply_rst(struct nbuf *nb, uint32_t src_ip, uint32_t dst_ip,
         return;
     }
 
+    NET_DBG("no conn for %08x:%u -> %08x:%u: rst reply\n",
+            net_ntohl(src_ip), src_port, net_ntohl(dst_ip), dst_port);
+
     if (nb->len > 0)
         nbuf_pull(nb, nb->len);
 
@@ -85,6 +88,9 @@ static void tcp_sync_sent_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t 
 
     tcp_window_seed(sock, seg_seq, seg_ack, seg_wnd);
     sock->state = TCP_ESTABLISHED;
+    NET_DBG("active open complete: local :%u <-> peer %08x:%u rcv_nxt=%u\n",
+            sock->local_port, net_ntohl(sock->remote_ip), sock->remote_port,
+            sock->rcv_nxt);
     tcp_window_unacked_ack(sock, seg_ack);
 
     tcp_send_untracked_ctl(sock->local_ip, sock->local_port,
@@ -102,6 +108,7 @@ static void tcp_simultaneous_open_ack(struct tcp_sock *sock, uint32_t seg_seq, u
 
     /* Bare SYN: carries no usable ack, so snd_wl2 stays zero. */
     tcp_window_seed(sock, seg_seq, 0, seg_wnd);
+    NET_DBG("simultaneous open: syn-ack from :%u\n", sock->local_port);
     net_err_t err = tcp_send_tracked_ctl(sock, TCP_SYN | TCP_ACK, sock->snd_una, sock->rcv_nxt);
     if (err == NET_ERR_OK)
         sock->state = TCP_SYN_RCVD;
@@ -123,7 +130,8 @@ static void tcp_handle_listen(struct tcp_sock *listener, uint8_t flags, uint32_t
         /* At capacity: drop the SYN silently.  An RST would make
          * well-behaved clients fail immediately; dropping lets them
          * retry once a slot frees up. */
-        NET_DBG("tcp_handle_listen: backlog full, dropping SYN\n");
+        NET_DBG("listen :%u backlog full, dropping SYN from %08x:%u\n",
+                listener->local_port, net_ntohl(src_ip), src_port);
         return;
     }
 
@@ -147,9 +155,14 @@ static void tcp_handle_listen(struct tcp_sock *listener, uint8_t flags, uint32_t
     dlist_append(&tcp_socks, &child->list_node);
 
     net_err_t err = tcp_send_tracked_ctl(child, TCP_SYN | TCP_ACK, child->snd_una, child->rcv_nxt);
-    if (err == NET_ERR_OK)
+    if (err == NET_ERR_OK) {
         child->state = TCP_SYN_RCVD;
-    else {
+        NET_DBG("listen :%u forked child for %08x:%u, syn-ack isn=%u rcv_nxt=%u\n",
+                listener->local_port, net_ntohl(src_ip), src_port,
+                child->snd_una, child->rcv_nxt);
+    } else {
+        NET_DBG("listen :%u syn-ack failed (%d), dropping child\n",
+                listener->local_port, err);
         tcp_remove(child);
     }
 }
@@ -193,6 +206,8 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
              * SYN kills the connection (RFC 9293 3.10.7.3); the rest
              * are stale and ignored. */
             if (seg_ack == sock->snd_nxt) {
+                NET_DBG("syn_sent :%u refused by peer, closing\n",
+                        sock->local_port);
                 struct tcp_seg *seg, *tmp;
                 dlist_for_each_entry_safe(&sock->unacked, seg, tmp,
                                           struct tcp_seg, node)
@@ -200,6 +215,9 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
                 tcp_rtx_arm(sock); /* empty list -> disarms the timer */
                 sock->state = TCP_CLOSED;
                 sock->flags &= ~TCP_FLAGS_CONNECTED;
+            } else {
+                NET_DBG("syn_sent :%u stale rst (ack=%u), ignored\n",
+                        sock->local_port, seg_ack);
             }
         } else if ((flags & TCP_ACK) && seg_ack != sock->snd_nxt) {
             /* Unacceptable ack: no connection exists for this
@@ -221,6 +239,9 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
         /* Expect the ACK to our SYN-ACK. */
         if ((flags & TCP_ACK) && seg_ack == sock->snd_nxt) {
             sock->state   = TCP_ESTABLISHED;
+            NET_DBG("passive open complete :%u <-> %08x:%u\n",
+                    sock->local_port, net_ntohl(sock->remote_ip),
+                    sock->remote_port);
             tcp_window_unacked_ack(sock, seg_ack);
 
             /* Handshake complete: hand the child to its listener's
@@ -257,6 +278,8 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
          * sitting exactly at the receive edge counts (a zero-length
          * segment is in-window only there, RFC 9293 3.10.7.2). */
         if ((flags & TCP_RST) && seg_seq == sock->rcv_nxt) {
+            NET_DBG("established :%u reset by peer, closing\n",
+                    sock->local_port);
             struct tcp_seg *seg, *tmp;
             dlist_for_each_entry_safe(&sock->unacked, seg, tmp,
                                       struct tcp_seg, node)
@@ -342,6 +365,10 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
     if (flags & (TCP_SYN | TCP_FIN))
         seg_len++; /* SYN/FIN consume one sequence number */
 
+    NET_DBG("rx %08x:%u -> %08x:%u fl=%02x seq=%u ack=%u len=%u wnd=%u\n",
+            net_ntohl(src_ip), src_port, net_ntohl(dst_ip), dst_port,
+            flags, seg_seq, seg_ack, seg_len, seg_wnd);
+
     /* Verify checksum. */
     if (net_chksum_tcp(nb, src_ip, dst_ip, (uint16_t)nb->len) != 0) {
         nbuf_free(nb);
@@ -388,6 +415,8 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
         /* No socket wants this segment: reply RST unless it is
          * itself a RST or a broadcast/multicast frame.  Consumes
          * nb. */
+        NET_DBG("demux: no match for %08x:%u -> %08x:%u\n",
+                net_ntohl(src_ip), src_port, net_ntohl(dst_ip), dst_port);
         tcp_reply_rst(nb, src_ip, dst_ip, src_port, dst_port, flags,
                       seg_seq, seg_ack, seg_len);
     }

@@ -22,6 +22,7 @@
 #include <eas/dlist.h>
 
 #include "tcp.h"
+#include "debug.h"
 
 #include <eas/net/net.h>
 #include <eas/net/tcp.h>
@@ -67,9 +68,14 @@ bool tcp_window_recv(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf *nb)
 {
     uint32_t len = nb->len;
     if (len > 0 && seg_seq == sock->rcv_nxt) {
+        NET_DBG("rcv :%u in-order len=%u rcv_nxt %u -> %u\n",
+                sock->local_port, len, sock->rcv_nxt, sock->rcv_nxt + len);
         sock->rcv_nxt += len;
         return true; /* caller must not free nb */
     }
+    if (len > 0)
+        NET_DBG("rcv :%u out-of-order seq=%u expected=%u, dropped\n",
+                sock->local_port, seg_seq, sock->rcv_nxt);
     return false;
 }
 
@@ -83,6 +89,8 @@ void tcp_window_update(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack
 {
     if (TCP_SEQ_LT(sock->snd_wl1, seg_seq) ||
         (sock->snd_wl1 == seg_seq && TCP_SEQ_LEQ(sock->snd_wl2, seg_ack))) {
+        NET_DBG("snd :%u peer window %u -> %u\n",
+                sock->local_port, sock->snd_wnd, seg_wnd);
         sock->snd_wnd = seg_wnd;
         sock->snd_wl1 = seg_seq;
         sock->snd_wl2 = seg_ack;
@@ -102,12 +110,17 @@ void tcp_window_unacked_ack(struct tcp_sock *sock, uint32_t ack_no)
         return;
 
     struct tcp_seg *seg, *tmp;
+    unsigned int retired = 0;
     dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node) {
         uint32_t seg_end = net_ntohl(seg->tcp->seq) + seg->len;
-        if (TCP_SEQ_LEQ(seg_end, ack_no))
+        if (TCP_SEQ_LEQ(seg_end, ack_no)) {
+            retired++;
             tcp_seg_free(seg);
+        }
     }
 
+    NET_DBG("ack :%u ack=%u una %u -> %u, %u seg(s) retired\n",
+            sock->local_port, ack_no, sock->snd_una, ack_no, retired);
     sock->snd_una = ack_no;
     tcp_rtx_arm(sock);
 }
