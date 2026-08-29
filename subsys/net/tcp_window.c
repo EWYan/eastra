@@ -38,10 +38,12 @@ uint16_t tcp_window_advertise(const struct tcp_sock *sock)
 /* Open the send window at @p isn: the sequence-space edges every
  * connection starts from (SYN occupies isn, so first data byte is
  * isn + 1).  Called at active open and at listener-fork time. */
-void tcp_window_open(struct tcp_sock *sock, uint32_t isn)
+void tcp_window_init(struct tcp_sock *sock, uint32_t isn)
 {
     sock->snd_una = isn;
-    sock->snd_nxt = isn + 1u;
+    sock->snd_nxt = isn;
+    dlist_init(&sock->unacked);
+    dlist_init(&sock->unsent);
 }
 
 /* Seed the window state from a handshake segment (SYN or SYN-ACK):
@@ -58,19 +60,12 @@ void tcp_window_seed(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
     sock->snd_wl2 = seg_ack;
 }
 
-/* The send edge moved: @p len sequence bytes just went on the wire
- * (or into the unacked queue).  This is where usable-window
- * bookkeeping will hook once flow control lands. */
-void tcp_window_sent(struct tcp_sock *sock, uint32_t len)
-{
-    sock->snd_nxt += len;
-}
-
 /* Receive-window check and slide: @p seg_seq must sit exactly at
  * the left edge for delivery (no reorder queue yet); accepting it
  * advances the edge.  Returns false for out-of-order segments. */
-bool tcp_window_recv(struct tcp_sock *sock, uint32_t seg_seq, uint32_t len)
+bool tcp_window_recv(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf *nb)
 {
+    uint32_t len = nb->len;
     if (len > 0 && seg_seq == sock->rcv_nxt) {
         sock->rcv_nxt += len;
         return true; /* caller must not free nb */

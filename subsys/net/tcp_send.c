@@ -29,8 +29,52 @@
 
 #include "tcp.h"
 
+/* Build the TCP header around the payload already in @p nb and hand
+ * the frame to IPv4.  When @p seg is given, record the egress
+ * interface and header position for later retransmits. */
 static net_err_t tcp_send_payload(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack,
-                                  struct nbuf *nb, struct tcp_seg *seg);
+                                  struct nbuf *nb, struct tcp_seg *seg)
+{
+    if (nb == NULL)
+        return NET_ERR_ARG;
+
+    struct tcp_hdr *tcp = nbuf_push(nb, TCP_HDR_LEN);
+    if (tcp == NULL) {
+        return NET_ERR_BUF;
+    }
+
+    tcp->src_port  = net_htons(sock->local_port);
+    tcp->dst_port  = net_htons(sock->remote_port);
+    tcp->seq       = net_htonl(seq);
+    tcp->ack       = net_htonl(ack);
+    tcp->data_off = (uint8_t)((TCP_HDR_LEN / 4u) << 4);
+    tcp->flags     = flags;
+    tcp->window    = net_htons(tcp_window_advertise(sock));
+    tcp->chksum    = 0;
+    tcp->urg_ptr   = 0;
+
+    /* Route once: we need the source IP for the TCP checksum, the
+     * egress interface for later retransmits (seg->iface -- rtx
+     * silently no-ops without it), and the same interface is passed
+     * to ipv4_output to avoid a second route lookup. */
+    struct net_if *iface = ipv4_route(sock->remote_ip);
+    if (iface == NULL) {
+        return NET_ERR_RTE;
+    }
+
+    uint32_t src_ip = sock->local_ip;
+    if (src_ip == 0)
+        src_ip = iface->ip_addr;
+
+    if (seg != NULL) {
+        seg->iface = iface;
+        seg->tcp   = tcp;
+    }
+
+    tcp->chksum = net_chksum_tcp(nb, src_ip, sock->remote_ip, (uint16_t)nb->len);
+
+    return ipv4_output(nb, src_ip, sock->remote_ip, IPv4_PROTO_TCP, 0, 0, iface);
+}
 
 /* Active open: send the SYN and move to SYN_SENT. */
 net_err_t tcp_send_con_sync(struct tcp_sock *sock)
@@ -89,53 +133,6 @@ net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t se
     }
 
     return ret;
-}
-
-/* Build the TCP header around the payload already in @p nb and hand
- * the frame to IPv4.  When @p seg is given, record the egress
- * interface and header position for later retransmits. */
-static net_err_t tcp_send_payload(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack,
-                                  struct nbuf *nb, struct tcp_seg *seg)
-{
-    if (nb == NULL)
-        return NET_ERR_ARG;
-
-    struct tcp_hdr *tcp = nbuf_push(nb, TCP_HDR_LEN);
-    if (tcp == NULL) {
-        return NET_ERR_BUF;
-    }
-
-    tcp->src_port  = net_htons(sock->local_port);
-    tcp->dst_port  = net_htons(sock->remote_port);
-    tcp->seq       = net_htonl(seq);
-    tcp->ack       = net_htonl(ack);
-    tcp->data_off = (uint8_t)((TCP_HDR_LEN / 4u) << 4);
-    tcp->flags     = flags;
-    tcp->window    = net_htons(tcp_window_advertise(sock));
-    tcp->chksum    = 0;
-    tcp->urg_ptr   = 0;
-
-    /* Route once: we need the source IP for the TCP checksum, the
-     * egress interface for later retransmits (seg->iface -- rtx
-     * silently no-ops without it), and the same interface is passed
-     * to ipv4_output to avoid a second route lookup. */
-    struct net_if *iface = ipv4_route(sock->remote_ip);
-    if (iface == NULL) {
-        return NET_ERR_RTE;
-    }
-
-    uint32_t src_ip = sock->local_ip;
-    if (src_ip == 0)
-        src_ip = iface->ip_addr;
-
-    if (seg != NULL) {
-        seg->iface = iface;
-        seg->tcp   = tcp;
-    }
-
-    tcp->chksum = net_chksum_tcp(nb, src_ip, sock->remote_ip, (uint16_t)nb->len);
-
-    return ipv4_output(nb, src_ip, sock->remote_ip, IPv4_PROTO_TCP, 0, 0, iface);
 }
 
 /* Send @p data on an established connection.  Splits it into

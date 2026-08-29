@@ -103,8 +103,6 @@ static void tcp_handle_listen(struct tcp_sock *listener, uint8_t flags, uint32_t
     child->arg        = listener->arg;
     child->remote_ip  = src_ip;
     child->remote_port = src_port;
-    child->snd_una     = tcp_new_iss();
-    child->snd_nxt     = child->snd_una;
     child->rcv_nxt     = seg_seq + 1u;
     /* Seed the send window from the client's SYN (it carries no
      * ack, so snd_wl2 stays zero). */
@@ -165,7 +163,6 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
     case TCP_SYN_RCVD:
         /* Expect the ACK to our SYN-ACK. */
         if ((flags & TCP_ACK) && seg_ack == sock->snd_nxt) {
-            sock->snd_una = seg_ack;
             sock->state   = TCP_ESTABLISHED;
             tcp_window_unacked_ack(sock, seg_ack);
 
@@ -209,7 +206,7 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
          * payload to the recv callback (which owns the nbuf from
          * here).  Out-of-order segments are dropped -- no reorder
          * queue yet; the peer retransmits. */
-        if(tcp_window_recv(sock, seg_seq, nb->len)) {
+        if(tcp_window_recv(sock, seg_seq, nb)) {
         
             tcp_send_untracked_ctl(sock, TCP_ACK, sock->snd_nxt, sock->rcv_nxt);
 
