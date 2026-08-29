@@ -159,6 +159,7 @@ static void test_tcp_reset_cbs(void)
 {
     test_tcp_accepted = NULL;
     test_tcp_accepts = 0;
+    test_tcp_rxbuf[0] = '\0';
     test_tcp_rxlen = 0;
 }
 

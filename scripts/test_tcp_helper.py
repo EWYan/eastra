@@ -80,31 +80,30 @@ def tcp_server():
 
 
 def tcp_client():
-    """Connect to eastra's :9999 via QEMU hostfwd."""
+    """Connect to eastra's :9999 via QEMU hostfwd.
+
+    The guest only listens once the test_tcp server test runs, and a
+    premature connect is answered with a RST (closed port), so retry
+    the whole exchange until the guest is ready."""
     log(f"TCP client: waiting to connect to localhost:{CLI_PORT}")
     for attempt in range(1, 31):
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         s.settimeout(2)
         try:
             s.connect(("127.0.0.1", CLI_PORT))
-            log(f"  connected to localhost:{CLI_PORT} (attempt {attempt})")
-            s.settimeout(10)
-            try:
-                s.sendall(b"ping-from-host")
-                expected = b"pong-from-guest"
-                data = recv_exact(s, expected)
-                if data == expected:
-                    log(f"  :{CLI_PORT} received {len(data)} bytes (ok): {data!r}")
-                else:
-                    log(f"  :{CLI_PORT} received {len(data)} bytes (unexpected): {data!r}")
-            except OSError as e:
-                log(f"  :{CLI_PORT} exchange failed: {e}")
-            s.close()
-            log(f"  :{CLI_PORT} connection closed")
-            return
-        except (ConnectionRefusedError, socket.timeout, OSError):
-            s.close()
-            time.sleep(1)
+            s.sendall(b"ping-from-host")
+            expected = b"pong-from-guest"
+            data = recv_exact(s, expected)
+            if data == expected:
+                log(f"  :{CLI_PORT} received {len(data)} bytes (ok): {data!r}")
+                s.close()
+                log(f"  :{CLI_PORT} connection closed")
+                return
+            log(f"  :{CLI_PORT} attempt {attempt}: got {data!r}, retrying")
+        except OSError as e:
+            log(f"  :{CLI_PORT} attempt {attempt} failed: {e}")
+        s.close()
+        time.sleep(1)
     log(f"  gave up connecting to localhost:{CLI_PORT} after 30 attempts")
 
 
