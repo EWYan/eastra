@@ -109,6 +109,27 @@ static void tcp_rtx_disarm(struct tcp_sock *sock)
     sock->rtx_active = false;
 }
 
+/* Tear a connection down after an error (peer reset, retransmit
+ * failure): flush the tracked and queued segments, disarm the
+ * retransmit timer, clear connection state and park the socket in
+ * CLOSED.  The PCB itself stays on the global list for its owner to
+ * release with tcp_remove().  Caller must hold net_lock. */
+void tcp_conn_abort(struct tcp_sock *sock)
+{
+    if (sock == NULL)
+        return;
+
+    struct tcp_seg *seg, *tmp;
+    dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node)
+        tcp_seg_free(seg);
+    dlist_for_each_entry_safe(&sock->unsent, seg, tmp, struct tcp_seg, node)
+        tcp_seg_free(seg);
+
+    tcp_rtx_disarm(sock);
+    sock->state = TCP_CLOSED;
+    sock->flags &= ~TCP_FLAGS_CONNECTED;
+}
+
 static void tcp_rtx_fire(struct tcp_sock *sock)
 {
     if (!sock->rtx_active)
@@ -129,7 +150,6 @@ static void tcp_rtx_fire(struct tcp_sock *sock)
             NET_DBG("rtx: seg seq=%u retries exhausted, giving up\n",
                     net_ntohl(seg->tcp->seq));
             tcp_seg_free(seg);
-            sock->state = TCP_CLOSED;
             if (sock->parent != NULL) {
                 /* Handshake died on a listener's child: nobody owns
                  * it, so reclaim it.  It would otherwise hold a
@@ -137,7 +157,9 @@ static void tcp_rtx_fire(struct tcp_sock *sock)
                  * the timer and frees the remaining segments. */
                 tcp_remove(sock);
             } else {
-                tcp_rtx_disarm(sock);
+                /* Same cleanup as a peer reset: everything dropped,
+                 * timer disarmed, back to CLOSED. */
+                tcp_conn_abort(sock);
             }
             return;
         }

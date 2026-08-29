@@ -208,13 +208,7 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
             if (seg_ack == sock->snd_nxt) {
                 NET_DBG("syn_sent :%u refused by peer, closing\n",
                         sock->local_port);
-                struct tcp_seg *seg, *tmp;
-                dlist_for_each_entry_safe(&sock->unacked, seg, tmp,
-                                          struct tcp_seg, node)
-                    tcp_seg_free(seg);
-                tcp_rtx_arm(sock); /* empty list -> disarms the timer */
-                sock->state = TCP_CLOSED;
-                sock->flags &= ~TCP_FLAGS_CONNECTED;
+                tcp_conn_abort(sock);
             } else {
                 NET_DBG("syn_sent :%u stale rst (ack=%u), ignored\n",
                         sock->local_port, seg_ack);
@@ -280,16 +274,7 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
         if ((flags & TCP_RST) && seg_seq == sock->rcv_nxt) {
             NET_DBG("established :%u reset by peer, closing\n",
                     sock->local_port);
-            struct tcp_seg *seg, *tmp;
-            dlist_for_each_entry_safe(&sock->unacked, seg, tmp,
-                                      struct tcp_seg, node)
-                tcp_seg_free(seg);
-            dlist_for_each_entry_safe(&sock->unsent, seg, tmp,
-                                      struct tcp_seg, node)
-                tcp_seg_free(seg);
-            tcp_rtx_arm(sock); /* empty list -> disarms the timer */
-            sock->state = TCP_CLOSED;
-            sock->flags &= ~TCP_FLAGS_CONNECTED;
+            tcp_conn_abort(sock);
             break;
         }
 

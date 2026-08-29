@@ -74,6 +74,11 @@ void tcp_seg_free(struct tcp_seg *seg);
  * unacked list. */
 void tcp_rtx_arm(struct tcp_sock *sock);
 
+/* Drop every tracked/queued segment, disarm the retransmit timer and
+ * park the socket in CLOSED (peer reset, retransmit failure).  The
+ * PCB stays alive for its owner to release with tcp_remove(). */
+void tcp_conn_abort(struct tcp_sock *sock);
+
 /* ---- tcp_send.c: segment output ---------------------------------------- */
 
 /* Active open: send the SYN and move to SYN_SENT. */
