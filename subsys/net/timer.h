@@ -22,8 +22,7 @@
 #include <eas/clock.h>
 
 struct ntimer {
-    eas_tick_t last;  
-    eas_tick_t timeout;
+    eas_tick_t expired;  
     eas_tick_t period;
     bool active;
 };
@@ -35,8 +34,7 @@ struct ntimer {
  */
 static inline void ntimer_start(struct ntimer *t, eas_tick_t timeout, eas_tick_t period)
 {
-    t->last = eas_tick_get();
-    t->timeout  = timeout;
+    t->expired = eas_tick_get() + timeout;
     t->period = period;
     t->active = true;
 }
@@ -56,15 +54,14 @@ static inline bool ntimer_check(struct ntimer *t)
     }
 
     eas_tick_t now = eas_tick_get();
-    eas_tick_t expired = t->last + t->timeout;
+    eas_tick_t expired = t->expired;
 
     if (!CLOCK_EXPIRED(expired, now)) {
         return false;
     }
 
     if(t->period > 0) {
-        t->last = now;
-        t->timeout  = t->period;
+        t->expired = now + t->period;
     } else {
         t->active = false;
     }
@@ -81,7 +78,7 @@ static inline bool ntimer_check(struct ntimer *t)
  */
 static inline eas_tick_t ntimer_remaining(const struct ntimer *t, eas_tick_t now)
 {
-    eas_tick_t expired = t->last + t->timeout;
+    eas_tick_t expired = t->expired;
     if (CLOCK_EXPIRED(expired, now)) {
         return 0;
     } else {
