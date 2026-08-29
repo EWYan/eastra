@@ -96,6 +96,7 @@
 #define E1000_IRQ_RXDW       (1u << 7)
 
 #define E1000_TXD_CMD_EOP 0x01u /* End of Packet       */
+#define E1000_TXD_CMD_RS  0x08u /* Report Status       */
 #define E1000_TXD_STAT_DD 0x01u /* Descriptor Done     */
 #define E1000_RXD_STAT_DD 0x01u /* Descriptor Done     */
 #define E1000_RXD_STAT_EOP 0x02u /* End of Packet      */
@@ -261,7 +262,10 @@ static net_err_t e1000_send(const struct device *dev, const void *buf, size_t le
     memcpy(d->tx_bufs[tail], buf, len);
     d->tx_ring[tail].addr   = (uint64_t)(uintptr_t)d->tx_bufs[tail];
     d->tx_ring[tail].length = len;
-    d->tx_ring[tail].cmd    = E1000_TXD_CMD_EOP;
+    /* RS makes the hardware write DD back once the frame is on the
+     * wire, so the busy check above keeps working after the first
+     * lap around the ring. */
+    d->tx_ring[tail].cmd    = E1000_TXD_CMD_EOP | E1000_TXD_CMD_RS;
     d->tx_ring[tail].status = 0;
 
     e1000_wr(d, E1000_TDT, next);
