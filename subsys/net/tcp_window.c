@@ -109,6 +109,14 @@ void tcp_window_unacked_ack(struct tcp_sock *sock, uint32_t ack_no)
     if (TCP_SEQ_LT(ack_no, sock->snd_una) || TCP_SEQ_LT(sock->snd_nxt, ack_no))
         return;
 
+    /* A duplicate ack acknowledges nothing new: leave snd_una and the
+     * retransmit timer alone.  Re-arming here would point the timer
+     * at an already-expired deadline and fire spurious
+     * retransmissions (later, dup-ack counting will drive fast
+     * retransmit instead). */
+    if (ack_no == sock->snd_una)
+        return;
+
     struct tcp_seg *seg, *tmp;
     unsigned int retired = 0;
     dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node) {
