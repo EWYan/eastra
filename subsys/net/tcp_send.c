@@ -30,10 +30,13 @@
 #include "tcp.h"
 
 /* Build the TCP header around the payload already in @p nb and hand
- * the frame to IPv4.  When @p seg is given, record the egress
- * interface and header position for later retransmits. */
-static net_err_t tcp_send_payload(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack,
-                                  struct nbuf *nb, struct tcp_seg *seg)
+ * the frame to IPv4.  The endpoints are explicit -- the RST-reply
+ * path has no socket at all, it answers from the reversed incoming
+ * 4-tuple.  When @p seg is given, record the egress interface and
+ * header position for later retransmits. */
+static net_err_t tcp_send_payload(struct nbuf *nb, uint8_t flags, uint32_t seq, uint32_t ack,
+                                  uint16_t wnd, uint32_t src_ip, uint16_t src_port,
+                                  uint32_t dst_ip, uint16_t dst_port, struct tcp_seg *seg)
 {
     if (nb == NULL)
         return NET_ERR_ARG;
@@ -43,13 +46,13 @@ static net_err_t tcp_send_payload(struct tcp_sock *sock, uint8_t flags, uint32_t
         return NET_ERR_BUF;
     }
 
-    tcp->src_port  = net_htons(sock->local_port);
-    tcp->dst_port  = net_htons(sock->remote_port);
+    tcp->src_port  = net_htons(src_port);
+    tcp->dst_port  = net_htons(dst_port);
     tcp->seq       = net_htonl(seq);
     tcp->ack       = net_htonl(ack);
     tcp->data_off = (uint8_t)((TCP_HDR_LEN / 4u) << 4);
     tcp->flags     = flags;
-    tcp->window    = net_htons(tcp_window_advertise(sock));
+    tcp->window    = net_htons(wnd);
     tcp->chksum    = 0;
     tcp->urg_ptr   = 0;
 
@@ -57,12 +60,11 @@ static net_err_t tcp_send_payload(struct tcp_sock *sock, uint8_t flags, uint32_t
      * egress interface for later retransmits (seg->iface -- rtx
      * silently no-ops without it), and the same interface is passed
      * to ipv4_output to avoid a second route lookup. */
-    struct net_if *iface = ipv4_route(sock->remote_ip);
+    struct net_if *iface = ipv4_route(dst_ip);
     if (iface == NULL) {
         return NET_ERR_RTE;
     }
 
-    uint32_t src_ip = sock->local_ip;
     if (src_ip == 0)
         src_ip = iface->ip_addr;
 
@@ -71,9 +73,9 @@ static net_err_t tcp_send_payload(struct tcp_sock *sock, uint8_t flags, uint32_t
         seg->tcp   = tcp;
     }
 
-    tcp->chksum = net_chksum_tcp(nb, src_ip, sock->remote_ip, (uint16_t)nb->len);
+    tcp->chksum = net_chksum_tcp(nb, src_ip, dst_ip, (uint16_t)nb->len);
 
-    return ipv4_output(nb, src_ip, sock->remote_ip, IPv4_PROTO_TCP, 0, 0, iface);
+    return ipv4_output(nb, src_ip, dst_ip, IPv4_PROTO_TCP, 0, 0, iface);
 }
 
 /* Active open: send the SYN and move to SYN_SENT. */
@@ -89,13 +91,24 @@ net_err_t tcp_send_con_sync(struct tcp_sock *sock)
 }
 
 /* Send a control segment that needs no retransmission tracking
- * (pure ACKs, RST). */
-net_err_t tcp_send_untracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack)
+ * (pure ACKs, RST).  Endpoints are explicit, so callers need no
+ * socket.  @p wnd is the advertised receive window (0 on a RST).
+ * @p nb may be NULL to allocate an empty buffer; otherwise the
+ * buffer is reused in place (it must carry TCP_HDR_LEN of headroom;
+ * any payload in it becomes part of the segment) and is consumed on
+ * success and failure alike. */
+net_err_t tcp_send_untracked_ctl(uint32_t src_ip, uint16_t src_port,
+                                 uint32_t dst_ip, uint16_t dst_port,
+                                 uint8_t flags, uint32_t seq, uint32_t ack,
+                                 uint16_t wnd, struct nbuf *nb)
 {
-    struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, 0);
-    if (nb == NULL)
-        return NET_ERR_MEM;
-    net_err_t ret = tcp_send_payload(sock, flags, seq, ack, nb, NULL);
+    if (nb == NULL) {
+        nb = nbuf_alloc(NET_NBUF_HEADROOM, 0);
+        if (nb == NULL)
+            return NET_ERR_MEM;
+    }
+    net_err_t ret = tcp_send_payload(nb, flags, seq, ack, wnd,
+                                     src_ip, src_port, dst_ip, dst_port, NULL);
     if (ret != NET_ERR_OK)
         nbuf_free(nb);
     return ret;
@@ -120,7 +133,9 @@ net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t se
 
     /* seg holds one reference; the TX path consumes another. */
     nbuf_ref(seg->nb);
-    net_err_t ret = tcp_send_payload(sock, flags, seq, ack, seg->nb, seg);
+    net_err_t ret = tcp_send_payload(seg->nb, flags, seq, ack, tcp_window_advertise(sock),
+                                     sock->local_ip, sock->local_port,
+                                     sock->remote_ip, sock->remote_port, seg);
 
     if (ret != NET_ERR_OK) {
         /* The TX path returns our reference unconsumed on error, so
@@ -176,8 +191,10 @@ net_err_t tcp_send(struct tcp_sock *sock, const void *data, uint16_t len)
 
         /* seg holds one reference; the TX path consumes another. */
         nbuf_ref(seg->nb);
-        net_err_t err = tcp_send_payload(sock, TCP_ACK | TCP_PSH, sock->snd_nxt,
-                                         sock->rcv_nxt, seg->nb, seg);
+        net_err_t err = tcp_send_payload(seg->nb, TCP_ACK | TCP_PSH, sock->snd_nxt,
+                                         sock->rcv_nxt, tcp_window_advertise(sock),
+                                         sock->local_ip, sock->local_port,
+                                         sock->remote_ip, sock->remote_port, seg);
         if (err != NET_ERR_OK) {
             nbuf_free(seg->nb);
             tcp_seg_free(seg);

@@ -80,8 +80,15 @@ void tcp_rtx_arm(struct tcp_sock *sock);
 net_err_t tcp_send_con_sync(struct tcp_sock *sock);
 
 /* Send a control segment that needs no retransmission tracking
- * (pure ACKs). */
-net_err_t tcp_send_untracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack);
+ * (pure ACKs, RST).  Endpoints are explicit, so callers need no
+ * socket (the RST reply answers from the reversed incoming
+ * 4-tuple).  @p wnd is the advertised receive window (0 on a RST).
+ * @p nb may be NULL to allocate an empty buffer; otherwise the
+ * buffer is reused in place and consumed either way. */
+net_err_t tcp_send_untracked_ctl(uint32_t src_ip, uint16_t src_port,
+                                 uint32_t dst_ip, uint16_t dst_port,
+                                 uint8_t flags, uint32_t seq, uint32_t ack,
+                                 uint16_t wnd, struct nbuf *nb);
 
 /* Send a control segment tracked for retransmission (SYN, SYN-ACK,
  * later FIN). */
