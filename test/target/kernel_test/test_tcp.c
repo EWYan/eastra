@@ -327,7 +327,7 @@ static void test_tcp_data_path(void)
 /* ---- TCP on-wire handshake tests ---------------------------------------- */
 
 #define TCP_SRV_PORT  8888u
-#define TCP_SRV_WAIT  5000u
+#define TCP_SRV_WAIT  10000u
 #define TCP_CLI_PORT  9999u
 #define TCP_CLI_WAIT  5000u
 
@@ -339,20 +339,34 @@ static void test_tcp_client_handshake(void)
         return;
     }
 
-    struct tcp_sock *sock = tcp_new();
-    TEST_ASSERT_NOT_NULL(sock, "tcp_new failed");
-    TEST_ASSERT_EQ(tcp_bind(sock, 0, 4242), NET_ERR_OK, "tcp_bind failed");
-
-    net_lock();
-    net_err_t err = tcp_connect(sock, NET_MAKE_IP(10, 0, 2, 2), TCP_SRV_PORT);
-    net_unlock();
-    TEST_ASSERT_EQ(err, NET_ERR_OK, "tcp_connect failed");
-
-    for (uint32_t w = 0; w < TCP_SRV_WAIT && sock->state != TCP_ESTABLISHED; w += 50)
-        eas_thread_sleep(50);
-
+    /* The peer may not be up yet: a refused connect (RST) aborts the
+     * socket back to CLOSED.  Start over with a *fresh* socket on
+     * every retry, like a real client: a new ephemeral port and a
+     * new ISN avoid confusing the peer (and any middlebox) with a
+     * resurrected 4-tuple whose sequence space no longer matches. */
+    struct tcp_sock *sock = NULL;
+    for (uint32_t w = 0; w < TCP_SRV_WAIT && (sock == NULL || sock->state != TCP_ESTABLISHED);
+         w += 100) {
+        /* Socket-list surgery races the net thread: hold net_lock
+         * around the remove/recreate. */
+        net_lock();
+        if (sock != NULL && sock->state == TCP_CLOSED) {
+            tcp_remove(sock);
+            sock = NULL;
+        }
+        if (sock == NULL) {
+            sock = tcp_new();
+            if (sock != NULL) {
+                tcp_bind(sock, 0, 0);
+                tcp_connect(sock, NET_MAKE_IP(10, 0, 2, 2), TCP_SRV_PORT);
+            }
+        }
+        net_unlock();
+        eas_thread_sleep(100);
+    }
+    TEST_ASSERT_NOT_NULL(sock, "client socket lost");
     TEST_ASSERT_EQ(sock->state, (long)TCP_ESTABLISHED,
-                  "client handshake did not complete (host server on 10.0.2.2:8888?)");
+                   "client handshake did not complete (host server on 10.0.2.2:8888?)");
 
     /* Data both ways: we send, the host server echoes a reply. */
     tcp_recv(sock, test_tcp_recv_cb, NULL);
