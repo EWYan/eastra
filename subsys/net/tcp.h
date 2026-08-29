@@ -59,6 +59,9 @@ void tcp_tmr(void);
  * it up to here). */
 #define TCP_RTO_MAX_TICKS    (30u * EAS_TICKS_PER_SEC)
 
+/* Zero-window persist probe cadence. */
+#define TCP_PERSIST_RTO_TICKS EAS_MS_TO_TICKS(1000)
+
 /* ---- Sequence-number ordering (RFC 9293) ------------------------------- */
 
 #define TCP_SEQ_LT(a, b)  ((int32_t)((uint32_t)(a) - (uint32_t)(b)) < 0)
@@ -86,6 +89,16 @@ void tcp_rtx_arm(struct tcp_sock *sock);
 void tcp_conn_abort(struct tcp_sock *sock);
 
 /* ---- tcp_send.c: segment output ---------------------------------------- */
+
+/* Transmit queued unsent segments while the peer's advertised window
+ * admits them (called when an ack slides snd_una or the peer opens
+ * the window).  Data that does not fit waits on the unsent queue;
+ * with the window closed, the persist probe cadence is armed. */
+void tcp_send_flush_unsent(struct tcp_sock *sock);
+
+/* Zero-window probe: one untracked byte from the head of the unsent
+ * queue, forcing the peer to answer with a fresh window. */
+void tcp_send_persist_probe(struct tcp_sock *sock);
 
 /* Active open: send the SYN and move to SYN_SENT. */
 net_err_t tcp_send_con_sync(struct tcp_sock *sock);

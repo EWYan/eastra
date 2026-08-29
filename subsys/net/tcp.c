@@ -126,6 +126,7 @@ void tcp_conn_abort(struct tcp_sock *sock)
         tcp_seg_free(seg);
 
     tcp_rtx_disarm(sock);
+    sock->persist_active = false;
     sock->state = TCP_CLOSED;
     sock->flags &= ~TCP_FLAGS_CONNECTED;
 }
@@ -211,6 +212,17 @@ void tcp_tmr(void)
     /* Safe iteration: tcp_rtx_fire may remove an abandoned listener
      * child once its retransmits are exhausted. */
     dlist_for_each_entry_safe(&tcp_socks, it, tmp, struct tcp_sock, list_node) {
+        /* Zero-window persist probe: nudge the peer for a window
+         * update while data sits queued. */
+        if (it->persist_active && CLOCK_EXPIRED(it->persist_deadline, now)) {
+            if (dlist_is_empty(&it->unsent)) {
+                it->persist_active = false;
+            } else {
+                tcp_send_persist_probe(it);
+                it->persist_deadline = now + TCP_PERSIST_RTO_TICKS;
+            }
+        }
+
         if (!it->rtx_active)
             continue;
         if (!CLOCK_EXPIRED(it->rtx_deadline, now))

@@ -158,6 +158,125 @@ net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t se
  * MSS-sized segments, transmits each and tracks it for
  * retransmission.  Flow control is not implemented yet: segments go
  * out regardless of the peer's advertised window. */
+/* Split the tail off an unsent segment so the head fits the peer's
+ * remaining window: @p keep bytes stay in @p seg, the rest moves to
+ * a fresh segment which the caller queues right after it.  Returns
+ * NULL (with @p seg untouched) when memory runs out. */
+static struct tcp_seg *seg_split_tail(struct tcp_seg *seg, uint16_t keep)
+{
+    uint16_t rest = seg->len - keep;
+
+    struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, rest);
+    if (nb == NULL)
+        return NULL;
+    void *dst = nbuf_put(nb, rest);
+    if (dst == NULL) {
+        nbuf_free(nb);
+        return NULL;
+    }
+    memcpy(dst, nbuf_data(seg->nb, keep), rest);
+
+    struct tcp_seg *tail = tcp_seg_alloc();
+    if (tail == NULL) {
+        nbuf_free(nb);
+        return NULL;
+    }
+    tail->nb  = nb;
+    tail->len = rest;
+    seg->len  = keep;
+    seg->nb->len = keep; /* unsent nbufs carry pure payload */
+    return tail;
+}
+
+/* Caller must hold net_lock.  Transmit queued unsent segments while
+ * the peer's advertised window admits them.  Segments are sent whole
+ * (splitting to fit a partly-opened window first); with the window
+ * closed and data still queued, the persist probe is armed. */
+void tcp_send_flush_unsent(struct tcp_sock *sock)
+{
+    while (!dlist_is_empty(&sock->unsent)) {
+        uint32_t flight = sock->snd_nxt - sock->snd_una;
+        if (flight >= sock->snd_wnd)
+            break; /* window closed or full: persist probe takes over */
+
+        struct tcp_seg *seg = dlist_entry(sock->unsent.head.next,
+                                          struct tcp_seg, node);
+        uint32_t avail = sock->snd_wnd - flight;
+
+        if (seg->len > avail) {
+            /* Partly-opened window: send what fits, keep the tail
+             * queued. */
+            struct tcp_seg *tail = seg_split_tail(seg, (uint16_t)avail);
+            if (tail == NULL)
+                break; /* out of memory: retry on the next flush */
+            dlist_insert_after(&seg->node, &tail->node);
+            NET_DBG("flow :%u split %u/%u (wnd %u)\n",
+                    sock->local_port, (unsigned)avail,
+                    (unsigned)(avail + tail->len), sock->snd_wnd);
+        }
+
+        dlist_remove(&seg->node);
+        /* seg holds one reference; the TX path consumes another. */
+        nbuf_ref(seg->nb);
+        NET_DBG("send :%u %u bytes seq=%u ack=%u\n",
+                sock->local_port, seg->len, sock->snd_nxt, sock->rcv_nxt);
+        net_err_t err = tcp_send_payload(seg->nb, TCP_ACK | TCP_PSH, sock->snd_nxt,
+                                         sock->rcv_nxt, tcp_window_advertise(sock),
+                                         sock->local_ip, sock->local_port,
+                                         sock->remote_ip, sock->remote_port, seg);
+        if (err != NET_ERR_OK) {
+            /* Transient (route/interface): back on the queue; the
+             * next ack-driven flush retries. */
+            dlist_prepend(&sock->unsent, &seg->node);
+            break;
+        }
+        tcp_window_unacked_append(sock, seg, false);
+    }
+
+    /* Window closed (or no room for the next segment) with data
+     * still queued: schedule persist probes. */
+    sock->persist_active = !dlist_is_empty(&sock->unsent);
+    if (sock->persist_active)
+        sock->persist_deadline = eas_tick_get() + TCP_PERSIST_RTO_TICKS;
+}
+
+/* Zero-window probe: one byte from the head unsent segment, sent
+ * untracked.  A peer with a closed window discards the byte but must
+ * answer with a fresh ACK carrying its window; the real segment is
+ * transmitted unchanged once the window reopens. */
+void tcp_send_persist_probe(struct tcp_sock *sock)
+{
+    struct tcp_seg *seg = dlist_entry(sock->unsent.head.next,
+                                      struct tcp_seg, node);
+    if (seg->nb == NULL || seg->len == 0)
+        return;
+
+    struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, 1);
+    if (nb == NULL)
+        return;
+    void *p = nbuf_put(nb, 1);
+    if (p == NULL) {
+        nbuf_free(nb);
+        return;
+    }
+    memcpy(p, nbuf_data(seg->nb, 0), 1);
+
+    NET_DBG("persist :%u probe seq=%u (%u bytes queued)\n",
+            sock->local_port, sock->snd_nxt,
+            (unsigned)(seg->len));
+    net_err_t err = tcp_send_payload(nb, TCP_ACK, sock->snd_nxt, sock->rcv_nxt,
+                                     tcp_window_advertise(sock),
+                                     sock->local_ip, sock->local_port,
+                                     sock->remote_ip, sock->remote_port, NULL);
+    if (err != NET_ERR_OK)
+        nbuf_free(nb);
+}
+
+/* Send @p data on an established connection.  Splits it into
+ * MSS-sized segments and queues them; only what the peer's
+ * advertised window (SND.WND) admits goes on the wire immediately --
+ * the rest drains from the unsent queue as acks slide snd_una and
+ * the peer opens the window. */
 net_err_t tcp_send(struct tcp_sock *sock, const void *data, uint16_t len)
 {
     if (sock == NULL || data == NULL)
@@ -192,26 +311,14 @@ net_err_t tcp_send(struct tcp_sock *sock, const void *data, uint16_t len)
         }
         seg->nb  = nb;
         seg->len = chunk;
-
-        /* seg holds one reference; the TX path consumes another. */
-        nbuf_ref(seg->nb);
-        NET_DBG("send :%u %u bytes seq=%u ack=%u\n",
-                sock->local_port, chunk, sock->snd_nxt, sock->rcv_nxt);
-        net_err_t err = tcp_send_payload(seg->nb, TCP_ACK | TCP_PSH, sock->snd_nxt,
-                                         sock->rcv_nxt, tcp_window_advertise(sock),
-                                         sock->local_ip, sock->local_port,
-                                         sock->remote_ip, sock->remote_port, seg);
-        if (err != NET_ERR_OK) {
-            nbuf_free(seg->nb);
-            tcp_seg_free(seg);
-            return err;
-        }
-
-        tcp_window_unacked_append(sock, seg, false);
+        dlist_append(&sock->unsent, &seg->node);
 
         pos  += chunk;
         left -= chunk;
     }
 
+    /* Transmit whatever fits the window now; the ack stream flushes
+     * the rest. */
+    tcp_send_flush_unsent(sock);
     return NET_ERR_OK;
 }

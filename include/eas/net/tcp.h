@@ -106,6 +106,12 @@ struct tcp_sock {
     bool rtx_active;
     eas_tick_t rtx_deadline;
 
+    /* Zero-window persist probe: armed while data sits in the unsent
+     * queue and the peer's window cannot take it, so a lost window
+     * update cannot deadlock the connection. */
+    bool persist_active;
+    eas_tick_t persist_deadline;
+
     /* Round-trip-time estimation (RFC 6298), ticks.  The derived RTO
      * times data-segment retransmission; SYN keeps its fixed RTO.
      * Samples come from segments acked on their first transmission
@@ -215,18 +221,20 @@ void tcp_recv(struct tcp_sock *sock, tcp_recv_fn recv, void *arg);
 /**
  * @brief Send data on an established connection.
  *
- * Splits @p data into MSS-sized segments (CONFIG_NET_TCP_MSS), sends
- * them and tracks each on the socket's unacked list for
- * retransmission.  Flow control is not implemented yet: segments are
- * sent regardless of the peer's advertised window.
+ * Splits @p data into MSS-sized segments and queues them.  Flow
+ * control applies: only what the peer's advertised window admits is
+ * transmitted immediately; the rest waits in the unsent queue and
+ * drains as acks slide snd_una and the peer opens its window (a
+ * persist probe covers a closed window).  Queued data is
+ * retransmitted like everything else on the unacked list.
  *
  * @param sock Connected socket.
  * @param data Payload to send.
  * @param len  Payload length in bytes.
- * @return NET_ERR_OK on success (all segments queued and sent),
- *         NET_ERR_CONN if not established, NET_ERR_MEM/NET_ERR_RTE on
- *         allocation or routing failure (segments already sent stay
- *         tracked for retransmission).
+ * @return NET_ERR_OK if @p data was accepted (queued and sent as the
+ *         window permits), NET_ERR_CONN if not established,
+ *         NET_ERR_MEM/NET_ERR_BUF on allocation failure (already
+ *         queued segments stay in flight).
  */
 net_err_t tcp_send(struct tcp_sock *sock, const void *data, uint16_t len);
 

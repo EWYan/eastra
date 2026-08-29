@@ -93,9 +93,12 @@ void tcp_window_update(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack
         (sock->snd_wl1 == seg_seq && TCP_SEQ_LEQ(sock->snd_wl2, seg_ack))) {
         NET_DBG("snd :%u peer window %u -> %u\n",
                 sock->local_port, sock->snd_wnd, seg_wnd);
+        bool grew = seg_wnd > sock->snd_wnd;
         sock->snd_wnd = seg_wnd;
         sock->snd_wl1 = seg_seq;
         sock->snd_wl2 = seg_ack;
+        if (grew)
+            tcp_send_flush_unsent(sock); /* peer opened the window */
     }
 }
 
@@ -137,6 +140,9 @@ void tcp_window_unacked_ack(struct tcp_sock *sock, uint32_t ack_no)
             sock->local_port, ack_no, sock->snd_una, ack_no, retired);
     sock->snd_una = ack_no;
     tcp_rtx_arm(sock);
+
+    /* The window just slid: queued data may fit now. */
+    tcp_send_flush_unsent(sock);
 }
 
 /* RFC 6298 round-trip-time estimation.  @p rtt is a fresh sample in
