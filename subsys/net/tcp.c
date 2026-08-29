@@ -144,7 +144,8 @@ static void tcp_rtx_fire(struct tcp_sock *sock)
 
         bool is_syn = (seg->tcp != NULL && (seg->tcp->flags & TCP_SYN));
         uint8_t max_retries = is_syn ? TCP_SYN_MAX_RETRIES : TCP_DATA_MAX_RETRIES;
-        eas_tick_t rto = is_syn ? TCP_SYN_RTO_TICKS : TCP_DATA_RTO_TICKS;
+        eas_tick_t rto = is_syn ? TCP_SYN_RTO_TICKS
+                                : (sock->rtt_valid ? sock->rto : TCP_DATA_RTO_TICKS);
 
         if (seg->rtx_retries >= max_retries) {
             NET_DBG("rtx: seg seq=%u retries exhausted, giving up\n",
@@ -165,7 +166,10 @@ static void tcp_rtx_fire(struct tcp_sock *sock)
         }
 
         seg->rtx_retries++;
-        seg->rtx_deadline = now + rto;
+        /* Exponential backoff: double the interval per retry, capped
+         * so a dead peer is still noticed in bounded time. */
+        uint8_t shift = seg->rtx_retries > 4 ? 4 : seg->rtx_retries;
+        seg->rtx_deadline = now + (rto << shift);
 
         NET_DBG("rtx_fire :%u seq=%u attempt %u/%u\n",
                 sock->local_port, net_ntohl(seg->tcp->seq),

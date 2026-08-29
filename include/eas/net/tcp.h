@@ -106,6 +106,15 @@ struct tcp_sock {
     bool rtx_active;
     eas_tick_t rtx_deadline;
 
+    /* Round-trip-time estimation (RFC 6298), ticks.  The derived RTO
+     * times data-segment retransmission; SYN keeps its fixed RTO.
+     * Samples come from segments acked on their first transmission
+     * only (Karn's algorithm). */
+    bool rtt_valid;      /**< srtt/rttvar initialized?          */
+    eas_tick_t srtt;     /**< Smoothed round-trip time.         */
+    eas_tick_t rttvar;   /**< Round-trip-time variation.        */
+    eas_tick_t rto;      /**< Current data retransmit timeout.  */
+
     struct tcp_sock *parent;     /**< Listener this child was forked from
                                       (NULL once established / detached). */
 

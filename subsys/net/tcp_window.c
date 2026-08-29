@@ -24,6 +24,8 @@
 #include "tcp.h"
 #include "debug.h"
 
+static void tcp_rtt_update(struct tcp_sock *sock, eas_tick_t rtt);
+
 #include <eas/net/net.h>
 #include <eas/net/tcp.h>
 
@@ -122,6 +124,10 @@ void tcp_window_unacked_ack(struct tcp_sock *sock, uint32_t ack_no)
     dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node) {
         uint32_t seg_end = net_ntohl(seg->tcp->seq) + seg->len;
         if (TCP_SEQ_LEQ(seg_end, ack_no)) {
+            /* Karn: only segments acked on their first transmission
+             * give clean RTT samples. */
+            if (seg->rtx_retries == 0)
+                tcp_rtt_update(sock, eas_tick_get() - seg->first_tx);
             retired++;
             tcp_seg_free(seg);
         }
@@ -133,11 +139,40 @@ void tcp_window_unacked_ack(struct tcp_sock *sock, uint32_t ack_no)
     tcp_rtx_arm(sock);
 }
 
+/* RFC 6298 round-trip-time estimation.  @p rtt is a fresh sample in
+ * ticks from a segment acked on its first transmission. */
+static void tcp_rtt_update(struct tcp_sock *sock, eas_tick_t rtt)
+{
+    if (!sock->rtt_valid) {
+        sock->rtt_valid = true;
+        sock->srtt   = rtt;
+        sock->rttvar = rtt / 2u;
+    } else {
+        eas_tick_t diff = (rtt > sock->srtt) ? rtt - sock->srtt
+                                             : sock->srtt - rtt;
+        /* RTTVAR = 3/4 RTTVAR + 1/4 |SRTT - RTT|; SRTT = 7/8 SRTT +
+         * 1/8 RTT. */
+        sock->rttvar = (sock->rttvar * 3u + diff) / 4u;
+        sock->srtt   = (sock->srtt * 7u + rtt) / 8u;
+    }
+
+    /* RTO = SRTT + 4 * RTTVAR, floored at the configured initial RTO
+     * and capped so a sudden RTT spike cannot overflow the ticks. */
+    sock->rto = sock->srtt + 4u * sock->rttvar;
+    if (sock->rto < TCP_DATA_RTO_TICKS)
+        sock->rto = TCP_DATA_RTO_TICKS;
+    else if (sock->rto > TCP_RTO_MAX_TICKS)
+        sock->rto = TCP_RTO_MAX_TICKS;
+    NET_DBG("rtt :%u sample=%u srtt=%u rttvar=%u rto=%u\n",
+            sock->local_port, rtt, sock->srtt, sock->rttvar, sock->rto);
+}
+
 void tcp_window_unacked_append(struct tcp_sock *sock, struct tcp_seg *seg, bool is_syn)
 {
     eas_tick_t rto = is_syn ? TCP_SYN_RTO_TICKS : TCP_DATA_RTO_TICKS;
     seg->rtx_retries  = 0;
-    seg->rtx_deadline = eas_tick_get() + rto;
+    seg->first_tx     = eas_tick_get();
+    seg->rtx_deadline = seg->first_tx + rto;
 
     sock->snd_nxt += seg->len;
 

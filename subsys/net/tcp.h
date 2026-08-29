@@ -36,6 +36,8 @@ struct tcp_seg {
                                      plus one for SYN and FIN.           */
     eas_tick_t rtx_deadline;   /**< Tick at which the next retransmit fires. */
     uint8_t rtx_retries;       /**< Retransmit attempts so far.             */
+    eas_tick_t first_tx;       /**< Tick of the first transmission (RTT
+                                     samples; Karn ignores later ones). */
 };
 
 void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t dst_ip);
@@ -52,6 +54,10 @@ void tcp_tmr(void);
 #define TCP_SYN_MAX_RETRIES  CONFIG_NET_TCP_SYN_RETRIES
 #define TCP_DATA_RTO_TICKS   EAS_MS_TO_TICKS(CONFIG_NET_TCP_DATA_RTO_MS)
 #define TCP_DATA_MAX_RETRIES CONFIG_NET_TCP_DATA_RETRIES
+
+/* Ceiling for the estimated data RTO (RTT estimation can only raise
+ * it up to here). */
+#define TCP_RTO_MAX_TICKS    (30u * EAS_TICKS_PER_SEC)
 
 /* ---- Sequence-number ordering (RFC 9293) ------------------------------- */
 
