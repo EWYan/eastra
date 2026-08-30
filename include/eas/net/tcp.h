@@ -78,52 +78,39 @@ typedef void (*tcp_recv_fn)(void *arg, struct tcp_sock *sock, struct nbuf *nb, u
  */
 typedef void (*tcp_accept_fn)(void *arg, struct tcp_sock *listener, struct tcp_sock *newsock);
 
+/* Members are grouped by alignment width (pointers/lists first, then
+ * 4-, 2- and 1-byte scalars) so the ABI inserts no interior padding,
+ * and by function within each group. */
+
 struct tcp_sock {
-    struct dlist_node list_node; /**< Global TCP socket list.              */
-    uint32_t local_ip;           /**< Bound local IP (0 = any).            */
-    uint16_t local_port;         /**< Bound local port (host byte order).  */
-    uint32_t remote_ip;          /**< Connected remote IP (0 = none).      */
-    uint16_t remote_port;        /**< Connected remote port.               */
-    uint8_t state;               /**< enum tcp_state.                      */
-    uint8_t flags;               /**< TCP_FLAGS_*.                         */
+    /* Global TCP socket list linkage. */
+    struct dlist_node list_node;
+
     /* One shared callback argument per socket: accept and recv are
      * never live on the same socket (accept fires on listeners,
      * recv on connections), and children inherit the listener's
      * recv/arg at fork time.  The accept callback may overwrite
      * newsock->arg when taking ownership of a connection. */
-    void *arg;                   /**< Callback argument.                   */
-
-    /* Listener-only: invoked when a forked child completes its
-     * handshake (SYN_RCVD -> ESTABLISHED).  NULL on connection
-     * sockets. */
-    tcp_accept_fn accept;        /**< Child-established callback.          */
-    tcp_recv_fn recv;            /**< Receive callback.                    */
-
-    /* Retransmission.  A segment is outstanding from the moment it
-     * is sent (tracked on the unacked list, which is kept sorted by
-     * deadline) until the peer acks it; the earliest deadline in the
-     * list is the next retransmission event.  Zero-window persist
-     * probes run on their own cadence while payload waits in the
-     * unsent queue (persist_deadline is meaningful then). */
-    eas_tick_t persist_deadline;
-
-    /* Round-trip-time estimation (RFC 6298), ticks.  The derived RTO
-     * times data-segment retransmission; SYN keeps its fixed RTO.
-     * Samples come from segments acked on their first transmission
-     * only (Karn's algorithm). */
-    bool rtt_valid;      /**< srtt/rttvar initialized?          */
-    eas_tick_t srtt;     /**< Smoothed round-trip time.         */
-    eas_tick_t rttvar;   /**< Round-trip-time variation.        */
-    eas_tick_t rto;      /**< Current data retransmit timeout.  */
-
-    uint16_t snd_mss;            /**< Peer's receive MSS (our per-segment
-                                      send limit).                      */
-    uint8_t dup_acks;            /**< Consecutive duplicate acks (fast
-                                      retransmit).                      */
-    struct dlist ooo;            /**< Out-of-order receive queue.       */
+    tcp_accept_fn accept;        /**< Child-established callback
+                                      (listeners only; fires on the
+                                      SYN_RCVD -> ESTABLISHED edge).   */
+    tcp_recv_fn recv;            /**< Receive callback.                */
+    void *arg;                   /**< Callback argument.               */
 
     struct tcp_sock *parent;     /**< Listener this child was forked from
-                                      (NULL once established / detached). */
+                                       (NULL once established /
+                                       detached).                       */
+
+    /* Segment queues (each a dlist). */
+    struct dlist unsent;         /**< Segments queued for sending.         */
+    struct dlist unacked;        /**< Segments sent but not yet acked.     */
+    struct dlist ooo;            /**< Out-of-order receive queue.          */
+
+    /* Endpoint identity (host byte order). */
+    uint32_t local_ip;           /**< Bound local IP (0 = any).            */
+    uint32_t remote_ip;          /**< Connected remote IP (0 = none).      */
+    uint16_t local_port;         /**< Bound local port.                    */
+    uint16_t remote_port;        /**< Connected remote port.               */
 
     /* Send / receive sequence numbers (host byte order).  Filled in
      * during the handshake; meaningful once state >= SYN_RCVD. */
@@ -138,8 +125,26 @@ struct tcp_sock {
     uint32_t snd_wl1;            /**< Seq of the last window-setting seg.  */
     uint32_t snd_wl2;            /**< Ack of the last window-setting seg.  */
 
-    struct dlist unsent;         /**< Segments queued for sending.         */
-    struct dlist unacked;        /**< Segments sent but not yet acked.     */
+    /* Retransmission timing (ticks).  persist_deadline is meaningful
+     * while payload waits in the unsent queue (zero-window persist
+     * probes, so a lost window update cannot deadlock the
+     * connection).  srtt/rttvar/rto implement RFC 6298 for data
+     * segments (the SYN keeps a fixed RTO); samples come from
+     * segments acked on their first transmission only (Karn's
+     * algorithm). */
+    eas_tick_t persist_deadline;
+    eas_tick_t srtt;             /**< Smoothed round-trip time.            */
+    eas_tick_t rttvar;           /**< Round-trip-time variation.           */
+    eas_tick_t rto;              /**< Current data retransmit timeout.     */
+
+    /* Small scalars. */
+    uint16_t snd_mss;            /**< Peer's receive MSS (our per-segment
+                                       send limit).                     */
+    uint8_t state;               /**< enum tcp_state.                      */
+    uint8_t flags;               /**< TCP_FLAGS_*.                         */
+    uint8_t dup_acks;            /**< Consecutive duplicate acks (fast
+                                       retransmit).                     */
+    bool rtt_valid;              /**< srtt/rttvar initialized?             */
 };
 
 /**
