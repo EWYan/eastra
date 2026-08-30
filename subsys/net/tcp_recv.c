@@ -389,12 +389,14 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
             }
         } else if ((flags & TCP_ACK) && seg_ack != sock->snd_nxt) {
             /* Unacceptable ack: no connection exists for this
-             * 4-tuple -- tell the peer (RFC 9293 3.10.7.3). */
+             * 4-tuple -- tell the peer (RFC 9293 3.10.7.3).  The
+             * reply reuses the received buffer; consumes nb. */
             NET_DBG("syn_sent: bad ack %u (snd_nxt %u), rst\n",
                     seg_ack, sock->snd_nxt);
-            tcp_send_untracked_ctl(sock->local_ip, sock->local_port,
-                                   sock->remote_ip, sock->remote_port,
-                                   TCP_RST, seg_ack, 0, 0, NULL);
+            tcp_reply_rst(nb, sock->local_ip, sock->remote_ip,
+                          sock->local_port, sock->remote_port, flags,
+                          seg_seq, seg_ack, 0);
+            return true;
         } else if ((flags & TCP_SYN) && (flags & TCP_ACK) && seg_ack == sock->snd_nxt) {
             /* Expect SYN-ACK from the server. */
             tcp_sync_sent_ack(sock, seg_seq, seg_ack, seg_wnd, seg_mss);
