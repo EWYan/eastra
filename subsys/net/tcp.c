@@ -48,11 +48,11 @@
  * crypto-stable per RFC 6528. */
 static uint32_t tcp_iss_counter;
 
-MEMPOOL_DECLARE(tcp_segs_pool, CONFIG_NET_TCP_SEGPOOL_SIZE, sizeof(struct tcp_seg));
+MEMPOOL_DECLARE(tcp_segs_pool, CONFIG_TCP_SEGPOOL_SIZE, sizeof(struct tcp_seg));
 /* Static pool for the out-of-order receive queue: its capacity is
  * the queue cap, so exhaustion simply drops the segment (the peer
  * retransmits) -- no heap, no fragmentation, deterministic. */
-MEMPOOL_DECLARE(tcp_ooo_pool, CONFIG_NET_TCP_OOO_QUEUE, sizeof(struct tcp_ooo_entry));
+MEMPOOL_DECLARE(tcp_ooo_pool, CONFIG_TCP_OOO_QUEUE, sizeof(struct tcp_ooo_entry));
 
 uint32_t tcp_new_iss(void)
 {
@@ -282,7 +282,7 @@ struct tcp_sock *tcp_new(void)
 		return NULL;
 	dlist_node_init(&sock->list_node);
 	tcp_window_init(sock, tcp_new_iss());
-	sock->snd_mss = CONFIG_NET_TCP_MSS;
+	sock->snd_mss = CONFIG_TCP_MSS;
 	sock->state   = TCP_CLOSED;
 	return sock;
 }

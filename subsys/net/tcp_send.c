@@ -95,7 +95,7 @@ net_err_t tcp_send_con_sync(struct tcp_sock *sock)
 {
 	NET_DBG("active open :%u -> %08x:%u syn seq=%u\n", sock->local_port,
 		net_ntohl(sock->remote_ip), sock->remote_port, sock->snd_una);
-	net_err_t ret = tcp_send_tracked_ctl(sock, TCP_SYN, sock->snd_una, 0, CONFIG_NET_TCP_MSS);
+	net_err_t ret = tcp_send_tracked_ctl(sock, TCP_SYN, sock->snd_una, 0, CONFIG_TCP_MSS);
 	if (ret == NET_ERR_OK) {
 		sock->state = TCP_SYN_SENT;
 		sock->flags |= TCP_FLAGS_CONNECTED;

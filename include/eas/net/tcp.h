@@ -205,7 +205,7 @@ net_err_t tcp_listen(struct tcp_sock *sock, uint32_t ip, uint16_t port);
  * The callback runs when a child forked by @p sock completes its
  * passive handshake.  The child is detached from @p listener before
  * the call (it stops counting against the listen backlog,
- * CONFIG_NET_TCP_BACKLOG, and outlives the listener).  Children are
+ * CONFIG_TCP_BACKLOG, and outlives the listener).  Children are
  * handed over in net-thread context, i.e. from the same thread that
  * drives the recv callbacks.
  *

@@ -41,20 +41,20 @@
 #include "net_if.h"
 
 /** Maximum age (in timer ticks) for a stable entry. */
-#define ARP_MAX_AGE CONFIG_NET_ARP_MAX_AGE
+#define ARP_MAX_AGE CONFIG_ARP_MAX_AGE
 
 /** Number of ARP request retransmissions before dropping a pending entry. */
-#define ARP_REQUEST_RETRY CONFIG_NET_ARP_REQUEST_RETRY
+#define ARP_REQUEST_RETRY CONFIG_ARP_REQUEST_RETRY
 
 #define ARP_PEND_POOL MEMPOOL_DESC(arp_pend_pool)
 
-static struct arp_entry arp_table[CONFIG_NET_ARP_TABLE_SIZE];
-MEMPOOL_DECLARE(arp_pend_pool, CONFIG_NET_ARP_PENDERPOOL_SIZE, sizeof(struct arp_pend));
+static struct arp_entry arp_table[CONFIG_ARP_TABLE_SIZE];
+MEMPOOL_DECLARE(arp_pend_pool, CONFIG_ARP_PENDERPOOL_SIZE, sizeof(struct arp_pend));
 
 void arp_init(void)
 {
 	memset(arp_table, 0, sizeof(arp_table));
-	for (int i = 0; i < CONFIG_NET_ARP_TABLE_SIZE; i++)
+	for (int i = 0; i < CONFIG_ARP_TABLE_SIZE; i++)
 		slist_init(&arp_table[i].pending);
 
 	memp_init(ARP_PEND_POOL);
@@ -72,7 +72,7 @@ static int find_available(uint32_t ip, struct net_if *iface)
 	int empty           = -1;
 	int oldest          = -1;
 	uint16_t oldest_age = UINT16_MAX;
-	for (int i = 0; i < CONFIG_NET_ARP_TABLE_SIZE; i++) {
+	for (int i = 0; i < CONFIG_ARP_TABLE_SIZE; i++) {
 		struct arp_entry *e = &arp_table[i];
 
 		if (e->state != ARP_STATE_EMPTY && e->ip == ip &&
@@ -318,7 +318,7 @@ net_err_t arp_output(struct net_if *iface, struct nbuf *nb, uint32_t dst_ip)
 void arp_tmr(void)
 {
 	net_lock();
-	for (int i = 0; i < CONFIG_NET_ARP_TABLE_SIZE; i++) {
+	for (int i = 0; i < CONFIG_ARP_TABLE_SIZE; i++) {
 		struct arp_entry *e = &arp_table[i];
 
 		if (e->state == ARP_STATE_STABLE) {

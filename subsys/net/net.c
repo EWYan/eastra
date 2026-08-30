@@ -91,7 +91,7 @@ bool net_is_net_thread(void)
 
 /* Periodic timers polled by the net thread. */
 #define NET_ARP_TMR_INTERVAL_MS 1000u
-#define NET_TCP_TMR_INTERVAL_MS CONFIG_NET_TCP_TMR_INTERVAL_MS
+#define NET_TCP_TMR_INTERVAL_MS CONFIG_TCP_TMR_INTERVAL_MS
 static struct ntimer arp_timer;
 static struct ntimer tcp_timer;
 

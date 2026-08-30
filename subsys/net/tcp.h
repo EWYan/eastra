@@ -42,7 +42,7 @@ struct tcp_seg {
 
 /* One buffered out-of-order receive entry: payload ahead of rcv_nxt,
  * held until the gap fills.  Allocated from the static ooo pool
- * (tcp.c), sized by CONFIG_NET_TCP_OOO_QUEUE. */
+ * (tcp.c), sized by CONFIG_TCP_OOO_QUEUE. */
 struct tcp_ooo_entry {
 	struct dlist_node node;
 	struct nbuf *nb; /**< Payload (header stripped).             */
@@ -60,10 +60,10 @@ void tcp_tmr(void);
 
 /* Retransmission timing, shared by the timer (tcp.c) and the send
  * path that stamps deadlines (tcp_send.c). */
-#define TCP_SYN_RTO_TICKS    EAS_MS_TO_TICKS(CONFIG_NET_TCP_SYN_RTO_MS)
-#define TCP_SYN_MAX_RETRIES  CONFIG_NET_TCP_SYN_RETRIES
-#define TCP_DATA_RTO_TICKS   EAS_MS_TO_TICKS(CONFIG_NET_TCP_DATA_RTO_MS)
-#define TCP_DATA_MAX_RETRIES CONFIG_NET_TCP_DATA_RETRIES
+#define TCP_SYN_RTO_TICKS    EAS_MS_TO_TICKS(CONFIG_TCP_SYN_RTO_MS)
+#define TCP_SYN_MAX_RETRIES  CONFIG_TCP_SYN_RETRIES
+#define TCP_DATA_RTO_TICKS   EAS_MS_TO_TICKS(CONFIG_TCP_DATA_RTO_MS)
+#define TCP_DATA_MAX_RETRIES CONFIG_TCP_DATA_RETRIES
 
 /* Ceiling for the estimated data RTO (RTT estimation can only raise
  * it up to here). */

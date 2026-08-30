@@ -261,7 +261,7 @@ static void tcp_simultaneous_open_ack(struct tcp_sock *sock, uint32_t seg_seq, u
 	tcp_window_seed(sock, seg_seq, 0, seg_wnd, seg_mss);
 	NET_DBG("simultaneous open: syn-ack from :%u\n", sock->local_port);
 	net_err_t err = tcp_send_tracked_ctl(sock, TCP_SYN | TCP_ACK, sock->snd_una, sock->rcv_nxt,
-					     CONFIG_NET_TCP_MSS);
+					     CONFIG_TCP_MSS);
 	if (err == NET_ERR_OK)
 		sock->state = TCP_SYN_RCVD;
 }
@@ -270,7 +270,7 @@ static void tcp_simultaneous_open_ack(struct tcp_sock *sock, uint32_t seg_seq, u
  * attached: connections still handshaking, plus established ones the
  * listener's accept callback has not claimed (none is registered, or
  * the callback keeps ownership tied to the listener).  This is the
- * population bounded by CONFIG_NET_TCP_BACKLOG.  Children are
+ * population bounded by CONFIG_TCP_BACKLOG.  Children are
  * detached (parent cleared) when handed to the accept callback. */
 static unsigned int tcp_backlog_count(struct tcp_sock *listener)
 {
@@ -296,7 +296,7 @@ static void tcp_handle_listen(struct tcp_sock *listener, uint8_t flags, uint32_t
 	if (listener == NULL || !(flags & TCP_SYN))
 		return;
 
-	if (tcp_backlog_count(listener) >= CONFIG_NET_TCP_BACKLOG) {
+	if (tcp_backlog_count(listener) >= CONFIG_TCP_BACKLOG) {
 		/* At capacity: drop the SYN silently.  An RST would make
 		 * well-behaved clients fail immediately; dropping lets them
 		 * retry once a slot frees up. */
@@ -325,7 +325,7 @@ static void tcp_handle_listen(struct tcp_sock *listener, uint8_t flags, uint32_t
 	dlist_append(&tcp_socks, &child->list_node);
 
 	net_err_t err = tcp_send_tracked_ctl(child, TCP_SYN | TCP_ACK, child->snd_una,
-					     child->rcv_nxt, CONFIG_NET_TCP_MSS);
+					     child->rcv_nxt, CONFIG_TCP_MSS);
 	if (err == NET_ERR_OK) {
 		child->state = TCP_SYN_RCVD;
 		NET_DBG("listen :%u forked child for %08x:%u, syn-ack isn=%u rcv_nxt=%u\n",

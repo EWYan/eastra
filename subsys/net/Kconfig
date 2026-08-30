@@ -41,21 +41,21 @@ config NET_MBOX_SIZE
 	  Each entry is a pointer; 32 is sufficient for typical
 	  packet rates.
 
-config NET_ARP_TABLE_SIZE
+config ARP_TABLE_SIZE
 	int "ARP cache table size"
 	default 10
 	depends on NET
 	help
 	  Number of ARP cache entries.  Each entry is ~20 bytes.
 
-config NET_ARP_MAX_AGE
+config ARP_MAX_AGE
 	int "ARP entry max age (seconds)"
 	default 300
 	depends on NET
 	help
 	  Time in seconds before a stable ARP entry is expired.
 
-config NET_ARP_PENDING_TIMEOUT
+config ARP_PENDING_TIMEOUT
 	int "ARP pending packet timeout (seconds)"
 	default 5
 	depends on NET
@@ -63,14 +63,14 @@ config NET_ARP_PENDING_TIMEOUT
 	  Time in seconds to wait for an ARP reply before dropping
 	  the pending packet.
 
-config NET_ARP_PENDERPOOL_SIZE
+config ARP_PENDERPOOL_SIZE
 	int "ARP pender pool size"
 	default 5
 	depends on NET
 	help
 	  Number of arp pender pool
 
-config NET_ARP_REQUEST_RETRY
+config ARP_REQUEST_RETRY
 	int "ARP request retries"
 	default 3
 	depends on NET
@@ -79,14 +79,14 @@ config NET_ARP_REQUEST_RETRY
 	  pending entry is dropped.  Each retry happens at one-second
 	  intervals (aligned with the ARP timer tick).
 
-config NET_TCP_SEGPOOL_SIZE
+config TCP_SEGPOOL_SIZE
 	int "tcp segment pool size"
 	default 50
 	depends on NET
 	help
 	  Number of tcp segments pool
 
-config NET_TCP_BACKLOG
+config TCP_BACKLOG
 	int "TCP listen backlog"
 	default 8
 	range 1 255
@@ -107,21 +107,21 @@ config NET_DEBUG
 	  Enable verbose debug printk messages in the network stack
 	  (retransmit, handshake, ARP, etc.).
 
-config NET_TCP_TMR_INTERVAL_MS
+config TCP_TMR_INTERVAL_MS
 	int "TCP timer tick interval (ms)"
 	default 200
 	depends on NET
 	help
 	  Interval at which the TCP retransmit timer is polled.
 
-config NET_TCP_SYN_RTO_MS
+config TCP_SYN_RTO_MS
 	int "TCP SYN retransmit timeout (ms)"
 	default 1000
 	depends on NET
 	help
 	  Initial retransmit timeout for SYN / SYN-ACK segments.
 
-config NET_TCP_SYN_RETRIES
+config TCP_SYN_RETRIES
 	int "TCP SYN retransmit retries"
 	default 3
 	depends on NET
@@ -129,14 +129,14 @@ config NET_TCP_SYN_RETRIES
 	  Maximum SYN / SYN-ACK retransmissions before aborting the
 	  handshake.
 
-config NET_TCP_DATA_RTO_MS
+config TCP_DATA_RTO_MS
 	int "TCP data retransmit timeout (ms)"
 	default 1000
 	depends on NET
 	help
 	  Initial retransmit timeout for data segments.
 
-config NET_TCP_DATA_RETRIES
+config TCP_DATA_RETRIES
 	int "TCP data retransmit retries"
 	default 5
 	depends on NET
@@ -144,7 +144,7 @@ config NET_TCP_DATA_RETRIES
 	  Maximum data segment retransmissions before resetting the
 	  connection.
 
-config NET_TCP_MSS
+config TCP_MSS
 	int "TCP maximum segment size (bytes)"
 	default 1460
 	range 536 1460
@@ -154,7 +154,7 @@ config NET_TCP_MSS
   Ethernet MTU (1500) minus the IPv4 and TCP headers (40).  Data
   sends larger than this are split into MSS-sized segments.
 
-config NET_TCP_OOO_QUEUE
+config TCP_OOO_QUEUE
 	int "TCP out-of-order receive queue (segments)"
 	default 4
 	depends on NET
