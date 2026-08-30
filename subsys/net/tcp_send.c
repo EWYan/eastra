@@ -228,9 +228,9 @@ void tcp_send_flush_unsent(struct tcp_sock *sock)
 		nbuf_ref(seg->nb);
 		NET_DBG("send :%u %u bytes seq=%u ack=%u\n", sock->local_port, seg->len,
 			sock->snd_nxt, sock->rcv_nxt);
-		net_err_t err = tcp_send_payload(seg->nb, TCP_ACK | TCP_PSH, sock->snd_nxt,
-						 sock->rcv_nxt, tcp_window_advertise(sock),
-						 sock->local_ip, sock->local_port, sock->remote_ip,
+		net_err_t err = tcp_send_payload(seg->nb, seg->flags, sock->snd_nxt, sock->rcv_nxt,
+						 tcp_window_advertise(sock), sock->local_ip,
+						 sock->local_port, sock->remote_ip,
 						 sock->remote_port, 0, seg);
 		if (err != NET_ERR_OK) {
 			/* Transient (route/interface): the TX path did not
@@ -289,7 +289,9 @@ net_err_t tcp_send(struct tcp_sock *sock, const void *data, uint16_t len)
 {
 	if (sock == NULL || data == NULL)
 		return NET_ERR_ARG;
-	if (sock->state != TCP_ESTABLISHED)
+	/* Half-close: after the peer's FIN (CLOSE_WAIT) we may still
+	 * send. */
+	if (sock->state != TCP_ESTABLISHED && sock->state != TCP_CLOSE_WAIT)
 		return NET_ERR_CONN;
 	if (len == 0)
 		return NET_ERR_OK;
@@ -324,6 +326,7 @@ net_err_t tcp_send(struct tcp_sock *sock, const void *data, uint16_t len)
 		}
 		seg->nb = nb;
 		seg->len = chunk;
+		seg->flags = TCP_ACK | TCP_PSH;
 		dlist_append(&sock->unsent, &seg->node);
 
 		pos += chunk;

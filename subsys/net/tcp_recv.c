@@ -445,13 +445,119 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 			if (flush)
 				tcp_send_flush_unsent(sock);
 
+			uint16_t plen = nb->len;
 			tcp_input_data(sock, seg_seq, nb);
+
+			/* Peer closed its side (passive close): the FIN sits
+			 * right behind the payload and consumes one sequence
+			 * number.  Acknowledge it and wait for the application
+			 * to tcp_close(). */
+			if ((flags & TCP_FIN) && seg_seq + plen == sock->rcv_nxt) {
+				sock->rcv_nxt = seg_seq + plen + 1u;
+				NET_DBG("established :%u fin from peer -> close-wait\n",
+					sock->local_port);
+				tcp_send_untracked_ctl(sock->local_ip, sock->local_port,
+						       sock->remote_ip, sock->remote_port, TCP_ACK,
+						       sock->snd_nxt, sock->rcv_nxt,
+						       tcp_window_advertise(sock), NULL);
+				sock->state = TCP_CLOSE_WAIT;
+			}
 			return true;
 		}
 
+		case TCP_FIN_WAIT_1:
+		case TCP_FIN_WAIT_2: {
+			if ((flags & TCP_RST) && seg_seq == sock->rcv_nxt) {
+				NET_DBG("%s :%u reset by peer, closing\n",
+					sock->state == TCP_FIN_WAIT_1 ? "fin-wait-1" : "fin-wait-2",
+					sock->local_port);
+				tcp_conn_abort(sock);
+				break;
+			}
+
+			/* Process the peer's ack of our FIN first: when
+			 * everything through snd_nxt is acknowledged the
+			 * active close advances (FIN_WAIT_1 -> FIN_WAIT_2). */
+			bool flush = tcp_window_update(sock, seg_seq, seg_ack, seg_wnd);
+			if (flags & TCP_ACK)
+				flush |= tcp_unacked_ack(sock, seg_ack);
+			if (flush)
+				tcp_send_flush_unsent(sock);
+
+			if (sock->state == TCP_FIN_WAIT_1 && sock->snd_una == sock->snd_nxt)
+				sock->state = TCP_FIN_WAIT_2;
+
+			/* Simultaneous close (FIN_WAIT_1) or the peer's FIN
+			 * finally arriving (FIN_WAIT_2): in order, it lands
+			 * exactly on the receive edge. */
+			uint16_t plen = nb->len;
+			if ((flags & TCP_FIN) && seg_seq + plen == sock->rcv_nxt) {
+				sock->rcv_nxt = seg_seq + plen + 1u;
+				NET_DBG("%s :%u fin from peer -> %s\n",
+					sock->state == TCP_FIN_WAIT_1 ? "fin-wait-1" : "fin-wait-2",
+					sock->local_port,
+					sock->state == TCP_FIN_WAIT_1 ? "closing" : "time-wait");
+				tcp_send_untracked_ctl(sock->local_ip, sock->local_port,
+						       sock->remote_ip, sock->remote_port, TCP_ACK,
+						       sock->snd_nxt, sock->rcv_nxt,
+						       tcp_window_advertise(sock), NULL);
+				if (sock->state == TCP_FIN_WAIT_1) {
+					sock->state = TCP_CLOSING;
+				} else {
+					sock->state = TCP_TIME_WAIT;
+					sock->persist_deadline =
+						eas_tick_get() + TCP_TIME_WAIT_TICKS;
+				}
+			}
+			break;
+		}
+
+		case TCP_CLOSING:
+			/* Simultaneous close: waiting for the ack of our FIN. */
+			if (flags & TCP_ACK) {
+				tcp_window_update(sock, seg_seq, seg_ack, seg_wnd);
+				if (tcp_unacked_ack(sock, seg_ack) &&
+				    sock->snd_una == sock->snd_nxt) {
+					sock->state = TCP_TIME_WAIT;
+					sock->persist_deadline =
+						eas_tick_get() + TCP_TIME_WAIT_TICKS;
+					NET_DBG("closing :%u fin acked -> time-wait\n",
+						sock->local_port);
+				}
+			}
+			break;
+
+		case TCP_LAST_ACK:
+			if ((flags & TCP_ACK) && seg_ack == sock->snd_nxt) {
+				NET_DBG("last-ack :%u fin acked -> closed\n", sock->local_port);
+				sock->state = TCP_CLOSED;
+				sock->flags &= ~TCP_FLAGS_CONNECTED;
+			}
+			break;
+
+		case TCP_CLOSE_WAIT:
+			/* Peer retransmitting its FIN (our ack was lost):
+			 * re-acknowledge the current edge. */
+			if (flags & TCP_FIN)
+				tcp_send_untracked_ctl(sock->local_ip, sock->local_port,
+						       sock->remote_ip, sock->remote_port, TCP_ACK,
+						       sock->snd_nxt, sock->rcv_nxt,
+						       tcp_window_advertise(sock), NULL);
+			break;
+
+		case TCP_TIME_WAIT:
+			/* Peer retransmitting its FIN (our final ack was
+			 * lost): re-acknowledge, stay in TIME_WAIT. */
+			if ((flags & TCP_FIN) && seg_seq + (nb->len) == sock->rcv_nxt - 1u) {
+				NET_DBG("time-wait :%u fin re-acked\n", sock->local_port);
+				tcp_send_untracked_ctl(sock->local_ip, sock->local_port,
+						       sock->remote_ip, sock->remote_port, TCP_ACK,
+						       sock->snd_nxt, sock->rcv_nxt,
+						       tcp_window_advertise(sock), NULL);
+			}
+			break;
+
 		default:
-			/* FIN / close handling is a later step.  Acknowledge
-			 * nothing. */
 			break;
 	}
 

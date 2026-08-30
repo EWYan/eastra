@@ -375,9 +375,15 @@ static void test_tcp_client_handshake(void)
 	TEST_ASSERT_EQ((long)test_tcp_rxlen, 4L, "no reply from host server");
 	TEST_ASSERT_EQ(strcmp(test_tcp_rxbuf, "pong"), 0, "unexpected reply payload");
 
+	/* Graceful close (active side): FIN, the host's FIN back, then
+	 * TIME_WAIT until the quiet period expires. */
+	TEST_ASSERT_EQ(tcp_close(sock), NET_ERR_OK, "tcp_close failed");
+	for (uint32_t w = 0; w < 8000 && sock->state != TCP_CLOSED; w += 100)
+		eas_thread_sleep(100);
+	TEST_ASSERT_EQ(sock->state, (long)TCP_CLOSED, "close did not complete");
+
 	tcp_remove(sock);
-	if (sock->state == TCP_ESTABLISHED)
-		printk("  tcp client handshake + send/recv OK (host 10.0.2.2:%u)\n", TCP_SRV_PORT);
+	printk("  tcp client handshake + send/recv/close OK (host 10.0.2.2:%u)\n", TCP_SRV_PORT);
 }
 
 static void test_tcp_server_handshake(void)
@@ -423,10 +429,18 @@ static void test_tcp_server_handshake(void)
 		TEST_ASSERT_EQ(err, NET_ERR_OK, "tcp_send on accepted child failed");
 		eas_thread_sleep(500); /* let the reply drain */
 
+		/* Graceful close (passive side): the host's FIN put us in
+		 * CLOSE_WAIT; our FIN completes once the host acks it. */
+		TEST_ASSERT_EQ(tcp_close(test_tcp_accepted), NET_ERR_OK, "tcp_close failed");
+		for (uint32_t w = 0; w < 5000 && test_tcp_accepted->state != TCP_CLOSED; w += 100)
+			eas_thread_sleep(100);
+		TEST_ASSERT_EQ(test_tcp_accepted->state, (long)TCP_CLOSED,
+			       "close did not complete");
+
 		tcp_remove(test_tcp_accepted);
 	}
 	tcp_remove(sock);
-	printk("  tcp server handshake + accept/send/recv OK (guest :%u)\n", TCP_CLI_PORT);
+	printk("  tcp server handshake + accept/send/recv/close OK (guest :%u)\n", TCP_CLI_PORT);
 }
 
 static void test_tcp_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])

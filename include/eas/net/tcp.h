@@ -236,6 +236,26 @@ void tcp_disconnect(struct tcp_sock *sock);
 void tcp_recv(struct tcp_sock *sock, tcp_recv_fn recv, void *arg);
 
 /**
+ * @brief Close a TCP connection gracefully (4-way handshake).
+ *
+ * In ESTABLISHED, sends a FIN and enters FIN_WAIT_1; in CLOSE_WAIT
+ * (peer closed first), sends a FIN and enters LAST_ACK.  If payload
+ * is still queued, the FIN follows it.  When our FIN is acknowledged
+ * the socket ends in CLOSED (via TIME_WAIT on the active-close side;
+ * the PCB stays allocated for tcp_remove()).
+ *
+ * In LISTEN/SYN_RCVD/CLOSED there is no connection to close and
+ * NET_ERR_CONN is returned (use tcp_remove() to discard the PCB).
+ * Repeated calls while closing are harmless no-ops.
+ *
+ * @param sock Connected socket.
+ * @return NET_ERR_OK when the FIN was sent or queued,
+ *         NET_ERR_CONN if no connection exists,
+ *         NET_ERR_MEM on allocation failure (retry).
+ */
+net_err_t tcp_close(struct tcp_sock *sock);
+
+/**
  * @brief Send data on an established connection.
  *
  * Splits @p data into MSS-sized segments and queues them.  Flow

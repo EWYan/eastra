@@ -258,6 +258,16 @@ void tcp_tmr(void)
 	 * child once its retransmits are exhausted. */
 	dlist_for_each_entry_safe(&tcp_socks, it, tmp, struct tcp_sock, list_node)
 	{
+		/* TIME_WAIT expiry: the quiet period after the final ACK is
+		 * over, the 4-tuple may be reused.  (The queues are empty in
+		 * this state, so persist_deadline is free for it.) */
+		if (it->state == TCP_TIME_WAIT && CLOCK_EXPIRED(it->persist_deadline, now)) {
+			it->state = TCP_CLOSED;
+			it->flags &= ~TCP_FLAGS_CONNECTED;
+			NET_DBG("time-wait :%u done, closed\n", it->local_port);
+			continue;
+		}
+
 		/* Zero-window persist probe: nudge the peer for a window
 		 * update while payload waits in the unsent queue. */
 		if (!dlist_is_empty(&it->unsent) && CLOCK_EXPIRED(it->persist_deadline, now)) {
@@ -401,6 +411,71 @@ void tcp_disconnect(struct tcp_sock *sock)
 	sock->remote_port = 0;
 	sock->flags &= ~TCP_FLAGS_CONNECTED;
 	net_unlock();
+}
+
+net_err_t tcp_close(struct tcp_sock *sock)
+{
+	if (sock == NULL)
+		return NET_ERR_ARG;
+
+	net_lock();
+	switch (sock->state) {
+		case TCP_ESTABLISHED:
+		case TCP_CLOSE_WAIT:
+			break; /* closeable: FIN below */
+
+		case TCP_FIN_WAIT_1:
+		case TCP_FIN_WAIT_2:
+		case TCP_CLOSING:
+		case TCP_LAST_ACK:
+		case TCP_TIME_WAIT:
+			net_unlock();
+			return NET_ERR_OK; /* already closing */
+
+		default:
+			net_unlock();
+			return NET_ERR_CONN; /* no connection to close */
+	}
+
+	uint8_t next = (sock->state == TCP_ESTABLISHED) ? TCP_FIN_WAIT_1 : TCP_LAST_ACK;
+
+	/* Push out whatever the window admits so the FIN follows the
+	 * data. */
+	tcp_send_flush_unsent(sock);
+
+	if (dlist_is_empty(&sock->unsent)) {
+		/* All data gone (or was never queued): send the FIN tracked
+		 * right now, after everything in flight. */
+		net_err_t err = tcp_send_tracked_ctl(sock, TCP_FIN | TCP_ACK, sock->snd_nxt,
+						     sock->rcv_nxt, 0);
+		if (err != NET_ERR_OK) {
+			net_unlock();
+			return err;
+		}
+	} else {
+		/* Data still queued (window full): append the FIN behind it;
+		 * the flush loop sends it in order. */
+		struct tcp_seg *seg = tcp_seg_alloc();
+		if (seg == NULL) {
+			net_unlock();
+			return NET_ERR_MEM;
+		}
+		seg->nb = nbuf_alloc(NET_NBUF_HEADROOM, 0);
+		if (seg->nb == NULL) {
+			tcp_seg_free(seg);
+			net_unlock();
+			return NET_ERR_MEM;
+		}
+		seg->len = 1; /* FIN consumes a sequence number */
+		seg->flags = TCP_FIN | TCP_ACK;
+		dlist_append(&sock->unsent, &seg->node);
+	}
+
+	sock->state = next;
+	NET_DBG("close :%u -> %s\n", sock->local_port,
+		next == TCP_FIN_WAIT_1 ? "fin-wait-1" : "last-ack");
+	net_unlock();
+	return NET_ERR_OK;
 }
 
 void tcp_recv(struct tcp_sock *sock, tcp_recv_fn recv, void *arg)

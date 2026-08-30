@@ -163,6 +163,16 @@ config TCP_OOO_QUEUE
 	  the sequence space is open.  Excess segments are dropped and
 	  retransmitted by the peer.
 
+config TCP_TIME_WAIT_MS
+	int "TCP TIME_WAIT duration (ms)"
+	default 2000
+	depends on NET
+	help
+	  How long a socket stays in TIME_WAIT after the final ACK of a
+	  close, absorbing retransmissions of the peer's last segment
+	  before moving to CLOSED.  The 4-tuple cannot be reused while
+	  it lasts.
+
 config NET_NBUF_ALIGN
 	int "nbuf data alignment (bytes)"
 	default 4

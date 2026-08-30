@@ -38,6 +38,8 @@ struct tcp_seg {
 	uint8_t rtx_retries;     /**< Retransmit attempts so far.             */
 	eas_tick_t first_tx;     /**< Tick of the first transmission (RTT
 					samples; Karn ignores later ones). */
+	uint8_t flags;           /**< Segment TCP flags (ACK/PSH/FIN): what
+					goes on the wire when flushed.    */
 };
 
 /* One buffered out-of-order receive entry: payload ahead of rcv_nxt,
@@ -71,6 +73,9 @@ void tcp_tmr(void);
 
 /* Zero-window persist probe cadence. */
 #define TCP_PERSIST_RTO_TICKS EAS_MS_TO_TICKS(1000)
+
+/* TIME_WAIT duration after the final ACK of a close. */
+#define TCP_TIME_WAIT_TICKS EAS_MS_TO_TICKS(CONFIG_TCP_TIME_WAIT_MS)
 
 /* ---- Sequence-number ordering (RFC 9293) ------------------------------- */
 
