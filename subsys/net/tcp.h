@@ -40,6 +40,16 @@ struct tcp_seg {
                                       samples; Karn ignores later ones). */
 };
 
+/* One buffered out-of-order receive entry: payload ahead of rcv_nxt,
+ * held until the gap fills.  Allocated from the static ooo pool
+ * (tcp.c), sized by CONFIG_NET_TCP_OOO_QUEUE. */
+struct tcp_ooo_entry {
+    struct dlist_node node;
+    struct nbuf *nb;     /**< Payload (header stripped).             */
+    uint32_t seq;        /**< Segment sequence number.               */
+    uint16_t len;        /**< Payload bytes.                         */
+};
+
 void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t dst_ip);
 
 bool tcp_port_in_use(uint16_t port, uint32_t ip);
@@ -74,6 +84,12 @@ extern struct dlist tcp_socks;
 
 uint32_t tcp_new_iss(void);
 struct tcp_seg *tcp_seg_alloc(void);
+
+/* Allocate/free one out-of-order receive entry from the static ooo
+ * pool (NULL when the pool -- and with it the receive queue -- is
+ * full). */
+struct tcp_ooo_entry *tcp_ooo_alloc(void);
+void tcp_ooo_free(struct tcp_ooo_entry *e);
 
 /* Drops any list membership together with the segment's nbuf
  * reference. */

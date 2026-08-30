@@ -41,12 +41,18 @@
 
 #define TCP_SEGS_POOL MEMPOOL_DESC(tcp_segs_pool)
 
+#define TCP_OOO_POOL MEMPOOL_DESC(tcp_ooo_pool)
+
 /* Initial sequence number generator.  A monotonic counter mixed with
  * the tick count is good enough for bring-up; a conformant ISN is
  * crypto-stable per RFC 6528. */
 static uint32_t tcp_iss_counter;
 
 MEMPOOL_DECLARE(tcp_segs_pool, CONFIG_NET_TCP_SEGPOOL_SIZE, sizeof(struct tcp_seg));
+/* Static pool for the out-of-order receive queue: its capacity is
+ * the queue cap, so exhaustion simply drops the segment (the peer
+ * retransmits) -- no heap, no fragmentation, deterministic. */
+MEMPOOL_DECLARE(tcp_ooo_pool, CONFIG_NET_TCP_OOO_QUEUE, sizeof(struct tcp_ooo_entry));
 
 uint32_t tcp_new_iss(void)
 {
@@ -158,6 +164,18 @@ void tcp_seg_retransmit(struct tcp_sock *sock, struct tcp_seg *seg,
     dlist_insert_before(&it->node, &seg->node);
 }
 
+/* ---- Out-of-order entry pool (recv.c's receive queue) ------------------ */
+
+struct tcp_ooo_entry *tcp_ooo_alloc(void)
+{
+    return memp_alloc(TCP_OOO_POOL);
+}
+
+void tcp_ooo_free(struct tcp_ooo_entry *e)
+{
+    memp_free(TCP_OOO_POOL, e);
+}
+
 /* RFC 6298 round-trip-time estimation.  @p rtt is a fresh sample in
  * ticks from a segment acked on its first transmission.  Lives next
  * to the backoff and RTO selection above: together they are the
@@ -232,6 +250,7 @@ void tcp_init(void)
     dlist_init(&tcp_socks);
     tcp_iss_counter = 0;
     memp_init(TCP_SEGS_POOL);
+    memp_init(TCP_OOO_POOL);
 }
 
 void tcp_tmr(void)

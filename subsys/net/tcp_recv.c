@@ -23,7 +23,6 @@
 #include <stdint.h>
 
 #include <eas/dlist.h>
-#include <eas/mm.h>
 
 #include <eas/net/checksum.h>
 #include <eas/net/err.h>
@@ -84,15 +83,6 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 static unsigned int tcp_backlog_count(struct tcp_sock *listener);
 static void tcp_input_data(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf *nb);
 
-/* One buffered out-of-order receive entry: payload ahead of
- * rcv_nxt, held until the gap fills. */
-struct tcp_ooo_entry {
-    struct dlist_node node;
-    struct nbuf *nb;     /**< Payload (header stripped).             */
-    uint32_t seq;        /**< Segment sequence number.               */
-    uint16_t len;        /**< Payload bytes.                         */
-};
-
 /* Caller must hold net_lock.  Acknowledge up to @p seg_end and hand
  * the payload to the recv callback (freed when nobody listens).
  * Consumes @p nb. */
@@ -118,7 +108,7 @@ void tcp_ooo_flush(struct tcp_sock *sock)
     struct tcp_ooo_entry *e, *tmp;
     dlist_for_each_entry_safe(&sock->ooo, e, tmp, struct tcp_ooo_entry, node) {
         nbuf_free(e->nb);
-        eas_free(e);
+        tcp_ooo_free(e);
     }
     dlist_init(&sock->ooo);
 }
@@ -137,19 +127,20 @@ static void tcp_ooo_drain(struct tcp_sock *sock)
         struct nbuf *nb = e->nb;
         uint32_t seg_end = e->seq + e->len;
         dlist_remove(&e->node);
-        eas_free(e);
+        tcp_ooo_free(e);
         tcp_deliver(sock, nb, seg_end);
     }
 }
 
 /* Caller must hold net_lock.  Buffer a future segment (sorted by
- * sequence, bounded by CONFIG_NET_TCP_OOO_QUEUE, overlaps dropped).
- * Consumes @p nb on success; on failure the caller frees it. */
+ * sequence; duplicates and overlaps dropped).  The ooo pool's
+ * capacity is the queue cap, so allocation failure means the queue
+ * is full.  Consumes @p nb on success; on failure the caller frees
+ * it. */
 static bool tcp_ooo_queue(struct tcp_sock *sock, uint32_t seg_seq,
                           struct nbuf *nb, uint16_t len)
 {
     struct tcp_ooo_entry *e, *prev = NULL;
-    unsigned int count = 0;
 
     dlist_for_each_entry(&sock->ooo, e, struct tcp_ooo_entry, node) {
         if (e->seq == seg_seq)
@@ -157,10 +148,7 @@ static bool tcp_ooo_queue(struct tcp_sock *sock, uint32_t seg_seq,
         if (e->seq > seg_seq)
             break;
         prev = e;
-        count++;
     }
-    if (count >= CONFIG_NET_TCP_OOO_QUEUE)
-        return false;
 
     /* Overlap with the preceding/following entry: drop. */
     if (prev != NULL && prev->seq + prev->len > seg_seq)
@@ -168,9 +156,9 @@ static bool tcp_ooo_queue(struct tcp_sock *sock, uint32_t seg_seq,
     if (&e->node != &sock->ooo.head && seg_seq + len > e->seq)
         return false;
 
-    struct tcp_ooo_entry *new = eas_malloc(sizeof(*new));
+    struct tcp_ooo_entry *new = tcp_ooo_alloc();
     if (new == NULL)
-        return false;
+        return false; /* queue full: drop, the peer retransmits */
     new->nb  = nb;
     new->seq = seg_seq;
     new->len = len;
