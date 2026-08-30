@@ -286,16 +286,13 @@ static unsigned int tcp_backlog_count(struct tcp_sock *listener)
 /* Passive open: a SYN reached a LISTEN socket.  Fork a child that
  * owns the client's 4-tuple, records @p listener as its parent, and
  * answers with a SYN-ACK (tracked for retransmission).  Ignores
- * non-SYN segments; drops the SYN silently when the listener is at
- * its backlog limit or the child cannot be created.  Caller must
- * hold net_lock. */
-static void tcp_handle_listen(struct tcp_sock *listener, uint8_t flags, uint32_t src_ip,
-			      uint16_t src_port, uint32_t seg_seq, uint32_t seg_wnd,
-			      uint16_t seg_mss)
+ * drops the SYN silently when the listener is at its backlog limit
+ * or the child cannot be created.  Callers pre-filter: @p listener
+ * is non-NULL and the segment is a SYN.  Caller must hold
+ * net_lock. */
+static void tcp_handle_listen(struct tcp_sock *listener, uint32_t src_ip, uint16_t src_port,
+			      uint32_t seg_seq, uint32_t seg_wnd, uint16_t seg_mss)
 {
-	if (listener == NULL || !(flags & TCP_SYN))
-		return;
-
 	if (tcp_backlog_count(listener) >= CONFIG_TCP_BACKLOG) {
 		/* At capacity: drop the SYN silently.  An RST would make
 		 * well-behaved clients fail immediately; dropping lets them
@@ -647,9 +644,9 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
 			tcp_reply_rst(nb, src_ip, dst_ip, src_port, dst_port, flags, seg_seq,
 				      seg_ack, seg_len);
 		} else {
+			tcp_handle_listen(wild, src_ip, src_port, seg_seq, seg_wnd, seg_mss);
 			nbuf_free(nb);
 		}
-		tcp_handle_listen(wild, flags, src_ip, src_port, seg_seq, seg_wnd, seg_mss);
 	} else {
 		/* No socket wants this segment: reply RST unless it is
 		 * itself a RST or a broadcast/multicast frame.  Consumes
