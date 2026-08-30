@@ -20,8 +20,8 @@
 #define NET_DBG(fmt, ...) printk("net: " fmt, ##__VA_ARGS__)
 #else
 #define NET_DBG(fmt, ...) \
-    do {                  \
-    } while (0)
+	do {              \
+	} while (0)
 #endif
 
 #endif /* NET_DEBUG_INTERNAL_H */

@@ -12,53 +12,53 @@ static struct mlist g_timer_list;
 
 void ktimer_init(void)
 {
-    mlist_init(&g_timer_list);
+	mlist_init(&g_timer_list);
 }
 
 void ktimer_process(eas_tick_t ticks)
 {
-    struct mlist_node *pos;
-    unsigned int flag = arch_irq_lock();
+	struct mlist_node *pos;
+	unsigned int flag = arch_irq_lock();
 
-    while (!mlist_is_empty(&g_timer_list)) {
-        pos                     = mlist_peek_head(&g_timer_list);
-        struct eas_timer *timer = mlist_entry(pos, struct eas_timer, node);
+	while (!mlist_is_empty(&g_timer_list)) {
+		pos                     = mlist_peek_head(&g_timer_list);
+		struct eas_timer *timer = mlist_entry(pos, struct eas_timer, node);
 
-        if (!CLOCK_EXPIRED(timer->expire_ticks, ticks)) {
-            break;
-        }
+		if (!CLOCK_EXPIRED(timer->expire_ticks, ticks)) {
+			break;
+		}
 
-        mlist_remove(pos);
+		mlist_remove(pos);
 
-        timer->fn(timer->arg);
-    }
-    arch_irq_restore(flag);
+		timer->fn(timer->arg);
+	}
+	arch_irq_restore(flag);
 }
 
 void eas_timer_init(struct eas_timer *timer, eas_timer_expire_t fn, void *arg)
 {
-    timer->fn  = fn;
-    timer->arg = arg;
-    mlist_node_init(&(timer->node));
+	timer->fn  = fn;
+	timer->arg = arg;
+	mlist_node_init(&(timer->node));
 }
 
 void eas_timer_start(struct eas_timer *timer, eas_tick_t duration)
 {
-    unsigned int flag   = arch_irq_lock();
-    timer->expire_ticks = eas_tick_get() + duration;
+	unsigned int flag   = arch_irq_lock();
+	timer->expire_ticks = eas_tick_get() + duration;
 
-    if (mlist_node_in_list(&timer->node))
-        mlist_remove(&timer->node);
+	if (mlist_node_in_list(&timer->node))
+		mlist_remove(&timer->node);
 
-    struct mlist_node *pos;
+	struct mlist_node *pos;
 
-    mlist_for_each(&g_timer_list, pos) {
-        struct eas_timer *t = mlist_entry(pos, struct eas_timer, node);
-        if (CLOCK_EXPIRED(timer->expire_ticks, t->expire_ticks)) {
-            break;
-        }
-    }
-    mlist_insert_before(&g_timer_list, pos, &timer->node);
+	mlist_for_each(&g_timer_list, pos) {
+		struct eas_timer *t = mlist_entry(pos, struct eas_timer, node);
+		if (CLOCK_EXPIRED(timer->expire_ticks, t->expire_ticks)) {
+			break;
+		}
+	}
+	mlist_insert_before(&g_timer_list, pos, &timer->node);
 
-    arch_irq_restore(flag);
+	arch_irq_restore(flag);
 }

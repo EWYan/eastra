@@ -32,9 +32,9 @@ extern "C" {
 #define ETH_HDR_LEN  14u
 
 struct eth_hdr {
-    uint8_t dst[ETH_ADDR_LEN];
-    uint8_t src[ETH_ADDR_LEN];
-    uint16_t type; /**< EtherType (network byte order). */
+	uint8_t dst[ETH_ADDR_LEN];
+	uint8_t src[ETH_ADDR_LEN];
+	uint16_t type; /**< EtherType (network byte order). */
 } __attribute__((packed));
 
 #define ETH_TYPE_IPv4 0x0800u
@@ -48,15 +48,15 @@ struct eth_hdr {
 #define ARP_REPLY       2u
 
 struct etharp_hdr {
-    uint16_t hwtype;  /**< ARP_HW_ETHERNET (network byte order). */
-    uint16_t proto;   /**< ETH_TYPE_IPv4 (network byte order).   */
-    uint8_t hwlen;    /**< 6.                                    */
-    uint8_t protolen; /**< 4.                                    */
-    uint16_t opcode;  /**< ARP_REQUEST / ARP_REPLY.              */
-    uint8_t shwaddr[ETH_ADDR_LEN];
-    uint32_t sipaddr; /**< Sender IP (network byte order).       */
-    uint8_t dhwaddr[ETH_ADDR_LEN];
-    uint32_t dipaddr; /**< Target IP (network byte order).       */
+	uint16_t hwtype;  /**< ARP_HW_ETHERNET (network byte order). */
+	uint16_t proto;   /**< ETH_TYPE_IPv4 (network byte order).   */
+	uint8_t hwlen;    /**< 6.                                    */
+	uint8_t protolen; /**< 4.                                    */
+	uint16_t opcode;  /**< ARP_REQUEST / ARP_REPLY.              */
+	uint8_t shwaddr[ETH_ADDR_LEN];
+	uint32_t sipaddr; /**< Sender IP (network byte order).       */
+	uint8_t dhwaddr[ETH_ADDR_LEN];
+	uint32_t dipaddr; /**< Target IP (network byte order).       */
 } __attribute__((packed));
 
 #define ETHARP_HDR_LEN 28u
@@ -69,16 +69,16 @@ struct etharp_hdr {
 #define IPv4_PROTO_UDP  17u
 
 struct ipv4_hdr {
-    uint8_t ver_ihl;   /**< Version (4) + IHL (header len / 4).   */
-    uint8_t tos;       /**< Type of service.                       */
-    uint16_t tot_len;  /**< Total length (header + data).          */
-    uint16_t id;       /**< Identification.                        */
-    uint16_t frag_off; /**< Flags + fragment offset.               */
-    uint8_t ttl;       /**< Time to live.                          */
-    uint8_t proto;     /**< Protocol (IPv4_PROTO_*).               */
-    uint16_t chksum;   /**< Header checksum.                       */
-    uint32_t src;      /**< Source IP (network byte order).        */
-    uint32_t dst;      /**< Destination IP (network byte order).   */
+	uint8_t ver_ihl;   /**< Version (4) + IHL (header len / 4).   */
+	uint8_t tos;       /**< Type of service.                       */
+	uint16_t tot_len;  /**< Total length (header + data).          */
+	uint16_t id;       /**< Identification.                        */
+	uint16_t frag_off; /**< Flags + fragment offset.               */
+	uint8_t ttl;       /**< Time to live.                          */
+	uint8_t proto;     /**< Protocol (IPv4_PROTO_*).               */
+	uint16_t chksum;   /**< Header checksum.                       */
+	uint32_t src;      /**< Source IP (network byte order).        */
+	uint32_t dst;      /**< Destination IP (network byte order).   */
 } __attribute__((packed));
 
 /* ---- UDP ----------------------------------------------------------------*/
@@ -86,10 +86,10 @@ struct ipv4_hdr {
 #define UDP_HDR_LEN 8u
 
 struct udp_hdr {
-    uint16_t src_port;
-    uint16_t dst_port;
-    uint16_t len;    /**< Header + data length.                  */
-    uint16_t chksum; /**< Checksum (0 = none).                   */
+	uint16_t src_port;
+	uint16_t dst_port;
+	uint16_t len;    /**< Header + data length.                  */
+	uint16_t chksum; /**< Checksum (0 = none).                   */
 } __attribute__((packed));
 
 /* ---- TCP ----------------------------------------------------------------*/
@@ -104,15 +104,15 @@ struct udp_hdr {
 #define TCP_URG 0x20u
 
 struct tcp_hdr {
-    uint16_t src_port;
-    uint16_t dst_port;
-    uint32_t seq;
-    uint32_t ack;
-    uint8_t data_off; /**< (header_len / 4) << 4.                  */
-    uint8_t flags;    /**< TCP_* flag bits.                        */
-    uint16_t window;
-    uint16_t chksum;
-    uint16_t urg_ptr;
+	uint16_t src_port;
+	uint16_t dst_port;
+	uint32_t seq;
+	uint32_t ack;
+	uint8_t data_off; /**< (header_len / 4) << 4.                  */
+	uint8_t flags;    /**< TCP_* flag bits.                        */
+	uint16_t window;
+	uint16_t chksum;
+	uint16_t urg_ptr;
 } __attribute__((packed));
 
 #ifdef __cplusplus

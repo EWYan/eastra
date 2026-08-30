@@ -46,177 +46,177 @@
 
 static void stream_tx_drain(struct uart_stream *stream)
 {
-    const struct device *dev = stream->uart_dev;
-    uint8_t chunk[STREAM_ISR_CHUNK];
+	const struct device *dev = stream->uart_dev;
+	uint8_t chunk[STREAM_ISR_CHUNK];
 
-    for (;;) {
-        size_t got = ringbuf_get_data(&stream->tx_ringbuf, 0, chunk, sizeof(chunk), true);
-        if (got == 0) {
-            uart_irq_tx_enable(dev, false);
-            return;
-        }
+	for (;;) {
+		size_t got = ringbuf_get_data(&stream->tx_ringbuf, 0, chunk, sizeof(chunk), true);
+		if (got == 0) {
+			uart_irq_tx_enable(dev, false);
+			return;
+		}
 
-        int sent = uart_irq_sendbuf(dev, chunk, (int)got);
-        if (sent <= 0)
-            return;
+		int sent = uart_irq_sendbuf(dev, chunk, (int)got);
+		if (sent <= 0)
+			return;
 
-        ringbuf_move_tail(&stream->tx_ringbuf, (size_t)sent);
+		ringbuf_move_tail(&stream->tx_ringbuf, (size_t)sent);
 
-        /* Wake any writer waiting on TX ring space. */
-        eas_sem_give(&stream->tx_sem);
+		/* Wake any writer waiting on TX ring space. */
+		eas_sem_give(&stream->tx_sem);
 
-        if ((size_t)sent < got)
-            return;
-    }
+		if ((size_t)sent < got)
+			return;
+	}
 }
 
 static void stream_rx_fill(struct uart_stream *stream)
 {
-    const struct device *dev = stream->uart_dev;
-    uint8_t chunk[STREAM_ISR_CHUNK];
-    bool notify = false;
+	const struct device *dev = stream->uart_dev;
+	uint8_t chunk[STREAM_ISR_CHUNK];
+	bool notify = false;
 
-    while (uart_irq_rx_ready(dev) > 0) {
-        int got = uart_irq_recvbuf(dev, chunk, (int)sizeof(chunk));
-        if (got <= 0)
-            break;
+	while (uart_irq_rx_ready(dev) > 0) {
+		int got = uart_irq_recvbuf(dev, chunk, (int)sizeof(chunk));
+		if (got <= 0)
+			break;
 
-        size_t stored = ringbuf_add_data(&stream->rx_ringbuf, 0, chunk, (size_t)got);
-        notify        = notify || (stored > 0);
+		size_t stored = ringbuf_add_data(&stream->rx_ringbuf, 0, chunk, (size_t)got);
+		notify        = notify || (stored > 0);
 
-        /* If the ring is full, drop the tail of this burst on the
-         * floor -- the alternative is stalling with the IRQ asserted,
-         * which would live-lock the ISR. */
-        if (stored < (size_t)got)
-            break;
-    }
+		/* If the ring is full, drop the tail of this burst on the
+		 * floor -- the alternative is stalling with the IRQ asserted,
+		 * which would live-lock the ISR. */
+		if (stored < (size_t)got)
+			break;
+	}
 
-    if (notify)
-        eas_sem_give(&stream->rx_sem);
+	if (notify)
+		eas_sem_give(&stream->rx_sem);
 }
 
 static void stream_isr(const struct device *dev, void *user_data)
 {
-    struct uart_stream *stream = user_data;
-    if (stream == NULL)
-        return;
+	struct uart_stream *stream = user_data;
+	if (stream == NULL)
+		return;
 
-    uart_irq_update(dev);
+	uart_irq_update(dev);
 
-    if (uart_irq_tx_ready(dev) > 0)
-        stream_tx_drain(stream);
+	if (uart_irq_tx_ready(dev) > 0)
+		stream_tx_drain(stream);
 
-    if (uart_irq_rx_ready(dev) > 0)
-        stream_rx_fill(stream);
+	if (uart_irq_rx_ready(dev) > 0)
+		stream_rx_fill(stream);
 }
 
 int stream_init(struct uart_stream *stream, const struct device *uart_dev)
 {
-    if (stream == NULL || uart_dev == NULL)
-        return -EINVAL;
+	if (stream == NULL || uart_dev == NULL)
+		return -EINVAL;
 
-    memset(stream, 0, sizeof(*stream));
-    stream->uart_dev = uart_dev;
+	memset(stream, 0, sizeof(*stream));
+	stream->uart_dev = uart_dev;
 
-    int ret = eas_sem_init(&stream->tx_sem, 0, STREAM_SEM_LIMIT);
-    if (ret != 0)
-        return ret;
+	int ret = eas_sem_init(&stream->tx_sem, 0, STREAM_SEM_LIMIT);
+	if (ret != 0)
+		return ret;
 
-    ret = eas_sem_init(&stream->rx_sem, 0, STREAM_SEM_LIMIT);
-    if (ret != 0)
-        return ret;
+	ret = eas_sem_init(&stream->rx_sem, 0, STREAM_SEM_LIMIT);
+	if (ret != 0)
+		return ret;
 
-    ret = uart_irq_callback_set(uart_dev, stream_isr, stream);
-    if (ret != 0 && ret != -ENOSYS)
-        return ret;
+	ret = uart_irq_callback_set(uart_dev, stream_isr, stream);
+	if (ret != 0 && ret != -ENOSYS)
+		return ret;
 
-    uart_irq_rx_enable(uart_dev, true);
-    return 0;
+	uart_irq_rx_enable(uart_dev, true);
+	return 0;
 }
 
 int stream_set_txbuf(struct uart_stream *stream, void *buf, size_t size)
 {
-    if (stream == NULL || buf == NULL || size < 2)
-        return -EINVAL;
+	if (stream == NULL || buf == NULL || size < 2)
+		return -EINVAL;
 
-    unsigned int key = arch_irq_lock();
-    bool ok          = ringbuf_init(&stream->tx_ringbuf, buf, size);
-    arch_irq_restore(key);
+	unsigned int key = arch_irq_lock();
+	bool ok          = ringbuf_init(&stream->tx_ringbuf, buf, size);
+	arch_irq_restore(key);
 
-    return ok ? 0 : -EINVAL;
+	return ok ? 0 : -EINVAL;
 }
 
 int stream_set_rxbuf(struct uart_stream *stream, void *buf, size_t size)
 {
-    if (stream == NULL || buf == NULL || size < 2)
-        return -EINVAL;
+	if (stream == NULL || buf == NULL || size < 2)
+		return -EINVAL;
 
-    unsigned int key = arch_irq_lock();
-    bool ok          = ringbuf_init(&stream->rx_ringbuf, buf, size);
-    arch_irq_restore(key);
+	unsigned int key = arch_irq_lock();
+	bool ok          = ringbuf_init(&stream->rx_ringbuf, buf, size);
+	arch_irq_restore(key);
 
-    return ok ? 0 : -EINVAL;
+	return ok ? 0 : -EINVAL;
 }
 
 ssize_t stream_write(struct uart_stream *stream, const void *buf, size_t size)
 {
-    if (stream == NULL || buf == NULL)
-        return -EINVAL;
-    if (size == 0)
-        return 0;
-    if (stream->tx_ringbuf.buffer == NULL)
-        return -EINVAL;
+	if (stream == NULL || buf == NULL)
+		return -EINVAL;
+	if (size == 0)
+		return 0;
+	if (stream->tx_ringbuf.buffer == NULL)
+		return -EINVAL;
 
-    const uint8_t *p = buf;
-    size_t remaining = size;
+	const uint8_t *p = buf;
+	size_t remaining = size;
 
-    while (remaining > 0) {
-        unsigned int key = arch_irq_lock();
-        size_t added     = ringbuf_add_data(&stream->tx_ringbuf, 0, p, remaining);
-        arch_irq_restore(key);
+	while (remaining > 0) {
+		unsigned int key = arch_irq_lock();
+		size_t added     = ringbuf_add_data(&stream->tx_ringbuf, 0, p, remaining);
+		arch_irq_restore(key);
 
-        if (added > 0) {
-            p += added;
-            remaining -= added;
-            uart_irq_tx_enable(stream->uart_dev, true);
-            continue;
-        }
+		if (added > 0) {
+			p += added;
+			remaining -= added;
+			uart_irq_tx_enable(stream->uart_dev, true);
+			continue;
+		}
 
-        /* Ring is full; block until the ISR drains some bytes. */
-        int ret = eas_sem_take(&stream->tx_sem, EAS_SEM_WAIT_FOREVER);
-        if (ret != 0)
-            return (ssize_t)(size - remaining);
-    }
+		/* Ring is full; block until the ISR drains some bytes. */
+		int ret = eas_sem_take(&stream->tx_sem, EAS_SEM_WAIT_FOREVER);
+		if (ret != 0)
+			return (ssize_t)(size - remaining);
+	}
 
-    return (ssize_t)size;
+	return (ssize_t)size;
 }
 
 ssize_t stream_read(struct uart_stream *stream, void *buf, size_t size)
 {
-    if (stream == NULL || buf == NULL)
-        return -EINVAL;
-    if (size == 0)
-        return 0;
-    if (stream->rx_ringbuf.buffer == NULL)
-        return -EINVAL;
+	if (stream == NULL || buf == NULL)
+		return -EINVAL;
+	if (size == 0)
+		return 0;
+	if (stream->rx_ringbuf.buffer == NULL)
+		return -EINVAL;
 
-    uint8_t *p       = buf;
-    size_t got_total = 0;
+	uint8_t *p       = buf;
+	size_t got_total = 0;
 
-    while (got_total == 0) {
-        unsigned int key = arch_irq_lock();
-        size_t got       = ringbuf_get_data(&stream->rx_ringbuf, 0, p, size, false);
-        arch_irq_restore(key);
+	while (got_total == 0) {
+		unsigned int key = arch_irq_lock();
+		size_t got       = ringbuf_get_data(&stream->rx_ringbuf, 0, p, size, false);
+		arch_irq_restore(key);
 
-        if (got > 0) {
-            got_total = got;
-            break;
-        }
+		if (got > 0) {
+			got_total = got;
+			break;
+		}
 
-        int ret = eas_sem_take(&stream->rx_sem, EAS_SEM_WAIT_FOREVER);
-        if (ret != 0)
-            return -EIO;
-    }
+		int ret = eas_sem_take(&stream->rx_sem, EAS_SEM_WAIT_FOREVER);
+		if (ret != 0)
+			return -EIO;
+	}
 
-    return (ssize_t)got_total;
+	return (ssize_t)got_total;
 }

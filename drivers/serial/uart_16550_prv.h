@@ -25,17 +25,17 @@ extern "C" {
 
 /** Immutable hardware descriptor for a 16550 instance. */
 struct uart_16550_config {
-    const char *name;  /**< Device name string                   */
-    uintptr_t base;    /**< MMIO base address                    */
-    unsigned irq;      /**< IRQ line (0 if unused)              */
-    uint32_t clk_hz;   /**< Input reference clock                */
-    uint32_t baudrate; /**< Target line rate                     */
+	const char *name;  /**< Device name string                   */
+	uintptr_t base;    /**< MMIO base address                    */
+	unsigned irq;      /**< IRQ line (0 if unused)              */
+	uint32_t clk_hz;   /**< Input reference clock                */
+	uint32_t baudrate; /**< Target line rate                     */
 };
 
 /** Runtime state for a 16550 instance. */
 struct uart_16550_data {
-    uart_irq_callback_t cb;
-    void *user_data;
+	uart_irq_callback_t cb;
+	void *user_data;
 };
 
 /** Driver ops table; instances reference it from device.api. */
@@ -55,16 +55,16 @@ int uart_16550_device_init(const struct device *dev);
  *
  * @param node  Symbol base; the @c struct device is named @p node.
  */
-#define UART_16550_DEVICE_DEFINE(node, dev_name, ...)                 \
-    static const struct uart_16550_config node##_cfg = {__VA_ARGS__}; \
-    static struct uart_16550_data node##_data;                        \
-    struct device node = {                                            \
-        .name   = (dev_name),                                         \
-        .api    = &uart_16550_driver_ops,                             \
-        .config = &node##_cfg,                                        \
-        .data   = &node##_data,                                       \
-        .init   = uart_16550_device_init,                             \
-    }
+#define UART_16550_DEVICE_DEFINE(node, dev_name, ...)                     \
+	static const struct uart_16550_config node##_cfg = {__VA_ARGS__}; \
+	static struct uart_16550_data node##_data;                        \
+	struct device node = {                                            \
+		.name   = (dev_name),                                     \
+		.api    = &uart_16550_driver_ops,                         \
+		.config = &node##_cfg,                                    \
+		.data   = &node##_data,                                   \
+		.init   = uart_16550_device_init,                         \
+	}
 
 #ifdef __cplusplus
 }

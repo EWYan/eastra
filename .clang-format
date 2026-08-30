@@ -1,17 +1,18 @@
 # clang-format configuration for eastra.
 #
-# The project follows a Linux-kernel-derived style adapted to 4-space
-# indentation and a 100-column limit.  scripts/checkpatch.py invokes
-# clang-format with --style=file, picking up this file.
+# The project follows a Linux-kernel/Zephyr-derived style: tab
+# indentation (8-column tab stops) and a 100-column limit.
+# scripts/checkpatch.py invokes clang-format with --style=file,
+# picking up this file.
 
 Language: Cpp
 BasedOnStyle: LLVM
 
 # ---- Indentation -------------------------------------------------------
-IndentWidth: 4
-TabWidth: 4
-UseTab: Never
-ContinuationIndentWidth: 4
+IndentWidth: 8
+TabWidth: 8
+UseTab: ForContinuationAndIndentation
+ContinuationIndentWidth: 8
 NamespaceIndentation: None
 IndentCaseLabels: false
 IndentCaseBlocks: false

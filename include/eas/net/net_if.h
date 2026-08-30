@@ -59,19 +59,19 @@ typedef void (*net_dev_init_fn)(struct net_if *iface);
 typedef void (*net_if_status_cb_fn)(struct net_if *iface);
 
 struct net_if {
-    struct dlist_node list_node;
-    const struct device *dev;              /**< Bound hardware device.  */
-    uint8_t hwaddr[NET_IF_MAX_HWADDR_LEN]; /**< Link-layer address (MAC). */
-    uint8_t hwaddr_len;                    /**< Length of hwaddr, bytes. */
-    uint16_t mtu;                          /**< Device MTU.              */
-    uint8_t link_flags;                    /**< NET_IF_FLAG_{LINK_UP,...}*/
-    uint32_t ip_addr;
-    uint32_t netmask;
-    uint32_t gw;
-    uint8_t flags; /**< NET_IF_FLAG_UP, ...      */
-    net_if_output_fn output;
-    net_dev_output_fn dev_output;
-    net_if_status_cb_fn status_cb;
+	struct dlist_node list_node;
+	const struct device *dev;              /**< Bound hardware device.  */
+	uint8_t hwaddr[NET_IF_MAX_HWADDR_LEN]; /**< Link-layer address (MAC). */
+	uint8_t hwaddr_len;                    /**< Length of hwaddr, bytes. */
+	uint16_t mtu;                          /**< Device MTU.              */
+	uint8_t link_flags;                    /**< NET_IF_FLAG_{LINK_UP,...}*/
+	uint32_t ip_addr;
+	uint32_t netmask;
+	uint32_t gw;
+	uint8_t flags; /**< NET_IF_FLAG_UP, ...      */
+	net_if_output_fn output;
+	net_dev_output_fn dev_output;
+	net_if_status_cb_fn status_cb;
 };
 
 /** Head of the global net_if list. */
@@ -101,7 +101,7 @@ void net_if_init(void);
  * interface up.
  */
 struct net_if *net_if_add(struct net_if *iface, const struct device *dev, net_dev_init_fn init,
-                          net_if_output_fn output, uint32_t ipaddr, uint32_t netmask, uint32_t gw);
+			  net_if_output_fn output, uint32_t ipaddr, uint32_t netmask, uint32_t gw);
 
 /**
  * @brief Hand a received frame up the stack.
@@ -184,32 +184,32 @@ struct net_if *net_if_get_by_dev(const struct device *dev);
 
 static inline const struct device *net_if_get_dev(const struct net_if *iface)
 {
-    return iface->dev;
+	return iface->dev;
 }
 
 static inline bool net_if_is_link_up(const struct net_if *iface)
 {
-    return (iface->link_flags & NET_IF_FLAG_LINK_UP) != 0;
+	return (iface->link_flags & NET_IF_FLAG_LINK_UP) != 0;
 }
 
 static inline uint32_t net_if_ip_addr(const struct net_if *iface)
 {
-    return iface->ip_addr;
+	return iface->ip_addr;
 }
 
 static inline uint32_t net_if_ip_mask(const struct net_if *iface)
 {
-    return iface->netmask;
+	return iface->netmask;
 }
 
 static inline uint32_t net_if_ip_gw(const struct net_if *iface)
 {
-    return iface->gw;
+	return iface->gw;
 }
 
 static inline bool net_if_is_up(const struct net_if *iface)
 {
-    return (iface->flags & NET_IF_FLAG_UP) != 0;
+	return (iface->flags & NET_IF_FLAG_UP) != 0;
 }
 
 #ifdef __cplusplus

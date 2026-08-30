@@ -29,30 +29,30 @@ static uint8_t console_txbuf[CONFIG_CONSOLE_TX_BUFSIZE];
 
 int console_init(const struct device *uart_dev)
 {
-    if (uart_dev == NULL)
-        return -EINVAL;
+	if (uart_dev == NULL)
+		return -EINVAL;
 
-    int ret = stream_init(&console_stream, uart_dev);
-    if (ret != 0)
-        return ret;
+	int ret = stream_init(&console_stream, uart_dev);
+	if (ret != 0)
+		return ret;
 
-    ret = stream_set_txbuf(&console_stream, console_txbuf, sizeof(console_txbuf));
-    if (ret != 0)
-        return ret;
+	ret = stream_set_txbuf(&console_stream, console_txbuf, sizeof(console_txbuf));
+	if (ret != 0)
+		return ret;
 
-    ret = stream_set_rxbuf(&console_stream, console_rxbuf, sizeof(console_rxbuf));
-    if (ret != 0)
-        return ret;
+	ret = stream_set_rxbuf(&console_stream, console_rxbuf, sizeof(console_rxbuf));
+	if (ret != 0)
+		return ret;
 
-    return 0;
+	return 0;
 }
 
 ssize_t console_read(void *buf, size_t size)
 {
-    return stream_read(&console_stream, buf, size);
+	return stream_read(&console_stream, buf, size);
 }
 
 ssize_t console_write(void *buf, size_t size)
 {
-    return stream_write(&console_stream, buf, size);
+	return stream_write(&console_stream, buf, size);
 }

@@ -22,16 +22,16 @@
 
 void eas_kernel_init(void)
 {
-    ktimer_init();
-    ksched_init();
-    kclock_init();
+	ktimer_init();
+	ksched_init();
+	kclock_init();
 }
 
 void eas_kernel_start(void)
 {
-    struct eas_thread *first = ksched_pick_next();
-    if (first == NULL)
-        return;
+	struct eas_thread *first = ksched_pick_next();
+	if (first == NULL)
+		return;
 
-    arch_syscall_start(first);
+	arch_syscall_start(first);
 }

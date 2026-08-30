@@ -44,60 +44,60 @@ volatile unsigned int g_isr_nest_count;
 
 unsigned int arch_irq_lock(void)
 {
-    unsigned long prev = r_mstatus();
-    RISCV_CSR_CLEAR(mstatus, MSTATUS_MIE);
-    return (unsigned int)prev;
+	unsigned long prev = r_mstatus();
+	RISCV_CSR_CLEAR(mstatus, MSTATUS_MIE);
+	return (unsigned int)prev;
 }
 
 void arch_irq_restore(unsigned int key)
 {
-    /* Restore the previous MIE state by writing the saved mstatus back.
-     * Only the MIE bit is meaningful to callers; the other fields of
-     * mstatus we leave untouched by OR-ing the saved MIE bit in or
-     * clearing it. */
-    if (key & MSTATUS_MIE)
-        RISCV_CSR_SET(mstatus, MSTATUS_MIE);
-    else
-        RISCV_CSR_CLEAR(mstatus, MSTATUS_MIE);
+	/* Restore the previous MIE state by writing the saved mstatus back.
+	 * Only the MIE bit is meaningful to callers; the other fields of
+	 * mstatus we leave untouched by OR-ing the saved MIE bit in or
+	 * clearing it. */
+	if (key & MSTATUS_MIE)
+		RISCV_CSR_SET(mstatus, MSTATUS_MIE);
+	else
+		RISCV_CSR_CLEAR(mstatus, MSTATUS_MIE);
 }
 
 bool arch_irq_enabled(void)
 {
-    return (r_mstatus() & MSTATUS_MIE) != 0;
+	return (r_mstatus() & MSTATUS_MIE) != 0;
 }
 
 bool arch_in_isr(void)
 {
-    return g_isr_nest_count > 0;
+	return g_isr_nest_count > 0;
 }
 
 /* ---- Arch IRQ hooks (see <eas/irq.h>) -----------------------------------*/
 
 int arch_irq_hw_to_irq(unsigned int hw_irq)
 {
-    /* hw_irq is a PLIC source id (1..PLIC_IRQ_NUM-1). */
-    if (hw_irq == 0 || hw_irq >= PLIC_IRQ_NUM)
-        return -1;
-    return eas_irq_from_plic(hw_irq);
+	/* hw_irq is a PLIC source id (1..PLIC_IRQ_NUM-1). */
+	if (hw_irq == 0 || hw_irq >= PLIC_IRQ_NUM)
+		return -1;
+	return eas_irq_from_plic(hw_irq);
 }
 
 int arch_irq_connect(unsigned int hw_irq, unsigned int prio)
 {
-    if (hw_irq == 0 || hw_irq >= PLIC_IRQ_NUM)
-        return -1;
+	if (hw_irq == 0 || hw_irq >= PLIC_IRQ_NUM)
+		return -1;
 
-    /* prio 0 means "controller default" -- the PLIC never interrupts
-     * at priority 0, so use the lowest real priority instead. */
-    plic_set_priority(hw_irq, prio ? prio : 1);
-    plic_irq_enable(hw_irq);
-    return 0;
+	/* prio 0 means "controller default" -- the PLIC never interrupts
+	 * at priority 0, so use the lowest real priority instead. */
+	plic_set_priority(hw_irq, prio ? prio : 1);
+	plic_irq_enable(hw_irq);
+	return 0;
 }
 
 int arch_irq_disconnect(unsigned int hw_irq)
 {
-    if (hw_irq == 0 || hw_irq >= PLIC_IRQ_NUM)
-        return -1;
+	if (hw_irq == 0 || hw_irq >= PLIC_IRQ_NUM)
+		return -1;
 
-    plic_irq_disable(hw_irq);
-    return 0;
+	plic_irq_disable(hw_irq);
+	return 0;
 }

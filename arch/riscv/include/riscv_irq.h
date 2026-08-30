@@ -48,7 +48,7 @@
  */
 static inline int eas_irq_from_plic(unsigned int plic_id)
 {
-    return EAS_IRQ_RISCV_EXT_BASE + (int)plic_id;
+	return EAS_IRQ_RISCV_EXT_BASE + (int)plic_id;
 }
 
 /**
@@ -59,9 +59,9 @@ static inline int eas_irq_from_plic(unsigned int plic_id)
  */
 static inline unsigned int eas_irq_to_plic(int irq)
 {
-    if (irq < EAS_IRQ_RISCV_EXT_BASE)
-        return 0;
-    return (unsigned int)(irq - EAS_IRQ_RISCV_EXT_BASE);
+	if (irq < EAS_IRQ_RISCV_EXT_BASE)
+		return 0;
+	return (unsigned int)(irq - EAS_IRQ_RISCV_EXT_BASE);
 }
 
 #endif /* RISCV_IRQ_H */

@@ -30,44 +30,44 @@ static char g_main_stack[CONFIG_MAIN_STACK_SIZE];
 
 static void main_entry(void *arg)
 {
-    (void)arg;
+	(void)arg;
 
-    printk("\n[eastra] main_entry...\n");
+	printk("\n[eastra] main_entry...\n");
 
-    eas_shell_init();
+	eas_shell_init();
 
 #ifdef CONFIG_E1000
-    /* Bring up the net stack first (net thread + protocol state),
-     * then the NIC via its generated init macro (dt_devices.h);
-     * the macro returns the dev->init() errno, 0 on success. */
-    net_init();
+	/* Bring up the net stack first (net thread + protocol state),
+	 * then the NIC via its generated init macro (dt_devices.h);
+	 * the macro returns the dev->init() errno, 0 on success. */
+	net_init();
 
-    if (DT_NODE_eth0_INIT() == 0) {
-        static struct net_if e1000_if;
-        net_if_add(&e1000_if, &DT_NODE_eth0, net_eth_dev_init, NULL, NET_MAKE_IP(10, 0, 2, 15),
-                   NET_MAKE_IP(255, 255, 255, 0), 0);
-        net_if_set_up(&e1000_if);
-        net_if_set_default(&e1000_if);
-    }
+	if (DT_NODE_eth0_INIT() == 0) {
+		static struct net_if e1000_if;
+		net_if_add(&e1000_if, &DT_NODE_eth0, net_eth_dev_init, NULL,
+			   NET_MAKE_IP(10, 0, 2, 15), NET_MAKE_IP(255, 255, 255, 0), 0);
+		net_if_set_up(&e1000_if);
+		net_if_set_default(&e1000_if);
+	}
 #endif
 
-    for (;;) {
-        eas_thread_sleep(5000);
-    }
+	for (;;) {
+		eas_thread_sleep(5000);
+	}
 }
 
 void eas_board_main(void)
 {
-    /* eas_kernel_init() was already called from eas_board_init() so
-     * the clock tick handler is registered before the timer fires.
-     * Here we just create the first threads and start the scheduler. */
+	/* eas_kernel_init() was already called from eas_board_init() so
+	 * the clock tick handler is registered before the timer fires.
+	 * Here we just create the first threads and start the scheduler. */
 
-    eas_thread_create(&g_main_thread, "main", 20, g_main_stack, sizeof(g_main_stack), main_entry,
-                      NULL);
+	eas_thread_create(&g_main_thread, "main", 20, g_main_stack, sizeof(g_main_stack),
+			  main_entry, NULL);
 
-    eas_kernel_start();
+	eas_kernel_start();
 
-    /* Should never reach here. */
-    for (;;)
-        arch_cpu_idle();
+	/* Should never reach here. */
+	for (;;)
+		arch_cpu_idle();
 }

@@ -14,10 +14,10 @@ extern "C" {
 #endif
 
 struct ringbuf {
-    size_t head;
-    size_t tail;
-    size_t size;
-    uint8_t *buffer;
+	size_t head;
+	size_t tail;
+	size_t size;
+	uint8_t *buffer;
 };
 
 bool ringbuf_init(struct ringbuf *ringbuf, void *buffer, size_t size);

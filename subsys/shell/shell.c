@@ -38,13 +38,13 @@ static char eas_shell_stack[EAS_SHELL_STACK_SIZE];
 
 static inline int shell_read(char *buf, int size)
 {
-    return console_read(buf, size);
+	return console_read(buf, size);
 }
 
 /* Echo a single character back to the console. */
 static inline void shell_echo(char c)
 {
-    console_write(&c, 1);
+	console_write(&c, 1);
 }
 
 /*
@@ -57,121 +57,121 @@ static inline void shell_echo(char c)
  */
 static int shell_get_cmdline(char *buf, int size)
 {
-    int len = 0;
+	int len = 0;
 
-    printk("$ ");
+	printk("$ ");
 
-    while (len < size - 1) {
-        char c;
-        int n = shell_read(&c, 1);
-        if (n < 0)
-            return -1;
-        if (n == 0)
-            continue;
+	while (len < size - 1) {
+		char c;
+		int n = shell_read(&c, 1);
+		if (n < 0)
+			return -1;
+		if (n == 0)
+			continue;
 
-        if (c == '\r' || c == '\n') {
-            shell_echo('\n');
-            break;
-        }
+		if (c == '\r' || c == '\n') {
+			shell_echo('\n');
+			break;
+		}
 
-        if (c == 0x08 || c == 0x7f) {
-            /* Backspace (BS) or Delete (DEL). */
-            if (len > 0) {
-                len--;
-                /* VT100: move left, overwrite with space, move left. */
-                shell_echo(0x08);
-                shell_echo(' ');
-                shell_echo(0x08);
-            }
-            continue;
-        }
+		if (c == 0x08 || c == 0x7f) {
+			/* Backspace (BS) or Delete (DEL). */
+			if (len > 0) {
+				len--;
+				/* VT100: move left, overwrite with space, move left. */
+				shell_echo(0x08);
+				shell_echo(' ');
+				shell_echo(0x08);
+			}
+			continue;
+		}
 
-        buf[len++] = c;
-        shell_echo(c);
-    }
+		buf[len++] = c;
+		shell_echo(c);
+	}
 
-    buf[len] = '\0';
-    return len;
+	buf[len] = '\0';
+	return len;
 }
 
 static uint32_t shell_parse_cmdline(char *cmd_line, char *argv[], uint32_t count)
 {
-    uint32_t s = 0, e = 0;
-    uint32_t argc = 0;
+	uint32_t s = 0, e = 0;
+	uint32_t argc = 0;
 
-    while (s < count) {
-        if (cmd_line[s] == ' ' || cmd_line[s] == '\t') {
-            s++;
-            continue;
-        }
+	while (s < count) {
+		if (cmd_line[s] == ' ' || cmd_line[s] == '\t') {
+			s++;
+			continue;
+		}
 
-        e = s;
-        while (e < count && cmd_line[e] != ' ' && cmd_line[e] != '\t') {
-            e++;
-        }
+		e = s;
+		while (e < count && cmd_line[e] != ' ' && cmd_line[e] != '\t') {
+			e++;
+		}
 
-        if (argc >= EAS_SHELL_MAX_ARGC)
-            break;
+		if (argc >= EAS_SHELL_MAX_ARGC)
+			break;
 
-        argv[argc++] = &cmd_line[s];
-        cmd_line[e]  = '\0';
-        s            = e + 1;
-    }
+		argv[argc++] = &cmd_line[s];
+		cmd_line[e]  = '\0';
+		s            = e + 1;
+	}
 
-    return argc;
+	return argc;
 }
 
 static void shell_execute(uint32_t argc, char *argv[])
 {
-    const struct eas_shell_cmd *cmd;
+	const struct eas_shell_cmd *cmd;
 
-    if (argc == 0)
-        return;
+	if (argc == 0)
+		return;
 
-    for (cmd = __eas_shell_cmd_start__; cmd < __eas_shell_cmd_end__; cmd++) {
-        if (strcmp(argv[0], cmd->name) == 0) {
-            if (cmd->entry != NULL)
-                cmd->entry((struct eas_shell_cmd *)cmd, argc, argv);
-            return;
-        }
-    }
+	for (cmd = __eas_shell_cmd_start__; cmd < __eas_shell_cmd_end__; cmd++) {
+		if (strcmp(argv[0], cmd->name) == 0) {
+			if (cmd->entry != NULL)
+				cmd->entry((struct eas_shell_cmd *)cmd, argc, argv);
+			return;
+		}
+	}
 
-    printk("no command found: %s (try 'help')\n", argv[0]);
+	printk("no command found: %s (try 'help')\n", argv[0]);
 }
 
 static void shell_entry(void *arg)
 {
-    static char cmd_line[EAS_SHELL_CMDLINE_SIZE];
-    char *argv[EAS_SHELL_MAX_ARGC];
-    uint32_t argc;
-    int count;
+	static char cmd_line[EAS_SHELL_CMDLINE_SIZE];
+	char *argv[EAS_SHELL_MAX_ARGC];
+	uint32_t argc;
+	int count;
 
-    (void)arg;
+	(void)arg;
 
-    while ((count = shell_get_cmdline(cmd_line, sizeof(cmd_line))) >= 0) {
-        argc = shell_parse_cmdline(cmd_line, argv, (uint32_t)count);
-        shell_execute(argc, argv);
-    }
+	while ((count = shell_get_cmdline(cmd_line, sizeof(cmd_line))) >= 0) {
+		argc = shell_parse_cmdline(cmd_line, argv, (uint32_t)count);
+		shell_execute(argc, argv);
+	}
 
-    printk("shell: input closed, exiting\n");
+	printk("shell: input closed, exiting\n");
 }
 
 static void shell_cmd_help(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 {
-    const struct eas_shell_cmd *cmd;
+	const struct eas_shell_cmd *cmd;
 
-    (void)self;
-    (void)argc;
-    (void)argv;
+	(void)self;
+	(void)argc;
+	(void)argv;
 
-    for (cmd = __eas_shell_cmd_start__; cmd < __eas_shell_cmd_end__; cmd++)
-        printk("%s:  %s\n", cmd->name, cmd->info ? cmd->info : "");
+	for (cmd = __eas_shell_cmd_start__; cmd < __eas_shell_cmd_end__; cmd++)
+		printk("%s:  %s\n", cmd->name, cmd->info ? cmd->info : "");
 }
 
 EAS_SHELL_CMD_ADD(help, shell_cmd_help, "list registered commands");
 
 void eas_shell_init(void)
 {
-    eas_thread_create(&eas_shell_thread, "shell", EAS_SHELL_TASK_PRIORITY, eas_shell_stack,
-                      sizeof(eas_shell_stack), shell_entry, NULL);
+	eas_thread_create(&eas_shell_thread, "shell", EAS_SHELL_TASK_PRIORITY, eas_shell_stack,
+			  sizeof(eas_shell_stack), shell_entry, NULL);
 }

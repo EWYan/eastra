@@ -47,43 +47,43 @@ struct net_if;
 
 static inline uint16_t net_htons(uint16_t x)
 {
-    return x;
+	return x;
 }
 
 static inline uint32_t net_htonl(uint32_t x)
 {
-    return x;
+	return x;
 }
 
 #else /* NET_HOST_LITTLE_ENDIAN */
 
 static inline uint16_t net_htons(uint16_t x)
 {
-    return __builtin_bswap16(x);
+	return __builtin_bswap16(x);
 }
 
 static inline uint32_t net_htonl(uint32_t x)
 {
-    return __builtin_bswap32(x);
+	return __builtin_bswap32(x);
 }
 
 #endif /* NET_HOST_BIG_ENDIAN */
 
 static inline uint16_t net_ntohs(uint16_t x)
 {
-    return net_htons(x);
+	return net_htons(x);
 }
 
 static inline uint32_t net_ntohl(uint32_t x)
 {
-    return net_htonl(x);
+	return net_htonl(x);
 }
 
 /* ---- IPv4 address helpers -----------------------------------------------*/
 
 /** Pack four octets into a network-byte-order IPv4 address. */
 #define NET_MAKE_IP(a, b, c, d) \
-    net_htonl(((uint32_t)(a) << 24) | ((uint32_t)(b) << 16) | ((uint32_t)(c) << 8) | (d))
+	net_htonl(((uint32_t)(a) << 24) | ((uint32_t)(b) << 16) | ((uint32_t)(c) << 8) | (d))
 
 /** Extract octets from a network-byte-order IPv4 address. */
 #define NET_IP4_OCTET0(ip) ((uint8_t)(net_ntohl(ip) >> 24))
@@ -96,17 +96,17 @@ static inline uint32_t net_ntohl(uint32_t x)
 /** Check if a MAC address is the broadcast address (all ones). */
 static inline bool net_is_broadcast_mac(const uint8_t *mac)
 {
-    for (unsigned int i = 0; i < ETH_ADDR_LEN; i++) {
-        if (mac[i] != 0xFFu)
-            return false;
-    }
-    return true;
+	for (unsigned int i = 0; i < ETH_ADDR_LEN; i++) {
+		if (mac[i] != 0xFFu)
+			return false;
+	}
+	return true;
 }
 
 /** Check if a MAC address is a multicast address (group bit set). */
 static inline bool net_is_multicast_mac(const uint8_t *mac)
 {
-    return (mac[0] & 0x01u) != 0;
+	return (mac[0] & 0x01u) != 0;
 }
 
 /* ---- Stack initialization and event loop --------------------------------*/
@@ -115,14 +115,14 @@ static inline bool net_is_multicast_mac(const uint8_t *mac)
  * @brief Network stack event types (posted to the net thread mailbox).
  */
 enum net_event_type {
-    NET_EVENT_RX = 1, /**< A packet was received by a driver. */
-    NET_EVENT_TIMER,  /**< A periodic timer fired.            */
+	NET_EVENT_RX = 1, /**< A packet was received by a driver. */
+	NET_EVENT_TIMER,  /**< A periodic timer fired.            */
 };
 
 struct net_event {
-    uint8_t type;
-    struct net_if *iface;
-    struct nbuf *nb;
+	uint8_t type;
+	struct net_if *iface;
+	struct nbuf *nb;
 };
 
 /**

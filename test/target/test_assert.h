@@ -70,114 +70,114 @@
  * Pointers are handled explicitly so the default arm only sees
  * integers (avoiding implicit pointer->int warnings on hosts where
  * long is narrower than a pointer). */
-#define _TEST_VAL(v)                 \
-    _Generic((v),                    \
-        default: (long)(v),          \
-        void *: (long)(intptr_t)(v), \
-        const void *: (long)(intptr_t)(v))
+#define _TEST_VAL(v)                         \
+	_Generic((v),                        \
+		default: (long)(v),          \
+		void *: (long)(intptr_t)(v), \
+		const void *: (long)(intptr_t)(v))
 
 /* ---- Generic boolean check ----------------------------------------------*/
 
-#define TEST_CHECK(cond, msg)                              \
-    do {                                                   \
-        if (!(cond)) {                                     \
-            printk("  FAIL: %s (cond: %s)\n", msg, #cond); \
-            eas_test_failures__++;                         \
-        }                                                  \
-    } while (0)
+#define TEST_CHECK(cond, msg)                                          \
+	do {                                                           \
+		if (!(cond)) {                                         \
+			printk("  FAIL: %s (cond: %s)\n", msg, #cond); \
+			eas_test_failures__++;                         \
+		}                                                      \
+	} while (0)
 
 #define TEST_ASSERT_TRUE(cond, msg) TEST_CHECK(cond, msg)
 
-#define TEST_ASSERT_FALSE(cond, msg)                                 \
-    do {                                                             \
-        if (cond) {                                                  \
-            printk("  FAIL: %s (expected false: %s)\n", msg, #cond); \
-            eas_test_failures__++;                                   \
-        }                                                            \
-    } while (0)
+#define TEST_ASSERT_FALSE(cond, msg)                                             \
+	do {                                                                     \
+		if (cond) {                                                      \
+			printk("  FAIL: %s (expected false: %s)\n", msg, #cond); \
+			eas_test_failures__++;                                   \
+		}                                                                \
+	} while (0)
 
 /* ---- Value comparisons --------------------------------------------------*
  * Each prints "FAIL: <msg> (expected <b>, actual <a>)" on mismatch, so
  * you immediately see both sides without digging through code. */
 
-#define TEST_ASSERT_EQ(a, b, msg)                                           \
-    do {                                                                    \
-        long _a = _TEST_VAL(a);                                             \
-        long _b = _TEST_VAL(b);                                             \
-        if (!(_a == _b)) {                                                  \
-            printk("  FAIL: %s (expected %ld, actual %ld)\n", msg, _b, _a); \
-            eas_test_failures__++;                                          \
-        }                                                                   \
-    } while (0)
+#define TEST_ASSERT_EQ(a, b, msg)                                                       \
+	do {                                                                            \
+		long _a = _TEST_VAL(a);                                                 \
+		long _b = _TEST_VAL(b);                                                 \
+		if (!(_a == _b)) {                                                      \
+			printk("  FAIL: %s (expected %ld, actual %ld)\n", msg, _b, _a); \
+			eas_test_failures__++;                                          \
+		}                                                                       \
+	} while (0)
 
-#define TEST_ASSERT_NE(a, b, msg)                                              \
-    do {                                                                       \
-        long _a = _TEST_VAL(a);                                                \
-        long _b = _TEST_VAL(b);                                                \
-        if (!(_a != _b)) {                                                     \
-            printk("  FAIL: %s (expected != %ld, actual %ld)\n", msg, _b, _a); \
-            eas_test_failures__++;                                             \
-        }                                                                      \
-    } while (0)
+#define TEST_ASSERT_NE(a, b, msg)                                                          \
+	do {                                                                               \
+		long _a = _TEST_VAL(a);                                                    \
+		long _b = _TEST_VAL(b);                                                    \
+		if (!(_a != _b)) {                                                         \
+			printk("  FAIL: %s (expected != %ld, actual %ld)\n", msg, _b, _a); \
+			eas_test_failures__++;                                             \
+		}                                                                          \
+	} while (0)
 
-#define TEST_ASSERT_GT(a, b, msg)                                             \
-    do {                                                                      \
-        long _a = _TEST_VAL(a);                                               \
-        long _b = _TEST_VAL(b);                                               \
-        if (!(_a > _b)) {                                                     \
-            printk("  FAIL: %s (expected > %ld, actual %ld)\n", msg, _b, _a); \
-            eas_test_failures__++;                                            \
-        }                                                                     \
-    } while (0)
+#define TEST_ASSERT_GT(a, b, msg)                                                         \
+	do {                                                                              \
+		long _a = _TEST_VAL(a);                                                   \
+		long _b = _TEST_VAL(b);                                                   \
+		if (!(_a > _b)) {                                                         \
+			printk("  FAIL: %s (expected > %ld, actual %ld)\n", msg, _b, _a); \
+			eas_test_failures__++;                                            \
+		}                                                                         \
+	} while (0)
 
-#define TEST_ASSERT_GE(a, b, msg)                                              \
-    do {                                                                       \
-        long _a = _TEST_VAL(a);                                                \
-        long _b = _TEST_VAL(b);                                                \
-        if (!(_a >= _b)) {                                                     \
-            printk("  FAIL: %s (expected >= %ld, actual %ld)\n", msg, _b, _a); \
-            eas_test_failures__++;                                             \
-        }                                                                      \
-    } while (0)
+#define TEST_ASSERT_GE(a, b, msg)                                                          \
+	do {                                                                               \
+		long _a = _TEST_VAL(a);                                                    \
+		long _b = _TEST_VAL(b);                                                    \
+		if (!(_a >= _b)) {                                                         \
+			printk("  FAIL: %s (expected >= %ld, actual %ld)\n", msg, _b, _a); \
+			eas_test_failures__++;                                             \
+		}                                                                          \
+	} while (0)
 
-#define TEST_ASSERT_LT(a, b, msg)                                             \
-    do {                                                                      \
-        long _a = _TEST_VAL(a);                                               \
-        long _b = _TEST_VAL(b);                                               \
-        if (!(_a < _b)) {                                                     \
-            printk("  FAIL: %s (expected < %ld, actual %ld)\n", msg, _b, _a); \
-            eas_test_failures__++;                                            \
-        }                                                                     \
-    } while (0)
+#define TEST_ASSERT_LT(a, b, msg)                                                         \
+	do {                                                                              \
+		long _a = _TEST_VAL(a);                                                   \
+		long _b = _TEST_VAL(b);                                                   \
+		if (!(_a < _b)) {                                                         \
+			printk("  FAIL: %s (expected < %ld, actual %ld)\n", msg, _b, _a); \
+			eas_test_failures__++;                                            \
+		}                                                                         \
+	} while (0)
 
-#define TEST_ASSERT_LE(a, b, msg)                                              \
-    do {                                                                       \
-        long _a = _TEST_VAL(a);                                                \
-        long _b = _TEST_VAL(b);                                                \
-        if (!(_a <= _b)) {                                                     \
-            printk("  FAIL: %s (expected <= %ld, actual %ld)\n", msg, _b, _a); \
-            eas_test_failures__++;                                             \
-        }                                                                      \
-    } while (0)
+#define TEST_ASSERT_LE(a, b, msg)                                                          \
+	do {                                                                               \
+		long _a = _TEST_VAL(a);                                                    \
+		long _b = _TEST_VAL(b);                                                    \
+		if (!(_a <= _b)) {                                                         \
+			printk("  FAIL: %s (expected <= %ld, actual %ld)\n", msg, _b, _a); \
+			eas_test_failures__++;                                             \
+		}                                                                          \
+	} while (0)
 
 /* ---- Pointer null-ness --------------------------------------------------*/
 
-#define TEST_ASSERT_NOT_NULL(ptr, msg)                       \
-    do {                                                     \
-        const void *_p = (const void *)(ptr);                \
-        if (_p == NULL) {                                    \
-            printk("  FAIL: %s (expected non-NULL)\n", msg); \
-            eas_test_failures__++;                           \
-        }                                                    \
-    } while (0)
+#define TEST_ASSERT_NOT_NULL(ptr, msg)                                   \
+	do {                                                             \
+		const void *_p = (const void *)(ptr);                    \
+		if (_p == NULL) {                                        \
+			printk("  FAIL: %s (expected non-NULL)\n", msg); \
+			eas_test_failures__++;                           \
+		}                                                        \
+	} while (0)
 
-#define TEST_ASSERT_NULL(ptr, msg)                                      \
-    do {                                                                \
-        const void *_p = (const void *)(ptr);                           \
-        if (_p != NULL) {                                               \
-            printk("  FAIL: %s (expected NULL, actual %p)\n", msg, _p); \
-            eas_test_failures__++;                                      \
-        }                                                               \
-    } while (0)
+#define TEST_ASSERT_NULL(ptr, msg)                                                  \
+	do {                                                                        \
+		const void *_p = (const void *)(ptr);                               \
+		if (_p != NULL) {                                                   \
+			printk("  FAIL: %s (expected NULL, actual %p)\n", msg, _p); \
+			eas_test_failures__++;                                      \
+		}                                                                   \
+	} while (0)
 
 #endif /* EAS_TEST_ASSERT_H */

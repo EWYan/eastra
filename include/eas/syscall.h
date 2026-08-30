@@ -29,8 +29,8 @@ extern "C" {
 
 /** Syscall numbers passed in a7. */
 enum {
-    EAS_SYS_YIELD = 1, /**< Yield the CPU to the scheduler. */
-    EAS_SYS_START,     /**< Enter the first thread (from eas_kernel_start). */
+	EAS_SYS_YIELD = 1, /**< Yield the CPU to the scheduler. */
+	EAS_SYS_START,     /**< Enter the first thread (from eas_kernel_start). */
 };
 
 #ifdef __cplusplus

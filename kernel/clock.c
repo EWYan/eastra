@@ -30,12 +30,12 @@ static volatile eas_tick_t g_tick_count;
 
 void kclock_tick_inc(eas_tick_t ticks)
 {
-    g_tick_count += ticks;
+	g_tick_count += ticks;
 }
 
 eas_tick_t eas_tick_get(void)
 {
-    return g_tick_count;
+	return g_tick_count;
 }
 
 /* ---- Timer IRQ handler ---------------------------------------------------*/
@@ -48,11 +48,11 @@ eas_tick_t eas_tick_get(void)
  */
 static void clock_tick_handler(int irq, void *arg)
 {
-    (void)irq;
-    (void)arg;
-    kclock_tick_inc(1);
-    ktimer_process(eas_tick_get());
-    arch_timer_rearm();
+	(void)irq;
+	(void)arg;
+	kclock_tick_inc(1);
+	ktimer_process(eas_tick_get());
+	arch_timer_rearm();
 }
 
 /* ---- Init ----------------------------------------------------------------*/
@@ -69,6 +69,6 @@ static void clock_tick_handler(int irq, void *arg)
  */
 void kclock_init(void)
 {
-    eas_irq_attach(EAS_CLOCK_IRQ, clock_tick_handler, NULL);
-    arch_timer_init();
+	eas_irq_attach(EAS_CLOCK_IRQ, clock_tick_handler, NULL);
+	arch_timer_init();
 }

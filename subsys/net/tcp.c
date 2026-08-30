@@ -56,40 +56,40 @@ MEMPOOL_DECLARE(tcp_ooo_pool, CONFIG_NET_TCP_OOO_QUEUE, sizeof(struct tcp_ooo_en
 
 uint32_t tcp_new_iss(void)
 {
-    tcp_iss_counter += 64536u; /* ~ every ISN shift */
-    return tcp_iss_counter + (uint32_t)eas_tick_get();
+	tcp_iss_counter += 64536u; /* ~ every ISN shift */
+	return tcp_iss_counter + (uint32_t)eas_tick_get();
 }
 
 struct dlist tcp_socks = DLIST_INIT(tcp_socks);
 
 struct tcp_seg *tcp_seg_alloc(void)
 {
-    struct tcp_seg *seg = memp_alloc(TCP_SEGS_POOL);
-    if (seg == NULL)
-        return NULL;
-    dlist_node_init(&seg->node);
-    seg->nb          = NULL;
-    seg->iface       = NULL;
-    seg->tcp         = NULL;
-    seg->len         = 0;
-    seg->rtx_retries = 0;
-    return seg;
+	struct tcp_seg *seg = memp_alloc(TCP_SEGS_POOL);
+	if (seg == NULL)
+		return NULL;
+	dlist_node_init(&seg->node);
+	seg->nb          = NULL;
+	seg->iface       = NULL;
+	seg->tcp         = NULL;
+	seg->len         = 0;
+	seg->rtx_retries = 0;
+	return seg;
 }
 
 /* Drops any list membership together with the segment's nbuf
  * reference. */
 void tcp_seg_free(struct tcp_seg *seg)
 {
-    if (seg == NULL)
-        return;
+	if (seg == NULL)
+		return;
 
-    if (dlist_node_in_list(&seg->node))
-        dlist_remove(&seg->node);
+	if (dlist_node_in_list(&seg->node))
+		dlist_remove(&seg->node);
 
-    if (seg->nb != NULL)
-        nbuf_free(seg->nb);
+	if (seg->nb != NULL)
+		nbuf_free(seg->nb);
 
-    memp_free(TCP_SEGS_POOL, seg);
+	memp_free(TCP_SEGS_POOL, seg);
 }
 
 /* ---- Retransmit timer ------------------------------------------------- */
@@ -105,10 +105,10 @@ void tcp_seg_free(struct tcp_seg *seg)
  * tcp_remove/tcp_conn_abort. */
 static void tcp_purge_queues(struct tcp_sock *sock)
 {
-    struct tcp_seg *seg, *tmp;
-    dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node) tcp_seg_free(seg);
-    dlist_for_each_entry_safe(&sock->unsent, seg, tmp, struct tcp_seg, node) tcp_seg_free(seg);
-    tcp_ooo_flush(sock);
+	struct tcp_seg *seg, *tmp;
+	dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node) tcp_seg_free(seg);
+	dlist_for_each_entry_safe(&sock->unsent, seg, tmp, struct tcp_seg, node) tcp_seg_free(seg);
+	tcp_ooo_flush(sock);
 }
 
 /* Tear a connection down after an error (peer reset, retransmit
@@ -118,14 +118,14 @@ static void tcp_purge_queues(struct tcp_sock *sock)
  * must hold net_lock. */
 void tcp_conn_abort(struct tcp_sock *sock)
 {
-    if (sock == NULL)
-        return;
+	if (sock == NULL)
+		return;
 
-    tcp_purge_queues(sock);
-    sock->state = TCP_CLOSED;
-    sock->flags &= ~TCP_FLAGS_CONNECTED;
-    sock->remote_ip   = 0;
-    sock->remote_port = 0;
+	tcp_purge_queues(sock);
+	sock->state = TCP_CLOSED;
+	sock->flags &= ~TCP_FLAGS_CONNECTED;
+	sock->remote_ip   = 0;
+	sock->remote_port = 0;
 }
 
 /* Retransmit one tracked segment now: bump the retry count, re-arm
@@ -133,43 +133,43 @@ void tcp_conn_abort(struct tcp_sock *sock)
  * (kept deadline-ordered) to match. */
 void tcp_seg_retransmit(struct tcp_sock *sock, struct tcp_seg *seg, eas_tick_t now)
 {
-    bool is_syn = (seg->tcp != NULL && (seg->tcp->flags & TCP_SYN));
-    eas_tick_t rto =
-        is_syn ? TCP_SYN_RTO_TICKS : (sock->rtt_valid ? sock->rto : TCP_DATA_RTO_TICKS);
+	bool is_syn = (seg->tcp != NULL && (seg->tcp->flags & TCP_SYN));
+	eas_tick_t rto =
+		is_syn ? TCP_SYN_RTO_TICKS : (sock->rtt_valid ? sock->rto : TCP_DATA_RTO_TICKS);
 
-    seg->rtx_retries++;
-    uint8_t shift     = seg->rtx_retries > 4 ? 4 : seg->rtx_retries;
-    seg->rtx_deadline = now + (rto << shift);
+	seg->rtx_retries++;
+	uint8_t shift     = seg->rtx_retries > 4 ? 4 : seg->rtx_retries;
+	seg->rtx_deadline = now + (rto << shift);
 
-    NET_DBG("rtx :%u seq=%u attempt %u\n", sock->local_port, net_ntohl(seg->tcp->seq),
-            seg->rtx_retries);
+	NET_DBG("rtx :%u seq=%u attempt %u\n", sock->local_port, net_ntohl(seg->tcp->seq),
+		seg->rtx_retries);
 
-    if (seg->nb != NULL && seg->iface != NULL && seg->iface->dev_output != NULL)
-        seg->iface->dev_output(seg->iface->dev, seg->nb->payload, seg->nb->len);
+	if (seg->nb != NULL && seg->iface != NULL && seg->iface->dev_output != NULL)
+		seg->iface->dev_output(seg->iface->dev, seg->nb->payload, seg->nb->len);
 
-    /* The new deadline may no longer be the earliest: re-sort. */
-    struct dlist_node *after = seg->node.next;
-    dlist_remove(&seg->node);
+	/* The new deadline may no longer be the earliest: re-sort. */
+	struct dlist_node *after = seg->node.next;
+	dlist_remove(&seg->node);
 
-    struct tcp_seg *it;
-    for (it = dlist_entry(after, struct tcp_seg, node); &it->node != &sock->unacked.head;
-         it = dlist_entry(it->node.next, struct tcp_seg, node)) {
-        if (!CLOCK_EXPIRED(it->rtx_deadline, seg->rtx_deadline))
-            break;
-    }
-    dlist_insert_before(&it->node, &seg->node);
+	struct tcp_seg *it;
+	for (it = dlist_entry(after, struct tcp_seg, node); &it->node != &sock->unacked.head;
+	     it = dlist_entry(it->node.next, struct tcp_seg, node)) {
+		if (!CLOCK_EXPIRED(it->rtx_deadline, seg->rtx_deadline))
+			break;
+	}
+	dlist_insert_before(&it->node, &seg->node);
 }
 
 /* ---- Out-of-order entry pool (recv.c's receive queue) ------------------ */
 
 struct tcp_ooo_entry *tcp_ooo_alloc(void)
 {
-    return memp_alloc(TCP_OOO_POOL);
+	return memp_alloc(TCP_OOO_POOL);
 }
 
 void tcp_ooo_free(struct tcp_ooo_entry *e)
 {
-    memp_free(TCP_OOO_POOL, e);
+	memp_free(TCP_OOO_POOL, e);
 }
 
 /* RFC 6298 round-trip-time estimation.  @p rtt is a fresh sample in
@@ -178,236 +178,237 @@ void tcp_ooo_free(struct tcp_ooo_entry *e)
  * retransmission-timing policy. */
 void tcp_rtt_update(struct tcp_sock *sock, eas_tick_t rtt)
 {
-    if (!sock->rtt_valid) {
-        sock->rtt_valid = true;
-        sock->srtt      = rtt;
-        sock->rttvar    = rtt / 2u;
-    } else {
-        eas_tick_t diff = (rtt > sock->srtt) ? rtt - sock->srtt : sock->srtt - rtt;
-        /* RTTVAR = 3/4 RTTVAR + 1/4 |SRTT - RTT|; SRTT = 7/8 SRTT +
-         * 1/8 RTT. */
-        sock->rttvar = (sock->rttvar * 3u + diff) / 4u;
-        sock->srtt   = (sock->srtt * 7u + rtt) / 8u;
-    }
+	if (!sock->rtt_valid) {
+		sock->rtt_valid = true;
+		sock->srtt      = rtt;
+		sock->rttvar    = rtt / 2u;
+	} else {
+		eas_tick_t diff = (rtt > sock->srtt) ? rtt - sock->srtt : sock->srtt - rtt;
+		/* RTTVAR = 3/4 RTTVAR + 1/4 |SRTT - RTT|; SRTT = 7/8 SRTT +
+		 * 1/8 RTT. */
+		sock->rttvar = (sock->rttvar * 3u + diff) / 4u;
+		sock->srtt   = (sock->srtt * 7u + rtt) / 8u;
+	}
 
-    /* RTO = SRTT + 4 * RTTVAR, floored at the configured initial RTO
-     * and capped so a sudden RTT spike cannot overflow the ticks. */
-    sock->rto = sock->srtt + 4u * sock->rttvar;
-    if (sock->rto < TCP_DATA_RTO_TICKS)
-        sock->rto = TCP_DATA_RTO_TICKS;
-    else if (sock->rto > TCP_RTO_MAX_TICKS)
-        sock->rto = TCP_RTO_MAX_TICKS;
-    NET_DBG("rtt :%u sample=%u srtt=%u rttvar=%u rto=%u\n", sock->local_port, rtt, sock->srtt,
-            sock->rttvar, sock->rto);
+	/* RTO = SRTT + 4 * RTTVAR, floored at the configured initial RTO
+	 * and capped so a sudden RTT spike cannot overflow the ticks. */
+	sock->rto = sock->srtt + 4u * sock->rttvar;
+	if (sock->rto < TCP_DATA_RTO_TICKS)
+		sock->rto = TCP_DATA_RTO_TICKS;
+	else if (sock->rto > TCP_RTO_MAX_TICKS)
+		sock->rto = TCP_RTO_MAX_TICKS;
+	NET_DBG("rtt :%u sample=%u srtt=%u rttvar=%u rto=%u\n", sock->local_port, rtt, sock->srtt,
+		sock->rttvar, sock->rto);
 }
 
 static void tcp_rtx_fire(struct tcp_sock *sock)
 {
-    if (dlist_is_empty(&sock->unacked))
-        return;
+	if (dlist_is_empty(&sock->unacked))
+		return;
 
-    eas_tick_t now = eas_tick_get();
-    struct tcp_seg *seg, *tmp;
+	eas_tick_t now = eas_tick_get();
+	struct tcp_seg *seg, *tmp;
 
-    dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node)
-    {
-        if (!CLOCK_EXPIRED(seg->rtx_deadline, now))
-            break;
+	dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node)
+	{
+		if (!CLOCK_EXPIRED(seg->rtx_deadline, now))
+			break;
 
-        bool is_syn         = (seg->tcp != NULL && (seg->tcp->flags & TCP_SYN));
-        uint8_t max_retries = is_syn ? TCP_SYN_MAX_RETRIES : TCP_DATA_MAX_RETRIES;
+		bool is_syn         = (seg->tcp != NULL && (seg->tcp->flags & TCP_SYN));
+		uint8_t max_retries = is_syn ? TCP_SYN_MAX_RETRIES : TCP_DATA_MAX_RETRIES;
 
-        if (seg->rtx_retries >= max_retries) {
-            NET_DBG("rtx: seg seq=%u retries exhausted, giving up\n", net_ntohl(seg->tcp->seq));
-            tcp_seg_free(seg);
-            if (sock->parent != NULL) {
-                /* Handshake died on a listener's child: nobody owns
-                 * it, so reclaim it.  It would otherwise hold a
-                 * backlog slot forever.  tcp_remove() also disarms
-                 * the timer and frees the remaining segments. */
-                tcp_remove(sock);
-            } else {
-                /* Same cleanup as a peer reset: everything dropped,
-                 * back to CLOSED. */
-                tcp_conn_abort(sock);
-            }
-            return;
-        }
+		if (seg->rtx_retries >= max_retries) {
+			NET_DBG("rtx: seg seq=%u retries exhausted, giving up\n",
+				net_ntohl(seg->tcp->seq));
+			tcp_seg_free(seg);
+			if (sock->parent != NULL) {
+				/* Handshake died on a listener's child: nobody owns
+				 * it, so reclaim it.  It would otherwise hold a
+				 * backlog slot forever.  tcp_remove() also disarms
+				 * the timer and frees the remaining segments. */
+				tcp_remove(sock);
+			} else {
+				/* Same cleanup as a peer reset: everything dropped,
+				 * back to CLOSED. */
+				tcp_conn_abort(sock);
+			}
+			return;
+		}
 
-        tcp_seg_retransmit(sock, seg, now);
-    }
+		tcp_seg_retransmit(sock, seg, now);
+	}
 }
 
 /* ---- Socket lifecycle -------------------------------------------------- */
 
 void tcp_init(void)
 {
-    dlist_init(&tcp_socks);
-    tcp_iss_counter = 0;
-    memp_init(TCP_SEGS_POOL);
-    memp_init(TCP_OOO_POOL);
+	dlist_init(&tcp_socks);
+	tcp_iss_counter = 0;
+	memp_init(TCP_SEGS_POOL);
+	memp_init(TCP_OOO_POOL);
 }
 
 void tcp_tmr(void)
 {
-    eas_tick_t now = eas_tick_get();
-    struct tcp_sock *it, *tmp;
-    net_lock();
-    /* Safe iteration: tcp_rtx_fire may remove an abandoned listener
-     * child once its retransmits are exhausted. */
-    dlist_for_each_entry_safe(&tcp_socks, it, tmp, struct tcp_sock, list_node)
-    {
-        /* Zero-window persist probe: nudge the peer for a window
-         * update while payload waits in the unsent queue. */
-        if (!dlist_is_empty(&it->unsent) && CLOCK_EXPIRED(it->persist_deadline, now)) {
-            tcp_send_persist_probe(it);
-            it->persist_deadline = now + TCP_PERSIST_RTO_TICKS;
-        }
+	eas_tick_t now = eas_tick_get();
+	struct tcp_sock *it, *tmp;
+	net_lock();
+	/* Safe iteration: tcp_rtx_fire may remove an abandoned listener
+	 * child once its retransmits are exhausted. */
+	dlist_for_each_entry_safe(&tcp_socks, it, tmp, struct tcp_sock, list_node)
+	{
+		/* Zero-window persist probe: nudge the peer for a window
+		 * update while payload waits in the unsent queue. */
+		if (!dlist_is_empty(&it->unsent) && CLOCK_EXPIRED(it->persist_deadline, now)) {
+			tcp_send_persist_probe(it);
+			it->persist_deadline = now + TCP_PERSIST_RTO_TICKS;
+		}
 
-        if (dlist_is_empty(&it->unacked))
-            continue;
-        struct tcp_seg *head = dlist_entry(it->unacked.head.next, struct tcp_seg, node);
-        if (!CLOCK_EXPIRED(head->rtx_deadline, now))
-            continue;
-        tcp_rtx_fire(it);
-    }
-    net_unlock();
+		if (dlist_is_empty(&it->unacked))
+			continue;
+		struct tcp_seg *head = dlist_entry(it->unacked.head.next, struct tcp_seg, node);
+		if (!CLOCK_EXPIRED(head->rtx_deadline, now))
+			continue;
+		tcp_rtx_fire(it);
+	}
+	net_unlock();
 }
 
 struct tcp_sock *tcp_new(void)
 {
-    struct tcp_sock *sock = eas_calloc(1, sizeof(*sock));
-    if (sock == NULL)
-        return NULL;
-    dlist_node_init(&sock->list_node);
-    tcp_window_init(sock, tcp_new_iss());
-    sock->snd_mss = CONFIG_NET_TCP_MSS;
-    sock->state   = TCP_CLOSED;
-    return sock;
+	struct tcp_sock *sock = eas_calloc(1, sizeof(*sock));
+	if (sock == NULL)
+		return NULL;
+	dlist_node_init(&sock->list_node);
+	tcp_window_init(sock, tcp_new_iss());
+	sock->snd_mss = CONFIG_NET_TCP_MSS;
+	sock->state   = TCP_CLOSED;
+	return sock;
 }
 
 void tcp_remove(struct tcp_sock *sock)
 {
-    if (sock == NULL)
-        return;
-    net_lock();
-    tcp_purge_queues(sock);
+	if (sock == NULL)
+		return;
+	net_lock();
+	tcp_purge_queues(sock);
 
-    /* A listener going away: drop the parent back-pointer of every
-     * child it forked so none of them dangles at freed memory. */
-    struct tcp_sock *it;
-    dlist_for_each_entry(&tcp_socks, it, struct tcp_sock, list_node) {
-        if (it->parent == sock)
-            it->parent = NULL;
-    }
+	/* A listener going away: drop the parent back-pointer of every
+	 * child it forked so none of them dangles at freed memory. */
+	struct tcp_sock *it;
+	dlist_for_each_entry(&tcp_socks, it, struct tcp_sock, list_node) {
+		if (it->parent == sock)
+			it->parent = NULL;
+	}
 
-    if (dlist_node_in_list(&sock->list_node))
-        dlist_remove(&sock->list_node);
-    eas_free(sock);
-    net_unlock();
+	if (dlist_node_in_list(&sock->list_node))
+		dlist_remove(&sock->list_node);
+	eas_free(sock);
+	net_unlock();
 }
 
 bool tcp_port_in_use(uint16_t port, uint32_t ip)
 {
-    struct tcp_sock *it;
-    dlist_for_each_entry(&tcp_socks, it, struct tcp_sock, list_node) {
-        /* A CLOSED socket holds no connection state: its port may be
-         * reused immediately. */
-        if (it->state == TCP_CLOSED)
-            continue;
-        if (it->local_port == port && (it->local_ip == 0 || ip == 0 || it->local_ip == ip))
-            return true;
-    }
-    return false;
+	struct tcp_sock *it;
+	dlist_for_each_entry(&tcp_socks, it, struct tcp_sock, list_node) {
+		/* A CLOSED socket holds no connection state: its port may be
+		 * reused immediately. */
+		if (it->state == TCP_CLOSED)
+			continue;
+		if (it->local_port == port && (it->local_ip == 0 || ip == 0 || it->local_ip == ip))
+			return true;
+	}
+	return false;
 }
 
 net_err_t tcp_bind(struct tcp_sock *sock, uint32_t ip, uint16_t port)
 {
-    if (sock == NULL)
-        return NET_ERR_ARG;
-    if (dlist_node_in_list(&sock->list_node))
-        return NET_ERR_USE; /* already bound / listening */
+	if (sock == NULL)
+		return NET_ERR_ARG;
+	if (dlist_node_in_list(&sock->list_node))
+		return NET_ERR_USE; /* already bound / listening */
 
-    net_lock();
-    if (port == 0) {
-        port = net_ephemeral_port();
-        if (port == 0) {
-            net_unlock();
-            return NET_ERR_USE;
-        }
-    } else {
-        if (tcp_port_in_use(port, ip)) {
-            net_unlock();
-            return NET_ERR_USE;
-        }
-    }
+	net_lock();
+	if (port == 0) {
+		port = net_ephemeral_port();
+		if (port == 0) {
+			net_unlock();
+			return NET_ERR_USE;
+		}
+	} else {
+		if (tcp_port_in_use(port, ip)) {
+			net_unlock();
+			return NET_ERR_USE;
+		}
+	}
 
-    sock->local_ip   = ip;
-    sock->local_port = port;
-    dlist_append(&tcp_socks, &sock->list_node);
-    net_unlock();
-    return NET_ERR_OK;
+	sock->local_ip   = ip;
+	sock->local_port = port;
+	dlist_append(&tcp_socks, &sock->list_node);
+	net_unlock();
+	return NET_ERR_OK;
 }
 
 net_err_t tcp_listen(struct tcp_sock *sock, uint32_t ip, uint16_t port)
 {
-    net_err_t err;
-    net_lock();
-    err = tcp_bind(sock, ip, port); /* recursive lock */
-    if (err == NET_ERR_OK)
-        sock->state = TCP_LISTEN;
-    net_unlock();
-    return err;
+	net_err_t err;
+	net_lock();
+	err = tcp_bind(sock, ip, port); /* recursive lock */
+	if (err == NET_ERR_OK)
+		sock->state = TCP_LISTEN;
+	net_unlock();
+	return err;
 }
 
 void tcp_accept(struct tcp_sock *sock, tcp_accept_fn accept, void *arg)
 {
-    if (sock == NULL)
-        return;
-    net_lock();
-    sock->accept = accept;
-    sock->arg    = arg;
-    net_unlock();
+	if (sock == NULL)
+		return;
+	net_lock();
+	sock->accept = accept;
+	sock->arg    = arg;
+	net_unlock();
 }
 
 net_err_t tcp_connect(struct tcp_sock *sock, uint32_t ip, uint16_t port)
 {
-    if (sock == NULL)
-        return NET_ERR_ARG;
-    if (sock->local_port == 0)
-        return NET_ERR_VAL; /* must be bound first */
+	if (sock == NULL)
+		return NET_ERR_ARG;
+	if (sock->local_port == 0)
+		return NET_ERR_VAL; /* must be bound first */
 
-    sock->remote_ip   = ip;
-    sock->remote_port = port;
+	sock->remote_ip   = ip;
+	sock->remote_port = port;
 
-    /* Active open: pick our ISN, send SYN, move to SYN_SENT. */
-    net_lock();
-    net_err_t err = tcp_send_con_sync(sock);
-    if (err != NET_ERR_OK) {
-        sock->remote_ip   = 0;
-        sock->remote_port = 0;
-    }
-    net_unlock();
-    return err;
+	/* Active open: pick our ISN, send SYN, move to SYN_SENT. */
+	net_lock();
+	net_err_t err = tcp_send_con_sync(sock);
+	if (err != NET_ERR_OK) {
+		sock->remote_ip   = 0;
+		sock->remote_port = 0;
+	}
+	net_unlock();
+	return err;
 }
 
 void tcp_disconnect(struct tcp_sock *sock)
 {
-    if (sock == NULL)
-        return;
-    net_lock();
-    sock->remote_ip   = 0;
-    sock->remote_port = 0;
-    sock->flags &= ~TCP_FLAGS_CONNECTED;
-    net_unlock();
+	if (sock == NULL)
+		return;
+	net_lock();
+	sock->remote_ip   = 0;
+	sock->remote_port = 0;
+	sock->flags &= ~TCP_FLAGS_CONNECTED;
+	net_unlock();
 }
 
 void tcp_recv(struct tcp_sock *sock, tcp_recv_fn recv, void *arg)
 {
-    if (sock == NULL)
-        return;
-    net_lock();
-    sock->recv = recv;
-    sock->arg  = arg;
-    net_unlock();
+	if (sock == NULL)
+		return;
+	net_lock();
+	sock->recv = recv;
+	sock->arg  = arg;
+	net_unlock();
 }

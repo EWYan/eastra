@@ -25,29 +25,29 @@ static char g_main_stack[CONFIG_MAIN_STACK_SIZE];
 
 static void main_entry(void *arg)
 {
-    (void)arg;
+	(void)arg;
 
-    printk("\n[eastra] main_entry...\n");
+	printk("\n[eastra] main_entry...\n");
 
-    eas_shell_init();
+	eas_shell_init();
 
-    for (;;) {
-        eas_thread_sleep(5000);
-    }
+	for (;;) {
+		eas_thread_sleep(5000);
+	}
 }
 
 void eas_board_main(void)
 {
-    /* eas_kernel_init() was already called from eas_board_init() so
-     * the clock tick handler is registered before the timer fires.
-     * Here we just create the first threads and start the scheduler. */
+	/* eas_kernel_init() was already called from eas_board_init() so
+	 * the clock tick handler is registered before the timer fires.
+	 * Here we just create the first threads and start the scheduler. */
 
-    eas_thread_create(&g_main_thread, "main", 20, g_main_stack, sizeof(g_main_stack), main_entry,
-                      NULL);
+	eas_thread_create(&g_main_thread, "main", 20, g_main_stack, sizeof(g_main_stack),
+			  main_entry, NULL);
 
-    eas_kernel_start();
+	eas_kernel_start();
 
-    /* Should never reach here. */
-    for (;;)
-        arch_cpu_idle();
+	/* Should never reach here. */
+	for (;;)
+		arch_cpu_idle();
 }

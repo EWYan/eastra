@@ -48,17 +48,17 @@ struct udp_sock;
  * @param src_port Source port (host byte order).
  */
 typedef void (*udp_recv_fn)(void *arg, struct udp_sock *sock, struct nbuf *nb, uint32_t src_ip,
-                            uint16_t src_port);
+			    uint16_t src_port);
 
 struct udp_sock {
-    struct dlist_node list_node; /**< Global UDP socket list.              */
-    uint32_t local_ip;           /**< Bound local IP (0 = any).          */
-    uint16_t local_port;         /**< Bound local port (host byte order).*/
-    uint32_t remote_ip;          /**< Connected remote IP (0 = none).    */
-    uint16_t remote_port;        /**< Connected remote port.             */
-    uint8_t flags;               /**< UDP_FLAGS_* (unused for now).      */
-    udp_recv_fn recv;            /**< Receive callback.                  */
-    void *recv_arg;              /**< Callback argument.                 */
+	struct dlist_node list_node; /**< Global UDP socket list.              */
+	uint32_t local_ip;           /**< Bound local IP (0 = any).          */
+	uint16_t local_port;         /**< Bound local port (host byte order).*/
+	uint32_t remote_ip;          /**< Connected remote IP (0 = none).    */
+	uint16_t remote_port;        /**< Connected remote port.             */
+	uint8_t flags;               /**< UDP_FLAGS_* (unused for now).      */
+	udp_recv_fn recv;            /**< Receive callback.                  */
+	void *recv_arg;              /**< Callback argument.                 */
 };
 
 /** UDP socket flags. */

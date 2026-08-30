@@ -75,7 +75,7 @@ bool ipv4_is_broadcast(struct net_if *iface, uint32_t ip);
  * @return NET_ERR_OK on success.
  */
 net_err_t ipv4_output(struct nbuf *nb, uint32_t src, uint32_t dst, uint8_t proto, uint8_t ttl,
-                      uint8_t tos, struct net_if *iface);
+		      uint8_t tos, struct net_if *iface);
 
 /** Default TTL for outgoing packets. */
 #define IPV4_DEFAULT_TTL 64u

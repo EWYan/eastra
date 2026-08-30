@@ -20,6 +20,6 @@
 
 void arch_timer_init(void)
 {
-    clint_timer_schedule(CLINT_TICK_INTERVAL);
-    clint_timer_enable();
+	clint_timer_schedule(CLINT_TICK_INTERVAL);
+	clint_timer_enable();
 }

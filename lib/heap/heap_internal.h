@@ -40,17 +40,17 @@
 
 static inline size_t eas_heap_align_up(size_t v)
 {
-    return (v + EAS_HEAP_ALIGN_MASK) & ~EAS_HEAP_ALIGN_MASK;
+	return (v + EAS_HEAP_ALIGN_MASK) & ~EAS_HEAP_ALIGN_MASK;
 }
 
 static inline size_t eas_heap_align_down(size_t v)
 {
-    return v & ~EAS_HEAP_ALIGN_MASK;
+	return v & ~EAS_HEAP_ALIGN_MASK;
 }
 
 static inline uintptr_t eas_heap_align_up_ptr(uintptr_t p)
 {
-    return (p + EAS_HEAP_ALIGN_MASK) & ~((uintptr_t)EAS_HEAP_ALIGN_MASK);
+	return (p + EAS_HEAP_ALIGN_MASK) & ~((uintptr_t)EAS_HEAP_ALIGN_MASK);
 }
 
 /* Size classes -------------------------------------------------------------*/
@@ -105,25 +105,25 @@ static inline uintptr_t eas_heap_align_up_ptr(uintptr_t p)
  * For an allocated chunk, this header is the only overhead.
  */
 struct eas_heap_allocnode {
-    size_t preceding; /**< Prev chunk size | PREV_FREE flag */
-    size_t size;      /**< This chunk size | ALLOC flag */
+	size_t preceding; /**< Prev chunk size | PREV_FREE flag */
+	size_t size;      /**< This chunk size | ALLOC flag */
 };
 
 /**
  * Free chunk: header + free-list linkage stored in what would be user data.
  */
 struct eas_heap_freenode {
-    size_t preceding;
-    size_t size;
-    struct eas_heap_freenode *prev; /**< prev in bucket (older-smaller) */
-    struct eas_heap_freenode *next; /**< next in bucket */
+	size_t preceding;
+	size_t size;
+	struct eas_heap_freenode *prev; /**< prev in bucket (older-smaller) */
+	struct eas_heap_freenode *next; /**< next in bucket */
 };
 
 /* Compile-time sanity: a free node must fit in the minimum chunk. */
 _Static_assert(sizeof(struct eas_heap_freenode) <= EAS_HEAP_MIN_CHUNK,
-               "eas_heap_freenode too large for EAS_HEAP_MIN_CHUNK");
+	       "eas_heap_freenode too large for EAS_HEAP_MIN_CHUNK");
 _Static_assert((EAS_HEAP_ALIGN & EAS_HEAP_ALIGN_MASK) == 0,
-               "EAS_HEAP_ALIGN must be a power of two");
+	       "EAS_HEAP_ALIGN must be a power of two");
 _Static_assert(EAS_HEAP_ALIGN >= sizeof(void *), "EAS_HEAP_ALIGN must be >= pointer size");
 
 /** Header size in bytes (= 2 * sizeof(size_t)). */
@@ -155,8 +155,8 @@ _Static_assert(EAS_HEAP_ALIGN >= sizeof(void *), "EAS_HEAP_ALIGN must be >= poin
  */
 
 struct eas_heap_region {
-    struct eas_heap_allocnode *start; /**< First chunk in this region */
-    struct eas_heap_allocnode *end;   /**< Tail sentinel chunk */
+	struct eas_heap_allocnode *start; /**< First chunk in this region */
+	struct eas_heap_allocnode *end;   /**< Tail sentinel chunk */
 };
 
 /**
@@ -165,21 +165,21 @@ struct eas_heap_region {
  * the first region registered via eas_heap_add_region().
  */
 struct eas_heap_impl {
-    /** Free-list buckets, indexed by size class.  Each is a circular
-     *  doubly-linked list with a sentinel head; sentinel.head.next ==
-     *  sentinel itself means empty. */
-    struct eas_heap_freenode buckets[EAS_HEAP_NBUCKETS];
+	/** Free-list buckets, indexed by size class.  Each is a circular
+	 *  doubly-linked list with a sentinel head; sentinel.head.next ==
+	 *  sentinel itself means empty. */
+	struct eas_heap_freenode buckets[EAS_HEAP_NBUCKETS];
 
-    /** Registered memory regions. */
-    struct eas_heap_region regions[CONFIG_HEAP_MAX_REGIONS];
-    int nregions;
+	/** Registered memory regions. */
+	struct eas_heap_region regions[CONFIG_HEAP_MAX_REGIONS];
+	int nregions;
 
 #if CONFIG_HEAP_STATS
-    /** Running stats (updated lock-free-safe under caller locking). */
-    size_t total;
-    size_t used;
-    size_t max_used;
-    size_t nalloc;
+	/** Running stats (updated lock-free-safe under caller locking). */
+	size_t total;
+	size_t used;
+	size_t max_used;
+	size_t nalloc;
 #endif
 };
 
@@ -191,91 +191,91 @@ struct eas_heap_impl {
  */
 static inline int eas_heap_size2bucket(size_t size)
 {
-    if (size < EAS_HEAP_MIN_CHUNK)
-        return 0;
-    if (size >= EAS_HEAP_MAX_CHUNK)
-        return EAS_HEAP_NBUCKETS - 1;
+	if (size < EAS_HEAP_MIN_CHUNK)
+		return 0;
+	if (size >= EAS_HEAP_MAX_CHUNK)
+		return EAS_HEAP_NBUCKETS - 1;
 
-    /* floor(log2(size)) - CONFIG_HEAP_MIN_SHIFT */
-    int shift = CONFIG_HEAP_MIN_SHIFT;
-    size_t v  = size >> CONFIG_HEAP_MIN_SHIFT;
-    while (v > 1U) {
-        v >>= 1;
-        shift++;
-    }
-    return shift - CONFIG_HEAP_MIN_SHIFT;
+	/* floor(log2(size)) - CONFIG_HEAP_MIN_SHIFT */
+	int shift = CONFIG_HEAP_MIN_SHIFT;
+	size_t v  = size >> CONFIG_HEAP_MIN_SHIFT;
+	while (v > 1U) {
+		v >>= 1;
+		shift++;
+	}
+	return shift - CONFIG_HEAP_MIN_SHIFT;
 }
 
 /* Bucket list primitives (circular doubly-linked via freenode.prev/next) --*/
 
 static inline void eas_heap_bucket_init(struct eas_heap_freenode *sentinel)
 {
-    sentinel->prev = sentinel;
-    sentinel->next = sentinel;
+	sentinel->prev = sentinel;
+	sentinel->next = sentinel;
 }
 
 static inline bool eas_heap_bucket_empty(const struct eas_heap_freenode *sent)
 {
-    return sent->next == sent;
+	return sent->next == sent;
 }
 
 /** Insert @p node into bucket @p bidx keeping ascending-size order. */
 static inline void eas_heap_bucket_insert(struct eas_heap_impl *impl, int bidx,
-                                          struct eas_heap_freenode *node)
+					  struct eas_heap_freenode *node)
 {
-    struct eas_heap_freenode *sent = &impl->buckets[bidx];
-    struct eas_heap_freenode *cur  = sent->next;
+	struct eas_heap_freenode *sent = &impl->buckets[bidx];
+	struct eas_heap_freenode *cur  = sent->next;
 
-    /* find first node whose size >= node's size */
-    while (cur != sent && EAS_HEAP_NODE_SIZE(cur) < EAS_HEAP_NODE_SIZE(node))
-        cur = cur->next;
+	/* find first node whose size >= node's size */
+	while (cur != sent && EAS_HEAP_NODE_SIZE(cur) < EAS_HEAP_NODE_SIZE(node))
+		cur = cur->next;
 
-    node->prev      = cur->prev;
-    node->next      = cur;
-    cur->prev->next = node;
-    cur->prev       = node;
+	node->prev      = cur->prev;
+	node->next      = cur;
+	cur->prev->next = node;
+	cur->prev       = node;
 }
 
 /** Remove @p node from its bucket (caller ensures it's linked). */
 static inline void eas_heap_bucket_remove(struct eas_heap_freenode *node)
 {
-    node->prev->next = node->next;
-    node->next->prev = node->prev;
-    node->prev       = NULL;
-    node->next       = NULL;
+	node->prev->next = node->next;
+	node->next->prev = node->prev;
+	node->prev       = NULL;
+	node->next       = NULL;
 }
 
 /* Physical neighbor helpers ------------------------------------------------*/
 
 /** Get the physically following chunk, or NULL if @p node is the tail. */
 static inline struct eas_heap_allocnode *eas_heap_phys_next(struct eas_heap_impl *impl,
-                                                            struct eas_heap_allocnode *node)
+							    struct eas_heap_allocnode *node)
 {
-    char *next = (char *)node + EAS_HEAP_NODE_SIZE(node);
-    for (int i = 0; i < impl->nregions; i++) {
-        if (next == (char *)impl->regions[i].end)
-            return NULL; /* hit tail sentinel */
-    }
-    return (struct eas_heap_allocnode *)next;
+	char *next = (char *)node + EAS_HEAP_NODE_SIZE(node);
+	for (int i = 0; i < impl->nregions; i++) {
+		if (next == (char *)impl->regions[i].end)
+			return NULL; /* hit tail sentinel */
+	}
+	return (struct eas_heap_allocnode *)next;
 }
 
 /** Get the physically preceding chunk, or NULL if @p node is region head. */
 static inline struct eas_heap_allocnode *eas_heap_phys_prev(struct eas_heap_allocnode *node)
 {
-    if (EAS_HEAP_NODE_PREV(node) == 0)
-        return NULL; /* no predecessor (region head) */
-    return (struct eas_heap_allocnode *)((char *)node - EAS_HEAP_NODE_PREV(node));
+	if (EAS_HEAP_NODE_PREV(node) == 0)
+		return NULL; /* no predecessor (region head) */
+	return (struct eas_heap_allocnode *)((char *)node - EAS_HEAP_NODE_PREV(node));
 }
 
 /** Test whether @p addr falls inside any registered region. */
 static inline bool eas_heap_addr_in_region(struct eas_heap_impl *impl, void *addr)
 {
-    for (int i = 0; i < impl->nregions; i++) {
-        if ((char *)addr >= (char *)impl->regions[i].start &&
-            (char *)addr < (char *)impl->regions[i].end)
-            return true;
-    }
-    return false;
+	for (int i = 0; i < impl->nregions; i++) {
+		if ((char *)addr >= (char *)impl->regions[i].start &&
+		    (char *)addr < (char *)impl->regions[i].end)
+			return true;
+	}
+	return false;
 }
 
 #endif /* EAS_KERNEL_MM_HEAP_INTERNAL_H */

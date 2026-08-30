@@ -36,10 +36,10 @@
  */
 static inline void mutexholder_priority_inherit(struct eas_mutex *mutex, uint8_t new_priority)
 {
-    struct eas_thread *holder = mutex->holder;
+	struct eas_thread *holder = mutex->holder;
 
-    if (holder != NULL && new_priority > holder->sched_priority)
-        eas_thread_set_priority(holder, new_priority);
+	if (holder != NULL && new_priority > holder->sched_priority)
+		eas_thread_set_priority(holder, new_priority);
 }
 
 /*
@@ -49,8 +49,8 @@ static inline void mutexholder_priority_inherit(struct eas_mutex *mutex, uint8_t
  */
 static inline void mutex_maxtaskpriority_update(struct eas_mutex *mutex, uint8_t priority)
 {
-    if (priority > mutex->max_priority)
-        mutex->max_priority = priority;
+	if (priority > mutex->max_priority)
+		mutex->max_priority = priority;
 }
 
 /*
@@ -61,132 +61,132 @@ static inline void mutex_maxtaskpriority_update(struct eas_mutex *mutex, uint8_t
  */
 static void current_thread_priority_disinherit(void)
 {
-    struct eas_thread *cur = g_current_thread;
-    uint8_t priority       = cur->init_priority;
+	struct eas_thread *cur = g_current_thread;
+	uint8_t priority       = cur->init_priority;
 
-    if (!mlist_is_empty(&cur->mutex_list)) {
-        struct mlist_node *pos;
-        mlist_for_each(&cur->mutex_list, pos) {
-            struct eas_mutex *m = mlist_entry(pos, struct eas_mutex, list_node);
-            if (m->max_priority > priority)
-                priority = m->max_priority;
-        }
-    }
+	if (!mlist_is_empty(&cur->mutex_list)) {
+		struct mlist_node *pos;
+		mlist_for_each(&cur->mutex_list, pos) {
+			struct eas_mutex *m = mlist_entry(pos, struct eas_mutex, list_node);
+			if (m->max_priority > priority)
+				priority = m->max_priority;
+		}
+	}
 
-    if (priority != cur->sched_priority)
-        eas_thread_set_priority(cur, priority);
+	if (priority != cur->sched_priority)
+		eas_thread_set_priority(cur, priority);
 }
 
 static inline void mutex_reset(struct eas_mutex *mutex)
 {
-    mutex->lock_count   = 0;
-    mutex->max_priority = 0;
-    mutex->holder       = NULL;
-    mlist_node_init(&mutex->list_node);
+	mutex->lock_count   = 0;
+	mutex->max_priority = 0;
+	mutex->holder       = NULL;
+	mlist_node_init(&mutex->list_node);
 }
 
 int eas_mutex_init(struct eas_mutex *mutex)
 {
-    if (mutex == NULL)
-        return -EINVAL;
+	if (mutex == NULL)
+		return -EINVAL;
 
-    mlist_init(&mutex->waiters);
-    mutex->holder       = NULL;
-    mutex->lock_count   = 0;
-    mutex->max_priority = 0;
-    mlist_node_init(&mutex->list_node);
-    return 0;
+	mlist_init(&mutex->waiters);
+	mutex->holder       = NULL;
+	mutex->lock_count   = 0;
+	mutex->max_priority = 0;
+	mlist_node_init(&mutex->list_node);
+	return 0;
 }
 
 int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout)
 {
-    if (mutex == NULL)
-        return EINVAL;
-    if (arch_in_isr())
-        return EINVAL;
+	if (mutex == NULL)
+		return EINVAL;
+	if (arch_in_isr())
+		return EINVAL;
 
-    struct eas_thread *cur = g_current_thread;
-    bool wakeup            = false;
-    eas_tick_t pre_ticks   = eas_tick_get();
+	struct eas_thread *cur = g_current_thread;
+	bool wakeup            = false;
+	eas_tick_t pre_ticks   = eas_tick_get();
 
-    for (;;) {
-        unsigned int key = arch_irq_lock();
+	for (;;) {
+		unsigned int key = arch_irq_lock();
 
-        if (mutex->lock_count == 0) { /* mutex is free */
-            mutex->lock_count = 1;
-            mutex->holder     = cur;
-            mlist_prepend(&cur->mutex_list, &mutex->list_node);
-            arch_irq_restore(key);
-            return 0;
-        }
+		if (mutex->lock_count == 0) { /* mutex is free */
+			mutex->lock_count = 1;
+			mutex->holder     = cur;
+			mlist_prepend(&cur->mutex_list, &mutex->list_node);
+			arch_irq_restore(key);
+			return 0;
+		}
 
-        if (mutex->holder == cur) { /* recursive lock */
-            mutex->lock_count++;
-            arch_irq_restore(key);
-            return 0;
-        }
+		if (mutex->holder == cur) { /* recursive lock */
+			mutex->lock_count++;
+			arch_irq_restore(key);
+			return 0;
+		}
 
-        if (EAS_MUTEX_NO_WAIT == timeout) {
-            arch_irq_restore(key);
-            return EINVAL;
-        }
+		if (EAS_MUTEX_NO_WAIT == timeout) {
+			arch_irq_restore(key);
+			return EINVAL;
+		}
 
-        if (wakeup && (EAS_MUTEX_WAIT_FOREVER != timeout)) {
-            eas_tick_t delta_ticks = eas_tick_get() - pre_ticks;
-            if (CLOCK_EXPIRED(timeout, delta_ticks)) {
-                arch_irq_restore(key);
-                return ETIMEDOUT;
-            }
-            timeout = timeout - delta_ticks;
-        }
+		if (wakeup && (EAS_MUTEX_WAIT_FOREVER != timeout)) {
+			eas_tick_t delta_ticks = eas_tick_get() - pre_ticks;
+			if (CLOCK_EXPIRED(timeout, delta_ticks)) {
+				arch_irq_restore(key);
+				return ETIMEDOUT;
+			}
+			timeout = timeout - delta_ticks;
+		}
 
-        mutexholder_priority_inherit(mutex, cur->sched_priority);
-        mlist_remove(&cur->state_node);
-        mlist_append(&mutex->waiters, &cur->wait_node);
-        mutex_maxtaskpriority_update(mutex, cur->sched_priority);
-        if (EAS_MUTEX_WAIT_FOREVER != timeout)
-            ksched_add_to_delay(cur, timeout);
-        eas_sched_yield();
-        arch_irq_restore(key);
-        wakeup = true;
-    }
+		mutexholder_priority_inherit(mutex, cur->sched_priority);
+		mlist_remove(&cur->state_node);
+		mlist_append(&mutex->waiters, &cur->wait_node);
+		mutex_maxtaskpriority_update(mutex, cur->sched_priority);
+		if (EAS_MUTEX_WAIT_FOREVER != timeout)
+			ksched_add_to_delay(cur, timeout);
+		eas_sched_yield();
+		arch_irq_restore(key);
+		wakeup = true;
+	}
 
-    return 0;
+	return 0;
 }
 
 int eas_mutex_unlock(struct eas_mutex *mutex)
 {
-    if (mutex == NULL)
-        return EINVAL;
+	if (mutex == NULL)
+		return EINVAL;
 
-    struct eas_thread *cur = g_current_thread;
+	struct eas_thread *cur = g_current_thread;
 
-    if (cur != mutex->holder)
-        return EINVAL;
+	if (cur != mutex->holder)
+		return EINVAL;
 
-    bool switch_required = false;
-    unsigned int key     = arch_irq_lock();
+	bool switch_required = false;
+	unsigned int key     = arch_irq_lock();
 
-    mutex->lock_count--;
-    if (mutex->lock_count == 0) {
-        mutex->holder = NULL;
-        mlist_remove(&mutex->list_node);
-        current_thread_priority_disinherit();
+	mutex->lock_count--;
+	if (mutex->lock_count == 0) {
+		mutex->holder = NULL;
+		mlist_remove(&mutex->list_node);
+		current_thread_priority_disinherit();
 
-        /* Wake one waiter (FIFO); it will acquire the mutex on its
-         * next loop iteration. */
-        struct mlist_node *node = mlist_peek_head(&mutex->waiters);
-        if (node != NULL) {
-            struct eas_thread *thread = mlist_entry(node, struct eas_thread, wait_node);
-            switch_required           = ksched_wakeup(thread);
-        }
+		/* Wake one waiter (FIFO); it will acquire the mutex on its
+		 * next loop iteration. */
+		struct mlist_node *node = mlist_peek_head(&mutex->waiters);
+		if (node != NULL) {
+			struct eas_thread *thread = mlist_entry(node, struct eas_thread, wait_node);
+			switch_required           = ksched_wakeup(thread);
+		}
 
-        mutex_reset(mutex);
+		mutex_reset(mutex);
 
-        if (switch_required)
-            eas_sched_yield();
-    }
+		if (switch_required)
+			eas_sched_yield();
+	}
 
-    arch_irq_restore(key);
-    return 0;
+	arch_irq_restore(key);
+	return 0;
 }

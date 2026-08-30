@@ -16,10 +16,10 @@ extern "C" {
 typedef void (*eas_timer_expire_t)(void *arg);
 
 struct eas_timer {
-    struct mlist_node node;
-    void *arg;
-    eas_timer_expire_t fn;
-    eas_tick_t expire_ticks;
+	struct mlist_node node;
+	void *arg;
+	eas_timer_expire_t fn;
+	eas_tick_t expire_ticks;
 };
 
 void eas_timer_init(struct eas_timer *timer, eas_timer_expire_t fn, void *arg);

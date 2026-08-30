@@ -36,18 +36,18 @@
 
 static inline void puts_console(const char *s)
 {
-    while (*s) {
-        if (*s == '\n')
-            arch_putc('\r');
-        arch_putc(*s++);
-    }
+	while (*s) {
+		if (*s == '\n')
+			arch_putc('\r');
+		arch_putc(*s++);
+	}
 }
 
 static inline void putc_console(char c)
 {
-    if (c == '\n')
-        arch_putc('\r');
-    arch_putc(c);
+	if (c == '\n')
+		arch_putc('\r');
+	arch_putc(c);
 }
 
 /* Forward decl: the PLIC driver claims the pending external source and
@@ -63,55 +63,55 @@ extern void plic_dispatch(void);
  */
 static int mcause_to_irq(unsigned long code)
 {
-    switch (code) {
-    case IRQ_M_SOFTWARE:
-        return EAS_IRQ_RISCV_M_SOFTWARE;
-    case IRQ_M_TIMER:
-        return EAS_IRQ_RISCV_M_TIMER;
-    case IRQ_M_EXTERNAL:
-        return EAS_IRQ_RISCV_M_EXTERNAL;
-    default:
-        return -1;
-    }
+	switch (code) {
+	case IRQ_M_SOFTWARE:
+		return EAS_IRQ_RISCV_M_SOFTWARE;
+	case IRQ_M_TIMER:
+		return EAS_IRQ_RISCV_M_TIMER;
+	case IRQ_M_EXTERNAL:
+		return EAS_IRQ_RISCV_M_EXTERNAL;
+	default:
+		return -1;
+	}
 }
 
 static const char *cause_name(unsigned long cause)
 {
-    switch (cause) {
-    case CAUSE_MISALIGNED_FETCH:
-        return "misaligned fetch";
-    case CAUSE_FETCH_ACCESS:
-        return "fetch access";
-    case CAUSE_ILLEGAL_INSTRUCTION:
-        return "illegal instruction";
-    case CAUSE_BREAKPOINT:
-        return "breakpoint";
-    case CAUSE_MISALIGNED_LOAD:
-        return "misaligned load";
-    case CAUSE_LOAD_ACCESS:
-        return "load access";
-    case CAUSE_MISALIGNED_STORE:
-        return "misaligned store";
-    case CAUSE_STORE_ACCESS:
-        return "store access";
-    case CAUSE_USER_ECALL:
-        return "user ecall";
-    case CAUSE_SUPERVISOR_ECALL:
-        return "supervisor ecall";
-    case CAUSE_MACHINE_ECALL:
-        return "machine ecall";
-    default:
-        return "unknown";
-    }
+	switch (cause) {
+	case CAUSE_MISALIGNED_FETCH:
+		return "misaligned fetch";
+	case CAUSE_FETCH_ACCESS:
+		return "fetch access";
+	case CAUSE_ILLEGAL_INSTRUCTION:
+		return "illegal instruction";
+	case CAUSE_BREAKPOINT:
+		return "breakpoint";
+	case CAUSE_MISALIGNED_LOAD:
+		return "misaligned load";
+	case CAUSE_LOAD_ACCESS:
+		return "load access";
+	case CAUSE_MISALIGNED_STORE:
+		return "misaligned store";
+	case CAUSE_STORE_ACCESS:
+		return "store access";
+	case CAUSE_USER_ECALL:
+		return "user ecall";
+	case CAUSE_SUPERVISOR_ECALL:
+		return "supervisor ecall";
+	case CAUSE_MACHINE_ECALL:
+		return "machine ecall";
+	default:
+		return "unknown";
+	}
 }
 
 static void print_hex(unsigned long val)
 {
-    puts_console("0x");
-    for (int i = RISCV_XLEN - 4; i >= 0; i -= 4) {
-        unsigned long d = (val >> i) & 0xF;
-        putc_console((d < 10) ? ('0' + d) : ('a' + d - 10));
-    }
+	puts_console("0x");
+	for (int i = RISCV_XLEN - 4; i >= 0; i -= 4) {
+		unsigned long d = (val >> i) & 0xF;
+		putc_console((d < 10) ? ('0' + d) : ('a' + d - 10));
+	}
 }
 
 /* ---- Syscall dispatch ---------------------------------------------------*/
@@ -128,68 +128,68 @@ static void print_hex(unsigned long val)
  */
 static void handle_syscall(unsigned long *frame)
 {
-    unsigned long nr   = frame[RISCV_TF_A7 / sizeof(unsigned long)];
-    unsigned long arg0 = frame[RISCV_TF_A0 / sizeof(unsigned long)];
-    struct eas_thread *next;
+	unsigned long nr   = frame[RISCV_TF_A7 / sizeof(unsigned long)];
+	unsigned long arg0 = frame[RISCV_TF_A0 / sizeof(unsigned long)];
+	struct eas_thread *next;
 
-    /* Advance saved mepc past the ecall (4 bytes). */
-    frame[RISCV_TF_MEPC / sizeof(unsigned long)] += 4;
+	/* Advance saved mepc past the ecall (4 bytes). */
+	frame[RISCV_TF_MEPC / sizeof(unsigned long)] += 4;
 
-    switch (nr) {
-    case EAS_SYS_YIELD:
-        ksched_resched();
-        break;
+	switch (nr) {
+	case EAS_SYS_YIELD:
+		ksched_resched();
+		break;
 
-    case EAS_SYS_START:
-        /* a0 = first thread (passed by arch_syscall_start). */
-        next            = (struct eas_thread *)arg0;
-        g_switch_target = next;
-        break;
+	case EAS_SYS_START:
+		/* a0 = first thread (passed by arch_syscall_start). */
+		next            = (struct eas_thread *)arg0;
+		g_switch_target = next;
+		break;
 
-    default:
-        puts_console("unknown syscall: ");
-        print_hex(nr);
-        putc_console('\n');
-        break;
-    }
+	default:
+		puts_console("unknown syscall: ");
+		print_hex(nr);
+		putc_console('\n');
+		break;
+	}
 }
 
 void riscv_trap_handler(unsigned long *frame)
 {
-    unsigned long mcause = r_mcause();
-    unsigned long code   = mcause & MCAUSE_CODE_MASK;
+	unsigned long mcause = r_mcause();
+	unsigned long code   = mcause & MCAUSE_CODE_MASK;
 
-    if (mcause & MCAUSE_IRQ_BIT) {
-        /* Interrupt.  Local interrupts (timer/software) go straight to
-         * eas_irq_dispatch(); external interrupts are expanded by the
-         * PLIC driver into per-source dispatches. */
-        if (code == IRQ_M_EXTERNAL) {
-            plic_dispatch();
-        } else {
-            int irq = mcause_to_irq(code);
-            if (irq >= 0)
-                eas_irq_dispatch(irq);
-            else {
-                puts_console("unhandled interrupt: ");
-                print_hex(code);
-                putc_console('\n');
-            }
-        }
-        return;
-    }
+	if (mcause & MCAUSE_IRQ_BIT) {
+		/* Interrupt.  Local interrupts (timer/software) go straight to
+		 * eas_irq_dispatch(); external interrupts are expanded by the
+		 * PLIC driver into per-source dispatches. */
+		if (code == IRQ_M_EXTERNAL) {
+			plic_dispatch();
+		} else {
+			int irq = mcause_to_irq(code);
+			if (irq >= 0)
+				eas_irq_dispatch(irq);
+			else {
+				puts_console("unhandled interrupt: ");
+				print_hex(code);
+				putc_console('\n');
+			}
+		}
+		return;
+	}
 
-    /* Exception. */
-    if (code == CAUSE_MACHINE_ECALL) {
-        handle_syscall(frame);
-        return;
-    }
+	/* Exception. */
+	if (code == CAUSE_MACHINE_ECALL) {
+		handle_syscall(frame);
+		return;
+	}
 
-    puts_console("exception: ");
-    puts_console(cause_name(code));
-    puts_console(" @ pc=");
-    print_hex(r_mepc());
-    putc_console('\n');
+	puts_console("exception: ");
+	puts_console(cause_name(code));
+	puts_console(" @ pc=");
+	print_hex(r_mepc());
+	putc_console('\n');
 
-    for (;;)
-        arch_cpu_idle();
+	for (;;)
+		arch_cpu_idle();
 }

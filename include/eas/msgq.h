@@ -42,14 +42,14 @@ extern "C" {
 #define EAS_MSGQ_WAIT_FOREVER ((eas_tick_t) - 1)
 
 struct eas_msgq {
-    uint8_t *buffer;
-    size_t msg_size;
-    uint32_t max_msgs;
-    uint32_t head;
-    uint32_t tail;
-    uint32_t used;
-    struct mlist send_waiters;
-    struct mlist recv_waiters;
+	uint8_t *buffer;
+	size_t msg_size;
+	uint32_t max_msgs;
+	uint32_t head;
+	uint32_t tail;
+	uint32_t used;
+	struct mlist send_waiters;
+	struct mlist recv_waiters;
 };
 
 /**
@@ -113,7 +113,7 @@ int eas_msgq_get_from_isr(struct eas_msgq *mq, void *msg);
  */
 static inline uint32_t eas_msgq_num_used_get(const struct eas_msgq *mq)
 {
-    return mq->used;
+	return mq->used;
 }
 
 /**
@@ -124,7 +124,7 @@ static inline uint32_t eas_msgq_num_used_get(const struct eas_msgq *mq)
  */
 static inline uint32_t eas_msgq_num_free_get(const struct eas_msgq *mq)
 {
-    return mq->max_msgs - mq->used;
+	return mq->max_msgs - mq->used;
 }
 
 /**
@@ -135,7 +135,7 @@ static inline uint32_t eas_msgq_num_free_get(const struct eas_msgq *mq)
  */
 static inline bool eas_msgq_is_empty(const struct eas_msgq *mq)
 {
-    return mq->used == 0;
+	return mq->used == 0;
 }
 
 /**
@@ -146,7 +146,7 @@ static inline bool eas_msgq_is_empty(const struct eas_msgq *mq)
  */
 static inline bool eas_msgq_is_full(const struct eas_msgq *mq)
 {
-    return mq->used >= mq->max_msgs;
+	return mq->used >= mq->max_msgs;
 }
 
 /**

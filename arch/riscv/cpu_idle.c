@@ -18,5 +18,5 @@
 
 void arch_cpu_idle(void)
 {
-    __asm__ volatile("wfi" ::: "memory");
+	__asm__ volatile("wfi" ::: "memory");
 }

@@ -22,11 +22,11 @@ static const struct device *g_console_uart;
 
 void uart_console_set(const struct device *dev)
 {
-    g_console_uart = dev;
+	g_console_uart = dev;
 }
 
 void arch_putc(char c)
 {
-    if (g_console_uart != NULL)
-        uart_poll_send(g_console_uart, c);
+	if (g_console_uart != NULL)
+		uart_poll_send(g_console_uart, c);
 }

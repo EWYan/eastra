@@ -31,64 +31,64 @@
 
 struct nbuf *nbuf_alloc(uint16_t headroom, uint16_t size)
 {
-    size_t total    = sizeof(struct nbuf) + eas_align_mask(NBUF_ALIGN) + headroom + size;
-    struct nbuf *nb = eas_malloc(total);
-    if (nb == NULL)
-        return NULL;
+	size_t total    = sizeof(struct nbuf) + eas_align_mask(NBUF_ALIGN) + headroom + size;
+	struct nbuf *nb = eas_malloc(total);
+	if (nb == NULL)
+		return NULL;
 
-    nb->head    = (uint8_t *)eas_align_up_ptr(nb + 1, NBUF_ALIGN);
-    nb->payload = nb->head + headroom;
-    nb->size    = headroom + size;
-    nb->len     = 0;
-    nb->ref     = 1;
-    nb->flags   = 0;
-    return nb;
+	nb->head    = (uint8_t *)eas_align_up_ptr(nb + 1, NBUF_ALIGN);
+	nb->payload = nb->head + headroom;
+	nb->size    = headroom + size;
+	nb->len     = 0;
+	nb->ref     = 1;
+	nb->flags   = 0;
+	return nb;
 }
 
 void nbuf_free(struct nbuf *nb)
 {
-    if (nb == NULL)
-        return;
-    nb->ref--;
-    if (nb->ref <= 0)
-        eas_free(nb);
+	if (nb == NULL)
+		return;
+	nb->ref--;
+	if (nb->ref <= 0)
+		eas_free(nb);
 }
 
 void *nbuf_push(struct nbuf *nb, uint16_t size)
 {
-    if (nb == NULL)
-        return NULL;
-    if (nbuf_headroom(nb) < size)
-        return NULL;
-    nb->payload -= size;
-    nb->len += size;
-    return nb->payload;
+	if (nb == NULL)
+		return NULL;
+	if (nbuf_headroom(nb) < size)
+		return NULL;
+	nb->payload -= size;
+	nb->len += size;
+	return nb->payload;
 }
 
 void *nbuf_pull(struct nbuf *nb, uint16_t size)
 {
-    if (nb == NULL || size > nb->len)
-        return NULL;
-    void *old = nb->payload;
-    nb->payload += size;
-    nb->len -= size;
-    return old;
+	if (nb == NULL || size > nb->len)
+		return NULL;
+	void *old = nb->payload;
+	nb->payload += size;
+	nb->len -= size;
+	return old;
 }
 
 void *nbuf_data(const struct nbuf *nb, uint16_t offset)
 {
-    if (nb == NULL || offset > nb->len)
-        return NULL;
-    return nb->payload + offset;
+	if (nb == NULL || offset > nb->len)
+		return NULL;
+	return nb->payload + offset;
 }
 
 void *nbuf_put(struct nbuf *nb, uint16_t size)
 {
-    if (nb == NULL)
-        return NULL;
-    if ((uint32_t)nb->len + size > nb->size)
-        return NULL;
-    void *old = nb->payload + nb->len;
-    nb->len += size;
-    return old;
+	if (nb == NULL)
+		return NULL;
+	if ((uint32_t)nb->len + size > nb->size)
+		return NULL;
+	void *old = nb->payload + nb->len;
+	nb->len += size;
+	return old;
 }

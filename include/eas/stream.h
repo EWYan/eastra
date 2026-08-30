@@ -22,13 +22,13 @@ typedef intptr_t ssize_t;
 #endif
 
 struct uart_stream {
-    const struct device *uart_dev;
+	const struct device *uart_dev;
 
-    struct eas_sem tx_sem;
-    struct ringbuf tx_ringbuf;
+	struct eas_sem tx_sem;
+	struct ringbuf tx_ringbuf;
 
-    struct eas_sem rx_sem;
-    struct ringbuf rx_ringbuf;
+	struct eas_sem rx_sem;
+	struct ringbuf rx_ringbuf;
 };
 
 int stream_init(struct uart_stream *stream, const struct device *uart_dev);

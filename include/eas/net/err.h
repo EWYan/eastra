@@ -26,23 +26,23 @@ extern "C" {
 #endif
 
 typedef enum {
-    NET_ERR_OK         = 0,   /**< No error, operation succeeded.    */
-    NET_ERR_MEM        = -1,  /**< Out of memory.                    */
-    NET_ERR_BUF        = -2,  /**< Buffer error (too small / empty). */
-    NET_ERR_TIMEOUT    = -3,  /**< Operation timed out.              */
-    NET_ERR_RTE        = -4,  /**< Routing problem, no route.        */
-    NET_ERR_INPROGRESS = -5,  /**< Operation in progress.            */
-    NET_ERR_VAL        = -6,  /**< Illegal value.                    */
-    NET_ERR_WOULDBLOCK = -7,  /**< Operation would block.            */
-    NET_ERR_USE        = -8,  /**< Address already in use.           */
-    NET_ERR_ALREADY    = -9,  /**< Connection already in progress.   */
-    NET_ERR_ISCONN     = -10, /**< Already connected.                */
-    NET_ERR_CONN       = -11, /**< Not connected.                    */
-    NET_ERR_IF         = -12, /**< Low-level interface error.        */
-    NET_ERR_ABRT       = -13, /**< Connection aborted.               */
-    NET_ERR_RST        = -14, /**< Connection reset.                 */
-    NET_ERR_CLSD       = -15, /**< Connection closed.                */
-    NET_ERR_ARG        = -16  /**< Illegal argument.                 */
+	NET_ERR_OK         = 0,   /**< No error, operation succeeded.    */
+	NET_ERR_MEM        = -1,  /**< Out of memory.                    */
+	NET_ERR_BUF        = -2,  /**< Buffer error (too small / empty). */
+	NET_ERR_TIMEOUT    = -3,  /**< Operation timed out.              */
+	NET_ERR_RTE        = -4,  /**< Routing problem, no route.        */
+	NET_ERR_INPROGRESS = -5,  /**< Operation in progress.            */
+	NET_ERR_VAL        = -6,  /**< Illegal value.                    */
+	NET_ERR_WOULDBLOCK = -7,  /**< Operation would block.            */
+	NET_ERR_USE        = -8,  /**< Address already in use.           */
+	NET_ERR_ALREADY    = -9,  /**< Connection already in progress.   */
+	NET_ERR_ISCONN     = -10, /**< Already connected.                */
+	NET_ERR_CONN       = -11, /**< Not connected.                    */
+	NET_ERR_IF         = -12, /**< Low-level interface error.        */
+	NET_ERR_ABRT       = -13, /**< Connection aborted.               */
+	NET_ERR_RST        = -14, /**< Connection reset.                 */
+	NET_ERR_CLSD       = -15, /**< Connection closed.                */
+	NET_ERR_ARG        = -16  /**< Illegal argument.                 */
 } net_err_t;
 
 /**

@@ -32,16 +32,16 @@
  */
 uint64_t clint_mtime_get(void)
 {
-    uintptr_t base = CLINT_MTIME;
-    uint32_t hi, lo, hi2;
+	uintptr_t base = CLINT_MTIME;
+	uint32_t hi, lo, hi2;
 
-    do {
-        hi  = sys_read32(base + 4);
-        lo  = sys_read32(base);
-        hi2 = sys_read32(base + 4);
-    } while (hi != hi2);
+	do {
+		hi  = sys_read32(base + 4);
+		lo  = sys_read32(base);
+		hi2 = sys_read32(base + 4);
+	} while (hi != hi2);
 
-    return ((uint64_t)hi << 32) | lo;
+	return ((uint64_t)hi << 32) | lo;
 }
 
 /*
@@ -52,40 +52,40 @@ uint64_t clint_mtime_get(void)
  */
 void clint_timer_schedule(uint64_t interval)
 {
-    unsigned long hart = r_mhartid();
-    uintptr_t cmp      = CLINT_MTIMECMP(hart);
-    uint64_t now       = clint_mtime_get();
-    uint64_t deadline  = now + interval;
+	unsigned long hart = r_mhartid();
+	uintptr_t cmp      = CLINT_MTIMECMP(hart);
+	uint64_t now       = clint_mtime_get();
+	uint64_t deadline  = now + interval;
 
-    sys_write32(cmp + 4, 0xFFFFFFFF);
-    sys_write32(cmp, (uint32_t)deadline);
-    sys_write32(cmp + 4, (uint32_t)(deadline >> 32));
+	sys_write32(cmp + 4, 0xFFFFFFFF);
+	sys_write32(cmp, (uint32_t)deadline);
+	sys_write32(cmp + 4, (uint32_t)(deadline >> 32));
 }
 
 #else /* RV64 */
 
 uint64_t clint_mtime_get(void)
 {
-    return sys_read64(CLINT_MTIME);
+	return sys_read64(CLINT_MTIME);
 }
 
 void clint_timer_schedule(uint64_t interval)
 {
-    unsigned long hart = r_mhartid();
-    uint64_t now       = clint_mtime_get();
-    sys_write64(CLINT_MTIMECMP(hart), now + interval);
+	unsigned long hart = r_mhartid();
+	uint64_t now       = clint_mtime_get();
+	sys_write64(CLINT_MTIMECMP(hart), now + interval);
 }
 
 #endif /* RISCV_XLEN */
 
 void clint_timer_enable(void)
 {
-    RISCV_CSR_SET(mie, MIE_MTIE);
+	RISCV_CSR_SET(mie, MIE_MTIE);
 }
 
 void clint_timer_disable(void)
 {
-    RISCV_CSR_CLEAR(mie, MIE_MTIE);
+	RISCV_CSR_CLEAR(mie, MIE_MTIE);
 }
 
 /**
@@ -97,5 +97,5 @@ void clint_timer_disable(void)
  */
 void arch_timer_rearm(void)
 {
-    clint_timer_schedule(CLINT_TICK_INTERVAL);
+	clint_timer_schedule(CLINT_TICK_INTERVAL);
 }

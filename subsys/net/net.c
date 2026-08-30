@@ -50,12 +50,12 @@ static struct eas_mutex net_core_mutex;
 
 void net_lock(void)
 {
-    eas_mutex_lock(&net_core_mutex, EAS_MUTEX_WAIT_FOREVER);
+	eas_mutex_lock(&net_core_mutex, EAS_MUTEX_WAIT_FOREVER);
 }
 
 void net_unlock(void)
 {
-    eas_mutex_unlock(&net_core_mutex);
+	eas_mutex_unlock(&net_core_mutex);
 }
 
 /* ---- Ephemeral port allocation ------------------------------------------*/
@@ -65,15 +65,15 @@ void net_unlock(void)
 
 uint16_t net_ephemeral_port(void)
 {
-    static uint16_t next = EPHEMERAL_PORT_MIN;
+	static uint16_t next = EPHEMERAL_PORT_MIN;
 
-    for (uint16_t i = 0; i <= (EPHEMERAL_PORT_MAX - EPHEMERAL_PORT_MIN); i++) {
-        uint16_t port = next;
-        next          = (next >= EPHEMERAL_PORT_MAX) ? EPHEMERAL_PORT_MIN : (uint16_t)(next + 1u);
-        if (!tcp_port_in_use(port, 0) && !udp_port_in_use(port, 0))
-            return port;
-    }
-    return 0;
+	for (uint16_t i = 0; i <= (EPHEMERAL_PORT_MAX - EPHEMERAL_PORT_MIN); i++) {
+		uint16_t port = next;
+		next = (next >= EPHEMERAL_PORT_MAX) ? EPHEMERAL_PORT_MIN : (uint16_t)(next + 1u);
+		if (!tcp_port_in_use(port, 0) && !udp_port_in_use(port, 0))
+			return port;
+	}
+	return 0;
 }
 
 /* ---- Net thread ---------------------------------------------------------*/
@@ -86,7 +86,7 @@ static struct eas_thread *net_thread;
 
 bool net_is_net_thread(void)
 {
-    return eas_thread_current() == net_thread;
+	return eas_thread_current() == net_thread;
 }
 
 /* Periodic timers polled by the net thread. */
@@ -97,103 +97,105 @@ static struct ntimer tcp_timer;
 
 static eas_tick_t net_process_timers(void)
 {
-    if (ntimer_check(&arp_timer)) {
-        arp_tmr();
-    }
-    if (ntimer_check(&tcp_timer)) {
-        tcp_tmr();
-    }
+	if (ntimer_check(&arp_timer)) {
+		arp_tmr();
+	}
+	if (ntimer_check(&tcp_timer)) {
+		tcp_tmr();
+	}
 
-    eas_tick_t now                  = eas_tick_get();
-    eas_tick_t next_timer_remaining = ntimer_remaining(&arp_timer, now);
-    if (ntimer_remaining(&tcp_timer, now) < next_timer_remaining)
-        next_timer_remaining = ntimer_remaining(&tcp_timer, now);
+	eas_tick_t now                  = eas_tick_get();
+	eas_tick_t next_timer_remaining = ntimer_remaining(&arp_timer, now);
+	if (ntimer_remaining(&tcp_timer, now) < next_timer_remaining)
+		next_timer_remaining = ntimer_remaining(&tcp_timer, now);
 
-    return next_timer_remaining;
+	return next_timer_remaining;
 }
 
 static void net_thread_main(void *arg)
 {
-    (void)arg;
+	(void)arg;
 
-    net_thread = eas_thread_current();
+	net_thread = eas_thread_current();
 
-    printk("eas_net: thread started\n");
+	printk("eas_net: thread started\n");
 
-    ntimer_start(&arp_timer, EAS_MS_TO_TICKS(NET_ARP_TMR_INTERVAL_MS),
-                 EAS_MS_TO_TICKS(NET_ARP_TMR_INTERVAL_MS));
-    ntimer_start(&tcp_timer, EAS_MS_TO_TICKS(NET_TCP_TMR_INTERVAL_MS),
-                 EAS_MS_TO_TICKS(NET_TCP_TMR_INTERVAL_MS));
+	ntimer_start(&arp_timer, EAS_MS_TO_TICKS(NET_ARP_TMR_INTERVAL_MS),
+		     EAS_MS_TO_TICKS(NET_ARP_TMR_INTERVAL_MS));
+	ntimer_start(&tcp_timer, EAS_MS_TO_TICKS(NET_TCP_TMR_INTERVAL_MS),
+		     EAS_MS_TO_TICKS(NET_TCP_TMR_INTERVAL_MS));
 
-    for (;;) {
-        eas_tick_t wait_ticks = net_process_timers();
+	for (;;) {
+		eas_tick_t wait_ticks = net_process_timers();
 
-        struct net_event evt;
-        int ret = eas_msgq_get(&net_mbox, &evt, wait_ticks);
+		struct net_event evt;
+		int ret = eas_msgq_get(&net_mbox, &evt, wait_ticks);
 
-        if (ret == 0) {
-            net_lock();
-            switch (evt.type) {
-            case NET_EVENT_RX:
-                if (evt.nb != NULL && evt.iface != NULL)
-                    net_ethernet_in(evt.nb, evt.iface);
-                else
-                    nbuf_free(evt.nb);
-                break;
-            case NET_EVENT_TIMER:
-                break;
-            default:
-                nbuf_free(evt.nb);
-                break;
-            }
-            net_unlock();
-        }
-    }
+		if (ret == 0) {
+			net_lock();
+			switch (evt.type) {
+			case NET_EVENT_RX:
+				if (evt.nb != NULL && evt.iface != NULL)
+					net_ethernet_in(evt.nb, evt.iface);
+				else
+					nbuf_free(evt.nb);
+				break;
+			case NET_EVENT_TIMER:
+				break;
+			default:
+				nbuf_free(evt.nb);
+				break;
+			}
+			net_unlock();
+		}
+	}
 }
 
 /* ---- Public API ---------------------------------------------------------*/
 
 int net_input(struct net_if *iface, struct nbuf *nb)
 {
-    if (iface == NULL || nb == NULL)
-        return -EINVAL;
+	if (iface == NULL || nb == NULL)
+		return -EINVAL;
 
-    struct net_event evt;
+	struct net_event evt;
 
-    evt.type  = NET_EVENT_RX;
-    evt.iface = iface;
-    evt.nb    = nb;
+	evt.type  = NET_EVENT_RX;
+	evt.iface = iface;
+	evt.nb    = nb;
 
-    int ret = eas_msgq_put(&net_mbox, &evt, EAS_MSGQ_NO_WAIT);
-    if (ret != 0) {
-        nbuf_free(nb);
-        return -ENOMEM;
-    }
-    return 0;
+	int ret = eas_msgq_put(&net_mbox, &evt, EAS_MSGQ_NO_WAIT);
+	if (ret != 0) {
+		nbuf_free(nb);
+		return -ENOMEM;
+	}
+	return 0;
 }
 
 int net_init(void)
 {
-    eas_mutex_init(&net_core_mutex);
+	eas_mutex_init(&net_core_mutex);
 
-    int ret = eas_msgq_init(&net_mbox, sizeof(struct net_event), NET_MBOX_SIZE, net_mbox_storage);
-    if (ret != 0) {
-        printk("eas_net: mbox init failed\n");
-        return -ENOMEM;
-    }
+	int ret =
+		eas_msgq_init(&net_mbox, sizeof(struct net_event), NET_MBOX_SIZE, net_mbox_storage);
+	if (ret != 0) {
+		printk("eas_net: mbox init failed\n");
+		return -ENOMEM;
+	}
 
-    net_if_init();
-    arp_init();
-    udp_init();
-    tcp_init();
+	net_if_init();
+	arp_init();
+	udp_init();
+	tcp_init();
 
-    struct eas_thread *t = eas_thread_create(NULL, "eas_net", CONFIG_NET_THREAD_PRIORITY, NULL,
-                                             CONFIG_NET_THREAD_STACK_SIZE, net_thread_main, NULL);
-    if (t == NULL) {
-        printk("eas_net: thread creation failed\n");
-        return -ENOMEM;
-    }
+	struct eas_thread *t =
+		eas_thread_create(NULL, "eas_net", CONFIG_NET_THREAD_PRIORITY, NULL,
+				  CONFIG_NET_THREAD_STACK_SIZE, net_thread_main, NULL);
+	if (t == NULL) {
+		printk("eas_net: thread creation failed\n");
+		return -ENOMEM;
+	}
 
-    printk("eas_net: initialized\n");
-    return 0;
+	printk("eas_net: initialized\n");
+	return 0;
 }

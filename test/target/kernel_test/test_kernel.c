@@ -24,26 +24,26 @@
 
 static void test_kernel_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 {
-    (void)self;
-    (void)argc;
-    (void)argv;
+	(void)self;
+	(void)argc;
+	(void)argv;
 
-    int total = 0;
+	int total = 0;
 
-    printk("\n[test_kernel] running all kernel tests...\n");
+	printk("\n[test_kernel] running all kernel tests...\n");
 
-    total += test_thread_run();
-    total += test_sem_run();
-    total += test_mm_run();
-    total += test_sched_run();
-    total += test_mutex_run();
-    total += test_event_run();
-    total += test_msgq_run();
+	total += test_thread_run();
+	total += test_sem_run();
+	total += test_mm_run();
+	total += test_sched_run();
+	total += test_mutex_run();
+	total += test_event_run();
+	total += test_msgq_run();
 
-    if (total == 0)
-        printk("\n[test_kernel] ALL PASSED\n");
-    else
-        printk("\n[test_kernel] %d FAILURE(S)\n", total);
+	if (total == 0)
+		printk("\n[test_kernel] ALL PASSED\n");
+	else
+		printk("\n[test_kernel] %d FAILURE(S)\n", total);
 }
 
 EAS_SHELL_CMD_ADD(test_kernel, test_kernel_cmd, "run all kernel tests on target");

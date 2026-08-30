@@ -43,8 +43,8 @@ extern "C" {
 #define EAS_EVENT_CLEAR 0x01u
 
 struct eas_event {
-    struct mlist waiters; /**< Threads blocked on this event */
-    uint32_t event_flag;  /**< Current flag word */
+	struct mlist waiters; /**< Threads blocked on this event */
+	uint32_t event_flag;  /**< Current flag word */
 };
 
 /**
@@ -74,7 +74,7 @@ int eas_event_init(struct eas_event *event);
  *         ETIMEDOUT on timeout.
  */
 int eas_event_wait(struct eas_event *event, uint32_t event_bits, uint8_t option,
-                   uint32_t *current_event, eas_tick_t timeout);
+		   uint32_t *current_event, eas_tick_t timeout);
 
 /**
  * @brief Set bits and wake satisfied waiters.

@@ -39,34 +39,34 @@ typedef unsigned long reg_t;
  */
 __attribute__((naked)) void riscv_thread_entry_trampoline(void)
 {
-    __asm__ volatile("mv     a0, s1          \n" /* a0 = user arg (s1)            */
-                     "jalr   s0              \n" /* call entry (s0)               */
-                     "1:  wfi                \n" /* entry returned: idle forever  */
-                     "    j    1b            \n");
+	__asm__ volatile("mv     a0, s1          \n" /* a0 = user arg (s1)            */
+			 "jalr   s0              \n" /* call entry (s0)               */
+			 "1:  wfi                \n" /* entry returned: idle forever  */
+			 "    j    1b            \n");
 }
 
 void arch_stack_init(struct eas_thread *thread, void (*entry)(void *arg), void *arg)
 {
-    /* Top of the stack region (full-descending). */
-    reg_t *sp = (reg_t *)((char *)thread->stack_base + thread->stack_size);
+	/* Top of the stack region (full-descending). */
+	reg_t *sp = (reg_t *)((char *)thread->stack_base + thread->stack_size);
 
-    /* 16-byte stack alignment per the RISC-V ABI (both ilp32 and lp64). */
-    sp = (reg_t *)((uintptr_t)sp & ~(uintptr_t)0xF);
+	/* 16-byte stack alignment per the RISC-V ABI (both ilp32 and lp64). */
+	sp = (reg_t *)((uintptr_t)sp & ~(uintptr_t)0xF);
 
-    /* Reserve the full trap frame. */
-    sp -= RISCV_TF_SIZE / sizeof(reg_t);
+	/* Reserve the full trap frame. */
+	sp -= RISCV_TF_SIZE / sizeof(reg_t);
 
-    /* Zero-fill the frame for debuggability. */
-    for (unsigned int i = 0; i < RISCV_TF_SIZE / sizeof(reg_t); i++)
-        sp[i] = 0;
+	/* Zero-fill the frame for debuggability. */
+	for (unsigned int i = 0; i < RISCV_TF_SIZE / sizeof(reg_t); i++)
+		sp[i] = 0;
 
-    /* mepc -> trampoline; mstatus -> MPP=M, MPIE=1 (irqs enabled). */
-    sp[RISCV_TF_MEPC / sizeof(reg_t)]    = (reg_t)(void *)riscv_thread_entry_trampoline;
-    sp[RISCV_TF_MSTATUS / sizeof(reg_t)] = (reg_t)RISCV_MSTATUS_INITIAL;
+	/* mepc -> trampoline; mstatus -> MPP=M, MPIE=1 (irqs enabled). */
+	sp[RISCV_TF_MEPC / sizeof(reg_t)]    = (reg_t)(void *)riscv_thread_entry_trampoline;
+	sp[RISCV_TF_MSTATUS / sizeof(reg_t)] = (reg_t)RISCV_MSTATUS_INITIAL;
 
-    /* s0 = entry function, s1 = user argument. */
-    sp[RISCV_TF_S0 / sizeof(reg_t)] = (reg_t)(void *)entry;
-    sp[RISCV_TF_S1 / sizeof(reg_t)] = (reg_t)(void *)arg;
+	/* s0 = entry function, s1 = user argument. */
+	sp[RISCV_TF_S0 / sizeof(reg_t)] = (reg_t)(void *)entry;
+	sp[RISCV_TF_S1 / sizeof(reg_t)] = (reg_t)(void *)arg;
 
-    eas_thread_sp_set(thread, sp);
+	eas_thread_sp_set(thread, sp);
 }

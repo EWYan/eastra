@@ -116,10 +116,10 @@
 #ifndef __ASSEMBLER__
 
 _Static_assert(offsetof(struct eas_thread, sp) < sizeof(struct eas_thread),
-               "struct eas_thread missing sp field");
+	       "struct eas_thread missing sp field");
 
 _Static_assert(offsetof(struct eas_thread, sp) == EAS_THREAD_SP_OFFSET,
-               "eas_thread.sp offset mismatch -- update EAS_THREAD_SP_OFFSET in riscv_context.h");
+	       "eas_thread.sp offset mismatch -- update EAS_THREAD_SP_OFFSET in riscv_context.h");
 
 /**
  * @brief Entry trampoline called by the first context restore.

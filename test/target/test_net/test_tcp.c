@@ -60,68 +60,68 @@ static uint32_t tcp_tx_count;
 
 static net_err_t tcp_capture_output(struct net_if *iface, struct nbuf *nb, uint32_t dst_ip)
 {
-    (void)iface;
-    (void)dst_ip;
-    if (tcp_tx_capture != NULL)
-        nbuf_free(tcp_tx_capture);
-    nbuf_ref(nb);
-    tcp_tx_capture = nb;
-    tcp_tx_count++;
-    nbuf_free(nb);
-    return NET_ERR_OK;
+	(void)iface;
+	(void)dst_ip;
+	if (tcp_tx_capture != NULL)
+		nbuf_free(tcp_tx_capture);
+	nbuf_ref(nb);
+	tcp_tx_capture = nb;
+	tcp_tx_count++;
+	nbuf_free(nb);
+	return NET_ERR_OK;
 }
 
 static void tcp_inject(struct net_if *iface, uint32_t src_ip, uint32_t dst_ip, uint16_t src_port,
-                       uint16_t dst_port, uint8_t flags, uint32_t seq, uint32_t ack,
-                       const void *payload, size_t plen)
+		       uint16_t dst_port, uint8_t flags, uint32_t seq, uint32_t ack,
+		       const void *payload, size_t plen)
 {
-    uint16_t tcp_len   = (uint16_t)(TCP_HDR_LEN + plen);
-    uint16_t ip_len    = (uint16_t)(IPv4_HDR_LEN + tcp_len);
-    uint16_t frame_len = (uint16_t)(ETH_HDR_LEN + ip_len);
+	uint16_t tcp_len   = (uint16_t)(TCP_HDR_LEN + plen);
+	uint16_t ip_len    = (uint16_t)(IPv4_HDR_LEN + tcp_len);
+	uint16_t frame_len = (uint16_t)(ETH_HDR_LEN + ip_len);
 
-    struct nbuf *nb = nbuf_alloc(0, frame_len);
-    TEST_ASSERT_NOT_NULL(nb, "inject nbuf_alloc failed");
+	struct nbuf *nb = nbuf_alloc(0, frame_len);
+	TEST_ASSERT_NOT_NULL(nb, "inject nbuf_alloc failed");
 
-    struct eth_hdr *eth = nbuf_put(nb, ETH_HDR_LEN);
-    memset(eth->dst, 0x02, ETH_ADDR_LEN);
-    memset(eth->src, 0x03, ETH_ADDR_LEN);
-    eth->type = net_htons(ETH_TYPE_IPv4);
+	struct eth_hdr *eth = nbuf_put(nb, ETH_HDR_LEN);
+	memset(eth->dst, 0x02, ETH_ADDR_LEN);
+	memset(eth->src, 0x03, ETH_ADDR_LEN);
+	eth->type = net_htons(ETH_TYPE_IPv4);
 
-    struct ipv4_hdr *ip = nbuf_put(nb, IPv4_HDR_LEN);
-    ip->ver_ihl         = (4u << 4) | 5u;
-    ip->tos             = 0;
-    ip->tot_len         = net_htons(ip_len);
-    ip->id              = 0;
-    ip->frag_off        = 0;
-    ip->ttl             = 64;
-    ip->proto           = IPv4_PROTO_TCP;
-    ip->chksum          = 0;
-    ip->src             = src_ip;
-    ip->dst             = dst_ip;
-    ip->chksum          = net_chksum_ip(ip, IPv4_HDR_LEN);
+	struct ipv4_hdr *ip = nbuf_put(nb, IPv4_HDR_LEN);
+	ip->ver_ihl         = (4u << 4) | 5u;
+	ip->tos             = 0;
+	ip->tot_len         = net_htons(ip_len);
+	ip->id              = 0;
+	ip->frag_off        = 0;
+	ip->ttl             = 64;
+	ip->proto           = IPv4_PROTO_TCP;
+	ip->chksum          = 0;
+	ip->src             = src_ip;
+	ip->dst             = dst_ip;
+	ip->chksum          = net_chksum_ip(ip, IPv4_HDR_LEN);
 
-    struct tcp_hdr *tcp = nbuf_put(nb, TCP_HDR_LEN);
-    tcp->src_port       = net_htons(src_port);
-    tcp->dst_port       = net_htons(dst_port);
-    tcp->seq            = net_htonl(seq);
-    tcp->ack            = net_htonl(ack);
-    tcp->data_off       = (uint8_t)((TCP_HDR_LEN / 4u) << 4);
-    tcp->flags          = flags;
-    tcp->window         = net_htons(0xFFFF);
-    tcp->urg_ptr        = 0;
-    tcp->chksum         = 0;
-    if (plen > 0)
-        memcpy(nbuf_put(nb, (uint16_t)plen), payload, plen);
+	struct tcp_hdr *tcp = nbuf_put(nb, TCP_HDR_LEN);
+	tcp->src_port       = net_htons(src_port);
+	tcp->dst_port       = net_htons(dst_port);
+	tcp->seq            = net_htonl(seq);
+	tcp->ack            = net_htonl(ack);
+	tcp->data_off       = (uint8_t)((TCP_HDR_LEN / 4u) << 4);
+	tcp->flags          = flags;
+	tcp->window         = net_htons(0xFFFF);
+	tcp->urg_ptr        = 0;
+	tcp->chksum         = 0;
+	if (plen > 0)
+		memcpy(nbuf_put(nb, (uint16_t)plen), payload, plen);
 
-    void *p = nbuf_data(nb, ETH_HDR_LEN + IPv4_HDR_LEN);
-    (void)p;
-    nbuf_pull(nb, ETH_HDR_LEN + IPv4_HDR_LEN);
-    tcp->chksum = net_chksum_tcp(nb, src_ip, dst_ip, tcp_len);
-    nbuf_push(nb, ETH_HDR_LEN + IPv4_HDR_LEN);
+	void *p = nbuf_data(nb, ETH_HDR_LEN + IPv4_HDR_LEN);
+	(void)p;
+	nbuf_pull(nb, ETH_HDR_LEN + IPv4_HDR_LEN);
+	tcp->chksum = net_chksum_tcp(nb, src_ip, dst_ip, tcp_len);
+	nbuf_push(nb, ETH_HDR_LEN + IPv4_HDR_LEN);
 
-    net_lock();
-    net_ethernet_in(nb, iface);
-    net_unlock();
+	net_lock();
+	net_ethernet_in(nb, iface);
+	net_unlock();
 }
 
 /* ---- Shared accept/recv test state -------------------------------------- */
@@ -131,108 +131,108 @@ static unsigned int test_tcp_accepts;
 
 static void test_tcp_accept_cb(void *arg, struct tcp_sock *listener, struct tcp_sock *newsock)
 {
-    (void)arg;
-    (void)listener;
-    test_tcp_accepted = newsock;
-    test_tcp_accepts++;
+	(void)arg;
+	(void)listener;
+	test_tcp_accepted = newsock;
+	test_tcp_accepts++;
 }
 
 static char test_tcp_rxbuf[64];
 static size_t test_tcp_rxlen;
 
 static void test_tcp_recv_cb(void *arg, struct tcp_sock *sock, struct nbuf *nb, uint32_t src_ip,
-                             uint16_t src_port)
+			     uint16_t src_port)
 {
-    (void)arg;
-    (void)sock;
-    (void)src_ip;
-    (void)src_port;
-    size_t n = nb->len;
-    if (n > sizeof(test_tcp_rxbuf) - 1)
-        n = sizeof(test_tcp_rxbuf) - 1;
-    memcpy(test_tcp_rxbuf, nb->payload, n);
-    test_tcp_rxbuf[n] = '\0';
-    test_tcp_rxlen    = n;
-    nbuf_free(nb);
+	(void)arg;
+	(void)sock;
+	(void)src_ip;
+	(void)src_port;
+	size_t n = nb->len;
+	if (n > sizeof(test_tcp_rxbuf) - 1)
+		n = sizeof(test_tcp_rxbuf) - 1;
+	memcpy(test_tcp_rxbuf, nb->payload, n);
+	test_tcp_rxbuf[n] = '\0';
+	test_tcp_rxlen    = n;
+	nbuf_free(nb);
 }
 
 static void test_tcp_reset_cbs(void)
 {
-    test_tcp_accepted = NULL;
-    test_tcp_accepts  = 0;
-    test_tcp_rxbuf[0] = '\0';
-    test_tcp_rxlen    = 0;
+	test_tcp_accepted = NULL;
+	test_tcp_accepts  = 0;
+	test_tcp_rxbuf[0] = '\0';
+	test_tcp_rxlen    = 0;
 }
 
 __attribute__((unused)) static void test_tcp_passive_handshake(void)
 {
-    memset(&tcp_fake_dev, 0, sizeof(tcp_fake_dev));
-    net_if_add(&tcp_fake_if, &tcp_fake_dev, NULL, NULL, NET_MAKE_IP(192, 168, 99, 1),
-               NET_MAKE_IP(255, 255, 255, 0), 0);
-    net_if_set_up(&tcp_fake_if);
-    tcp_fake_if.link_flags = 0;
-    tcp_fake_if.output     = tcp_capture_output;
+	memset(&tcp_fake_dev, 0, sizeof(tcp_fake_dev));
+	net_if_add(&tcp_fake_if, &tcp_fake_dev, NULL, NULL, NET_MAKE_IP(192, 168, 99, 1),
+		   NET_MAKE_IP(255, 255, 255, 0), 0);
+	net_if_set_up(&tcp_fake_if);
+	tcp_fake_if.link_flags = 0;
+	tcp_fake_if.output     = tcp_capture_output;
 
-    struct tcp_sock *sock = tcp_new();
-    TEST_ASSERT_NOT_NULL(sock, "tcp_new failed");
-    TEST_ASSERT_EQ(tcp_listen(sock, NET_MAKE_IP(192, 168, 99, 1), 8080), NET_ERR_OK,
-                   "tcp_listen failed");
-    tcp_accept(sock, test_tcp_accept_cb, NULL);
-    test_tcp_reset_cbs();
+	struct tcp_sock *sock = tcp_new();
+	TEST_ASSERT_NOT_NULL(sock, "tcp_new failed");
+	TEST_ASSERT_EQ(tcp_listen(sock, NET_MAKE_IP(192, 168, 99, 1), 8080), NET_ERR_OK,
+		       "tcp_listen failed");
+	tcp_accept(sock, test_tcp_accept_cb, NULL);
+	test_tcp_reset_cbs();
 
-    uint32_t peer_ip   = NET_MAKE_IP(192, 168, 99, 7);
-    uint32_t our_ip    = NET_MAKE_IP(192, 168, 99, 1);
-    uint16_t peer_port = 5000;
+	uint32_t peer_ip   = NET_MAKE_IP(192, 168, 99, 7);
+	uint32_t our_ip    = NET_MAKE_IP(192, 168, 99, 1);
+	uint16_t peer_port = 5000;
 
-    uint32_t saved_count = tcp_tx_count;
-    tcp_inject(&tcp_fake_if, peer_ip, our_ip, peer_port, 8080, TCP_SYN, 1000, 0, NULL, 0);
+	uint32_t saved_count = tcp_tx_count;
+	tcp_inject(&tcp_fake_if, peer_ip, our_ip, peer_port, 8080, TCP_SYN, 1000, 0, NULL, 0);
 
-    /* LISTEN socket forks a child; parent stays in LISTEN. */
-    TEST_ASSERT_EQ(sock->state, (long)TCP_LISTEN, "listener stays LISTEN after SYN");
-    TEST_ASSERT_EQ(tcp_tx_count, saved_count + 1, "SYN-ACK emitted");
-    TEST_ASSERT_NOT_NULL(tcp_tx_capture, "no SYN-ACK captured");
+	/* LISTEN socket forks a child; parent stays in LISTEN. */
+	TEST_ASSERT_EQ(sock->state, (long)TCP_LISTEN, "listener stays LISTEN after SYN");
+	TEST_ASSERT_EQ(tcp_tx_count, saved_count + 1, "SYN-ACK emitted");
+	TEST_ASSERT_NOT_NULL(tcp_tx_capture, "no SYN-ACK captured");
 
-    /* The child socket is found via the SYN-ACK's ISN: it's the
-     * only socket whose snd_una matches isn.  We can't iterate
-     * tcp_socks (static), so verify indirectly via the captured
-     * SYN-ACK and the final ACK test below. */
+	/* The child socket is found via the SYN-ACK's ISN: it's the
+	 * only socket whose snd_una matches isn.  We can't iterate
+	 * tcp_socks (static), so verify indirectly via the captured
+	 * SYN-ACK and the final ACK test below. */
 
-    struct nbuf *cap = tcp_tx_capture;
-    TEST_ASSERT_GE(cap->len, (long)(IPv4_HDR_LEN + TCP_HDR_LEN), "captured too short");
-    struct ipv4_hdr *ip_cap = nbuf_data(cap, 0);
-    TEST_ASSERT_EQ(ip_cap->proto, (long)IPv4_PROTO_TCP, "captured proto");
-    nbuf_pull(cap, IPv4_HDR_LEN);
-    struct tcp_hdr *sa = nbuf_data(cap, 0);
-    TEST_ASSERT_EQ(sa->flags, (long)(TCP_SYN | TCP_ACK), "SYN-ACK flags");
-    TEST_ASSERT_EQ(net_ntohl(sa->ack), 1001u, "SYN-ACK ack number");
-    uint32_t isn = net_ntohl(sa->seq);
-    nbuf_push(cap, IPv4_HDR_LEN);
+	struct nbuf *cap = tcp_tx_capture;
+	TEST_ASSERT_GE(cap->len, (long)(IPv4_HDR_LEN + TCP_HDR_LEN), "captured too short");
+	struct ipv4_hdr *ip_cap = nbuf_data(cap, 0);
+	TEST_ASSERT_EQ(ip_cap->proto, (long)IPv4_PROTO_TCP, "captured proto");
+	nbuf_pull(cap, IPv4_HDR_LEN);
+	struct tcp_hdr *sa = nbuf_data(cap, 0);
+	TEST_ASSERT_EQ(sa->flags, (long)(TCP_SYN | TCP_ACK), "SYN-ACK flags");
+	TEST_ASSERT_EQ(net_ntohl(sa->ack), 1001u, "SYN-ACK ack number");
+	uint32_t isn = net_ntohl(sa->seq);
+	nbuf_push(cap, IPv4_HDR_LEN);
 
-    saved_count = tcp_tx_count;
-    tcp_inject(&tcp_fake_if, peer_ip, our_ip, peer_port, 8080, TCP_ACK, 1001, isn + 1, NULL, 0);
+	saved_count = tcp_tx_count;
+	tcp_inject(&tcp_fake_if, peer_ip, our_ip, peer_port, 8080, TCP_ACK, 1001, isn + 1, NULL, 0);
 
-    /* Child transitions to ESTABLISHED and is handed over through
-     * the accept callback, detached from its listener; the listener
-     * itself stays in LISTEN and emits nothing on the final ACK. */
-    TEST_ASSERT_EQ(sock->state, (long)TCP_LISTEN, "listener still LISTEN after ACK");
-    TEST_ASSERT_EQ(tcp_tx_count, saved_count, "no TX expected on final ACK");
-    TEST_ASSERT_EQ(test_tcp_accepts, 1u, "accept callback did not fire exactly once");
-    TEST_ASSERT_NOT_NULL(test_tcp_accepted, "accept callback passed no child");
-    if (test_tcp_accepted != NULL) {
-        TEST_ASSERT_EQ(test_tcp_accepted->state, (long)TCP_ESTABLISHED,
-                       "accepted child not ESTABLISHED");
-        TEST_ASSERT_EQ((long)(uintptr_t)test_tcp_accepted->parent, 0L,
-                       "accepted child still attached to listener");
-    }
+	/* Child transitions to ESTABLISHED and is handed over through
+	 * the accept callback, detached from its listener; the listener
+	 * itself stays in LISTEN and emits nothing on the final ACK. */
+	TEST_ASSERT_EQ(sock->state, (long)TCP_LISTEN, "listener still LISTEN after ACK");
+	TEST_ASSERT_EQ(tcp_tx_count, saved_count, "no TX expected on final ACK");
+	TEST_ASSERT_EQ(test_tcp_accepts, 1u, "accept callback did not fire exactly once");
+	TEST_ASSERT_NOT_NULL(test_tcp_accepted, "accept callback passed no child");
+	if (test_tcp_accepted != NULL) {
+		TEST_ASSERT_EQ(test_tcp_accepted->state, (long)TCP_ESTABLISHED,
+			       "accepted child not ESTABLISHED");
+		TEST_ASSERT_EQ((long)(uintptr_t)test_tcp_accepted->parent, 0L,
+			       "accepted child still attached to listener");
+	}
 
-    if (tcp_tx_capture != NULL) {
-        nbuf_free(tcp_tx_capture);
-        tcp_tx_capture = NULL;
-    }
-    tcp_remove(test_tcp_accepted);
-    tcp_remove(sock);
-    net_if_remove(&tcp_fake_if);
-    printk("  tcp passive handshake + accept OK\n");
+	if (tcp_tx_capture != NULL) {
+		nbuf_free(tcp_tx_capture);
+		tcp_tx_capture = NULL;
+	}
+	tcp_remove(test_tcp_accepted);
+	tcp_remove(sock);
+	net_if_remove(&tcp_fake_if);
+	printk("  tcp passive handshake + accept OK\n");
 }
 
 /* Data-path unit test on the fake interface: tcp_send emits a
@@ -240,85 +240,85 @@ __attribute__((unused)) static void test_tcp_passive_handshake(void)
  * and peer data reaches the recv callback with an ACK sent back. */
 static void test_tcp_data_path(void)
 {
-    memset(&tcp_fake_dev, 0, sizeof(tcp_fake_dev));
-    net_if_add(&tcp_fake_if, &tcp_fake_dev, NULL, NULL, NET_MAKE_IP(192, 168, 99, 1),
-               NET_MAKE_IP(255, 255, 255, 0), 0);
-    net_if_set_up(&tcp_fake_if);
-    tcp_fake_if.link_flags = 0;
-    tcp_fake_if.output     = tcp_capture_output;
+	memset(&tcp_fake_dev, 0, sizeof(tcp_fake_dev));
+	net_if_add(&tcp_fake_if, &tcp_fake_dev, NULL, NULL, NET_MAKE_IP(192, 168, 99, 1),
+		   NET_MAKE_IP(255, 255, 255, 0), 0);
+	net_if_set_up(&tcp_fake_if);
+	tcp_fake_if.link_flags = 0;
+	tcp_fake_if.output     = tcp_capture_output;
 
-    struct tcp_sock *l = tcp_new();
-    TEST_ASSERT_NOT_NULL(l, "tcp_new failed");
-    TEST_ASSERT_EQ(tcp_listen(l, NET_MAKE_IP(192, 168, 99, 1), 8080), NET_ERR_OK,
-                   "tcp_listen failed");
-    tcp_accept(l, test_tcp_accept_cb, NULL);
-    tcp_recv(l, test_tcp_recv_cb, NULL); /* children inherit it at fork */
-    test_tcp_reset_cbs();
+	struct tcp_sock *l = tcp_new();
+	TEST_ASSERT_NOT_NULL(l, "tcp_new failed");
+	TEST_ASSERT_EQ(tcp_listen(l, NET_MAKE_IP(192, 168, 99, 1), 8080), NET_ERR_OK,
+		       "tcp_listen failed");
+	tcp_accept(l, test_tcp_accept_cb, NULL);
+	tcp_recv(l, test_tcp_recv_cb, NULL); /* children inherit it at fork */
+	test_tcp_reset_cbs();
 
-    uint32_t peer_ip   = NET_MAKE_IP(192, 168, 99, 7);
-    uint32_t our_ip    = NET_MAKE_IP(192, 168, 99, 1);
-    uint16_t peer_port = 5000;
+	uint32_t peer_ip   = NET_MAKE_IP(192, 168, 99, 7);
+	uint32_t our_ip    = NET_MAKE_IP(192, 168, 99, 1);
+	uint16_t peer_port = 5000;
 
-    /* Handshake (peer ISN 2000); the accept callback yields the child. */
-    tcp_inject(&tcp_fake_if, peer_ip, our_ip, peer_port, 8080, TCP_SYN, 2000, 0, NULL, 0);
-    struct nbuf *cap = tcp_tx_capture;
-    TEST_ASSERT_NOT_NULL(cap, "no SYN-ACK captured");
-    TEST_ASSERT_GE(cap->len, (long)(IPv4_HDR_LEN + TCP_HDR_LEN), "captured too short");
-    struct tcp_hdr *sa = nbuf_data(cap, IPv4_HDR_LEN);
-    TEST_ASSERT_NOT_NULL(sa, "captured too short for TCP header");
-    uint32_t isn = net_ntohl(sa->seq);
-    tcp_inject(&tcp_fake_if, peer_ip, our_ip, peer_port, 8080, TCP_ACK, 2001, isn + 1, NULL, 0);
+	/* Handshake (peer ISN 2000); the accept callback yields the child. */
+	tcp_inject(&tcp_fake_if, peer_ip, our_ip, peer_port, 8080, TCP_SYN, 2000, 0, NULL, 0);
+	struct nbuf *cap = tcp_tx_capture;
+	TEST_ASSERT_NOT_NULL(cap, "no SYN-ACK captured");
+	TEST_ASSERT_GE(cap->len, (long)(IPv4_HDR_LEN + TCP_HDR_LEN), "captured too short");
+	struct tcp_hdr *sa = nbuf_data(cap, IPv4_HDR_LEN);
+	TEST_ASSERT_NOT_NULL(sa, "captured too short for TCP header");
+	uint32_t isn = net_ntohl(sa->seq);
+	tcp_inject(&tcp_fake_if, peer_ip, our_ip, peer_port, 8080, TCP_ACK, 2001, isn + 1, NULL, 0);
 
-    struct tcp_sock *child = test_tcp_accepted;
-    TEST_ASSERT_NOT_NULL(child, "accept callback did not fire");
+	struct tcp_sock *child = test_tcp_accepted;
+	TEST_ASSERT_NOT_NULL(child, "accept callback did not fire");
 
-    /* tcp_send: one tracked data segment on the wire. */
-    uint32_t saved_count = tcp_tx_count;
-    net_err_t err = tcp_send(child, "ping", 4);
-    TEST_ASSERT_EQ(err, NET_ERR_OK, "tcp_send failed");
+	/* tcp_send: one tracked data segment on the wire. */
+	uint32_t saved_count = tcp_tx_count;
+	net_err_t err        = tcp_send(child, "ping", 4);
+	TEST_ASSERT_EQ(err, NET_ERR_OK, "tcp_send failed");
 
-    cap = tcp_tx_capture;
-    TEST_ASSERT_EQ(tcp_tx_count, saved_count + 1, "data segment emitted");
-    TEST_ASSERT_NOT_NULL(cap, "no data segment captured");
-    struct tcp_hdr *d = nbuf_data(cap, IPv4_HDR_LEN);
-    TEST_ASSERT_NOT_NULL(d, "captured too short for TCP header");
-    TEST_ASSERT_EQ(d->flags, (long)(TCP_ACK | TCP_PSH), "data segment flags");
-    TEST_ASSERT_EQ(net_ntohl(d->seq), isn + 1u, "data segment seq");
-    TEST_ASSERT_EQ(net_ntohl(d->ack), 2001u, "data segment piggybacked ack");
-    void *pl = nbuf_data(cap, (uint16_t)(IPv4_HDR_LEN + TCP_HDR_LEN));
-    TEST_ASSERT_NOT_NULL(pl, "no payload captured");
-    TEST_ASSERT_EQ(memcmp(pl, "ping", 4), 0, "data segment payload mismatch");
-    TEST_ASSERT_EQ(child->snd_nxt, isn + 5u, "snd_nxt advanced past payload");
-    TEST_ASSERT_TRUE(!dlist_is_empty(&child->unacked), "data segment tracked for retransmit");
+	cap = tcp_tx_capture;
+	TEST_ASSERT_EQ(tcp_tx_count, saved_count + 1, "data segment emitted");
+	TEST_ASSERT_NOT_NULL(cap, "no data segment captured");
+	struct tcp_hdr *d = nbuf_data(cap, IPv4_HDR_LEN);
+	TEST_ASSERT_NOT_NULL(d, "captured too short for TCP header");
+	TEST_ASSERT_EQ(d->flags, (long)(TCP_ACK | TCP_PSH), "data segment flags");
+	TEST_ASSERT_EQ(net_ntohl(d->seq), isn + 1u, "data segment seq");
+	TEST_ASSERT_EQ(net_ntohl(d->ack), 2001u, "data segment piggybacked ack");
+	void *pl = nbuf_data(cap, (uint16_t)(IPv4_HDR_LEN + TCP_HDR_LEN));
+	TEST_ASSERT_NOT_NULL(pl, "no payload captured");
+	TEST_ASSERT_EQ(memcmp(pl, "ping", 4), 0, "data segment payload mismatch");
+	TEST_ASSERT_EQ(child->snd_nxt, isn + 5u, "snd_nxt advanced past payload");
+	TEST_ASSERT_TRUE(!dlist_is_empty(&child->unacked), "data segment tracked for retransmit");
 
-    /* Peer ACK retires the segment: the send window slides. */
-    saved_count = tcp_tx_count;
-    tcp_inject(&tcp_fake_if, peer_ip, our_ip, peer_port, 8080, TCP_ACK, 2001, isn + 5, NULL, 0);
-    TEST_ASSERT_EQ(tcp_tx_count, saved_count, "no TX expected on pure ACK");
-    TEST_ASSERT_EQ(child->snd_una, isn + 5u, "snd_una advanced on ACK");
-    TEST_ASSERT_TRUE(dlist_is_empty(&child->unacked), "segment retired on ACK");
+	/* Peer ACK retires the segment: the send window slides. */
+	saved_count = tcp_tx_count;
+	tcp_inject(&tcp_fake_if, peer_ip, our_ip, peer_port, 8080, TCP_ACK, 2001, isn + 5, NULL, 0);
+	TEST_ASSERT_EQ(tcp_tx_count, saved_count, "no TX expected on pure ACK");
+	TEST_ASSERT_EQ(child->snd_una, isn + 5u, "snd_una advanced on ACK");
+	TEST_ASSERT_TRUE(dlist_is_empty(&child->unacked), "segment retired on ACK");
 
-    /* Peer data: delivered to the recv callback and acknowledged. */
-    saved_count = tcp_tx_count;
-    tcp_inject(&tcp_fake_if, peer_ip, our_ip, peer_port, 8080, TCP_ACK | TCP_PSH, 2001, isn + 5,
-               "pong", 4);
-    TEST_ASSERT_EQ((long)test_tcp_rxlen, 4L, "recv callback did not get the payload");
-    TEST_ASSERT_EQ(strcmp(test_tcp_rxbuf, "pong"), 0, "recv payload mismatch");
-    TEST_ASSERT_EQ(child->rcv_nxt, 2005u, "rcv_nxt advanced past payload");
-    TEST_ASSERT_EQ(tcp_tx_count, saved_count + 1, "no ACK emitted for received data");
-    struct tcp_hdr *a = nbuf_data(tcp_tx_capture, IPv4_HDR_LEN);
-    TEST_ASSERT_NOT_NULL(a, "captured too short for TCP header");
-    TEST_ASSERT_EQ(a->flags, (long)TCP_ACK, "pure ACK flags");
-    TEST_ASSERT_EQ(net_ntohl(a->ack), 2005u, "ACK number advanced");
+	/* Peer data: delivered to the recv callback and acknowledged. */
+	saved_count = tcp_tx_count;
+	tcp_inject(&tcp_fake_if, peer_ip, our_ip, peer_port, 8080, TCP_ACK | TCP_PSH, 2001, isn + 5,
+		   "pong", 4);
+	TEST_ASSERT_EQ((long)test_tcp_rxlen, 4L, "recv callback did not get the payload");
+	TEST_ASSERT_EQ(strcmp(test_tcp_rxbuf, "pong"), 0, "recv payload mismatch");
+	TEST_ASSERT_EQ(child->rcv_nxt, 2005u, "rcv_nxt advanced past payload");
+	TEST_ASSERT_EQ(tcp_tx_count, saved_count + 1, "no ACK emitted for received data");
+	struct tcp_hdr *a = nbuf_data(tcp_tx_capture, IPv4_HDR_LEN);
+	TEST_ASSERT_NOT_NULL(a, "captured too short for TCP header");
+	TEST_ASSERT_EQ(a->flags, (long)TCP_ACK, "pure ACK flags");
+	TEST_ASSERT_EQ(net_ntohl(a->ack), 2005u, "ACK number advanced");
 
-    if (tcp_tx_capture != NULL) {
-        nbuf_free(tcp_tx_capture);
-        tcp_tx_capture = NULL;
-    }
-    tcp_remove(child);
-    tcp_remove(l);
-    net_if_remove(&tcp_fake_if);
-    printk("  tcp send/recv data path OK\n");
+	if (tcp_tx_capture != NULL) {
+		nbuf_free(tcp_tx_capture);
+		tcp_tx_capture = NULL;
+	}
+	tcp_remove(child);
+	tcp_remove(l);
+	net_if_remove(&tcp_fake_if);
+	printk("  tcp send/recv data path OK\n");
 }
 
 /* ---- TCP on-wire handshake tests ---------------------------------------- */
@@ -330,123 +330,124 @@ static void test_tcp_data_path(void)
 
 static void test_tcp_client_handshake(void)
 {
-    struct net_if *iface = net_if_default;
-    if (iface == NULL) {
-        printk("  tcp client handshake: SKIPPED (no network device)\n");
-        return;
-    }
+	struct net_if *iface = net_if_default;
+	if (iface == NULL) {
+		printk("  tcp client handshake: SKIPPED (no network device)\n");
+		return;
+	}
 
-    /* The peer may not be up yet: a refused connect (RST) aborts the
-     * socket back to CLOSED.  Start over with a *fresh* socket on
-     * every retry, like a real client: a new ephemeral port and a
-     * new ISN avoid confusing the peer (and any middlebox) with a
-     * resurrected 4-tuple whose sequence space no longer matches. */
-    struct tcp_sock *sock = NULL;
-    for (uint32_t w = 0; w < TCP_SRV_WAIT && (sock == NULL || sock->state != TCP_ESTABLISHED);
-         w += 100) {
-        /* The APIs lock internally: a refused connect aborts back to
-         * CLOSED and the next pass starts over with a fresh socket. */
-        if (sock != NULL && sock->state == TCP_CLOSED) {
-            tcp_remove(sock);
-            sock = NULL;
-        }
-        if (sock == NULL) {
-            sock = tcp_new();
-            if (sock != NULL) {
-                tcp_bind(sock, 0, 0);
-                tcp_connect(sock, NET_MAKE_IP(10, 0, 2, 2), TCP_SRV_PORT);
-            }
-        }
-        eas_thread_sleep(100);
-    }
-    TEST_ASSERT_NOT_NULL(sock, "client socket lost");
-    TEST_ASSERT_EQ(sock->state, (long)TCP_ESTABLISHED,
-                   "client handshake did not complete (host server on 10.0.2.2:8888?)");
+	/* The peer may not be up yet: a refused connect (RST) aborts the
+	 * socket back to CLOSED.  Start over with a *fresh* socket on
+	 * every retry, like a real client: a new ephemeral port and a
+	 * new ISN avoid confusing the peer (and any middlebox) with a
+	 * resurrected 4-tuple whose sequence space no longer matches. */
+	struct tcp_sock *sock = NULL;
+	for (uint32_t w = 0; w < TCP_SRV_WAIT && (sock == NULL || sock->state != TCP_ESTABLISHED);
+	     w += 100) {
+		/* The APIs lock internally: a refused connect aborts back to
+		 * CLOSED and the next pass starts over with a fresh socket. */
+		if (sock != NULL && sock->state == TCP_CLOSED) {
+			tcp_remove(sock);
+			sock = NULL;
+		}
+		if (sock == NULL) {
+			sock = tcp_new();
+			if (sock != NULL) {
+				tcp_bind(sock, 0, 0);
+				tcp_connect(sock, NET_MAKE_IP(10, 0, 2, 2), TCP_SRV_PORT);
+			}
+		}
+		eas_thread_sleep(100);
+	}
+	TEST_ASSERT_NOT_NULL(sock, "client socket lost");
+	TEST_ASSERT_EQ(sock->state, (long)TCP_ESTABLISHED,
+		       "client handshake did not complete (host server on 10.0.2.2:8888?)");
 
-    /* Data both ways: we send, the host server echoes a reply. */
-    tcp_recv(sock, test_tcp_recv_cb, NULL);
-    test_tcp_reset_cbs();
+	/* Data both ways: we send, the host server echoes a reply. */
+	tcp_recv(sock, test_tcp_recv_cb, NULL);
+	test_tcp_reset_cbs();
 
-    net_err_t serr = tcp_send(sock, "hello eastra tcp", 19);
-    TEST_ASSERT_EQ(serr, NET_ERR_OK, "tcp_send failed");
+	net_err_t serr = tcp_send(sock, "hello eastra tcp", 19);
+	TEST_ASSERT_EQ(serr, NET_ERR_OK, "tcp_send failed");
 
-    for (uint32_t w = 0; w < TCP_SRV_WAIT && test_tcp_rxlen == 0; w += 50)
-        eas_thread_sleep(50);
-    TEST_ASSERT_EQ((long)test_tcp_rxlen, 4L, "no reply from host server");
-    TEST_ASSERT_EQ(strcmp(test_tcp_rxbuf, "pong"), 0, "unexpected reply payload");
+	for (uint32_t w = 0; w < TCP_SRV_WAIT && test_tcp_rxlen == 0; w += 50)
+		eas_thread_sleep(50);
+	TEST_ASSERT_EQ((long)test_tcp_rxlen, 4L, "no reply from host server");
+	TEST_ASSERT_EQ(strcmp(test_tcp_rxbuf, "pong"), 0, "unexpected reply payload");
 
-    tcp_remove(sock);
-    if (sock->state == TCP_ESTABLISHED)
-        printk("  tcp client handshake + send/recv OK (host 10.0.2.2:%u)\n", TCP_SRV_PORT);
+	tcp_remove(sock);
+	if (sock->state == TCP_ESTABLISHED)
+		printk("  tcp client handshake + send/recv OK (host 10.0.2.2:%u)\n", TCP_SRV_PORT);
 }
 
 static void test_tcp_server_handshake(void)
 {
-    struct net_if *iface = net_if_default;
-    if (iface == NULL) {
-        printk("  tcp server handshake: SKIPPED (no network device)\n");
-        return;
-    }
+	struct net_if *iface = net_if_default;
+	if (iface == NULL) {
+		printk("  tcp server handshake: SKIPPED (no network device)\n");
+		return;
+	}
 
-    struct tcp_sock *sock = tcp_new();
-    TEST_ASSERT_NOT_NULL(sock, "tcp_new failed");
-    TEST_ASSERT_EQ(tcp_listen(sock, 0, TCP_CLI_PORT), NET_ERR_OK, "tcp_listen failed");
-    tcp_accept(sock, test_tcp_accept_cb, NULL);
-    tcp_recv(sock, test_tcp_recv_cb, NULL); /* children inherit it at fork */
-    test_tcp_reset_cbs();
+	struct tcp_sock *sock = tcp_new();
+	TEST_ASSERT_NOT_NULL(sock, "tcp_new failed");
+	TEST_ASSERT_EQ(tcp_listen(sock, 0, TCP_CLI_PORT), NET_ERR_OK, "tcp_listen failed");
+	tcp_accept(sock, test_tcp_accept_cb, NULL);
+	tcp_recv(sock, test_tcp_recv_cb, NULL); /* children inherit it at fork */
+	test_tcp_reset_cbs();
 
-    /* Wait for the host client to connect: the accept callback hands
-     * us the established, detached child; its data then arrives. */
-    for (uint32_t w = 0; w < TCP_CLI_WAIT && test_tcp_accepted == NULL; w += 50)
-        eas_thread_sleep(50);
-    TEST_ASSERT_NOT_NULL(test_tcp_accepted, "accept callback did not fire (host client on :9999?)");
-    if (test_tcp_accepted != NULL) {
-        TEST_ASSERT_EQ(test_tcp_accepts, 1u, "more than one accept");
-        TEST_ASSERT_EQ(test_tcp_accepted->state, (long)TCP_ESTABLISHED,
-                       "accepted child not ESTABLISHED");
-    }
+	/* Wait for the host client to connect: the accept callback hands
+	 * us the established, detached child; its data then arrives. */
+	for (uint32_t w = 0; w < TCP_CLI_WAIT && test_tcp_accepted == NULL; w += 50)
+		eas_thread_sleep(50);
+	TEST_ASSERT_NOT_NULL(test_tcp_accepted,
+			     "accept callback did not fire (host client on :9999?)");
+	if (test_tcp_accepted != NULL) {
+		TEST_ASSERT_EQ(test_tcp_accepts, 1u, "more than one accept");
+		TEST_ASSERT_EQ(test_tcp_accepted->state, (long)TCP_ESTABLISHED,
+			       "accepted child not ESTABLISHED");
+	}
 
-    for (uint32_t w = 0; w < TCP_CLI_WAIT && test_tcp_rxlen == 0; w += 50)
-        eas_thread_sleep(50);
-    TEST_ASSERT_EQ((long)test_tcp_rxlen, (long)(sizeof("ping-from-host") - 1),
-                   "no data from host client");
-    TEST_ASSERT_EQ(strcmp(test_tcp_rxbuf, "ping-from-host"), 0, "unexpected payload");
+	for (uint32_t w = 0; w < TCP_CLI_WAIT && test_tcp_rxlen == 0; w += 50)
+		eas_thread_sleep(50);
+	TEST_ASSERT_EQ((long)test_tcp_rxlen, (long)(sizeof("ping-from-host") - 1),
+		       "no data from host client");
+	TEST_ASSERT_EQ(strcmp(test_tcp_rxbuf, "ping-from-host"), 0, "unexpected payload");
 
-    /* Listener keeps serving while the accepted child replies. */
-    TEST_ASSERT_EQ(sock->state, (long)TCP_LISTEN,
-                   "listener should stay LISTEN after server handshake");
+	/* Listener keeps serving while the accepted child replies. */
+	TEST_ASSERT_EQ(sock->state, (long)TCP_LISTEN,
+		       "listener should stay LISTEN after server handshake");
 
-    if (test_tcp_accepted != NULL) {
-        net_err_t err = tcp_send(test_tcp_accepted, "pong-from-guest",
-                                 (uint16_t)(sizeof("pong-from-guest") - 1));
-        TEST_ASSERT_EQ(err, NET_ERR_OK, "tcp_send on accepted child failed");
-        eas_thread_sleep(500); /* let the reply drain */
+	if (test_tcp_accepted != NULL) {
+		net_err_t err = tcp_send(test_tcp_accepted, "pong-from-guest",
+					 (uint16_t)(sizeof("pong-from-guest") - 1));
+		TEST_ASSERT_EQ(err, NET_ERR_OK, "tcp_send on accepted child failed");
+		eas_thread_sleep(500); /* let the reply drain */
 
-        tcp_remove(test_tcp_accepted);
-    }
-    tcp_remove(sock);
-    printk("  tcp server handshake + accept/send/recv OK (guest :%u)\n", TCP_CLI_PORT);
+		tcp_remove(test_tcp_accepted);
+	}
+	tcp_remove(sock);
+	printk("  tcp server handshake + accept/send/recv OK (guest :%u)\n", TCP_CLI_PORT);
 }
 
 static void test_tcp_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 {
-    (void)self;
-    (void)argc;
-    (void)argv;
+	(void)self;
+	(void)argc;
+	(void)argv;
 
-    EAS_TEST_RESET();
+	EAS_TEST_RESET();
 
-    printk("\n[test_tcp] running TCP tests...\n");
+	printk("\n[test_tcp] running TCP tests...\n");
 
-    test_tcp_passive_handshake();
-    test_tcp_data_path();
-    test_tcp_client_handshake();
-    test_tcp_server_handshake();
+	test_tcp_passive_handshake();
+	test_tcp_data_path();
+	test_tcp_client_handshake();
+	test_tcp_server_handshake();
 
-    if (EAS_TEST_FAILURES() == 0)
-        printk("\n[test_tcp] ALL PASSED\n");
-    else
-        printk("\n[test_tcp] %d FAILURE(S)\n", EAS_TEST_FAILURES());
+	if (EAS_TEST_FAILURES() == 0)
+		printk("\n[test_tcp] ALL PASSED\n");
+	else
+		printk("\n[test_tcp] %d FAILURE(S)\n", EAS_TEST_FAILURES());
 }
 
 EAS_SHELL_CMD_ADD(test_tcp, test_tcp_cmd, "run TCP handshake/data tests");

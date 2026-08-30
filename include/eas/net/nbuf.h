@@ -69,12 +69,12 @@ extern "C" {
 #define NET_NBUF_PAYLOAD_SIZE 1600u
 
 struct nbuf {
-    uint8_t *head;
-    uint8_t *payload;
-    uint16_t len;
-    uint16_t size;
-    int8_t ref;
-    uint8_t flags;
+	uint8_t *head;
+	uint8_t *payload;
+	uint16_t len;
+	uint16_t size;
+	int8_t ref;
+	uint8_t flags;
 };
 
 /** This nbuf carries a broadcast Ethernet frame (RX). */
@@ -148,7 +148,7 @@ void *nbuf_put(struct nbuf *nb, uint16_t size);
 /** Total headroom available before payload. */
 static inline uint16_t nbuf_headroom(const struct nbuf *nb)
 {
-    return (uint16_t)(nb->payload - nb->head);
+	return (uint16_t)(nb->payload - nb->head);
 }
 
 /** Increment the reference count.  Use when multiple owners need to
@@ -156,8 +156,8 @@ static inline uint16_t nbuf_headroom(const struct nbuf *nb)
  * past the TX path which also consumes a reference). */
 static inline void nbuf_ref(struct nbuf *nb)
 {
-    if (nb != NULL)
-        nb->ref++;
+	if (nb != NULL)
+		nb->ref++;
 }
 
 #ifdef __cplusplus

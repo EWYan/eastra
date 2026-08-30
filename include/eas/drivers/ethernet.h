@@ -56,11 +56,11 @@ extern "C" {
  * return an error when a hook is @c NULL.
  */
 struct ethernet_driver_ops {
-    net_err_t (*start)(const struct device *dev);
-    net_err_t (*send)(const struct device *dev, const void *buf, size_t len);
-    void (*get_mac)(const struct device *dev, uint8_t *mac);
-    uint16_t (*get_mtu)(const struct device *dev);
-    void (*irq_rx_enable)(const struct device *dev, bool enable);
+	net_err_t (*start)(const struct device *dev);
+	net_err_t (*send)(const struct device *dev, const void *buf, size_t len);
+	void (*get_mac)(const struct device *dev, uint8_t *mac);
+	uint16_t (*get_mtu)(const struct device *dev);
+	void (*irq_rx_enable)(const struct device *dev, bool enable);
 };
 
 /**
@@ -70,7 +70,7 @@ struct ethernet_driver_ops {
  */
 static inline const struct ethernet_driver_ops *ethernet_ops(const struct device *dev)
 {
-    return dev ? (const struct ethernet_driver_ops *)dev->api : NULL;
+	return dev ? (const struct ethernet_driver_ops *)dev->api : NULL;
 }
 
 /**
@@ -78,10 +78,10 @@ static inline const struct ethernet_driver_ops *ethernet_ops(const struct device
  */
 static inline net_err_t ethernet_start(const struct device *dev)
 {
-    const struct ethernet_driver_ops *ops = ethernet_ops(dev);
-    if (ops == NULL || ops->start == NULL)
-        return NET_ERR_IF;
-    return ops->start(dev);
+	const struct ethernet_driver_ops *ops = ethernet_ops(dev);
+	if (ops == NULL || ops->start == NULL)
+		return NET_ERR_IF;
+	return ops->start(dev);
 }
 
 /**
@@ -92,10 +92,10 @@ static inline net_err_t ethernet_start(const struct device *dev)
  */
 static inline net_err_t ethernet_send(const struct device *dev, const void *buf, size_t len)
 {
-    const struct ethernet_driver_ops *ops = ethernet_ops(dev);
-    if (ops == NULL || ops->send == NULL)
-        return NET_ERR_IF;
-    return ops->send(dev, buf, len);
+	const struct ethernet_driver_ops *ops = ethernet_ops(dev);
+	if (ops == NULL || ops->send == NULL)
+		return NET_ERR_IF;
+	return ops->send(dev, buf, len);
 }
 
 /**
@@ -104,11 +104,11 @@ static inline net_err_t ethernet_send(const struct device *dev, const void *buf,
  */
 static inline int ethernet_irq_rx_enable(const struct device *dev, bool enable)
 {
-    const struct ethernet_driver_ops *ops = ethernet_ops(dev);
-    if (ops == NULL || ops->irq_rx_enable == NULL)
-        return -ENOSYS;
-    ops->irq_rx_enable(dev, enable);
-    return 0;
+	const struct ethernet_driver_ops *ops = ethernet_ops(dev);
+	if (ops == NULL || ops->irq_rx_enable == NULL)
+		return -ENOSYS;
+	ops->irq_rx_enable(dev, enable);
+	return 0;
 }
 
 /**
@@ -117,11 +117,11 @@ static inline int ethernet_irq_rx_enable(const struct device *dev, bool enable)
  */
 static inline int ethernet_get_mac(const struct device *dev, uint8_t *mac)
 {
-    const struct ethernet_driver_ops *ops = ethernet_ops(dev);
-    if (ops == NULL || ops->get_mac == NULL)
-        return -ENOSYS;
-    ops->get_mac(dev, mac);
-    return 0;
+	const struct ethernet_driver_ops *ops = ethernet_ops(dev);
+	if (ops == NULL || ops->get_mac == NULL)
+		return -ENOSYS;
+	ops->get_mac(dev, mac);
+	return 0;
 }
 
 /**
@@ -130,18 +130,18 @@ static inline int ethernet_get_mac(const struct device *dev, uint8_t *mac)
  */
 static inline uint16_t ethernet_get_mtu(const struct device *dev)
 {
-    const struct ethernet_driver_ops *ops = ethernet_ops(dev);
-    if (ops == NULL || ops->get_mtu == NULL)
-        return 0;
-    return ops->get_mtu(dev);
+	const struct ethernet_driver_ops *ops = ethernet_ops(dev);
+	if (ops == NULL || ops->get_mtu == NULL)
+		return 0;
+	return ops->get_mtu(dev);
 }
 
 static inline void *ethernet_get_send_fn(const struct device *dev)
 {
-    const struct ethernet_driver_ops *ops = ethernet_ops(dev);
-    if (ops == NULL || ops->send == NULL)
-        return NULL;
-    return ops->send;
+	const struct ethernet_driver_ops *ops = ethernet_ops(dev);
+	if (ops == NULL || ops->send == NULL)
+		return NULL;
+	return ops->send;
 }
 
 #ifdef __cplusplus

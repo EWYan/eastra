@@ -60,20 +60,20 @@ typedef void (*eas_thread_entry_t)(void *arg);
 #define EAS_THREAD_PRIO_IDLE 0
 
 struct eas_thread {
-    uint8_t sched_priority;
-    uint8_t init_priority;
-    char name[CONFIG_THREAD_NAME_SIZE + 1];
-    void *stack_base;
-    size_t stack_size;
-    void *sp; /* saved stack pointer (arch-owned) */
-    eas_thread_entry_t entry;
-    void *arg;
-    eas_tick_t expire_ticks;
-    struct mlist_node state_node;
-    struct mlist_node wait_node;
-    struct mlist mutex_list;
-    uint32_t event_flags;
-    uint8_t event_option;
+	uint8_t sched_priority;
+	uint8_t init_priority;
+	char name[CONFIG_THREAD_NAME_SIZE + 1];
+	void *stack_base;
+	size_t stack_size;
+	void *sp; /* saved stack pointer (arch-owned) */
+	eas_thread_entry_t entry;
+	void *arg;
+	eas_tick_t expire_ticks;
+	struct mlist_node state_node;
+	struct mlist_node wait_node;
+	struct mlist mutex_list;
+	uint32_t event_flags;
+	uint8_t event_option;
 };
 
 /**
@@ -90,8 +90,8 @@ struct eas_thread {
  * @return Pointer on success, NULL on failure.
  */
 struct eas_thread *eas_thread_create(struct eas_thread *storage, const char *name, int priority,
-                                     void *stack, size_t stack_size, eas_thread_entry_t entry,
-                                     void *arg);
+				     void *stack, size_t stack_size, eas_thread_entry_t entry,
+				     void *arg);
 
 /**
  * @brief Get the currently running thread.
