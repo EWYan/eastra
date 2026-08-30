@@ -70,18 +70,7 @@ static void tcp_reply_rst(struct nbuf *nb, uint32_t src_ip, uint32_t dst_ip,
                                TCP_RST | TCP_ACK, 0, seg_seq + seg_len, 0, nb);
 }
 
-static void tcp_sync_sent_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
-                              uint32_t seg_wnd, uint16_t seg_mss);
-static void tcp_simultaneous_open_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_wnd,
-                                      uint16_t seg_mss);
-static void tcp_handle_listen(struct tcp_sock *listener, uint8_t flags, uint32_t src_ip,
-                              uint16_t src_port, uint32_t seg_seq, uint32_t seg_wnd,
-                              uint16_t seg_mss);
-static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_seq,
-                             uint32_t seg_ack, uint32_t seg_wnd, uint16_t seg_mss,
-                             struct nbuf *nb);
-static unsigned int tcp_backlog_count(struct tcp_sock *listener);
-static void tcp_input_data(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf *nb);
+/* ---- Receive data path (payload delivery + out-of-order queue) ---------- */
 
 /* Caller must hold net_lock.  Acknowledge up to @p seg_end and hand
  * the payload to the recv callback (freed when nobody listens).
@@ -217,6 +206,8 @@ static void tcp_input_data(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf 
                            tcp_window_advertise(sock), NULL);
 }
 
+/* ---- MSS option --------------------------------------------------------- */
+
 /* Extract the peer's MSS option from @p tcp's header (@p hdr_len
  * includes options).  0 when absent or malformed. */
 static uint16_t tcp_parse_mss(const struct tcp_hdr *tcp, uint16_t hdr_len)
@@ -285,6 +276,23 @@ static void tcp_simultaneous_open_ack(struct tcp_sock *sock, uint32_t seg_seq, u
         sock->state = TCP_SYN_RCVD;
 }
 
+/* Caller must hold net_lock.  Number of a listener's children still
+ * attached: connections still handshaking, plus established ones the
+ * listener's accept callback has not claimed (none is registered, or
+ * the callback keeps ownership tied to the listener).  This is the
+ * population bounded by CONFIG_NET_TCP_BACKLOG.  Children are
+ * detached (parent cleared) when handed to the accept callback. */
+static unsigned int tcp_backlog_count(struct tcp_sock *listener)
+{
+    unsigned int pending = 0;
+    struct tcp_sock *it;
+    dlist_for_each_entry(&tcp_socks, it, struct tcp_sock, list_node) {
+        if (it->parent == listener)
+            pending++;
+    }
+    return pending;
+}
+
 /* Passive open: a SYN reached a LISTEN socket.  Fork a child that
  * owns the client's 4-tuple, records @p listener as its parent, and
  * answers with a SYN-ACK (tracked for retransmission).  Ignores
@@ -338,23 +346,6 @@ static void tcp_handle_listen(struct tcp_sock *listener, uint8_t flags, uint32_t
                 listener->local_port, err);
         tcp_remove(child);
     }
-}
-
-/* Caller must hold net_lock.  Number of a listener's children still
- * attached: connections still handshaking, plus established ones the
- * listener's accept callback has not claimed (none is registered, or
- * the callback keeps ownership tied to the listener).  This is the
- * population bounded by CONFIG_NET_TCP_BACKLOG.  Children are
- * detached (parent cleared) when handed to the accept callback. */
-static unsigned int tcp_backlog_count(struct tcp_sock *listener)
-{
-    unsigned int pending = 0;
-    struct tcp_sock *it;
-    dlist_for_each_entry(&tcp_socks, it, struct tcp_sock, list_node) {
-        if (it->parent == listener)
-            pending++;
-    }
-    return pending;
 }
 
 /* ---- State machine ------------------------------------------------------ */
