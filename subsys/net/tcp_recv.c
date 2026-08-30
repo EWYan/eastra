@@ -77,7 +77,7 @@ static void tcp_handle_listen(struct tcp_sock *listener, uint8_t flags, uint32_t
 static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_seq,
                              uint32_t seg_ack, uint32_t seg_wnd, uint16_t seg_mss,
                              struct nbuf *nb);
-static unsigned int tcp_listen_pending(struct tcp_sock *listener);
+static unsigned int tcp_backlog_count(struct tcp_sock *listener);
 
 /* Extract the peer's MSS option from @p tcp's header (@p hdr_len
  * includes options).  0 when absent or malformed. */
@@ -160,7 +160,7 @@ static void tcp_handle_listen(struct tcp_sock *listener, uint8_t flags, uint32_t
     if (listener == NULL || !(flags & TCP_SYN))
         return;
 
-    if (tcp_listen_pending(listener) >= CONFIG_NET_TCP_BACKLOG) {
+    if (tcp_backlog_count(listener) >= CONFIG_NET_TCP_BACKLOG) {
         /* At capacity: drop the SYN silently.  An RST would make
          * well-behaved clients fail immediately; dropping lets them
          * retry once a slot frees up. */
@@ -208,7 +208,7 @@ static void tcp_handle_listen(struct tcp_sock *listener, uint8_t flags, uint32_t
  * the callback keeps ownership tied to the listener).  This is the
  * population bounded by CONFIG_NET_TCP_BACKLOG.  Children are
  * detached (parent cleared) when handed to the accept callback. */
-static unsigned int tcp_listen_pending(struct tcp_sock *listener)
+static unsigned int tcp_backlog_count(struct tcp_sock *listener)
 {
     unsigned int pending = 0;
     struct tcp_sock *it;
