@@ -232,7 +232,7 @@ static uint16_t tcp_parse_mss(const struct tcp_hdr *tcp, uint16_t hdr_len)
 
 /* Active open completed: the SYN-ACK is acknowledged, the SYN leaves
  * the unacked list and the connection is established. */
-static void tcp_sync_sent_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
+static void tcp_active_open_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
 			      uint32_t seg_wnd, uint16_t seg_mss)
 {
 	if (sock == NULL)
@@ -376,7 +376,7 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 			} else if ((flags & TCP_SYN) && (flags & TCP_ACK) &&
 				   seg_ack == sock->snd_nxt) {
 				/* Expect SYN-ACK from the server. */
-				tcp_sync_sent_ack(sock, seg_seq, seg_ack, seg_wnd, seg_mss);
+				tcp_active_open_ack(sock, seg_seq, seg_ack, seg_wnd, seg_mss);
 			} else if ((flags & TCP_SYN) && !(flags & TCP_ACK)) {
 				tcp_simultaneous_open_ack(sock, seg_seq, seg_wnd, seg_mss);
 			}
