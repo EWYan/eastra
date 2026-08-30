@@ -68,15 +68,15 @@ void net_ethernet_in(struct nbuf *nb, struct net_if *iface)
 	nbuf_pull(nb, ETH_HDR_LEN);
 
 	switch (type) {
-	case ETH_TYPE_IPv4:
-		ipv4_input(nb, iface);
-		break;
-	case ETH_TYPE_ARP:
-		arp_input(nb, iface);
-		break;
-	default:
-		nbuf_free(nb);
-		break;
+		case ETH_TYPE_IPv4:
+			ipv4_input(nb, iface);
+			break;
+		case ETH_TYPE_ARP:
+			arp_input(nb, iface);
+			break;
+		default:
+			nbuf_free(nb);
+			break;
 	}
 }
 

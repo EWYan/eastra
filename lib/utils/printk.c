@@ -163,21 +163,21 @@ static const char *parse_flags(const char *fmt, struct fmt_spec *s)
 {
 	for (;; fmt++) {
 		switch (*fmt) {
-		case '-':
-			s->left_align = true;
-			continue;
-		case '0':
-			s->zero_pad = true;
-			continue;
-		case '+':
-			s->plus = true;
-			continue;
-		case ' ':
-			s->space = true;
-			continue;
-		case '#':
-			s->alt = true;
-			continue;
+			case '-':
+				s->left_align = true;
+				continue;
+			case '0':
+				s->zero_pad = true;
+				continue;
+			case '+':
+				s->plus = true;
+				continue;
+			case ' ':
+				s->space = true;
+				continue;
+			case '#':
+				s->alt = true;
+				continue;
 		}
 		break;
 	}
@@ -198,16 +198,16 @@ static const char *parse_width(const char *fmt, struct fmt_spec *s)
 static const char *parse_length(const char *fmt, struct fmt_spec *s)
 {
 	switch (*fmt) {
-	case 'h':
-	case 'l':
-	case 'L':
-	case 'z':
-	case 'j':
-	case 't':
-		s->length = *fmt++;
-		if ((s->length == 'l' && *fmt == 'l') || (s->length == 'h' && *fmt == 'h'))
-			s->length2 = *fmt++;
-		break;
+		case 'h':
+		case 'l':
+		case 'L':
+		case 'z':
+		case 'j':
+		case 't':
+			s->length = *fmt++;
+			if ((s->length == 'l' && *fmt == 'l') || (s->length == 'h' && *fmt == 'h'))
+				s->length2 = *fmt++;
+			break;
 	}
 	return fmt;
 }
@@ -543,90 +543,91 @@ void vprintk(const char *format, va_list args)
 		format = parse_spec(format + 1, &s);
 
 		switch (s.conv) {
-		case 'd':
-		case 'i': {
-			int64_t v = ARG_SIGNED(args, &s);
-			char sign = '\0';
-			uint64_t mag;
-			if (v < 0) {
-				sign = '-';
-				mag  = (uint64_t)(-v);
-			} else {
-				if (s.plus)
-					sign = '+';
-				else if (s.space)
-					sign = ' ';
-				mag = (uint64_t)v;
+			case 'd':
+			case 'i': {
+				int64_t v = ARG_SIGNED(args, &s);
+				char sign = '\0';
+				uint64_t mag;
+				if (v < 0) {
+					sign = '-';
+					mag  = (uint64_t)(-v);
+				} else {
+					if (s.plus)
+						sign = '+';
+					else if (s.space)
+						sign = ' ';
+					mag = (uint64_t)v;
+				}
+				emit_number(mag, 10, false, s.width, s.zero_pad, s.left_align,
+					    sign);
+				break;
 			}
-			emit_number(mag, 10, false, s.width, s.zero_pad, s.left_align, sign);
-			break;
-		}
-		case 'u': {
-			uint64_t v = ARG_UNSIGNED(args, &s);
-			emit_number(v, 10, false, s.width, s.zero_pad, s.left_align, '\0');
-			break;
-		}
-		case 'x':
-		case 'X': {
-			uint64_t v = ARG_UNSIGNED(args, &s);
-			bool upper = (s.conv == 'X');
-			if (s.alt && v != 0)
-				emit_hex_prefix(upper);
-			emit_number(v, 16, upper, s.width, s.zero_pad, s.left_align, '\0');
-			break;
-		}
-		case 'o': {
-			uint64_t v = ARG_UNSIGNED(args, &s);
-			if (s.alt && v != 0)
-				emit_char('0');
-			emit_number(v, 8, false, s.width, s.zero_pad, s.left_align, '\0');
-			break;
-		}
-		case 'p': {
-			void *p = va_arg(args, void *);
-			emit_pointer(p);
-			break;
-		}
-		case 'c': {
-			int c = va_arg(args, int);
-			if (!s.left_align) {
-				for (int i = 1; i < s.width; i++)
-					emit_char(' ');
+			case 'u': {
+				uint64_t v = ARG_UNSIGNED(args, &s);
+				emit_number(v, 10, false, s.width, s.zero_pad, s.left_align, '\0');
+				break;
 			}
-			emit_char((unsigned char)c);
-			if (s.left_align) {
-				for (int i = 1; i < s.width; i++)
-					emit_char(' ');
+			case 'x':
+			case 'X': {
+				uint64_t v = ARG_UNSIGNED(args, &s);
+				bool upper = (s.conv == 'X');
+				if (s.alt && v != 0)
+					emit_hex_prefix(upper);
+				emit_number(v, 16, upper, s.width, s.zero_pad, s.left_align, '\0');
+				break;
 			}
-			break;
-		}
-		case 's': {
-			const char *str = va_arg(args, const char *);
-			emit_string(str, s.width, s.left_align, s.precision);
-			break;
-		}
-		case 'f':
-		case 'F':
-		case 'e':
-		case 'E':
-		case 'g':
-		case 'G': {
-			/* %f/%e/%g take double (default arg promotion).  %Lf would
-			 * mean long double; we treat it as double, which is exact
-			 * enough for kernel diagnostics. */
-			double d = va_arg(args, double);
-			emit_double(d, s.conv, &s);
-			break;
-		}
-		case '\0':
-			/* trailing '%' with no conversion char */
-			emit_char('%');
-			return;
-		default:
-			/* unknown conversion: emit verbatim */
-			emit_char('%');
-			emit_char((unsigned char)s.conv);
-			break;
+			case 'o': {
+				uint64_t v = ARG_UNSIGNED(args, &s);
+				if (s.alt && v != 0)
+					emit_char('0');
+				emit_number(v, 8, false, s.width, s.zero_pad, s.left_align, '\0');
+				break;
+			}
+			case 'p': {
+				void *p = va_arg(args, void *);
+				emit_pointer(p);
+				break;
+			}
+			case 'c': {
+				int c = va_arg(args, int);
+				if (!s.left_align) {
+					for (int i = 1; i < s.width; i++)
+						emit_char(' ');
+				}
+				emit_char((unsigned char)c);
+				if (s.left_align) {
+					for (int i = 1; i < s.width; i++)
+						emit_char(' ');
+				}
+				break;
+			}
+			case 's': {
+				const char *str = va_arg(args, const char *);
+				emit_string(str, s.width, s.left_align, s.precision);
+				break;
+			}
+			case 'f':
+			case 'F':
+			case 'e':
+			case 'E':
+			case 'g':
+			case 'G': {
+				/* %f/%e/%g take double (default arg promotion).  %Lf would
+				 * mean long double; we treat it as double, which is exact
+				 * enough for kernel diagnostics. */
+				double d = va_arg(args, double);
+				emit_double(d, s.conv, &s);
+				break;
+			}
+			case '\0':
+				/* trailing '%' with no conversion char */
+				emit_char('%');
+				return;
+			default:
+				/* unknown conversion: emit verbatim */
+				emit_char('%');
+				emit_char((unsigned char)s.conv);
+				break;
 		}
 	}
 }

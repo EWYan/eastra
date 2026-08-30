@@ -64,44 +64,44 @@ extern void plic_dispatch(void);
 static int mcause_to_irq(unsigned long code)
 {
 	switch (code) {
-	case IRQ_M_SOFTWARE:
-		return EAS_IRQ_RISCV_M_SOFTWARE;
-	case IRQ_M_TIMER:
-		return EAS_IRQ_RISCV_M_TIMER;
-	case IRQ_M_EXTERNAL:
-		return EAS_IRQ_RISCV_M_EXTERNAL;
-	default:
-		return -1;
+		case IRQ_M_SOFTWARE:
+			return EAS_IRQ_RISCV_M_SOFTWARE;
+		case IRQ_M_TIMER:
+			return EAS_IRQ_RISCV_M_TIMER;
+		case IRQ_M_EXTERNAL:
+			return EAS_IRQ_RISCV_M_EXTERNAL;
+		default:
+			return -1;
 	}
 }
 
 static const char *cause_name(unsigned long cause)
 {
 	switch (cause) {
-	case CAUSE_MISALIGNED_FETCH:
-		return "misaligned fetch";
-	case CAUSE_FETCH_ACCESS:
-		return "fetch access";
-	case CAUSE_ILLEGAL_INSTRUCTION:
-		return "illegal instruction";
-	case CAUSE_BREAKPOINT:
-		return "breakpoint";
-	case CAUSE_MISALIGNED_LOAD:
-		return "misaligned load";
-	case CAUSE_LOAD_ACCESS:
-		return "load access";
-	case CAUSE_MISALIGNED_STORE:
-		return "misaligned store";
-	case CAUSE_STORE_ACCESS:
-		return "store access";
-	case CAUSE_USER_ECALL:
-		return "user ecall";
-	case CAUSE_SUPERVISOR_ECALL:
-		return "supervisor ecall";
-	case CAUSE_MACHINE_ECALL:
-		return "machine ecall";
-	default:
-		return "unknown";
+		case CAUSE_MISALIGNED_FETCH:
+			return "misaligned fetch";
+		case CAUSE_FETCH_ACCESS:
+			return "fetch access";
+		case CAUSE_ILLEGAL_INSTRUCTION:
+			return "illegal instruction";
+		case CAUSE_BREAKPOINT:
+			return "breakpoint";
+		case CAUSE_MISALIGNED_LOAD:
+			return "misaligned load";
+		case CAUSE_LOAD_ACCESS:
+			return "load access";
+		case CAUSE_MISALIGNED_STORE:
+			return "misaligned store";
+		case CAUSE_STORE_ACCESS:
+			return "store access";
+		case CAUSE_USER_ECALL:
+			return "user ecall";
+		case CAUSE_SUPERVISOR_ECALL:
+			return "supervisor ecall";
+		case CAUSE_MACHINE_ECALL:
+			return "machine ecall";
+		default:
+			return "unknown";
 	}
 }
 
@@ -136,21 +136,21 @@ static void handle_syscall(unsigned long *frame)
 	frame[RISCV_TF_MEPC / sizeof(unsigned long)] += 4;
 
 	switch (nr) {
-	case EAS_SYS_YIELD:
-		ksched_resched();
-		break;
+		case EAS_SYS_YIELD:
+			ksched_resched();
+			break;
 
-	case EAS_SYS_START:
-		/* a0 = first thread (passed by arch_syscall_start). */
-		next            = (struct eas_thread *)arg0;
-		g_switch_target = next;
-		break;
+		case EAS_SYS_START:
+			/* a0 = first thread (passed by arch_syscall_start). */
+			next            = (struct eas_thread *)arg0;
+			g_switch_target = next;
+			break;
 
-	default:
-		puts_console("unknown syscall: ");
-		print_hex(nr);
-		putc_console('\n');
-		break;
+		default:
+			puts_console("unknown syscall: ");
+			print_hex(nr);
+			putc_console('\n');
+			break;
 	}
 }
 

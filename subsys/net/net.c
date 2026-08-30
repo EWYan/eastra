@@ -134,17 +134,17 @@ static void net_thread_main(void *arg)
 		if (ret == 0) {
 			net_lock();
 			switch (evt.type) {
-			case NET_EVENT_RX:
-				if (evt.nb != NULL && evt.iface != NULL)
-					net_ethernet_in(evt.nb, evt.iface);
-				else
+				case NET_EVENT_RX:
+					if (evt.nb != NULL && evt.iface != NULL)
+						net_ethernet_in(evt.nb, evt.iface);
+					else
+						nbuf_free(evt.nb);
+					break;
+				case NET_EVENT_TIMER:
+					break;
+				default:
 					nbuf_free(evt.nb);
-				break;
-			case NET_EVENT_TIMER:
-				break;
-			default:
-				nbuf_free(evt.nb);
-				break;
+					break;
 			}
 			net_unlock();
 		}

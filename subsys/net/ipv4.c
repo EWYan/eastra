@@ -120,19 +120,19 @@ void ipv4_input(struct nbuf *nb, struct net_if *iface)
 	nbuf_pull(nb, ip_hdr_len);
 
 	switch (ip->proto) {
-	case IPv4_PROTO_UDP:
-		udp_input(nb, iface, src_ip, dst_ip);
-		break;
-	case IPv4_PROTO_TCP:
-		tcp_input(nb, iface, src_ip, dst_ip);
-		break;
-	case IPv4_PROTO_ICMP:
-		/* TODO: ICMP input */
-		nbuf_free(nb);
-		break;
-	default:
-		nbuf_free(nb);
-		break;
+		case IPv4_PROTO_UDP:
+			udp_input(nb, iface, src_ip, dst_ip);
+			break;
+		case IPv4_PROTO_TCP:
+			tcp_input(nb, iface, src_ip, dst_ip);
+			break;
+		case IPv4_PROTO_ICMP:
+			/* TODO: ICMP input */
+			nbuf_free(nb);
+			break;
+		default:
+			nbuf_free(nb);
+			break;
 	}
 }
 

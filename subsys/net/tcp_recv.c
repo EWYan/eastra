@@ -354,101 +354,105 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 			     uint32_t seg_ack, uint32_t seg_wnd, uint16_t seg_mss, struct nbuf *nb)
 {
 	switch (sock->state) {
-	case TCP_SYN_SENT:
-		if (flags & TCP_RST) {
-			/* Connection refused: only a reset that acknowledges our
-			 * SYN kills the connection (RFC 9293 3.10.7.3); the rest
-			 * are stale and ignored. */
-			if (seg_ack == sock->snd_nxt) {
-				NET_DBG("syn_sent :%u refused by peer, closing\n",
+		case TCP_SYN_SENT:
+			if (flags & TCP_RST) {
+				/* Connection refused: only a reset that acknowledges our
+				 * SYN kills the connection (RFC 9293 3.10.7.3); the rest
+				 * are stale and ignored. */
+				if (seg_ack == sock->snd_nxt) {
+					NET_DBG("syn_sent :%u refused by peer, closing\n",
+						sock->local_port);
+					tcp_conn_abort(sock);
+				} else {
+					NET_DBG("syn_sent :%u stale rst (ack=%u), ignored\n",
+						sock->local_port, seg_ack);
+				}
+			} else if ((flags & TCP_ACK) && seg_ack != sock->snd_nxt) {
+				/* Unacceptable ack: no connection exists for this
+				 * 4-tuple -- tell the peer (RFC 9293 3.10.7.3).  The
+				 * reply reuses the received buffer; consumes nb. */
+				NET_DBG("syn_sent: bad ack %u (snd_nxt %u), rst\n", seg_ack,
+					sock->snd_nxt);
+				tcp_reply_rst(nb, sock->local_ip, sock->remote_ip, sock->local_port,
+					      sock->remote_port, flags, seg_seq, seg_ack, 0);
+				return true;
+			} else if ((flags & TCP_SYN) && (flags & TCP_ACK) &&
+				   seg_ack == sock->snd_nxt) {
+				/* Expect SYN-ACK from the server. */
+				tcp_sync_sent_ack(sock, seg_seq, seg_ack, seg_wnd, seg_mss);
+			} else if ((flags & TCP_SYN) && !(flags & TCP_ACK)) {
+				tcp_simultaneous_open_ack(sock, seg_seq, seg_wnd, seg_mss);
+			}
+			break;
+
+		case TCP_SYN_RCVD:
+			/* Expect the ACK to our SYN-ACK. */
+			if ((flags & TCP_ACK) && seg_ack == sock->snd_nxt) {
+				sock->state = TCP_ESTABLISHED;
+				NET_DBG("passive open complete :%u <-> %08x:%u\n", sock->local_port,
+					net_ntohl(sock->remote_ip), sock->remote_port);
+				tcp_unacked_ack(sock, seg_ack);
+
+				/* Handshake complete: hand the child to its listener's
+				 * accept callback.  Detach first so the connection stops
+				 * counting against the backlog and outlives the
+				 * listener.  Save parent: the callback may remove the
+				 * listener (or the child) itself. */
+				struct tcp_sock *parent = sock->parent;
+				if (parent != NULL) {
+					sock->parent = NULL;
+					if (parent->accept != NULL)
+						parent->accept(parent->arg, parent, sock);
+				}
+			} else if (flags & TCP_RST) {
+				if (sock->parent != NULL) {
+					/* Handshake failed on a listener's child: discard the
+					 * child entirely; the parent listener keeps serving
+					 * new connections.  tcp_remove() frees whatever is
+					 * still outstanding. */
+					tcp_remove(sock);
+				} else {
+					struct tcp_seg *seg, *tmp;
+					dlist_for_each_entry_safe(&sock->unacked, seg, tmp,
+								  struct tcp_seg, node)
+						tcp_seg_free(seg);
+					sock->state = TCP_LISTEN;
+				}
+			}
+
+			break;
+
+		case TCP_ESTABLISHED: {
+			/* Peer aborted the connection: tear it down.  Only a reset
+			 * sitting exactly at the receive edge counts (a zero-length
+			 * segment is in-window only there, RFC 9293 3.10.7.2). */
+			if ((flags & TCP_RST) && seg_seq == sock->rcv_nxt) {
+				NET_DBG("established :%u reset by peer, closing\n",
 					sock->local_port);
 				tcp_conn_abort(sock);
-			} else {
-				NET_DBG("syn_sent :%u stale rst (ack=%u), ignored\n",
-					sock->local_port, seg_ack);
+				break;
 			}
-		} else if ((flags & TCP_ACK) && seg_ack != sock->snd_nxt) {
-			/* Unacceptable ack: no connection exists for this
-			 * 4-tuple -- tell the peer (RFC 9293 3.10.7.3).  The
-			 * reply reuses the received buffer; consumes nb. */
-			NET_DBG("syn_sent: bad ack %u (snd_nxt %u), rst\n", seg_ack, sock->snd_nxt);
-			tcp_reply_rst(nb, sock->local_ip, sock->remote_ip, sock->local_port,
-				      sock->remote_port, flags, seg_seq, seg_ack, 0);
+
+			/* Send-window bookkeeping first, then ACK processing (the
+			 * slide retires acknowledged segments); either reopening the
+			 * window or sliding it past queued data is the cue to flush
+			 * the unsent queue.  Payload handling (in-order delivery,
+			 * out-of-order queueing, re-acks) consumes nb in every
+			 * case. */
+			bool flush = tcp_window_update(sock, seg_seq, seg_ack, seg_wnd);
+			if (flags & TCP_ACK)
+				flush |= tcp_unacked_ack(sock, seg_ack);
+			if (flush)
+				tcp_send_flush_unsent(sock);
+
+			tcp_input_data(sock, seg_seq, nb);
 			return true;
-		} else if ((flags & TCP_SYN) && (flags & TCP_ACK) && seg_ack == sock->snd_nxt) {
-			/* Expect SYN-ACK from the server. */
-			tcp_sync_sent_ack(sock, seg_seq, seg_ack, seg_wnd, seg_mss);
-		} else if ((flags & TCP_SYN) && !(flags & TCP_ACK)) {
-			tcp_simultaneous_open_ack(sock, seg_seq, seg_wnd, seg_mss);
-		}
-		break;
-
-	case TCP_SYN_RCVD:
-		/* Expect the ACK to our SYN-ACK. */
-		if ((flags & TCP_ACK) && seg_ack == sock->snd_nxt) {
-			sock->state = TCP_ESTABLISHED;
-			NET_DBG("passive open complete :%u <-> %08x:%u\n", sock->local_port,
-				net_ntohl(sock->remote_ip), sock->remote_port);
-			tcp_unacked_ack(sock, seg_ack);
-
-			/* Handshake complete: hand the child to its listener's
-			 * accept callback.  Detach first so the connection stops
-			 * counting against the backlog and outlives the
-			 * listener.  Save parent: the callback may remove the
-			 * listener (or the child) itself. */
-			struct tcp_sock *parent = sock->parent;
-			if (parent != NULL) {
-				sock->parent = NULL;
-				if (parent->accept != NULL)
-					parent->accept(parent->arg, parent, sock);
-			}
-		} else if (flags & TCP_RST) {
-			if (sock->parent != NULL) {
-				/* Handshake failed on a listener's child: discard the
-				 * child entirely; the parent listener keeps serving
-				 * new connections.  tcp_remove() frees whatever is
-				 * still outstanding. */
-				tcp_remove(sock);
-			} else {
-				struct tcp_seg *seg, *tmp;
-				dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg,
-							  node) tcp_seg_free(seg);
-				sock->state = TCP_LISTEN;
-			}
 		}
 
-		break;
-
-	case TCP_ESTABLISHED: {
-		/* Peer aborted the connection: tear it down.  Only a reset
-		 * sitting exactly at the receive edge counts (a zero-length
-		 * segment is in-window only there, RFC 9293 3.10.7.2). */
-		if ((flags & TCP_RST) && seg_seq == sock->rcv_nxt) {
-			NET_DBG("established :%u reset by peer, closing\n", sock->local_port);
-			tcp_conn_abort(sock);
+		default:
+			/* FIN / close handling is a later step.  Acknowledge
+			 * nothing. */
 			break;
-		}
-
-		/* Send-window bookkeeping first, then ACK processing (the
-		 * slide retires acknowledged segments); either reopening the
-		 * window or sliding it past queued data is the cue to flush
-		 * the unsent queue.  Payload handling (in-order delivery,
-		 * out-of-order queueing, re-acks) consumes nb in every
-		 * case. */
-		bool flush = tcp_window_update(sock, seg_seq, seg_ack, seg_wnd);
-		if (flags & TCP_ACK)
-			flush |= tcp_unacked_ack(sock, seg_ack);
-		if (flush)
-			tcp_send_flush_unsent(sock);
-
-		tcp_input_data(sock, seg_seq, nb);
-		return true;
-	}
-
-	default:
-		/* FIN / close handling is a later step.  Acknowledge
-		 * nothing. */
-		break;
 	}
 
 	return false;

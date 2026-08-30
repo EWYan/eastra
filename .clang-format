@@ -14,7 +14,10 @@ TabWidth: 8
 UseTab: ForContinuationAndIndentation
 ContinuationIndentWidth: 8
 NamespaceIndentation: None
-IndentCaseLabels: false
+# Local decision: case labels are indented one level inside switch.
+# Deliberately diverges from Linux (and Zephyr), which keep case at
+# the switch's level.
+IndentCaseLabels: true
 IndentCaseBlocks: false
 IndentGotoLabels: false
 IndentPPDirectives: None
