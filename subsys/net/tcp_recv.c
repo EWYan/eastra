@@ -233,7 +233,7 @@ static uint16_t tcp_parse_mss(const struct tcp_hdr *tcp, uint16_t hdr_len)
 /* Active open completed: the SYN-ACK is acknowledged, the SYN leaves
  * the unacked list and the connection is established. */
 static void tcp_active_open_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
-			      uint32_t seg_wnd, uint16_t seg_mss)
+				uint32_t seg_wnd, uint16_t seg_mss)
 {
 	if (sock == NULL)
 		return;
@@ -293,6 +293,15 @@ static unsigned int tcp_backlog_count(struct tcp_sock *listener)
 static void tcp_handle_listen(struct tcp_sock *listener, uint32_t src_ip, uint16_t src_port,
 			      uint32_t seg_seq, uint32_t seg_wnd, uint16_t seg_mss)
 {
+	if (listener->accept == NULL) {
+		/* No accept callback registered: a forked child could
+		 * never be claimed.  Drop the SYN silently (same policy
+		 * as a full backlog); clients retry. */
+		NET_DBG("listen :%u no accept cb, dropping SYN from %08x:%u\n",
+			listener->local_port, net_ntohl(src_ip), src_port);
+		return;
+	}
+
 	if (tcp_backlog_count(listener) >= CONFIG_TCP_BACKLOG) {
 		/* At capacity: drop the SYN silently.  An RST would make
 		 * well-behaved clients fail immediately; dropping lets them
@@ -396,10 +405,20 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 				 * listener.  Save parent: the callback may remove the
 				 * listener (or the child) itself. */
 				struct tcp_sock *parent = sock->parent;
-				if (parent != NULL) {
-					sock->parent = NULL;
-					if (parent->accept != NULL)
-						parent->accept(parent->arg, parent, sock);
+				sock->parent = NULL;
+				if (parent != NULL && parent->accept != NULL) {
+					parent->accept(parent->arg, parent, sock);
+				} else {
+					/* The accept callback was unregistered
+					 * mid-handshake: nobody will ever
+					 * claim this connection.  Remove the
+					 * PCB outright -- the peer's next
+					 * segment gets a RST from the demux.
+					 * @p sock is not referenced after
+					 * this. */
+					NET_DBG("syn-rcvd :%u no accept cb, removing child\n",
+						sock->local_port);
+					tcp_remove(sock);
 				}
 			} else if (flags & TCP_RST) {
 				if (sock->parent != NULL) {
