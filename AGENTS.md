@@ -11,6 +11,9 @@
 
 ## Build verification
 
+- Style check (run before committing C/C++/CMake changes):
+  - `scripts/check_style.sh` must report all files clean
+    (`--fix-c` reformats C/C++ in place).
 - Target builds (must both pass before considering work done):
   - `cmake -B build/qemu_riscv64 -DBOARD=qemu_riscv64 && cmake --build build/qemu_riscv64`
   - `cmake -B build/qemu_riscv32 -DBOARD=qemu_riscv32 && cmake --build build/qemu_riscv32`
