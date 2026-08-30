@@ -38,15 +38,15 @@ struct slist {
 #define slist_entry(ptr, type, member) ((type *)((uintptr_t)(ptr) - offsetof(type, member)))
 
 #define SLIST_INIT(name) \
-    {                        \
-        NULL                 \
+    {                    \
+        NULL             \
     }
 
 #define SLIST_DECLARE(name) struct slist name = SLIST_INIT(name)
 
 #define SLIST_NODE_INIT(name) \
-    {                             \
-        NULL                      \
+    {                         \
+        NULL                  \
     }
 
 static inline void slist_init(struct slist *list)
@@ -156,23 +156,23 @@ static inline unsigned int slist_length(const struct slist *list)
 #define slist_for_each(list, node) \
     for ((node) = (list)->head; (node) != NULL; (node) = (node)->next)
 
-#define slist_for_each_safe(list, node, tmp)                                                \
+#define slist_for_each_safe(list, node, tmp)                                                    \
     for ((node) = (list)->head, (tmp) = ((node) != NULL) ? (node)->next : NULL; (node) != NULL; \
          (node) = (tmp), (tmp) = ((node) != NULL) ? (node)->next : NULL)
 
 #define slist_for_each_entry(list, entry, type, member)                                     \
     for ((entry) = ((list)->head != NULL) ? slist_entry((list)->head, type, member) : NULL; \
-         (entry) != NULL; (entry) = ((entry)->member.next != NULL)                              \
+         (entry) != NULL; (entry) = ((entry)->member.next != NULL)                          \
                                         ? slist_entry((entry)->member.next, type, member)   \
                                         : NULL)
 
 #define slist_for_each_entry_safe(list, entry, tmp, type, member)                           \
     for ((entry) = ((list)->head != NULL) ? slist_entry((list)->head, type, member) : NULL, \
-        (tmp)    = ((entry) != NULL && (entry)->member.next != NULL)                            \
+        (tmp)    = ((entry) != NULL && (entry)->member.next != NULL)                        \
                        ? slist_entry((entry)->member.next, type, member)                    \
-                       : NULL;                                                                  \
-         (entry) != NULL;                                                                       \
-         (entry) = (tmp), (tmp) = ((entry) != NULL && (entry)->member.next != NULL)             \
+                       : NULL;                                                              \
+         (entry) != NULL;                                                                   \
+         (entry) = (tmp), (tmp) = ((entry) != NULL && (entry)->member.next != NULL)         \
                                       ? slist_entry((entry)->member.next, type, member)     \
                                       : NULL)
 

@@ -71,7 +71,6 @@
  *
  * Round pointer @p p up to the next @p a-byte boundary (a power of two).
  */
-#define eas_align_up_ptr(p, a) \
-    ((void *)eas_align_up((uintptr_t)(p), (a)))
+#define eas_align_up_ptr(p, a) ((void *)eas_align_up((uintptr_t)(p), (a)))
 
 #endif /* EAS_COMPILER_H */

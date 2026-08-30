@@ -69,7 +69,7 @@ uint16_t net_ephemeral_port(void)
 
     for (uint16_t i = 0; i <= (EPHEMERAL_PORT_MAX - EPHEMERAL_PORT_MIN); i++) {
         uint16_t port = next;
-        next = (next >= EPHEMERAL_PORT_MAX) ? EPHEMERAL_PORT_MIN : (uint16_t)(next + 1u);
+        next          = (next >= EPHEMERAL_PORT_MAX) ? EPHEMERAL_PORT_MIN : (uint16_t)(next + 1u);
         if (!tcp_port_in_use(port, 0) && !udp_port_in_use(port, 0))
             return port;
     }
@@ -104,11 +104,11 @@ static eas_tick_t net_process_timers(void)
         tcp_tmr();
     }
 
-    eas_tick_t now = eas_tick_get();
+    eas_tick_t now                  = eas_tick_get();
     eas_tick_t next_timer_remaining = ntimer_remaining(&arp_timer, now);
     if (ntimer_remaining(&tcp_timer, now) < next_timer_remaining)
         next_timer_remaining = ntimer_remaining(&tcp_timer, now);
-    
+
     return next_timer_remaining;
 }
 
@@ -120,11 +120,12 @@ static void net_thread_main(void *arg)
 
     printk("eas_net: thread started\n");
 
-    ntimer_start(&arp_timer, EAS_MS_TO_TICKS(NET_ARP_TMR_INTERVAL_MS), EAS_MS_TO_TICKS(NET_ARP_TMR_INTERVAL_MS));
-    ntimer_start(&tcp_timer, EAS_MS_TO_TICKS(NET_TCP_TMR_INTERVAL_MS), EAS_MS_TO_TICKS(NET_TCP_TMR_INTERVAL_MS));
+    ntimer_start(&arp_timer, EAS_MS_TO_TICKS(NET_ARP_TMR_INTERVAL_MS),
+                 EAS_MS_TO_TICKS(NET_ARP_TMR_INTERVAL_MS));
+    ntimer_start(&tcp_timer, EAS_MS_TO_TICKS(NET_TCP_TMR_INTERVAL_MS),
+                 EAS_MS_TO_TICKS(NET_TCP_TMR_INTERVAL_MS));
 
     for (;;) {
-
         eas_tick_t wait_ticks = net_process_timers();
 
         struct net_event evt;

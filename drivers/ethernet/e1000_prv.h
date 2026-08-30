@@ -70,8 +70,8 @@ struct e1000_config {
  * device (see net_if_add() / net_if_rx()).
  */
 struct e1000_data {
-    volatile uint32_t *regs;          /* MMIO register window        */
-    struct net_if *iface;             /* cached net_if (looked up on first IRQ) */
+    volatile uint32_t *regs; /* MMIO register window        */
+    struct net_if *iface;    /* cached net_if (looked up on first IRQ) */
     struct e1000_tx_desc tx_ring[E1000_TX_RING_SIZE] __attribute__((aligned(16)));
     struct e1000_rx_desc rx_ring[E1000_RX_RING_SIZE] __attribute__((aligned(16)));
     uint8_t tx_bufs[E1000_TX_RING_SIZE][E1000_TX_BUF_SIZE] __attribute__((aligned(16)));
@@ -96,15 +96,15 @@ int e1000_device_init(const struct device *dev);
  *
  * @param node  Symbol base; the @c struct device is named @p node.
  */
-#define E1000_DEVICE_DEFINE(node, dev_name, ...)                                   \
-    static const struct e1000_config node##_cfg = {__VA_ARGS__};                   \
-    static struct e1000_data node##_data;                                          \
-    struct device node = {                                                         \
-        .name   = (dev_name),                                                     \
-        .api    = &e1000_driver_ops,                                               \
-        .config = &node##_cfg,                                                     \
-        .data   = &node##_data,                                                    \
-        .init   = e1000_device_init,                                               \
+#define E1000_DEVICE_DEFINE(node, dev_name, ...)                 \
+    static const struct e1000_config node##_cfg = {__VA_ARGS__}; \
+    static struct e1000_data node##_data;                        \
+    struct device node = {                                       \
+        .name   = (dev_name),                                    \
+        .api    = &e1000_driver_ops,                             \
+        .config = &node##_cfg,                                   \
+        .data   = &node##_data,                                  \
+        .init   = e1000_device_init,                             \
     }
 
 #ifdef __cplusplus

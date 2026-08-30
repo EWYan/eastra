@@ -55,8 +55,8 @@ void tcp_window_init(struct tcp_sock *sock, uint32_t isn)
  * recorded so later reordered segments cannot overwrite it.  @p
  * seg_ack is 0 for a bare SYN (it carries no usable ack); @p seg_mss
  * is the peer's MSS option (0 keeps our configured default). */
-void tcp_window_seed(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
-                     uint32_t seg_wnd, uint16_t seg_mss)
+void tcp_window_seed(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack, uint32_t seg_wnd,
+                     uint16_t seg_mss)
 {
     sock->rcv_nxt = seg_seq + 1u;
     sock->snd_wnd = seg_wnd;
@@ -73,14 +73,12 @@ void tcp_window_seed(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
  * window.  The handshake seeds snd_wnd/snd_wl1/snd_wl2 directly.
  * Returns true when the window changed (the caller may then flush
  * queued data through the newly opened space). */
-bool tcp_window_update(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
-                       uint32_t seg_wnd)
+bool tcp_window_update(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack, uint32_t seg_wnd)
 {
     if (TCP_SEQ_LT(sock->snd_wl1, seg_seq) ||
         (sock->snd_wl1 == seg_seq && TCP_SEQ_LEQ(sock->snd_wl2, seg_ack))) {
-        NET_DBG("snd :%u peer window %u -> %u\n",
-                sock->local_port, sock->snd_wnd, seg_wnd);
-        bool grew = seg_wnd > sock->snd_wnd;
+        NET_DBG("snd :%u peer window %u -> %u\n", sock->local_port, sock->snd_wnd, seg_wnd);
+        bool grew     = seg_wnd > sock->snd_wnd;
         sock->snd_wnd = seg_wnd;
         sock->snd_wl1 = seg_seq;
         sock->snd_wl2 = seg_ack;
@@ -111,11 +109,9 @@ bool tcp_unacked_ack(struct tcp_sock *sock, uint32_t ack_no)
      * retransmit it without waiting for its deadline. */
     if (ack_no == sock->snd_una) {
         if (!dlist_is_empty(&sock->unacked) && ++sock->dup_acks >= 3) {
-            struct tcp_seg *head = dlist_entry(sock->unacked.head.next,
-                                               struct tcp_seg, node);
-            NET_DBG("fast rtx :%u seq=%u after %u dup acks\n",
-                    sock->local_port, net_ntohl(head->tcp->seq),
-                    sock->dup_acks);
+            struct tcp_seg *head = dlist_entry(sock->unacked.head.next, struct tcp_seg, node);
+            NET_DBG("fast rtx :%u seq=%u after %u dup acks\n", sock->local_port,
+                    net_ntohl(head->tcp->seq), sock->dup_acks);
             sock->dup_acks = 0;
             tcp_seg_retransmit(sock, head, eas_tick_get());
         }
@@ -126,7 +122,8 @@ bool tcp_unacked_ack(struct tcp_sock *sock, uint32_t ack_no)
 
     struct tcp_seg *seg, *tmp;
     unsigned int retired = 0;
-    dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node) {
+    dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node)
+    {
         uint32_t seg_end = net_ntohl(seg->tcp->seq) + seg->len;
         if (TCP_SEQ_LEQ(seg_end, ack_no)) {
             /* Karn: only segments acked on their first transmission
@@ -138,15 +135,15 @@ bool tcp_unacked_ack(struct tcp_sock *sock, uint32_t ack_no)
         }
     }
 
-    NET_DBG("ack :%u ack=%u una %u -> %u, %u seg(s) retired\n",
-            sock->local_port, ack_no, sock->snd_una, ack_no, retired);
+    NET_DBG("ack :%u ack=%u una %u -> %u, %u seg(s) retired\n", sock->local_port, ack_no,
+            sock->snd_una, ack_no, retired);
     sock->snd_una = ack_no;
     return true;
 }
 
 void tcp_unacked_append(struct tcp_sock *sock, struct tcp_seg *seg, bool is_syn)
 {
-    eas_tick_t rto = is_syn ? TCP_SYN_RTO_TICKS : TCP_DATA_RTO_TICKS;
+    eas_tick_t rto    = is_syn ? TCP_SYN_RTO_TICKS : TCP_DATA_RTO_TICKS;
     seg->rtx_retries  = 0;
     seg->first_tx     = eas_tick_get();
     seg->rtx_deadline = seg->first_tx + rto;

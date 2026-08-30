@@ -68,7 +68,7 @@ struct net_if {
     uint32_t ip_addr;
     uint32_t netmask;
     uint32_t gw;
-    uint8_t flags;                         /**< NET_IF_FLAG_UP, ...      */
+    uint8_t flags; /**< NET_IF_FLAG_UP, ...      */
     net_if_output_fn output;
     net_dev_output_fn dev_output;
     net_if_status_cb_fn status_cb;
@@ -100,8 +100,8 @@ void net_if_init(void);
  * link types must install their own hook before bringing the
  * interface up.
  */
-struct net_if *net_if_add(struct net_if *iface, const struct device *dev, net_dev_init_fn init, net_if_output_fn output,
-                        uint32_t ipaddr, uint32_t netmask, uint32_t gw);
+struct net_if *net_if_add(struct net_if *iface, const struct device *dev, net_dev_init_fn init,
+                          net_if_output_fn output, uint32_t ipaddr, uint32_t netmask, uint32_t gw);
 
 /**
  * @brief Hand a received frame up the stack.

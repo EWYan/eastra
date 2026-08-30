@@ -34,8 +34,8 @@ struct arp_entry {
     uint32_t ip;
     uint8_t mac[ETH_ADDR_LEN];
     uint8_t state;
-    uint8_t retries;    /* PENDING: requests left to send            */
-    uint16_t age;       /* STABLE: ticks until expiry                */
+    uint8_t retries; /* PENDING: requests left to send            */
+    uint16_t age;    /* STABLE: ticks until expiry                */
     struct net_if *iface;
     struct slist pending; /* PENDING: queued nbufs awaiting resolution */
 };

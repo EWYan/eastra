@@ -59,7 +59,7 @@ void net_ethernet_in(struct nbuf *nb, struct net_if *iface);
  * @return NET_ERR_OK on success, error code on failure.
  */
 net_err_t net_ethernet_out(struct net_if *iface, const uint8_t *dst_mac, struct nbuf *nb,
-                          uint16_t type);
+                           uint16_t type);
 
 #ifdef __cplusplus
 }

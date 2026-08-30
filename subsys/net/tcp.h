@@ -32,12 +32,12 @@ struct tcp_seg {
     struct net_if *iface;
     struct tcp_hdr *tcp;
     struct nbuf *nb;
-    uint32_t len;              /**< Sequence-space length: payload bytes,
-                                     plus one for SYN and FIN.           */
-    eas_tick_t rtx_deadline;   /**< Tick at which the next retransmit fires. */
-    uint8_t rtx_retries;       /**< Retransmit attempts so far.             */
-    eas_tick_t first_tx;       /**< Tick of the first transmission (RTT
-                                      samples; Karn ignores later ones). */
+    uint32_t len;            /**< Sequence-space length: payload bytes,
+                                   plus one for SYN and FIN.           */
+    eas_tick_t rtx_deadline; /**< Tick at which the next retransmit fires. */
+    uint8_t rtx_retries;     /**< Retransmit attempts so far.             */
+    eas_tick_t first_tx;     /**< Tick of the first transmission (RTT
+                                    samples; Karn ignores later ones). */
 };
 
 /* One buffered out-of-order receive entry: payload ahead of rcv_nxt,
@@ -45,9 +45,9 @@ struct tcp_seg {
  * (tcp.c), sized by CONFIG_NET_TCP_OOO_QUEUE. */
 struct tcp_ooo_entry {
     struct dlist_node node;
-    struct nbuf *nb;     /**< Payload (header stripped).             */
-    uint32_t seq;        /**< Segment sequence number.               */
-    uint16_t len;        /**< Payload bytes.                         */
+    struct nbuf *nb; /**< Payload (header stripped).             */
+    uint32_t seq;    /**< Segment sequence number.               */
+    uint16_t len;    /**< Payload bytes.                         */
 };
 
 void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t dst_ip);
@@ -67,7 +67,7 @@ void tcp_tmr(void);
 
 /* Ceiling for the estimated data RTO (RTT estimation can only raise
  * it up to here). */
-#define TCP_RTO_MAX_TICKS    (30u * EAS_TICKS_PER_SEC)
+#define TCP_RTO_MAX_TICKS (30u * EAS_TICKS_PER_SEC)
 
 /* Zero-window persist probe cadence. */
 #define TCP_PERSIST_RTO_TICKS EAS_MS_TO_TICKS(1000)
@@ -98,8 +98,7 @@ void tcp_seg_free(struct tcp_seg *seg);
 /* Retransmit one tracked segment immediately (bumps the retry
  * counter, re-arms the deadline with backoff, re-sorts the unacked
  * list).  Used by the timer and by fast retransmit. */
-void tcp_seg_retransmit(struct tcp_sock *sock, struct tcp_seg *seg,
-                        eas_tick_t now);
+void tcp_seg_retransmit(struct tcp_sock *sock, struct tcp_seg *seg, eas_tick_t now);
 
 /* Free every buffered out-of-order segment (socket teardown).
  * Implemented in tcp_recv.c, which owns the receive queue. */
@@ -139,9 +138,8 @@ net_err_t tcp_send_con_sync(struct tcp_sock *sock);
  * 4-tuple).  @p wnd is the advertised receive window (0 on a RST).
  * @p nb may be NULL to allocate an empty buffer; otherwise the
  * buffer is reused in place and consumed either way. */
-net_err_t tcp_send_untracked_ctl(uint32_t src_ip, uint16_t src_port,
-                                 uint32_t dst_ip, uint16_t dst_port,
-                                 uint8_t flags, uint32_t seq, uint32_t ack,
+net_err_t tcp_send_untracked_ctl(uint32_t src_ip, uint16_t src_port, uint32_t dst_ip,
+                                 uint16_t dst_port, uint8_t flags, uint32_t seq, uint32_t ack,
                                  uint16_t wnd, struct nbuf *nb);
 
 /* Send a control segment tracked for retransmission (SYN, SYN-ACK,
@@ -161,8 +159,8 @@ void tcp_window_init(struct tcp_sock *sock, uint32_t isn);
 
 /* Seed the window state from a handshake segment (SYN or SYN-ACK).
  * @p seg_mss is the peer's MSS option (0 if absent). */
-void tcp_window_seed(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
-                     uint32_t seg_wnd, uint16_t seg_mss);
+void tcp_window_seed(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack, uint32_t seg_wnd,
+                     uint16_t seg_mss);
 
 /* Advertised receive window for @p sock, host byte order. */
 uint16_t tcp_window_advertise(const struct tcp_sock *sock);
@@ -170,8 +168,7 @@ uint16_t tcp_window_advertise(const struct tcp_sock *sock);
 /* Record the window advertised by an incoming segment (RFC 9293
  * SND.WND update, guarded by snd_wl1/snd_wl2 against old segments).
  * Returns true when the window changed -- grew, in particular. */
-bool tcp_window_update(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
-                       uint32_t seg_wnd);
+bool tcp_window_update(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack, uint32_t seg_wnd);
 
 /* Slide the send window on an ACK: retire fully-acknowledged segments
  * from the unacked list and advance snd_una.  ACKs outside

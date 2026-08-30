@@ -44,7 +44,7 @@ extern "C" {
 
 struct eas_event {
     struct mlist waiters; /**< Threads blocked on this event */
-    uint32_t event_flag;      /**< Current flag word */
+    uint32_t event_flag;  /**< Current flag word */
 };
 
 /**

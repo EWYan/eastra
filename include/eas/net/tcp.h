@@ -91,39 +91,39 @@ struct tcp_sock {
      * recv on connections), and children inherit the listener's
      * recv/arg at fork time.  The accept callback may overwrite
      * newsock->arg when taking ownership of a connection. */
-    tcp_accept_fn accept;        /**< Child-established callback
-                                      (listeners only; fires on the
-                                      SYN_RCVD -> ESTABLISHED edge).   */
-    tcp_recv_fn recv;            /**< Receive callback.                */
-    void *arg;                   /**< Callback argument.               */
+    tcp_accept_fn accept; /**< Child-established callback
+                               (listeners only; fires on the
+                               SYN_RCVD -> ESTABLISHED edge).   */
+    tcp_recv_fn recv;     /**< Receive callback.                */
+    void *arg;            /**< Callback argument.               */
 
-    struct tcp_sock *parent;     /**< Listener this child was forked from
-                                       (NULL once established /
-                                       detached).                       */
+    struct tcp_sock *parent; /**< Listener this child was forked from
+                                   (NULL once established /
+                                   detached).                       */
 
     /* Segment queues (each a dlist). */
-    struct dlist unsent;         /**< Segments queued for sending.         */
-    struct dlist unacked;        /**< Segments sent but not yet acked.     */
-    struct dlist ooo;            /**< Out-of-order receive queue.          */
+    struct dlist unsent;  /**< Segments queued for sending.         */
+    struct dlist unacked; /**< Segments sent but not yet acked.     */
+    struct dlist ooo;     /**< Out-of-order receive queue.          */
 
     /* Endpoint identity (host byte order). */
-    uint32_t local_ip;           /**< Bound local IP (0 = any).            */
-    uint32_t remote_ip;          /**< Connected remote IP (0 = none).      */
-    uint16_t local_port;         /**< Bound local port.                    */
-    uint16_t remote_port;        /**< Connected remote port.               */
+    uint32_t local_ip;    /**< Bound local IP (0 = any).            */
+    uint32_t remote_ip;   /**< Connected remote IP (0 = none).      */
+    uint16_t local_port;  /**< Bound local port.                    */
+    uint16_t remote_port; /**< Connected remote port.               */
 
     /* Send / receive sequence numbers (host byte order).  Filled in
      * during the handshake; meaningful once state >= SYN_RCVD. */
-    uint32_t snd_una;            /**< Oldest unacknowledged byte.          */
-    uint32_t snd_nxt;            /**< Next byte to send.                   */
-    uint32_t rcv_nxt;            /**< Next byte expected from peer.        */
+    uint32_t snd_una; /**< Oldest unacknowledged byte.          */
+    uint32_t snd_nxt; /**< Next byte to send.                   */
+    uint32_t rcv_nxt; /**< Next byte expected from peer.        */
 
     /* Peer's advertised window and the SND.WL1/SND.WL2 bookkeeping
      * that guards it against updates from old reordered segments
      * (RFC 9293).  Managed by tcp_window.c. */
-    uint32_t snd_wnd;            /**< Peer's receive window (SND.WND).     */
-    uint32_t snd_wl1;            /**< Seq of the last window-setting seg.  */
-    uint32_t snd_wl2;            /**< Ack of the last window-setting seg.  */
+    uint32_t snd_wnd; /**< Peer's receive window (SND.WND).     */
+    uint32_t snd_wl1; /**< Seq of the last window-setting seg.  */
+    uint32_t snd_wl2; /**< Ack of the last window-setting seg.  */
 
     /* Retransmission timing (ticks).  persist_deadline is meaningful
      * while payload waits in the unsent queue (zero-window persist
@@ -133,18 +133,18 @@ struct tcp_sock {
      * segments acked on their first transmission only (Karn's
      * algorithm). */
     eas_tick_t persist_deadline;
-    eas_tick_t srtt;             /**< Smoothed round-trip time.            */
-    eas_tick_t rttvar;           /**< Round-trip-time variation.           */
-    eas_tick_t rto;              /**< Current data retransmit timeout.     */
+    eas_tick_t srtt;   /**< Smoothed round-trip time.            */
+    eas_tick_t rttvar; /**< Round-trip-time variation.           */
+    eas_tick_t rto;    /**< Current data retransmit timeout.     */
 
     /* Small scalars. */
-    uint16_t snd_mss;            /**< Peer's receive MSS (our per-segment
-                                       send limit).                     */
-    uint8_t state;               /**< enum tcp_state.                      */
-    uint8_t flags;               /**< TCP_FLAGS_*.                         */
-    uint8_t dup_acks;            /**< Consecutive duplicate acks (fast
-                                       retransmit).                     */
-    bool rtt_valid;              /**< srtt/rttvar initialized?             */
+    uint16_t snd_mss; /**< Peer's receive MSS (our per-segment
+                            send limit).                     */
+    uint8_t state;    /**< enum tcp_state.                      */
+    uint8_t flags;    /**< TCP_FLAGS_*.                         */
+    uint8_t dup_acks; /**< Consecutive duplicate acks (fast
+                            retransmit).                     */
+    bool rtt_valid;   /**< srtt/rttvar initialized?             */
 };
 
 /**

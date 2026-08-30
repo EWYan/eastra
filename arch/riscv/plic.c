@@ -93,5 +93,3 @@ void plic_dispatch(void)
         plic_complete(irq);
     }
 }
-
-

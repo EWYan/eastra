@@ -37,36 +37,35 @@
  * When @p seg is given, record the egress interface and header
  * position for later retransmits. */
 static net_err_t tcp_send_payload(struct nbuf *nb, uint8_t flags, uint32_t seq, uint32_t ack,
-                                  uint16_t wnd, uint32_t src_ip, uint16_t src_port,
-                                  uint32_t dst_ip, uint16_t dst_port, uint16_t opt_mss,
-                                  struct tcp_seg *seg)
+                                  uint16_t wnd, uint32_t src_ip, uint16_t src_port, uint32_t dst_ip,
+                                  uint16_t dst_port, uint16_t opt_mss, struct tcp_seg *seg)
 {
     if (nb == NULL)
         return NET_ERR_ARG;
 
-    uint16_t opt_len = (opt_mss != 0) ? 4u : 0u;
+    uint16_t opt_len    = (opt_mss != 0) ? 4u : 0u;
     struct tcp_hdr *tcp = nbuf_push(nb, TCP_HDR_LEN + opt_len);
     if (tcp == NULL) {
         return NET_ERR_BUF;
     }
 
-    tcp->src_port  = net_htons(src_port);
-    tcp->dst_port  = net_htons(dst_port);
-    tcp->seq       = net_htonl(seq);
-    tcp->ack       = net_htonl(ack);
+    tcp->src_port = net_htons(src_port);
+    tcp->dst_port = net_htons(dst_port);
+    tcp->seq      = net_htonl(seq);
+    tcp->ack      = net_htonl(ack);
     tcp->data_off = (uint8_t)(((TCP_HDR_LEN + opt_len) / 4u) << 4);
-    tcp->flags     = flags;
-    tcp->window    = net_htons(wnd);
-    tcp->chksum    = 0;
-    tcp->urg_ptr   = 0;
+    tcp->flags    = flags;
+    tcp->window   = net_htons(wnd);
+    tcp->chksum   = 0;
+    tcp->urg_ptr  = 0;
 
     if (opt_len != 0) {
         /* MSS option (kind 2, len 4). */
         uint8_t *opts = (uint8_t *)tcp + TCP_HDR_LEN;
-        opts[0] = 2u;
-        opts[1] = 4u;
-        opts[2] = (uint8_t)(opt_mss >> 8);
-        opts[3] = (uint8_t)(opt_mss & 0xFFu);
+        opts[0]       = 2u;
+        opts[1]       = 4u;
+        opts[2]       = (uint8_t)(opt_mss >> 8);
+        opts[3]       = (uint8_t)(opt_mss & 0xFFu);
     }
 
     /* Route once: we need the source IP for the TCP checksum, the
@@ -94,11 +93,9 @@ static net_err_t tcp_send_payload(struct nbuf *nb, uint8_t flags, uint32_t seq, 
 /* Active open: send the SYN (with our MSS) and move to SYN_SENT. */
 net_err_t tcp_send_con_sync(struct tcp_sock *sock)
 {
-    NET_DBG("active open :%u -> %08x:%u syn seq=%u\n",
-            sock->local_port, net_ntohl(sock->remote_ip), sock->remote_port,
-            sock->snd_una);
-    net_err_t ret = tcp_send_tracked_ctl(sock, TCP_SYN, sock->snd_una, 0,
-                                         CONFIG_NET_TCP_MSS);
+    NET_DBG("active open :%u -> %08x:%u syn seq=%u\n", sock->local_port, net_ntohl(sock->remote_ip),
+            sock->remote_port, sock->snd_una);
+    net_err_t ret = tcp_send_tracked_ctl(sock, TCP_SYN, sock->snd_una, 0, CONFIG_NET_TCP_MSS);
     if (ret == NET_ERR_OK) {
         sock->state = TCP_SYN_SENT;
         sock->flags |= TCP_FLAGS_CONNECTED;
@@ -114,9 +111,8 @@ net_err_t tcp_send_con_sync(struct tcp_sock *sock)
  * buffer is reused in place (it must carry TCP_HDR_LEN of headroom;
  * any payload in it becomes part of the segment) and is consumed on
  * success and failure alike. */
-net_err_t tcp_send_untracked_ctl(uint32_t src_ip, uint16_t src_port,
-                                 uint32_t dst_ip, uint16_t dst_port,
-                                 uint8_t flags, uint32_t seq, uint32_t ack,
+net_err_t tcp_send_untracked_ctl(uint32_t src_ip, uint16_t src_port, uint32_t dst_ip,
+                                 uint16_t dst_port, uint8_t flags, uint32_t seq, uint32_t ack,
                                  uint16_t wnd, struct nbuf *nb)
 {
     if (nb == NULL) {
@@ -124,8 +120,8 @@ net_err_t tcp_send_untracked_ctl(uint32_t src_ip, uint16_t src_port,
         if (nb == NULL)
             return NET_ERR_MEM;
     }
-    net_err_t ret = tcp_send_payload(nb, flags, seq, ack, wnd,
-                                     src_ip, src_port, dst_ip, dst_port, 0, NULL);
+    net_err_t ret =
+        tcp_send_payload(nb, flags, seq, ack, wnd, src_ip, src_port, dst_ip, dst_port, 0, NULL);
     if (ret != NET_ERR_OK)
         nbuf_free(nb);
     return ret;
@@ -151,9 +147,9 @@ net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t se
 
     /* seg holds one reference; the TX path consumes another. */
     nbuf_ref(seg->nb);
-    net_err_t ret = tcp_send_payload(seg->nb, flags, seq, ack, tcp_window_advertise(sock),
-                                     sock->local_ip, sock->local_port,
-                                     sock->remote_ip, sock->remote_port, opt_mss, seg);
+    net_err_t ret =
+        tcp_send_payload(seg->nb, flags, seq, ack, tcp_window_advertise(sock), sock->local_ip,
+                         sock->local_port, sock->remote_ip, sock->remote_port, opt_mss, seg);
 
     if (ret != NET_ERR_OK) {
         /* The TX path returns our reference unconsumed on error, so
@@ -195,9 +191,9 @@ static struct tcp_seg *seg_split_tail(struct tcp_seg *seg, uint16_t keep)
         nbuf_free(nb);
         return NULL;
     }
-    tail->nb  = nb;
-    tail->len = rest;
-    seg->len  = keep;
+    tail->nb     = nb;
+    tail->len    = rest;
+    seg->len     = keep;
     seg->nb->len = keep; /* unsent nbufs carry pure payload */
     return tail;
 }
@@ -213,9 +209,8 @@ void tcp_send_flush_unsent(struct tcp_sock *sock)
         if (flight >= sock->snd_wnd)
             break; /* window closed or full: persist probe takes over */
 
-        struct tcp_seg *seg = dlist_entry(sock->unsent.head.next,
-                                          struct tcp_seg, node);
-        uint32_t avail = sock->snd_wnd - flight;
+        struct tcp_seg *seg = dlist_entry(sock->unsent.head.next, struct tcp_seg, node);
+        uint32_t avail      = sock->snd_wnd - flight;
 
         if (seg->len > avail) {
             /* Partly-opened window: send what fits, keep the tail
@@ -224,20 +219,18 @@ void tcp_send_flush_unsent(struct tcp_sock *sock)
             if (tail == NULL)
                 break; /* out of memory: retry on the next flush */
             dlist_insert_after(&seg->node, &tail->node);
-            NET_DBG("flow :%u split %u/%u (wnd %u)\n",
-                    sock->local_port, (unsigned)avail,
+            NET_DBG("flow :%u split %u/%u (wnd %u)\n", sock->local_port, (unsigned)avail,
                     (unsigned)(avail + tail->len), sock->snd_wnd);
         }
 
         dlist_remove(&seg->node);
         /* seg holds one reference; the TX path consumes another. */
         nbuf_ref(seg->nb);
-        NET_DBG("send :%u %u bytes seq=%u ack=%u\n",
-                sock->local_port, seg->len, sock->snd_nxt, sock->rcv_nxt);
-        net_err_t err = tcp_send_payload(seg->nb, TCP_ACK | TCP_PSH, sock->snd_nxt,
-                                         sock->rcv_nxt, tcp_window_advertise(sock),
-                                         sock->local_ip, sock->local_port,
-                                         sock->remote_ip, sock->remote_port, 0, seg);
+        NET_DBG("send :%u %u bytes seq=%u ack=%u\n", sock->local_port, seg->len, sock->snd_nxt,
+                sock->rcv_nxt);
+        net_err_t err = tcp_send_payload(
+            seg->nb, TCP_ACK | TCP_PSH, sock->snd_nxt, sock->rcv_nxt, tcp_window_advertise(sock),
+            sock->local_ip, sock->local_port, sock->remote_ip, sock->remote_port, 0, seg);
         if (err != NET_ERR_OK) {
             /* Transient (route/interface): the TX path did not
              * consume our extra reference, so drop it before the
@@ -263,8 +256,7 @@ void tcp_send_flush_unsent(struct tcp_sock *sock)
  * transmitted unchanged once the window reopens. */
 void tcp_send_persist_probe(struct tcp_sock *sock)
 {
-    struct tcp_seg *seg = dlist_entry(sock->unsent.head.next,
-                                      struct tcp_seg, node);
+    struct tcp_seg *seg = dlist_entry(sock->unsent.head.next, struct tcp_seg, node);
     if (seg->nb == NULL || seg->len == 0)
         return;
 
@@ -278,12 +270,10 @@ void tcp_send_persist_probe(struct tcp_sock *sock)
     }
     memcpy(p, nbuf_data(seg->nb, 0), 1);
 
-    NET_DBG("persist :%u probe seq=%u (%u bytes queued)\n",
-            sock->local_port, sock->snd_nxt,
+    NET_DBG("persist :%u probe seq=%u (%u bytes queued)\n", sock->local_port, sock->snd_nxt,
             (unsigned)(seg->len));
     net_err_t err = tcp_send_payload(nb, TCP_ACK, sock->snd_nxt, sock->rcv_nxt,
-                                     tcp_window_advertise(sock),
-                                     sock->local_ip, sock->local_port,
+                                     tcp_window_advertise(sock), sock->local_ip, sock->local_port,
                                      sock->remote_ip, sock->remote_port, 0, NULL);
     if (err != NET_ERR_OK)
         nbuf_free(nb);
@@ -304,7 +294,7 @@ net_err_t tcp_send(struct tcp_sock *sock, const void *data, uint16_t len)
         return NET_ERR_OK;
 
     const uint8_t *pos = data;
-    uint16_t left = len;
+    uint16_t left      = len;
 
     while (left > 0) {
         uint16_t chunk = left > sock->snd_mss ? sock->snd_mss : left;
@@ -330,7 +320,7 @@ net_err_t tcp_send(struct tcp_sock *sock, const void *data, uint16_t len)
         seg->len = chunk;
         dlist_append(&sock->unsent, &seg->node);
 
-        pos  += chunk;
+        pos += chunk;
         left -= chunk;
     }
 

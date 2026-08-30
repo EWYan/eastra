@@ -17,9 +17,11 @@
 #include <eas/sys/printk.h>
 
 #ifdef CONFIG_NET_DEBUG
-#define NET_DBG(fmt, ...)  printk("net: " fmt, ##__VA_ARGS__)
+#define NET_DBG(fmt, ...) printk("net: " fmt, ##__VA_ARGS__)
 #else
-#define NET_DBG(fmt, ...)  do {} while (0)
+#define NET_DBG(fmt, ...) \
+    do {                  \
+    } while (0)
 #endif
 
 #endif /* NET_DEBUG_H */

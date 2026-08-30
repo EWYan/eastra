@@ -37,8 +37,8 @@ void net_if_init(void)
     net_if_default = NULL;
 }
 
-struct net_if *net_if_add(struct net_if *iface, const struct device *dev, net_dev_init_fn init, net_if_output_fn output, 
-                        uint32_t ipaddr, uint32_t netmask, uint32_t gw)
+struct net_if *net_if_add(struct net_if *iface, const struct device *dev, net_dev_init_fn init,
+                          net_if_output_fn output, uint32_t ipaddr, uint32_t netmask, uint32_t gw)
 {
     if (iface == NULL || dev == NULL)
         return NULL;
@@ -48,12 +48,12 @@ struct net_if *net_if_add(struct net_if *iface, const struct device *dev, net_de
     /* Backfill the link-layer view from the driver ops (Ethernet
      * devices only for now).  The link starts down; QEMU's e1000 has
      * carrier as soon as CTL_SLU is set, so report it up right away. */
-    iface->dev        = dev;
+    iface->dev = dev;
 
     iface->ip_addr = ipaddr;
     iface->netmask = netmask;
     iface->gw      = gw;
-    
+
     if (init != NULL)
         init(iface);
 

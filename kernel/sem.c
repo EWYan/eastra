@@ -67,8 +67,8 @@ int eas_sem_take(struct eas_sem *sem, eas_tick_t timeout)
 
 static int eas_sem_give_internal(struct eas_sem *sem, bool give_all)
 {
-    bool switch_required        = false;
-    unsigned int key            = arch_irq_lock();
+    bool switch_required    = false;
+    unsigned int key        = arch_irq_lock();
     struct mlist *wait_list = &sem->waiters;
     if (sem->count == sem->limit) {
         arch_irq_restore(key);

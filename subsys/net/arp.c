@@ -69,14 +69,13 @@ void arp_init(void)
  *     -1 if the table holds no match and every slot is PENDING. */
 static int find_available(uint32_t ip, struct net_if *iface)
 {
-    int empty = -1;
-    int oldest = -1;
+    int empty           = -1;
+    int oldest          = -1;
     uint16_t oldest_age = UINT16_MAX;
     for (int i = 0; i < CONFIG_NET_ARP_TABLE_SIZE; i++) {
         struct arp_entry *e = &arp_table[i];
 
-        if (e->state != ARP_STATE_EMPTY && e->ip == ip &&
-            (iface == NULL || e->iface == iface))
+        if (e->state != ARP_STATE_EMPTY && e->ip == ip && (iface == NULL || e->iface == iface))
             return i;
 
         if (e->state == ARP_STATE_EMPTY) {
@@ -84,7 +83,7 @@ static int find_available(uint32_t ip, struct net_if *iface)
                 empty = i;
         } else if (e->state == ARP_STATE_STABLE && e->age < oldest_age) {
             oldest_age = e->age;
-            oldest = i;
+            oldest     = i;
         }
     }
     return empty >= 0 ? empty : oldest;
@@ -116,7 +115,7 @@ static void flush_pending(struct arp_entry *e)
     struct slist_node *node;
     while ((node = slist_remove_head(&e->pending)) != NULL) {
         struct arp_pend *p = slist_entry(node, struct arp_pend, node);
-        net_err_t err = net_ethernet_out(e->iface, e->mac, p->nb, ETH_TYPE_IPv4);
+        net_err_t err      = net_ethernet_out(e->iface, e->mac, p->nb, ETH_TYPE_IPv4);
         if (err != NET_ERR_OK)
             nbuf_free(p->nb);
         memp_free(ARP_PEND_POOL, p);
@@ -193,7 +192,7 @@ static net_err_t enqueue_pending(struct net_if *iface, uint32_t ip, struct nbuf 
     struct arp_entry *e = &arp_table[idx];
 
     struct arp_pend *p = memp_alloc(ARP_PEND_POOL);
-    if(p == NULL)
+    if (p == NULL)
         return NET_ERR_MEM;
     slist_node_init(&p->node);
     p->nb = nb;
@@ -259,8 +258,7 @@ void arp_input(struct nbuf *nb, struct net_if *iface)
         int idx = find_available(arp->sipaddr, iface);
         if (idx >= 0) {
             struct arp_entry *e = &arp_table[idx];
-            bool matched = (e->ip == arp->sipaddr &&
-                            (iface == NULL || e->iface == iface));
+            bool matched        = (e->ip == arp->sipaddr && (iface == NULL || e->iface == iface));
             if (matched) {
                 bool was_pending = (e->state == ARP_STATE_PENDING);
                 make_stable(e, arp->shwaddr);

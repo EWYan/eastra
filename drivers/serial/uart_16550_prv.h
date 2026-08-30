@@ -55,15 +55,15 @@ int uart_16550_device_init(const struct device *dev);
  *
  * @param node  Symbol base; the @c struct device is named @p node.
  */
-#define UART_16550_DEVICE_DEFINE(node, dev_name, ...)                             \
-    static const struct uart_16550_config node##_cfg = {__VA_ARGS__};             \
-    static struct uart_16550_data node##_data;                                    \
-    struct device node = {                                                        \
-        .name   = (dev_name),                                                     \
-        .api    = &uart_16550_driver_ops,                                         \
-        .config = &node##_cfg,                                                    \
-        .data   = &node##_data,                                                   \
-        .init   = uart_16550_device_init,                                         \
+#define UART_16550_DEVICE_DEFINE(node, dev_name, ...)                 \
+    static const struct uart_16550_config node##_cfg = {__VA_ARGS__}; \
+    static struct uart_16550_data node##_data;                        \
+    struct device node = {                                            \
+        .name   = (dev_name),                                         \
+        .api    = &uart_16550_driver_ops,                             \
+        .config = &node##_cfg,                                        \
+        .data   = &node##_data,                                       \
+        .init   = uart_16550_device_init,                             \
     }
 
 #ifdef __cplusplus

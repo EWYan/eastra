@@ -28,13 +28,12 @@
 void net_eth_dev_init(struct net_if *iface)
 {
     const struct device *dev = net_if_get_dev(iface);
-    
+
     iface->hwaddr_len = NET_IF_MAC_LEN;
-    iface->link_flags = NET_IF_FLAG_ETHERNET | NET_IF_FLAG_ETHARP |
-                        NET_IF_FLAG_BROADCAST;
+    iface->link_flags = NET_IF_FLAG_ETHERNET | NET_IF_FLAG_ETHARP | NET_IF_FLAG_BROADCAST;
 
     ethernet_get_mac(dev, iface->hwaddr);
-    iface->mtu = ethernet_get_mtu(dev);
+    iface->mtu        = ethernet_get_mtu(dev);
     iface->dev_output = ethernet_get_send_fn(dev);
     net_if_set_link_up(iface);
 }
@@ -82,7 +81,7 @@ void net_ethernet_in(struct nbuf *nb, struct net_if *iface)
 }
 
 net_err_t net_ethernet_out(struct net_if *iface, const uint8_t *dst_mac, struct nbuf *nb,
-                          uint16_t type)
+                           uint16_t type)
 {
     if (iface == NULL || dst_mac == NULL || nb == NULL)
         return NET_ERR_ARG;

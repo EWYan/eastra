@@ -68,10 +68,10 @@ struct tcp_seg *tcp_seg_alloc(void)
     if (seg == NULL)
         return NULL;
     dlist_node_init(&seg->node);
-    seg->nb = NULL;
-    seg->iface = NULL;
-    seg->tcp = NULL;
-    seg->len = 0;
+    seg->nb          = NULL;
+    seg->iface       = NULL;
+    seg->tcp         = NULL;
+    seg->len         = 0;
     seg->rtx_retries = 0;
     return seg;
 }
@@ -106,10 +106,8 @@ void tcp_seg_free(struct tcp_seg *seg)
 static void tcp_purge_queues(struct tcp_sock *sock)
 {
     struct tcp_seg *seg, *tmp;
-    dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node)
-        tcp_seg_free(seg);
-    dlist_for_each_entry_safe(&sock->unsent, seg, tmp, struct tcp_seg, node)
-        tcp_seg_free(seg);
+    dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node) tcp_seg_free(seg);
+    dlist_for_each_entry_safe(&sock->unsent, seg, tmp, struct tcp_seg, node) tcp_seg_free(seg);
     tcp_ooo_flush(sock);
 }
 
@@ -133,19 +131,18 @@ void tcp_conn_abort(struct tcp_sock *sock)
 /* Retransmit one tracked segment now: bump the retry count, re-arm
  * its deadline with backoff, resend it and re-sort the unacked list
  * (kept deadline-ordered) to match. */
-void tcp_seg_retransmit(struct tcp_sock *sock, struct tcp_seg *seg,
-                        eas_tick_t now)
+void tcp_seg_retransmit(struct tcp_sock *sock, struct tcp_seg *seg, eas_tick_t now)
 {
     bool is_syn = (seg->tcp != NULL && (seg->tcp->flags & TCP_SYN));
-    eas_tick_t rto = is_syn ? TCP_SYN_RTO_TICKS
-                            : (sock->rtt_valid ? sock->rto : TCP_DATA_RTO_TICKS);
+    eas_tick_t rto =
+        is_syn ? TCP_SYN_RTO_TICKS : (sock->rtt_valid ? sock->rto : TCP_DATA_RTO_TICKS);
 
     seg->rtx_retries++;
-    uint8_t shift = seg->rtx_retries > 4 ? 4 : seg->rtx_retries;
+    uint8_t shift     = seg->rtx_retries > 4 ? 4 : seg->rtx_retries;
     seg->rtx_deadline = now + (rto << shift);
 
-    NET_DBG("rtx :%u seq=%u attempt %u\n",
-            sock->local_port, net_ntohl(seg->tcp->seq), seg->rtx_retries);
+    NET_DBG("rtx :%u seq=%u attempt %u\n", sock->local_port, net_ntohl(seg->tcp->seq),
+            seg->rtx_retries);
 
     if (seg->nb != NULL && seg->iface != NULL && seg->iface->dev_output != NULL)
         seg->iface->dev_output(seg->iface->dev, seg->nb->payload, seg->nb->len);
@@ -155,8 +152,7 @@ void tcp_seg_retransmit(struct tcp_sock *sock, struct tcp_seg *seg,
     dlist_remove(&seg->node);
 
     struct tcp_seg *it;
-    for (it = dlist_entry(after, struct tcp_seg, node);
-         &it->node != &sock->unacked.head;
+    for (it = dlist_entry(after, struct tcp_seg, node); &it->node != &sock->unacked.head;
          it = dlist_entry(it->node.next, struct tcp_seg, node)) {
         if (!CLOCK_EXPIRED(it->rtx_deadline, seg->rtx_deadline))
             break;
@@ -184,11 +180,10 @@ void tcp_rtt_update(struct tcp_sock *sock, eas_tick_t rtt)
 {
     if (!sock->rtt_valid) {
         sock->rtt_valid = true;
-        sock->srtt   = rtt;
-        sock->rttvar = rtt / 2u;
+        sock->srtt      = rtt;
+        sock->rttvar    = rtt / 2u;
     } else {
-        eas_tick_t diff = (rtt > sock->srtt) ? rtt - sock->srtt
-                                             : sock->srtt - rtt;
+        eas_tick_t diff = (rtt > sock->srtt) ? rtt - sock->srtt : sock->srtt - rtt;
         /* RTTVAR = 3/4 RTTVAR + 1/4 |SRTT - RTT|; SRTT = 7/8 SRTT +
          * 1/8 RTT. */
         sock->rttvar = (sock->rttvar * 3u + diff) / 4u;
@@ -202,8 +197,8 @@ void tcp_rtt_update(struct tcp_sock *sock, eas_tick_t rtt)
         sock->rto = TCP_DATA_RTO_TICKS;
     else if (sock->rto > TCP_RTO_MAX_TICKS)
         sock->rto = TCP_RTO_MAX_TICKS;
-    NET_DBG("rtt :%u sample=%u srtt=%u rttvar=%u rto=%u\n",
-            sock->local_port, rtt, sock->srtt, sock->rttvar, sock->rto);
+    NET_DBG("rtt :%u sample=%u srtt=%u rttvar=%u rto=%u\n", sock->local_port, rtt, sock->srtt,
+            sock->rttvar, sock->rto);
 }
 
 static void tcp_rtx_fire(struct tcp_sock *sock)
@@ -214,16 +209,16 @@ static void tcp_rtx_fire(struct tcp_sock *sock)
     eas_tick_t now = eas_tick_get();
     struct tcp_seg *seg, *tmp;
 
-    dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node) {
+    dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node)
+    {
         if (!CLOCK_EXPIRED(seg->rtx_deadline, now))
             break;
 
-        bool is_syn = (seg->tcp != NULL && (seg->tcp->flags & TCP_SYN));
+        bool is_syn         = (seg->tcp != NULL && (seg->tcp->flags & TCP_SYN));
         uint8_t max_retries = is_syn ? TCP_SYN_MAX_RETRIES : TCP_DATA_MAX_RETRIES;
 
         if (seg->rtx_retries >= max_retries) {
-            NET_DBG("rtx: seg seq=%u retries exhausted, giving up\n",
-                    net_ntohl(seg->tcp->seq));
+            NET_DBG("rtx: seg seq=%u retries exhausted, giving up\n", net_ntohl(seg->tcp->seq));
             tcp_seg_free(seg);
             if (sock->parent != NULL) {
                 /* Handshake died on a listener's child: nobody owns
@@ -260,19 +255,18 @@ void tcp_tmr(void)
     net_lock();
     /* Safe iteration: tcp_rtx_fire may remove an abandoned listener
      * child once its retransmits are exhausted. */
-    dlist_for_each_entry_safe(&tcp_socks, it, tmp, struct tcp_sock, list_node) {
+    dlist_for_each_entry_safe(&tcp_socks, it, tmp, struct tcp_sock, list_node)
+    {
         /* Zero-window persist probe: nudge the peer for a window
          * update while payload waits in the unsent queue. */
-        if (!dlist_is_empty(&it->unsent) &&
-            CLOCK_EXPIRED(it->persist_deadline, now)) {
+        if (!dlist_is_empty(&it->unsent) && CLOCK_EXPIRED(it->persist_deadline, now)) {
             tcp_send_persist_probe(it);
             it->persist_deadline = now + TCP_PERSIST_RTO_TICKS;
         }
 
         if (dlist_is_empty(&it->unacked))
             continue;
-        struct tcp_seg *head = dlist_entry(it->unacked.head.next,
-                                           struct tcp_seg, node);
+        struct tcp_seg *head = dlist_entry(it->unacked.head.next, struct tcp_seg, node);
         if (!CLOCK_EXPIRED(head->rtx_deadline, now))
             continue;
         tcp_rtx_fire(it);
@@ -288,7 +282,7 @@ struct tcp_sock *tcp_new(void)
     dlist_node_init(&sock->list_node);
     tcp_window_init(sock, tcp_new_iss());
     sock->snd_mss = CONFIG_NET_TCP_MSS;
-    sock->state = TCP_CLOSED;
+    sock->state   = TCP_CLOSED;
     return sock;
 }
 

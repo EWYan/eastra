@@ -41,12 +41,12 @@ extern "C" {
 #define EAS_DEVICE_STATE_READY (1u << 0)
 
 struct device {
-    const char *name;   /**< Human-readable identifier, e.g. "uart0". */
-    const void *config; /**< Driver-private immutable hw descriptor.  */
-    const void *api;    /**< Driver-private ops table (subsystem-typed). */
-    void *data;         /**< Driver-private mutable runtime state.    */
+    const char *name;                      /**< Human-readable identifier, e.g. "uart0". */
+    const void *config;                    /**< Driver-private immutable hw descriptor.  */
+    const void *api;                       /**< Driver-private ops table (subsystem-typed). */
+    void *data;                            /**< Driver-private mutable runtime state.    */
     int (*init)(const struct device *dev); /**< Uniform bring-up hook. */
-    uint8_t state;      /**< EAS_DEVICE_STATE_* bits.                 */
+    uint8_t state;                         /**< EAS_DEVICE_STATE_* bits.                 */
 };
 
 /**

@@ -41,7 +41,7 @@ struct dlist {
 
 #define dlist_entry(ptr, type, member) ((type *)((uintptr_t)(ptr) - offsetof(type, member)))
 
-#define DLIST_INIT(name)           \
+#define DLIST_INIT(name)               \
     {                                  \
         {                              \
             &(name).head, &(name).head \
@@ -51,8 +51,8 @@ struct dlist {
 #define DLIST_DECLARE(name) struct dlist name = DLIST_INIT(name)
 
 #define DLIST_NODE_INIT(name) \
-    {                             \
-        NULL, NULL                \
+    {                         \
+        NULL, NULL            \
     }
 
 static inline void dlist_init(struct dlist *list)
@@ -90,7 +90,7 @@ static inline struct dlist_node *dlist_peek_tail(struct dlist *list)
 }
 
 static inline void dlist_add(struct dlist_node *node, struct dlist_node *prev,
-                                 struct dlist_node *next)
+                             struct dlist_node *next)
 {
     node->prev = prev;
     node->next = next;
@@ -113,8 +113,7 @@ static inline void dlist_insert_after(struct dlist_node *after, struct dlist_nod
     dlist_add(node, after, after->next);
 }
 
-static inline void dlist_insert_before(struct dlist_node *before,
-                                           struct dlist_node *node)
+static inline void dlist_insert_before(struct dlist_node *before, struct dlist_node *node)
 {
     dlist_add(node, before->prev, before);
 }
@@ -155,19 +154,19 @@ static inline unsigned int dlist_length(const struct dlist *list)
 #define dlist_for_each(list, node) \
     for ((node) = (list)->head.next; (node) != &(list)->head; (node) = (node)->next)
 
-#define dlist_for_each_safe(list, node, tmp)                                    \
+#define dlist_for_each_safe(list, node, tmp)                                        \
     for ((node) = (list)->head.next, (tmp) = (node)->next; (node) != &(list)->head; \
          (node) = (tmp), (tmp) = (node)->next)
 
 #define dlist_for_each_entry(list, entry, type, member)          \
     for ((entry) = dlist_entry((list)->head.next, type, member); \
-         &(entry)->member != &(list)->head;                          \
+         &(entry)->member != &(list)->head;                      \
          (entry) = dlist_entry((entry)->member.next, type, member))
 
 #define dlist_for_each_entry_safe(list, entry, tmp, type, member)   \
     for ((entry) = dlist_entry((list)->head.next, type, member),    \
         (tmp)    = dlist_entry((entry)->member.next, type, member); \
-         &(entry)->member != &(list)->head;                             \
+         &(entry)->member != &(list)->head;                         \
          (entry) = (tmp), (tmp) = dlist_entry((entry)->member.next, type, member))
 
 #endif /* DLIST_H */
