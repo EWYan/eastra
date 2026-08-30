@@ -10,8 +10,8 @@
  * are only used by other net-subsystem translation units.
  */
 
-#ifndef NET_H_INTERNAL
-#define NET_H_INTERNAL
+#ifndef NET_INTERNAL_H
+#define NET_INTERNAL_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -26,4 +26,4 @@
  */
 uint16_t net_ephemeral_port(void);
 
-#endif /* NET_H_INTERNAL */
+#endif /* NET_INTERNAL_H */

@@ -6,7 +6,7 @@
 #include "eas/clock.h"
 #include "eas/mlist.h"
 #include <eas/config.h>
-#include <eas/semphore.h>
+#include <eas/semaphore.h>
 #include <sched.h>
 #include <stdbool.h>
 #include <stdint.h>

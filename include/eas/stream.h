@@ -9,7 +9,7 @@
 #include <stdint.h>
 
 #include <eas/device.h>
-#include <eas/semphore.h>
+#include <eas/semaphore.h>
 #include <eas/sys/ringbuf.h>
 
 #ifdef __cplusplus

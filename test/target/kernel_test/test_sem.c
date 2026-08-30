@@ -19,7 +19,7 @@
 
 #include <eas/thread.h>
 #include <eas/clock.h>
-#include <eas/semphore.h>
+#include <eas/semaphore.h>
 #include <eas/sys/printk.h>
 #include <eas/sched.h>
 

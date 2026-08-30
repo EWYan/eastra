@@ -13,8 +13,8 @@
  * via @c CLOCK_EXPIRED.
  */
 
-#ifndef NET_TIMER_H
-#define NET_TIMER_H
+#ifndef NET_TIMER_INTERNAL_H
+#define NET_TIMER_INTERNAL_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -86,4 +86,4 @@ static inline eas_tick_t ntimer_remaining(const struct ntimer *t, eas_tick_t now
     }
 }
 
-#endif /* NET_TIMER_H */
+#endif /* NET_TIMER_INTERNAL_H */

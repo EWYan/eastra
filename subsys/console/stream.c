@@ -31,7 +31,7 @@
 #include <eas/arch.h>
 #include <eas/device.h>
 #include <eas/drivers/uart.h>
-#include <eas/semphore.h>
+#include <eas/semaphore.h>
 #include <eas/stream.h>
 #include <eas/sys/ringbuf.h>
 

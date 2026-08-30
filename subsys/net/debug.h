@@ -11,8 +11,8 @@
  * allowing verbose diagnostics to be stripped from release builds.
  */
 
-#ifndef NET_DEBUG_H
-#define NET_DEBUG_H
+#ifndef NET_DEBUG_INTERNAL_H
+#define NET_DEBUG_INTERNAL_H
 
 #include <eas/sys/printk.h>
 
@@ -24,4 +24,4 @@
     } while (0)
 #endif
 
-#endif /* NET_DEBUG_H */
+#endif /* NET_DEBUG_INTERNAL_H */

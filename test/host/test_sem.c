@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
  *
  * Host-side unit tests for the semaphore API declared in
- * <eas/semphore.h>.  The semaphore implementation relies on the
+ * <eas/semaphore.h>.  The semaphore implementation relies on the
  * scheduler for blocking, and the host stub for arch_syscall_yield()
  * switches g_current_thread synchronously.  That makes the "blocking
  * until give() / timeout" paths awkward to drive from a single call
@@ -26,7 +26,7 @@
 
 #include <eas/clock.h>
 #include <eas/sched.h>
-#include <eas/semphore.h>
+#include <eas/semaphore.h>
 #include <eas/thread.h>
 
 #include <eas/kernel.h>
