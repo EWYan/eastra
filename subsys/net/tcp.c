@@ -93,6 +93,20 @@ void tcp_seg_free(struct tcp_seg *seg)
  * pending retransmission iff the list is non-empty, and the head is
  * always the next segment to expire. */
 
+/* Release every buffered segment on teardown: the tracked
+ * retransmission queues plus the receive-side out-of-order buffer
+ * (whose entries live on a different pool and free path).  Shared by
+ * tcp_remove/tcp_conn_abort. */
+static void tcp_purge_queues(struct tcp_sock *sock)
+{
+    struct tcp_seg *seg, *tmp;
+    dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node)
+        tcp_seg_free(seg);
+    dlist_for_each_entry_safe(&sock->unsent, seg, tmp, struct tcp_seg, node)
+        tcp_seg_free(seg);
+    tcp_ooo_flush(sock);
+}
+
 /* Tear a connection down after an error (peer reset, retransmit
  * failure): flush the tracked and queued segments, clear connection
  * state and park the socket in CLOSED.  The PCB itself stays on the
@@ -103,13 +117,7 @@ void tcp_conn_abort(struct tcp_sock *sock)
     if (sock == NULL)
         return;
 
-    struct tcp_seg *seg, *tmp;
-    dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node)
-        tcp_seg_free(seg);
-    dlist_for_each_entry_safe(&sock->unsent, seg, tmp, struct tcp_seg, node)
-        tcp_seg_free(seg);
-
-    tcp_ooo_flush(sock);
+    tcp_purge_queues(sock);
     sock->state = TCP_CLOSED;
     sock->flags &= ~TCP_FLAGS_CONNECTED;
     sock->remote_ip   = 0;
@@ -269,12 +277,7 @@ void tcp_remove(struct tcp_sock *sock)
 {
     if (sock == NULL)
         return;
-    tcp_ooo_flush(sock);
-    struct tcp_seg *seg, *tmp;
-    dlist_for_each_entry_safe(&sock->unacked, seg, tmp, struct tcp_seg, node)
-        tcp_seg_free(seg);
-    dlist_for_each_entry_safe(&sock->unsent, seg, tmp, struct tcp_seg, node)
-        tcp_seg_free(seg);
+    tcp_purge_queues(sock);
 
     /* A listener going away: drop the parent back-pointer of every
      * child it forked so none of them dangles at freed memory. */
