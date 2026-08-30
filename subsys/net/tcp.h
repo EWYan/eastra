@@ -37,16 +37,7 @@ struct tcp_seg {
     eas_tick_t rtx_deadline;   /**< Tick at which the next retransmit fires. */
     uint8_t rtx_retries;       /**< Retransmit attempts so far.             */
     eas_tick_t first_tx;       /**< Tick of the first transmission (RTT
-                                     samples; Karn ignores later ones). */
-};
-
-/* One buffered out-of-order receive entry: payload ahead of
- * rcv_nxt, held until the gap fills. */
-struct tcp_ooo_entry {
-    struct dlist_node node;
-    struct nbuf *nb;     /**< Payload (header stripped).             */
-    uint32_t seq;        /**< Segment sequence number.               */
-    uint16_t len;        /**< Payload bytes.                         */
+                                      samples; Karn ignores later ones). */
 };
 
 void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t dst_ip);
@@ -94,20 +85,29 @@ void tcp_seg_free(struct tcp_seg *seg);
 void tcp_seg_retransmit(struct tcp_sock *sock, struct tcp_seg *seg,
                         eas_tick_t now);
 
-/* Free every buffered out-of-order segment (socket teardown). */
+/* Free every buffered out-of-order segment (socket teardown).
+ * Implemented in tcp_recv.c, which owns the receive queue. */
 void tcp_ooo_flush(struct tcp_sock *sock);
 
-/* Drop every tracked/queued segment, disarm the retransmit timer and
- * park the socket in CLOSED (peer reset, retransmit failure).  The
- * PCB stays alive for its owner to release with tcp_remove(). */
+/* Tear a connection down after an error (peer reset, retransmit
+ * failure): flush the tracked and queued segments, clear connection
+ * state and park the socket in CLOSED.  The PCB stays alive for its
+ * owner to release with tcp_remove(). */
 void tcp_conn_abort(struct tcp_sock *sock);
+
+/* RFC 6298 RTT estimation: fold @p rtt (a sample in ticks from a
+ * segment acked on its first transmission) into srtt/rttvar and
+ * update the data RTO.  Implemented in tcp.c, next to the backoff
+ * and RTO selection it feeds. */
+void tcp_rtt_update(struct tcp_sock *sock, eas_tick_t rtt);
 
 /* ---- tcp_send.c: segment output ---------------------------------------- */
 
 /* Transmit queued unsent segments while the peer's advertised window
- * admits them (called when an ack slides snd_una or the peer opens
- * the window).  Data that does not fit waits on the unsent queue;
- * with the window closed, the persist probe cadence is armed. */
+ * admits them (called from the input path when an ack slides snd_una
+ * or the peer opens the window).  Data that does not fit waits on
+ * the unsent queue; with the window closed, the persist probe
+ * cadence is armed. */
 void tcp_send_flush_unsent(struct tcp_sock *sock);
 
 /* Zero-window probe: one untracked byte from the head of the unsent
@@ -133,11 +133,14 @@ net_err_t tcp_send_untracked_ctl(uint32_t src_ip, uint16_t src_port,
 net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t seq, uint32_t ack,
                                uint16_t opt_mss);
 
-/* ---- tcp_window.c: send/receive window management ---------------------- */
-/* Single writer for the window members of tcp_sock (snd_una, snd_nxt,
- * rcv_nxt, snd_wnd, snd_wl1, snd_wl2): every write happens here. */
+/* ---- tcp_window.c: window bookkeeping ---------------------------------- */
+/* Pure state operations (no segment I/O): they own the sequence and
+ * window members of tcp_sock (snd_una/snd_nxt/snd_wnd/snd_wl1/snd_wl2
+ * via every write; rcv_nxt's established-path advances live in
+ * tcp_recv.c's delivery).  Callers react to the returned events. */
 
-/* Open the send window at an ISN (active open, listener fork). */
+/* Open the send window at an ISN (active open, listener fork); also
+ * initializes the segment queues. */
 void tcp_window_init(struct tcp_sock *sock, uint32_t isn);
 
 /* Seed the window state from a handshake segment (SYN or SYN-ACK).
@@ -145,24 +148,21 @@ void tcp_window_init(struct tcp_sock *sock, uint32_t isn);
 void tcp_window_seed(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
                      uint32_t seg_wnd, uint16_t seg_mss);
 
-/* Consume an inbound data segment: in-order payload is acknowledged
- * and delivered (splicing any out-of-order segments the advance
- * unblocks), future payload is queued, old payload is re-acked and
- * dropped.  Consumes @p nb in every case. */
-void tcp_window_recv(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf *nb);
-
 /* Advertised receive window for @p sock, host byte order. */
 uint16_t tcp_window_advertise(const struct tcp_sock *sock);
 
 /* Record the window advertised by an incoming segment (RFC 9293
- * SND.WND update, guarded by snd_wl1/snd_wl2 against old segments). */
-void tcp_window_update(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
+ * SND.WND update, guarded by snd_wl1/snd_wl2 against old segments).
+ * Returns true when the window changed -- grew, in particular. */
+bool tcp_window_update(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack,
                        uint32_t seg_wnd);
 
 /* Slide the send window on an ACK: retire fully-acknowledged segments
- * from the unacked list, advance snd_una and re-arm the retransmit
- * timer.  ACKs outside [snd_una, snd_nxt] are ignored. */
-void tcp_unacked_ack(struct tcp_sock *sock, uint32_t ack_no);
+ * from the unacked list and advance snd_una.  ACKs outside
+ * [snd_una, snd_nxt] are ignored; duplicate acks drive fast
+ * retransmit.  Returns true when the ack was accepted (snd_una
+ * advanced). */
+bool tcp_unacked_ack(struct tcp_sock *sock, uint32_t ack_no);
 
 void tcp_unacked_append(struct tcp_sock *sock, struct tcp_seg *seg, bool is_syn);
 

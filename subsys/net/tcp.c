@@ -150,6 +150,36 @@ void tcp_seg_retransmit(struct tcp_sock *sock, struct tcp_seg *seg,
     dlist_insert_before(&it->node, &seg->node);
 }
 
+/* RFC 6298 round-trip-time estimation.  @p rtt is a fresh sample in
+ * ticks from a segment acked on its first transmission.  Lives next
+ * to the backoff and RTO selection above: together they are the
+ * retransmission-timing policy. */
+void tcp_rtt_update(struct tcp_sock *sock, eas_tick_t rtt)
+{
+    if (!sock->rtt_valid) {
+        sock->rtt_valid = true;
+        sock->srtt   = rtt;
+        sock->rttvar = rtt / 2u;
+    } else {
+        eas_tick_t diff = (rtt > sock->srtt) ? rtt - sock->srtt
+                                             : sock->srtt - rtt;
+        /* RTTVAR = 3/4 RTTVAR + 1/4 |SRTT - RTT|; SRTT = 7/8 SRTT +
+         * 1/8 RTT. */
+        sock->rttvar = (sock->rttvar * 3u + diff) / 4u;
+        sock->srtt   = (sock->srtt * 7u + rtt) / 8u;
+    }
+
+    /* RTO = SRTT + 4 * RTTVAR, floored at the configured initial RTO
+     * and capped so a sudden RTT spike cannot overflow the ticks. */
+    sock->rto = sock->srtt + 4u * sock->rttvar;
+    if (sock->rto < TCP_DATA_RTO_TICKS)
+        sock->rto = TCP_DATA_RTO_TICKS;
+    else if (sock->rto > TCP_RTO_MAX_TICKS)
+        sock->rto = TCP_RTO_MAX_TICKS;
+    NET_DBG("rtt :%u sample=%u srtt=%u rttvar=%u rto=%u\n",
+            sock->local_port, rtt, sock->srtt, sock->rttvar, sock->rto);
+}
+
 static void tcp_rtx_fire(struct tcp_sock *sock)
 {
     if (dlist_is_empty(&sock->unacked))

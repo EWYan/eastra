@@ -6,10 +6,13 @@
  * @file
  * @brief TCP segment input
  *
- * Demultiplexes incoming segments by 4-tuple (falling back to a
- * LISTEN socket), drives the handshake state machine and delivers
- * established-connection data to the socket's recv callback,
- * acknowledging as the receive window slides.
+ * Owns the whole receive path: demultiplexes incoming segments by
+ * 4-tuple (falling back to a LISTEN socket), drives the handshake
+ * state machine, and handles established-connection payload --
+ * in-order delivery to the socket's recv callback, out-of-order
+ * queueing, re-acks and the receive-window updates.  When an
+ * accepted ack or a window update reopens send space, queued unsent
+ * data is flushed here as well.
  *
  * Segments no connection wants -- and unacceptable ACKs during active
  * open -- are answered with a RST; received RSTs abort the
@@ -20,6 +23,7 @@
 #include <stdint.h>
 
 #include <eas/dlist.h>
+#include <eas/mm.h>
 
 #include <eas/net/checksum.h>
 #include <eas/net/err.h>
@@ -78,6 +82,152 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
                              uint32_t seg_ack, uint32_t seg_wnd, uint16_t seg_mss,
                              struct nbuf *nb);
 static unsigned int tcp_backlog_count(struct tcp_sock *listener);
+static void tcp_input_data(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf *nb);
+
+/* One buffered out-of-order receive entry: payload ahead of
+ * rcv_nxt, held until the gap fills. */
+struct tcp_ooo_entry {
+    struct dlist_node node;
+    struct nbuf *nb;     /**< Payload (header stripped).             */
+    uint32_t seq;        /**< Segment sequence number.               */
+    uint16_t len;        /**< Payload bytes.                         */
+};
+
+/* Caller must hold net_lock.  Acknowledge up to @p seg_end and hand
+ * the payload to the recv callback (freed when nobody listens).
+ * Consumes @p nb. */
+static void tcp_deliver(struct tcp_sock *sock, struct nbuf *nb,
+                        uint32_t seg_end)
+{
+    sock->rcv_nxt = seg_end;
+    NET_DBG("rcv :%u in-order rcv_nxt -> %u\n",
+            sock->local_port, sock->rcv_nxt);
+    tcp_send_untracked_ctl(sock->local_ip, sock->local_port,
+                           sock->remote_ip, sock->remote_port,
+                           TCP_ACK, sock->snd_nxt, sock->rcv_nxt,
+                           tcp_window_advertise(sock), NULL);
+    if (sock->recv != NULL)
+        sock->recv(sock->arg, sock, nb, sock->remote_ip, sock->remote_port);
+    else
+        nbuf_free(nb);
+}
+
+/* Free every buffered out-of-order segment. */
+void tcp_ooo_flush(struct tcp_sock *sock)
+{
+    struct tcp_ooo_entry *e, *tmp;
+    dlist_for_each_entry_safe(&sock->ooo, e, tmp, struct tcp_ooo_entry, node) {
+        nbuf_free(e->nb);
+        eas_free(e);
+    }
+    dlist_init(&sock->ooo);
+}
+
+/* Caller must hold net_lock.  Deliver queued segments that the
+ * advance of rcv_nxt just unblocked. */
+static void tcp_ooo_drain(struct tcp_sock *sock)
+{
+    struct tcp_ooo_entry *e;
+
+    while (!dlist_is_empty(&sock->ooo)) {
+        e = dlist_entry(sock->ooo.head.next, struct tcp_ooo_entry, node);
+        if (e->seq != sock->rcv_nxt)
+            break;
+
+        struct nbuf *nb = e->nb;
+        uint32_t seg_end = e->seq + e->len;
+        dlist_remove(&e->node);
+        eas_free(e);
+        tcp_deliver(sock, nb, seg_end);
+    }
+}
+
+/* Caller must hold net_lock.  Buffer a future segment (sorted by
+ * sequence, bounded by CONFIG_NET_TCP_OOO_QUEUE, overlaps dropped).
+ * Consumes @p nb on success; on failure the caller frees it. */
+static bool tcp_ooo_queue(struct tcp_sock *sock, uint32_t seg_seq,
+                          struct nbuf *nb, uint16_t len)
+{
+    struct tcp_ooo_entry *e, *prev = NULL;
+    unsigned int count = 0;
+
+    dlist_for_each_entry(&sock->ooo, e, struct tcp_ooo_entry, node) {
+        if (e->seq == seg_seq)
+            return false; /* already buffered */
+        if (e->seq > seg_seq)
+            break;
+        prev = e;
+        count++;
+    }
+    if (count >= CONFIG_NET_TCP_OOO_QUEUE)
+        return false;
+
+    /* Overlap with the preceding/following entry: drop. */
+    if (prev != NULL && prev->seq + prev->len > seg_seq)
+        return false;
+    if (&e->node != &sock->ooo.head && seg_seq + len > e->seq)
+        return false;
+
+    struct tcp_ooo_entry *new = eas_malloc(sizeof(*new));
+    if (new == NULL)
+        return false;
+    new->nb  = nb;
+    new->seq = seg_seq;
+    new->len = len;
+
+    if (prev != NULL)
+        dlist_insert_after(&prev->node, &new->node);
+    else
+        dlist_prepend(&sock->ooo, &new->node);
+    return true;
+}
+
+/* Consume an inbound data segment: in-order payload is acknowledged
+ * and delivered (splicing any out-of-order segments the advance
+ * unblocks), future payload is buffered, old payload is re-acked and
+ * dropped.  Consumes @p nb in every case. */
+static void tcp_input_data(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf *nb)
+{
+    uint32_t len = nb->len;
+
+    if (len == 0) {
+        nbuf_free(nb);
+        return;
+    }
+
+    if (seg_seq == sock->rcv_nxt) {
+        tcp_deliver(sock, nb, seg_seq + len);
+        tcp_ooo_drain(sock);
+        return;
+    }
+
+    if (TCP_SEQ_LT(seg_seq, sock->rcv_nxt)) {
+        /* Old or duplicated payload: nothing to buffer -- re-ack so
+         * the peer's retransmission stops. */
+        NET_DBG("rcv :%u duplicate seq=%u (rcv_nxt=%u), re-ack\n",
+                sock->local_port, seg_seq, sock->rcv_nxt);
+        tcp_send_untracked_ctl(sock->local_ip, sock->local_port,
+                               sock->remote_ip, sock->remote_port,
+                               TCP_ACK, sock->snd_nxt, sock->rcv_nxt,
+                               tcp_window_advertise(sock), NULL);
+        nbuf_free(nb);
+        return;
+    }
+
+    /* Future payload: hold it until the gap fills.  Either way,
+     * answer with the current left edge (a dup ack from the peer's
+     * point of view -- its fast retransmit will fill our gap). */
+    bool queued = tcp_ooo_queue(sock, seg_seq, nb, len);
+    if (!queued)
+        nbuf_free(nb);
+    NET_DBG("rcv :%u out-of-order seq=%u expected=%u, %s\n",
+            sock->local_port, seg_seq, sock->rcv_nxt,
+            queued ? "queued" : "dropped");
+    tcp_send_untracked_ctl(sock->local_ip, sock->local_port,
+                           sock->remote_ip, sock->remote_port,
+                           TCP_ACK, sock->snd_nxt, sock->rcv_nxt,
+                           tcp_window_advertise(sock), NULL);
+}
 
 /* Extract the peer's MSS option from @p tcp's header (@p hdr_len
  * includes options).  0 when absent or malformed. */
@@ -314,15 +464,18 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
         }
 
         /* Send-window bookkeeping first, then ACK processing (the
-         * slide retires acknowledged segments). */
-        tcp_window_update(sock, seg_seq, seg_ack, seg_wnd);
+         * slide retires acknowledged segments); either reopening the
+         * window or sliding it past queued data is the cue to flush
+         * the unsent queue.  Payload handling (in-order delivery,
+         * out-of-order queueing, re-acks) consumes nb in every
+         * case. */
+        bool flush = tcp_window_update(sock, seg_seq, seg_ack, seg_wnd);
         if (flags & TCP_ACK)
-            tcp_unacked_ack(sock, seg_ack);
+            flush |= tcp_unacked_ack(sock, seg_ack);
+        if (flush)
+            tcp_send_flush_unsent(sock);
 
-        /* Payload handling (in-order delivery, out-of-order queueing,
-         * re-acks) lives in the window layer, which consumes nb in
-         * every case. */
-        tcp_window_recv(sock, seg_seq, nb);
+        tcp_input_data(sock, seg_seq, nb);
         return true;
     }
 
