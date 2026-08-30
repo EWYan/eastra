@@ -162,7 +162,7 @@ net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t se
         tcp_seg_free(seg);
     } else {
         bool is_syn = (flags & TCP_SYN);
-        tcp_window_unacked_append(sock, seg, is_syn);
+        tcp_unacked_append(sock, seg, is_syn);
     }
 
     return ret;
@@ -247,7 +247,7 @@ void tcp_send_flush_unsent(struct tcp_sock *sock)
             dlist_prepend(&sock->unsent, &seg->node);
             break;
         }
-        tcp_window_unacked_append(sock, seg, false);
+        tcp_unacked_append(sock, seg, false);
     }
 
     /* Data still queued with nothing going out: schedule persist

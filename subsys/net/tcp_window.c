@@ -233,7 +233,7 @@ void tcp_window_update(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack
  * ACK leave the unacked list; partial coverage keeps the segment for
  * retransmission.  Re-arms the retransmit timer to whatever is still
  * outstanding. */
-void tcp_window_unacked_ack(struct tcp_sock *sock, uint32_t ack_no)
+void tcp_unacked_ack(struct tcp_sock *sock, uint32_t ack_no)
 {
     if (TCP_SEQ_LT(ack_no, sock->snd_una) || TCP_SEQ_LT(sock->snd_nxt, ack_no))
         return;
@@ -309,7 +309,7 @@ static void tcp_rtt_update(struct tcp_sock *sock, eas_tick_t rtt)
             sock->local_port, rtt, sock->srtt, sock->rttvar, sock->rto);
 }
 
-void tcp_window_unacked_append(struct tcp_sock *sock, struct tcp_seg *seg, bool is_syn)
+void tcp_unacked_append(struct tcp_sock *sock, struct tcp_seg *seg, bool is_syn)
 {
     eas_tick_t rto = is_syn ? TCP_SYN_RTO_TICKS : TCP_DATA_RTO_TICKS;
     seg->rtx_retries  = 0;

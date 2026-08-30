@@ -122,7 +122,7 @@ static void tcp_sync_sent_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_t 
     NET_DBG("active open complete: local :%u <-> peer %08x:%u rcv_nxt=%u\n",
             sock->local_port, net_ntohl(sock->remote_ip), sock->remote_port,
             sock->rcv_nxt);
-    tcp_window_unacked_ack(sock, seg_ack);
+    tcp_unacked_ack(sock, seg_ack);
 
     tcp_send_untracked_ctl(sock->local_ip, sock->local_port,
                            sock->remote_ip, sock->remote_port,
@@ -272,7 +272,7 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
             NET_DBG("passive open complete :%u <-> %08x:%u\n",
                     sock->local_port, net_ntohl(sock->remote_ip),
                     sock->remote_port);
-            tcp_window_unacked_ack(sock, seg_ack);
+            tcp_unacked_ack(sock, seg_ack);
 
             /* Handshake complete: hand the child to its listener's
              * accept callback.  Detach first so the connection stops
@@ -317,7 +317,7 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
          * slide retires acknowledged segments). */
         tcp_window_update(sock, seg_seq, seg_ack, seg_wnd);
         if (flags & TCP_ACK)
-            tcp_window_unacked_ack(sock, seg_ack);
+            tcp_unacked_ack(sock, seg_ack);
 
         /* Payload handling (in-order delivery, out-of-order queueing,
          * re-acks) lives in the window layer, which consumes nb in
