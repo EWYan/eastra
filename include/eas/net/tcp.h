@@ -12,9 +12,16 @@
  * 4-tuple and dispatched to a registered @c recv callback.
  *
  * This header currently exposes the socket lifecycle, the receive
- * callback and the data-send path.  The handshake and per-segment
- * retransmission are in; flow control, out-of-order reception and
- * the FIN state machine are added in subsequent steps.
+ * callback and the data-send path.  The handshake, per-segment
+ * retransmission, flow control and reset handling are in; the FIN
+ * state machine and congestion control are added in subsequent
+ * steps.
+ *
+ * @note Locking: every TCP API serializes internally against the
+ * net thread with the core net lock (recursive) -- callers never
+ * need to lock, and calling back into the stack from the accept or
+ * recv callbacks is safe.  Those callbacks run in net-thread
+ * context with the lock held: they must not block for long.
  */
 
 #ifndef NET_TCP_H
@@ -161,6 +168,10 @@ struct tcp_sock *tcp_new(void);
 
 /**
  * @brief Free a TCP socket (removes it from the global list).
+ *
+ * Safe to call from within accept/recv callbacks: afterwards the
+ * stack no longer touches the socket, but the callback itself must
+ * not use the socket pointer either.
  */
 void tcp_remove(struct tcp_sock *sock);
 

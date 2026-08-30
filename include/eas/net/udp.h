@@ -14,6 +14,11 @@
  *
  * The socket API (planned) will wrap this layer with blocking
  * semantics on top of the callback mechanism.
+ *
+ * @note Locking: every UDP API serializes internally against the
+ * net thread with the core net lock (recursive) -- callers never
+ * need to lock.  The recv callback runs in net-thread context with
+ * the lock held: it must not block for long.
  */
 
 #ifndef NET_UDP_H

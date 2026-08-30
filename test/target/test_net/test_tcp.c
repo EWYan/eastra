@@ -274,9 +274,7 @@ static void test_tcp_data_path(void)
 
     /* tcp_send: one tracked data segment on the wire. */
     uint32_t saved_count = tcp_tx_count;
-    net_lock();
     net_err_t err = tcp_send(child, "ping", 4);
-    net_unlock();
     TEST_ASSERT_EQ(err, NET_ERR_OK, "tcp_send failed");
 
     cap = tcp_tx_capture;
@@ -346,9 +344,8 @@ static void test_tcp_client_handshake(void)
     struct tcp_sock *sock = NULL;
     for (uint32_t w = 0; w < TCP_SRV_WAIT && (sock == NULL || sock->state != TCP_ESTABLISHED);
          w += 100) {
-        /* Socket-list surgery races the net thread: hold net_lock
-         * around the remove/recreate. */
-        net_lock();
+        /* The APIs lock internally: a refused connect aborts back to
+         * CLOSED and the next pass starts over with a fresh socket. */
         if (sock != NULL && sock->state == TCP_CLOSED) {
             tcp_remove(sock);
             sock = NULL;
@@ -360,7 +357,6 @@ static void test_tcp_client_handshake(void)
                 tcp_connect(sock, NET_MAKE_IP(10, 0, 2, 2), TCP_SRV_PORT);
             }
         }
-        net_unlock();
         eas_thread_sleep(100);
     }
     TEST_ASSERT_NOT_NULL(sock, "client socket lost");
@@ -371,9 +367,7 @@ static void test_tcp_client_handshake(void)
     tcp_recv(sock, test_tcp_recv_cb, NULL);
     test_tcp_reset_cbs();
 
-    net_lock();
     net_err_t serr = tcp_send(sock, "hello eastra tcp", 19);
-    net_unlock();
     TEST_ASSERT_EQ(serr, NET_ERR_OK, "tcp_send failed");
 
     for (uint32_t w = 0; w < TCP_SRV_WAIT && test_tcp_rxlen == 0; w += 50)
@@ -423,10 +417,8 @@ static void test_tcp_server_handshake(void)
                    "listener should stay LISTEN after server handshake");
 
     if (test_tcp_accepted != NULL) {
-        net_lock();
         net_err_t err = tcp_send(test_tcp_accepted, "pong-from-guest",
                                  (uint16_t)(sizeof("pong-from-guest") - 1));
-        net_unlock();
         TEST_ASSERT_EQ(err, NET_ERR_OK, "tcp_send on accepted child failed");
         eas_thread_sleep(500); /* let the reply drain */
 

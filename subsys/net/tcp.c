@@ -290,6 +290,7 @@ void tcp_remove(struct tcp_sock *sock)
 {
     if (sock == NULL)
         return;
+    net_lock();
     tcp_purge_queues(sock);
 
     /* A listener going away: drop the parent back-pointer of every
@@ -303,6 +304,7 @@ void tcp_remove(struct tcp_sock *sock)
     if (dlist_node_in_list(&sock->list_node))
         dlist_remove(&sock->list_node);
     eas_free(sock);
+    net_unlock();
 }
 
 bool tcp_port_in_use(uint16_t port, uint32_t ip)
@@ -326,36 +328,46 @@ net_err_t tcp_bind(struct tcp_sock *sock, uint32_t ip, uint16_t port)
     if (dlist_node_in_list(&sock->list_node))
         return NET_ERR_USE; /* already bound / listening */
 
+    net_lock();
     if (port == 0) {
         port = net_ephemeral_port();
-        if (port == 0)
+        if (port == 0) {
+            net_unlock();
             return NET_ERR_USE;
+        }
     } else {
-        if (tcp_port_in_use(port, ip))
+        if (tcp_port_in_use(port, ip)) {
+            net_unlock();
             return NET_ERR_USE;
+        }
     }
 
     sock->local_ip   = ip;
     sock->local_port = port;
     dlist_append(&tcp_socks, &sock->list_node);
+    net_unlock();
     return NET_ERR_OK;
 }
 
 net_err_t tcp_listen(struct tcp_sock *sock, uint32_t ip, uint16_t port)
 {
-    net_err_t err = tcp_bind(sock, ip, port);
-    if (err != NET_ERR_OK)
-        return err;
-    sock->state = TCP_LISTEN;
-    return NET_ERR_OK;
+    net_err_t err;
+    net_lock();
+    err = tcp_bind(sock, ip, port); /* recursive lock */
+    if (err == NET_ERR_OK)
+        sock->state = TCP_LISTEN;
+    net_unlock();
+    return err;
 }
 
 void tcp_accept(struct tcp_sock *sock, tcp_accept_fn accept, void *arg)
 {
     if (sock == NULL)
         return;
+    net_lock();
     sock->accept = accept;
     sock->arg    = arg;
+    net_unlock();
 }
 
 net_err_t tcp_connect(struct tcp_sock *sock, uint32_t ip, uint16_t port)
@@ -369,11 +381,13 @@ net_err_t tcp_connect(struct tcp_sock *sock, uint32_t ip, uint16_t port)
     sock->remote_port = port;
 
     /* Active open: pick our ISN, send SYN, move to SYN_SENT. */
+    net_lock();
     net_err_t err = tcp_send_con_sync(sock);
     if (err != NET_ERR_OK) {
         sock->remote_ip   = 0;
         sock->remote_port = 0;
     }
+    net_unlock();
     return err;
 }
 
@@ -381,15 +395,19 @@ void tcp_disconnect(struct tcp_sock *sock)
 {
     if (sock == NULL)
         return;
+    net_lock();
     sock->remote_ip   = 0;
     sock->remote_port = 0;
     sock->flags &= ~TCP_FLAGS_CONNECTED;
+    net_unlock();
 }
 
 void tcp_recv(struct tcp_sock *sock, tcp_recv_fn recv, void *arg)
 {
     if (sock == NULL)
         return;
+    net_lock();
     sock->recv = recv;
     sock->arg  = arg;
+    net_unlock();
 }

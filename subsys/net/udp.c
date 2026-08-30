@@ -47,9 +47,11 @@ void udp_remove(struct udp_sock *sock)
 {
     if (sock == NULL)
         return;
+    net_lock();
     if (dlist_node_in_list(&sock->list_node))
         dlist_remove(&sock->list_node);
     eas_free(sock);
+    net_unlock();
 }
 
 bool udp_port_in_use(uint16_t port, uint32_t ip)
@@ -67,18 +69,24 @@ net_err_t udp_bind(struct udp_sock *sock, uint32_t ip, uint16_t port)
     if (sock == NULL)
         return NET_ERR_ARG;
 
+    net_lock();
     if (port == 0) {
         port = net_ephemeral_port();
-        if (port == 0)
+        if (port == 0) {
+            net_unlock();
             return NET_ERR_USE;
+        }
     } else {
-        if (udp_port_in_use(port, ip))
+        if (udp_port_in_use(port, ip)) {
+            net_unlock();
             return NET_ERR_USE;
+        }
     }
 
     sock->local_ip   = ip;
     sock->local_port = port;
     dlist_append(&udp_socks, &sock->list_node);
+    net_unlock();
     return NET_ERR_OK;
 }
 
@@ -86,9 +94,11 @@ net_err_t udp_connect(struct udp_sock *sock, uint32_t ip, uint16_t port)
 {
     if (sock == NULL)
         return NET_ERR_ARG;
+    net_lock();
     sock->remote_ip   = ip;
     sock->remote_port = port;
     sock->flags |= UDP_FLAGS_CONNECTED;
+    net_unlock();
     return NET_ERR_OK;
 }
 
@@ -96,17 +106,21 @@ void udp_disconnect(struct udp_sock *sock)
 {
     if (sock == NULL)
         return;
+    net_lock();
     sock->remote_ip   = 0;
     sock->remote_port = 0;
     sock->flags &= ~UDP_FLAGS_CONNECTED;
+    net_unlock();
 }
 
 void udp_recv(struct udp_sock *sock, udp_recv_fn recv, void *arg)
 {
     if (sock == NULL)
         return;
+    net_lock();
     sock->recv     = recv;
     sock->recv_arg = arg;
+    net_unlock();
 }
 
 net_err_t udp_sendto(struct udp_sock *sock, struct nbuf *nb, uint32_t dst_ip, uint16_t dst_port)
@@ -116,6 +130,8 @@ net_err_t udp_sendto(struct udp_sock *sock, struct nbuf *nb, uint32_t dst_ip, ui
 
     if (sock->local_port == 0)
         return NET_ERR_VAL;
+
+    net_lock();
 
     /* Route once: we need the source IP for the UDP checksum, and
      * the same interface is passed to ipv4_output to avoid a second
@@ -131,8 +147,10 @@ net_err_t udp_sendto(struct udp_sock *sock, struct nbuf *nb, uint32_t dst_ip, ui
 
     /* Push the UDP header. */
     struct udp_hdr *udp = nbuf_push(nb, UDP_HDR_LEN);
-    if (udp == NULL)
+    if (udp == NULL) {
+        net_unlock();
         return NET_ERR_BUF;
+    }
 
     udp->src_port = net_htons(sock->local_port);
     udp->dst_port = net_htons(dst_port);
@@ -142,7 +160,9 @@ net_err_t udp_sendto(struct udp_sock *sock, struct nbuf *nb, uint32_t dst_ip, ui
     /* Compute UDP checksum (optional but we always compute it). */
     udp->chksum = net_chksum_udp(nb, src_ip, dst_ip, (uint16_t)nb->len);
 
-    return ipv4_output(nb, src_ip, dst_ip, IPv4_PROTO_UDP, 0, 0, iface);
+    net_err_t err = ipv4_output(nb, src_ip, dst_ip, IPv4_PROTO_UDP, 0, 0, iface);
+    net_unlock();
+    return err;
 }
 
 net_err_t udp_send(struct udp_sock *sock, struct nbuf *nb)

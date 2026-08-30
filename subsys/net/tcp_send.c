@@ -294,19 +294,23 @@ net_err_t tcp_send(struct tcp_sock *sock, const void *data, uint16_t len)
         return NET_ERR_OK;
 
     const uint8_t *pos = data;
-    uint16_t left      = len;
+    uint16_t left = len;
 
+    net_lock();
     while (left > 0) {
         uint16_t chunk = left > sock->snd_mss ? sock->snd_mss : left;
 
         /* Payload first; tcp_send_payload pushes the header. */
         struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, chunk);
-        if (nb == NULL)
+        if (nb == NULL) {
+            net_unlock();
             return NET_ERR_MEM;
+        }
 
         void *payload = nbuf_put(nb, chunk);
         if (payload == NULL) {
             nbuf_free(nb);
+            net_unlock();
             return NET_ERR_BUF;
         }
         memcpy(payload, pos, chunk);
@@ -314,18 +318,20 @@ net_err_t tcp_send(struct tcp_sock *sock, const void *data, uint16_t len)
         struct tcp_seg *seg = tcp_seg_alloc();
         if (seg == NULL) {
             nbuf_free(nb);
+            net_unlock();
             return NET_ERR_MEM;
         }
         seg->nb  = nb;
         seg->len = chunk;
         dlist_append(&sock->unsent, &seg->node);
 
-        pos += chunk;
+        pos  += chunk;
         left -= chunk;
     }
 
     /* Transmit whatever fits the window now; the ack stream flushes
      * the rest. */
     tcp_send_flush_unsent(sock);
+    net_unlock();
     return NET_ERR_OK;
 }
