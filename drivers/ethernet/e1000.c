@@ -154,12 +154,12 @@ static inline void e1000_wr(struct e1000_data *d, unsigned int reg, uint32_t v)
 static uintptr_t e1000_pci_probe(const struct e1000_config *cfg)
 {
 	volatile uint32_t *ecam = (volatile uint32_t *)cfg->ecam_base;
-	uintptr_t mmio          = cfg->mmio_base;
+	uintptr_t mmio = cfg->mmio_base;
 
 	for (unsigned int dev = 0; dev < 32; dev++) {
 		/* Config word 0 (bus,dev,func 0): [31:16] device, [15:0] vendor. */
 		uint32_t off = (dev << 11);
-		uint32_t id  = ecam[off + PCI_REG_VENDOR_ID];
+		uint32_t id = ecam[off + PCI_REG_VENDOR_ID];
 		if (id != E1000_PCI_VENDOR_DEVICE)
 			continue;
 
@@ -178,7 +178,7 @@ static uintptr_t e1000_pci_probe(const struct e1000_config *cfg)
 /** Re-arm descriptor @p i with its driver-owned DMA buffer. */
 static void e1000_rx_refill(struct e1000_data *d, unsigned int i)
 {
-	d->rx_ring[i].addr   = (uint64_t)(uintptr_t)d->rx_bufs[i];
+	d->rx_ring[i].addr = (uint64_t)(uintptr_t)d->rx_bufs[i];
 	d->rx_ring[i].status = 0;
 }
 
@@ -188,7 +188,7 @@ static void e1000_rx_refill(struct e1000_data *d, unsigned int i)
 static net_err_t e1000_start(const struct device *dev)
 {
 	const struct e1000_config *cfg = cfg_of(dev);
-	struct e1000_data *d           = data_of(dev);
+	struct e1000_data *d = data_of(dev);
 	uintptr_t mmio;
 
 	mmio = e1000_pci_probe(cfg);
@@ -250,8 +250,8 @@ static net_err_t e1000_start(const struct device *dev)
 static net_err_t e1000_send(const struct device *dev, const void *buf, size_t len)
 {
 	struct e1000_data *d = data_of(dev);
-	uint32_t tail        = e1000_rd(d, E1000_TDT);
-	uint32_t next        = (tail + 1) % E1000_TX_RING_SIZE;
+	uint32_t tail = e1000_rd(d, E1000_TDT);
+	uint32_t next = (tail + 1) % E1000_TX_RING_SIZE;
 
 	if (buf == NULL || len > E1000_RX_BUF_SIZE)
 		return NET_ERR_BUF;
@@ -261,12 +261,12 @@ static net_err_t e1000_send(const struct device *dev, const void *buf, size_t le
 		return NET_ERR_IF;
 
 	memcpy(d->tx_bufs[tail], buf, len);
-	d->tx_ring[tail].addr   = (uint64_t)(uintptr_t)d->tx_bufs[tail];
+	d->tx_ring[tail].addr = (uint64_t)(uintptr_t)d->tx_bufs[tail];
 	d->tx_ring[tail].length = len;
 	/* RS makes the hardware write DD back once the frame is on the
 	 * wire, so the busy check above keeps working after the first
 	 * lap around the ring. */
-	d->tx_ring[tail].cmd    = E1000_TXD_CMD_EOP | E1000_TXD_CMD_RS;
+	d->tx_ring[tail].cmd = E1000_TXD_CMD_EOP | E1000_TXD_CMD_RS;
 	d->tx_ring[tail].status = 0;
 
 	e1000_wr(d, E1000_TDT, next);
@@ -324,8 +324,8 @@ static void e1000_irq_rx_enable(const struct device *dev, bool enable)
 static void e1000_irq_entry(int irq, void *arg)
 {
 	const struct device *dev = arg;
-	struct e1000_data *d     = data_of(dev);
-	struct net_if *iface     = d->iface;
+	struct e1000_data *d = data_of(dev);
+	struct net_if *iface = d->iface;
 
 	(void)irq;
 	if (iface == NULL) {
@@ -345,10 +345,10 @@ static void e1000_irq_entry(int irq, void *arg)
 /* ---------------- ops table ------------------------------------------ */
 
 const struct ethernet_driver_ops e1000_driver_ops = {
-	.start         = e1000_start,
-	.send          = e1000_send,
-	.get_mac       = e1000_get_mac,
-	.get_mtu       = e1000_get_mtu,
+	.start = e1000_start,
+	.send = e1000_send,
+	.get_mac = e1000_get_mac,
+	.get_mtu = e1000_get_mtu,
 	.irq_rx_enable = e1000_irq_rx_enable,
 };
 

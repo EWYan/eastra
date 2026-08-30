@@ -57,12 +57,12 @@ int eas_msgq_init(struct eas_msgq *mq, size_t msg_size, uint32_t max_msgs, void 
 	if (mq == NULL || msg_size == 0 || max_msgs == 0 || buffer == NULL)
 		return -EINVAL;
 
-	mq->buffer   = buffer;
+	mq->buffer = buffer;
 	mq->msg_size = msg_size;
 	mq->max_msgs = max_msgs;
-	mq->head     = 0;
-	mq->tail     = 0;
-	mq->used     = 0;
+	mq->head = 0;
+	mq->tail = 0;
+	mq->used = 0;
 	mlist_init(&mq->send_waiters);
 	mlist_init(&mq->recv_waiters);
 
@@ -72,9 +72,9 @@ int eas_msgq_init(struct eas_msgq *mq, size_t msg_size, uint32_t max_msgs, void 
 void eas_msgq_reset(struct eas_msgq *mq)
 {
 	unsigned int key = arch_irq_lock();
-	mq->head         = 0;
-	mq->tail         = 0;
-	mq->used         = 0;
+	mq->head = 0;
+	mq->tail = 0;
+	mq->used = 0;
 	arch_irq_restore(key);
 }
 
@@ -87,8 +87,8 @@ int eas_msgq_put(struct eas_msgq *mq, const void *msg, eas_tick_t timeout)
 		return -EINVAL;
 
 	struct eas_thread *cur = g_current_thread;
-	bool wakeup            = false;
-	eas_tick_t pre_ticks   = eas_tick_get();
+	bool wakeup = false;
+	eas_tick_t pre_ticks = eas_tick_get();
 
 	for (;;) {
 		unsigned int key = arch_irq_lock();
@@ -135,8 +135,8 @@ int eas_msgq_get(struct eas_msgq *mq, void *msg, eas_tick_t timeout)
 		return -EINVAL;
 
 	struct eas_thread *cur = g_current_thread;
-	bool wakeup            = false;
-	eas_tick_t pre_ticks   = eas_tick_get();
+	bool wakeup = false;
+	eas_tick_t pre_ticks = eas_tick_get();
 
 	for (;;) {
 		unsigned int key = arch_irq_lock();

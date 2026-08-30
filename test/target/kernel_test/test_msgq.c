@@ -154,7 +154,7 @@ static void consumer_worker(void *arg)
 {
 	(void)arg;
 	uint32_t val = 0;
-	int ret      = eas_msgq_get(&handoff_mq, &val, EAS_MSGQ_WAIT_FOREVER);
+	int ret = eas_msgq_get(&handoff_mq, &val, EAS_MSGQ_WAIT_FOREVER);
 	consumer_val = val;
 	consumer_got = (ret == 0) ? 1 : -1;
 	for (;;)
@@ -209,8 +209,8 @@ static void blocked_producer_worker(void *arg)
 	(void)arg;
 	/* Queue is pre-filled by the test: the first put blocks until the
 	 * drainer consumes. */
-	uint32_t val  = 0x55AA55AA;
-	int ret       = eas_msgq_put(&full_mq, &val, EAS_MSGQ_WAIT_FOREVER);
+	uint32_t val = 0x55AA55AA;
+	int ret = eas_msgq_put(&full_mq, &val, EAS_MSGQ_WAIT_FOREVER);
 	producer_done = (ret == 0) ? 1 : -1;
 	for (;;)
 		eas_thread_sleep(1000);
@@ -283,7 +283,7 @@ static void multi_recv_worker(void *arg)
 	(void)arg;
 	for (uint32_t i = 0; i < TEST_MAX_MSGS; i++) {
 		uint32_t val = 0;
-		int ret      = eas_msgq_get(&multi_mq, &val, EAS_MSGQ_WAIT_FOREVER);
+		int ret = eas_msgq_get(&multi_mq, &val, EAS_MSGQ_WAIT_FOREVER);
 		if (ret != 0 || val != i)
 			multi_failures++;
 	}
@@ -294,8 +294,8 @@ static void multi_recv_worker(void *arg)
 
 static void test_multi_message_handoff(void)
 {
-	multi_failures  = 0;
-	multi_sent      = 0;
+	multi_failures = 0;
+	multi_sent = 0;
 	multi_recv_done = 0;
 	eas_msgq_init(&multi_mq, TEST_MSG_SIZE, TEST_MAX_MSGS, multi_buf);
 
@@ -329,7 +329,7 @@ static void timeout_worker(void *arg)
 {
 	(void)arg;
 	uint32_t val = 0;
-	timeout_ret  = eas_msgq_get(&timeout_mq, &val, EAS_MS_TO_TICKS(50));
+	timeout_ret = eas_msgq_get(&timeout_mq, &val, EAS_MS_TO_TICKS(50));
 	for (;;)
 		eas_thread_sleep(1000);
 }

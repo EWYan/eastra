@@ -57,8 +57,8 @@ struct mlist {
 
 static inline void mlist_init(struct mlist *list)
 {
-	list->head.next  = &list->head;
-	list->head.prev  = &list->head;
+	list->head.next = &list->head;
+	list->head.prev = &list->head;
 	list->head.count = 0;
 }
 
@@ -132,11 +132,11 @@ static inline void mlist_insert_before(struct mlist *list, struct mlist_node *be
 static inline void mlist_remove(struct mlist_node *node)
 {
 	struct mlist *list = node->list;
-	node->prev->next   = node->next;
-	node->next->prev   = node->prev;
-	node->prev         = NULL;
-	node->next         = NULL;
-	node->list         = NULL;
+	node->prev->next = node->next;
+	node->next->prev = node->prev;
+	node->prev = NULL;
+	node->next = NULL;
+	node->list = NULL;
 	list->head.count--;
 }
 
@@ -173,10 +173,10 @@ static inline unsigned int mlist_length(const struct mlist *list)
 	     &(entry)->member != &(list)->head;                      \
 	     (entry) = mlist_entry((entry)->member.next, type, member))
 
-#define mlist_for_each_entry_safe(list, entry, tmp, type, member)       \
-	for ((entry) = mlist_entry((list)->head.next, type, member),    \
-	    (tmp)    = mlist_entry((entry)->member.next, type, member); \
-	     &(entry)->member != &(list)->head;                         \
+#define mlist_for_each_entry_safe(list, entry, tmp, type, member)    \
+	for ((entry) = mlist_entry((list)->head.next, type, member), \
+	    (tmp) = mlist_entry((entry)->member.next, type, member); \
+	     &(entry)->member != &(list)->head;                      \
 	     (entry) = (tmp), (tmp) = mlist_entry((entry)->member.next, type, member))
 
 #endif /* MLIST_H */

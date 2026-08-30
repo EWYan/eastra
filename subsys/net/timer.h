@@ -35,8 +35,8 @@ struct ntimer {
 static inline void ntimer_start(struct ntimer *t, eas_tick_t timeout, eas_tick_t period)
 {
 	t->expired = eas_tick_get() + timeout;
-	t->period  = period;
-	t->active  = true;
+	t->period = period;
+	t->active = true;
 }
 
 /**
@@ -53,7 +53,7 @@ static inline bool ntimer_check(struct ntimer *t)
 		return false;
 	}
 
-	eas_tick_t now     = eas_tick_get();
+	eas_tick_t now = eas_tick_get();
 	eas_tick_t expired = t->expired;
 
 	if (!CLOCK_EXPIRED(expired, now)) {

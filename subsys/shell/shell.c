@@ -114,8 +114,8 @@ static uint32_t shell_parse_cmdline(char *cmd_line, char *argv[], uint32_t count
 			break;
 
 		argv[argc++] = &cmd_line[s];
-		cmd_line[e]  = '\0';
-		s            = e + 1;
+		cmd_line[e] = '\0';
+		s = e + 1;
 	}
 
 	return argc;

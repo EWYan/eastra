@@ -83,7 +83,7 @@ net_err_t udp_bind(struct udp_sock *sock, uint32_t ip, uint16_t port)
 		}
 	}
 
-	sock->local_ip   = ip;
+	sock->local_ip = ip;
 	sock->local_port = port;
 	dlist_append(&udp_socks, &sock->list_node);
 	net_unlock();
@@ -95,7 +95,7 @@ net_err_t udp_connect(struct udp_sock *sock, uint32_t ip, uint16_t port)
 	if (sock == NULL)
 		return NET_ERR_ARG;
 	net_lock();
-	sock->remote_ip   = ip;
+	sock->remote_ip = ip;
 	sock->remote_port = port;
 	sock->flags |= UDP_FLAGS_CONNECTED;
 	net_unlock();
@@ -107,7 +107,7 @@ void udp_disconnect(struct udp_sock *sock)
 	if (sock == NULL)
 		return;
 	net_lock();
-	sock->remote_ip   = 0;
+	sock->remote_ip = 0;
 	sock->remote_port = 0;
 	sock->flags &= ~UDP_FLAGS_CONNECTED;
 	net_unlock();
@@ -118,7 +118,7 @@ void udp_recv(struct udp_sock *sock, udp_recv_fn recv, void *arg)
 	if (sock == NULL)
 		return;
 	net_lock();
-	sock->recv     = recv;
+	sock->recv = recv;
 	sock->recv_arg = arg;
 	net_unlock();
 }
@@ -137,7 +137,7 @@ net_err_t udp_sendto(struct udp_sock *sock, struct nbuf *nb, uint32_t dst_ip, ui
 	 * the same interface is passed to ipv4_output to avoid a second
 	 * route lookup. */
 	struct net_if *iface = NULL;
-	uint32_t src_ip      = sock->local_ip;
+	uint32_t src_ip = sock->local_ip;
 	if (src_ip == 0) {
 		iface = ipv4_route(dst_ip);
 		if (iface == NULL)
@@ -154,8 +154,8 @@ net_err_t udp_sendto(struct udp_sock *sock, struct nbuf *nb, uint32_t dst_ip, ui
 
 	udp->src_port = net_htons(sock->local_port);
 	udp->dst_port = net_htons(dst_port);
-	udp->len      = net_htons((uint16_t)(nb->len));
-	udp->chksum   = 0;
+	udp->len = net_htons((uint16_t)(nb->len));
+	udp->chksum = 0;
 
 	/* Compute UDP checksum (optional but we always compute it). */
 	udp->chksum = net_chksum_udp(nb, src_ip, dst_ip, (uint16_t)nb->len);
@@ -194,7 +194,7 @@ void udp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
 
 	uint16_t dst_port = net_ntohs(udp->dst_port);
 	uint16_t src_port = net_ntohs(udp->src_port);
-	uint16_t udp_len  = net_ntohs(udp->len);
+	uint16_t udp_len = net_ntohs(udp->len);
 
 	/* Truncate to UDP length. */
 	if (udp_len <= nb->len && udp_len >= UDP_HDR_LEN)

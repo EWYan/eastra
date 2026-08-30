@@ -122,8 +122,8 @@ static inline void dlist_remove(struct dlist_node *node)
 {
 	node->prev->next = node->next;
 	node->next->prev = node->prev;
-	node->prev       = NULL;
-	node->next       = NULL;
+	node->prev = NULL;
+	node->next = NULL;
 }
 
 static inline struct dlist_node *dlist_remove_head(struct dlist *list)
@@ -163,10 +163,10 @@ static inline unsigned int dlist_length(const struct dlist *list)
 	     &(entry)->member != &(list)->head;                      \
 	     (entry) = dlist_entry((entry)->member.next, type, member))
 
-#define dlist_for_each_entry_safe(list, entry, tmp, type, member)       \
-	for ((entry) = dlist_entry((list)->head.next, type, member),    \
-	    (tmp)    = dlist_entry((entry)->member.next, type, member); \
-	     &(entry)->member != &(list)->head;                         \
+#define dlist_for_each_entry_safe(list, entry, tmp, type, member)    \
+	for ((entry) = dlist_entry((list)->head.next, type, member), \
+	    (tmp) = dlist_entry((entry)->member.next, type, member); \
+	     &(entry)->member != &(list)->head;                      \
 	     (entry) = (tmp), (tmp) = dlist_entry((entry)->member.next, type, member))
 
 #endif /* DLIST_H */

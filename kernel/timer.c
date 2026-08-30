@@ -21,7 +21,7 @@ void ktimer_process(eas_tick_t ticks)
 	unsigned int flag = arch_irq_lock();
 
 	while (!mlist_is_empty(&g_timer_list)) {
-		pos                     = mlist_peek_head(&g_timer_list);
+		pos = mlist_peek_head(&g_timer_list);
 		struct eas_timer *timer = mlist_entry(pos, struct eas_timer, node);
 
 		if (!CLOCK_EXPIRED(timer->expire_ticks, ticks)) {
@@ -37,14 +37,14 @@ void ktimer_process(eas_tick_t ticks)
 
 void eas_timer_init(struct eas_timer *timer, eas_timer_expire_t fn, void *arg)
 {
-	timer->fn  = fn;
+	timer->fn = fn;
 	timer->arg = arg;
 	mlist_node_init(&(timer->node));
 }
 
 void eas_timer_start(struct eas_timer *timer, eas_tick_t duration)
 {
-	unsigned int flag   = arch_irq_lock();
+	unsigned int flag = arch_irq_lock();
 	timer->expire_ticks = eas_tick_get() + duration;
 
 	if (mlist_node_in_list(&timer->node))

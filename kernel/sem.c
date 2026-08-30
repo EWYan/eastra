@@ -25,9 +25,9 @@ int eas_sem_take(struct eas_sem *sem, eas_tick_t timeout)
 	if (arch_in_isr()) {
 		return EINVAL;
 	}
-	bool wakeup            = false;
+	bool wakeup = false;
 	struct eas_thread *cur = g_current_thread;
-	eas_tick_t pre_ticks   = eas_tick_get();
+	eas_tick_t pre_ticks = eas_tick_get();
 
 	for (;;) {
 		unsigned int key = arch_irq_lock();
@@ -67,8 +67,8 @@ int eas_sem_take(struct eas_sem *sem, eas_tick_t timeout)
 
 static int eas_sem_give_internal(struct eas_sem *sem, bool give_all)
 {
-	bool switch_required    = false;
-	unsigned int key        = arch_irq_lock();
+	bool switch_required = false;
+	unsigned int key = arch_irq_lock();
 	struct mlist *wait_list = &sem->waiters;
 	if (sem->count == sem->limit) {
 		arch_irq_restore(key);
@@ -86,7 +86,7 @@ static int eas_sem_give_internal(struct eas_sem *sem, bool give_all)
 		struct mlist_node *tmp;
 		mlist_for_each_safe(wait_list, pos, tmp) {
 			struct eas_thread *thread = mlist_entry(pos, struct eas_thread, wait_node);
-			switch_required           = ksched_wakeup(thread);
+			switch_required = ksched_wakeup(thread);
 		}
 	} else {
 		struct eas_thread *thread =

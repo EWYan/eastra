@@ -12,9 +12,9 @@ bool ringbuf_init(struct ringbuf *ringbuf, void *buffer, size_t size)
 	if (ringbuf == NULL || buffer == NULL || size < 2)
 		return false;
 
-	ringbuf->head   = 0;
-	ringbuf->tail   = 0;
-	ringbuf->size   = size;
+	ringbuf->head = 0;
+	ringbuf->tail = 0;
+	ringbuf->size = size;
 	ringbuf->buffer = buffer;
 	return true;
 }
@@ -69,7 +69,7 @@ bool ringbuf_is_less_or_equal(const struct ringbuf *ringbuf, size_t left, size_t
 	if (ringbuf == NULL || ringbuf->size < 2 || left >= ringbuf->size || right >= ringbuf->size)
 		return false;
 
-	size_t left_offset  = (left + ringbuf->size - ringbuf->tail) % ringbuf->size;
+	size_t left_offset = (left + ringbuf->size - ringbuf->tail) % ringbuf->size;
 	size_t right_offset = (right + ringbuf->size - ringbuf->tail) % ringbuf->size;
 	return left_offset <= right_offset;
 }
@@ -84,7 +84,7 @@ size_t ringbuf_add_data(struct ringbuf *ringbuf, size_t offset, const void *data
 		return 0;
 
 	size_t count = RING_BUF_MIN(size, space - offset);
-	size_t head  = (ringbuf->head + offset) % ringbuf->size;
+	size_t head = (ringbuf->head + offset) % ringbuf->size;
 	size_t first = RING_BUF_MIN(ringbuf->size - head, count);
 
 	memcpy(&ringbuf->buffer[head], data, first);
@@ -107,7 +107,7 @@ size_t ringbuf_get_data(struct ringbuf *ringbuf, size_t offset, void *data, size
 		return 0;
 
 	size_t count = RING_BUF_MIN(size, used - offset);
-	size_t tail  = (ringbuf->tail + offset) % ringbuf->size;
+	size_t tail = (ringbuf->tail + offset) % ringbuf->size;
 	size_t first = RING_BUF_MIN(ringbuf->size - tail, count);
 
 	memcpy(data, &ringbuf->buffer[tail], first);

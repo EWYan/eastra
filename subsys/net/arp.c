@@ -69,8 +69,8 @@ void arp_init(void)
  *     -1 if the table holds no match and every slot is PENDING. */
 static int find_available(uint32_t ip, struct net_if *iface)
 {
-	int empty           = -1;
-	int oldest          = -1;
+	int empty = -1;
+	int oldest = -1;
 	uint16_t oldest_age = UINT16_MAX;
 	for (int i = 0; i < CONFIG_ARP_TABLE_SIZE; i++) {
 		struct arp_entry *e = &arp_table[i];
@@ -84,7 +84,7 @@ static int find_available(uint32_t ip, struct net_if *iface)
 				empty = i;
 		} else if (e->state == ARP_STATE_STABLE && e->age < oldest_age) {
 			oldest_age = e->age;
-			oldest     = i;
+			oldest = i;
 		}
 	}
 	return empty >= 0 ? empty : oldest;
@@ -93,8 +93,8 @@ static int find_available(uint32_t ip, struct net_if *iface)
 static void make_stable(struct arp_entry *e, const uint8_t *mac)
 {
 	memcpy(e->mac, mac, ETH_ADDR_LEN);
-	e->state   = ARP_STATE_STABLE;
-	e->age     = ARP_MAX_AGE;
+	e->state = ARP_STATE_STABLE;
+	e->age = ARP_MAX_AGE;
 	e->retries = 0;
 }
 
@@ -116,7 +116,7 @@ static void flush_pending(struct arp_entry *e)
 	struct slist_node *node;
 	while ((node = slist_remove_head(&e->pending)) != NULL) {
 		struct arp_pend *p = slist_entry(node, struct arp_pend, node);
-		net_err_t err      = net_ethernet_out(e->iface, e->mac, p->nb, ETH_TYPE_IPv4);
+		net_err_t err = net_ethernet_out(e->iface, e->mac, p->nb, ETH_TYPE_IPv4);
 		if (err != NET_ERR_OK)
 			nbuf_free(p->nb);
 		memp_free(ARP_PEND_POOL, p);
@@ -129,7 +129,7 @@ bool arp_lookup(struct net_if *iface, uint32_t ip, uint8_t *mac)
 		return false;
 
 	net_lock();
-	int idx    = find_available(ip, iface);
+	int idx = find_available(ip, iface);
 	bool found = false;
 	if (idx >= 0 && arp_table[idx].state == ARP_STATE_STABLE && arp_table[idx].ip == ip) {
 		memcpy(mac, arp_table[idx].mac, ETH_ADDR_LEN);
@@ -156,11 +156,11 @@ static net_err_t send_arp(struct net_if *iface, uint16_t opcode, const uint8_t *
 		return NET_ERR_BUF;
 	}
 
-	arp->hwtype   = net_htons(ARP_HW_ETHERNET);
-	arp->proto    = net_htons(ETH_TYPE_IPv4);
-	arp->hwlen    = ETH_ADDR_LEN;
+	arp->hwtype = net_htons(ARP_HW_ETHERNET);
+	arp->proto = net_htons(ETH_TYPE_IPv4);
+	arp->hwlen = ETH_ADDR_LEN;
 	arp->protolen = 4;
-	arp->opcode   = net_htons(opcode);
+	arp->opcode = net_htons(opcode);
 	memcpy(arp->shwaddr, iface->hwaddr, ETH_ADDR_LEN);
 	arp->sipaddr = iface->ip_addr;
 	if (dst_hw != NULL)
@@ -215,9 +215,9 @@ static net_err_t enqueue_pending(struct net_if *iface, uint32_t ip, struct nbuf 
 	 * stable entry is safe; there is no pending queue to drain). */
 	memset(e, 0, sizeof(*e));
 	slist_init(&e->pending);
-	e->ip      = ip;
-	e->iface   = iface;
-	e->state   = ARP_STATE_PENDING;
+	e->ip = ip;
+	e->iface = iface;
+	e->state = ARP_STATE_PENDING;
 	e->retries = ARP_REQUEST_RETRY;
 
 	slist_append(&e->pending, &p->node);
@@ -270,7 +270,7 @@ void arp_input(struct nbuf *nb, struct net_if *iface)
 				/* No match -- use the empty/oldest-stable slot. */
 				memset(e, 0, sizeof(*e));
 				slist_init(&e->pending);
-				e->ip    = arp->sipaddr;
+				e->ip = arp->sipaddr;
 				e->iface = iface;
 				make_stable(e, arp->shwaddr);
 			}

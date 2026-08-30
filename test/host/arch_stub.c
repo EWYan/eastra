@@ -26,7 +26,7 @@ void arch_syscall_yield(void)
 	ksched_resched();
 	if (g_switch_target != NULL) {
 		g_current_thread = g_switch_target;
-		g_switch_target  = NULL;
+		g_switch_target = NULL;
 	}
 }
 

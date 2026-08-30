@@ -234,7 +234,7 @@ static void test_offset_access(void)
 	assert(ringbuf_get_size(&rb) == sizeof(in));
 
 	/* Write at a non-zero offset does not advance head */
-	uint8_t patch[2]   = {0xAA, 0xBB};
+	uint8_t patch[2] = {0xAA, 0xBB};
 	size_t before_size = ringbuf_get_size(&rb);
 	assert(ringbuf_add_data(&rb, 2, patch, sizeof(patch)) == sizeof(patch));
 	assert(ringbuf_get_size(&rb) == before_size);

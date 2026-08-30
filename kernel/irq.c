@@ -35,7 +35,7 @@ int eas_irq_attach(int irq, eas_irq_handler_t handler, void *arg)
 		return -1;
 
 	g_irq_table[irq].handler = handler;
-	g_irq_table[irq].arg     = arg;
+	g_irq_table[irq].arg = arg;
 	return 0;
 }
 
@@ -67,7 +67,7 @@ int eas_irq_detach(int irq)
 		return -1;
 
 	g_irq_table[irq].handler = NULL;
-	g_irq_table[irq].arg     = NULL;
+	g_irq_table[irq].arg = NULL;
 	return 0;
 }
 

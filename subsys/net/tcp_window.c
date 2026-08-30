@@ -78,7 +78,7 @@ bool tcp_window_update(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack
 	if (TCP_SEQ_LT(sock->snd_wl1, seg_seq) ||
 	    (sock->snd_wl1 == seg_seq && TCP_SEQ_LEQ(sock->snd_wl2, seg_ack))) {
 		NET_DBG("snd :%u peer window %u -> %u\n", sock->local_port, sock->snd_wnd, seg_wnd);
-		bool grew     = seg_wnd > sock->snd_wnd;
+		bool grew = seg_wnd > sock->snd_wnd;
 		sock->snd_wnd = seg_wnd;
 		sock->snd_wl1 = seg_seq;
 		sock->snd_wl2 = seg_ack;
@@ -144,9 +144,9 @@ bool tcp_unacked_ack(struct tcp_sock *sock, uint32_t ack_no)
 
 void tcp_unacked_append(struct tcp_sock *sock, struct tcp_seg *seg, bool is_syn)
 {
-	eas_tick_t rto    = is_syn ? TCP_SYN_RTO_TICKS : TCP_DATA_RTO_TICKS;
-	seg->rtx_retries  = 0;
-	seg->first_tx     = eas_tick_get();
+	eas_tick_t rto = is_syn ? TCP_SYN_RTO_TICKS : TCP_DATA_RTO_TICKS;
+	seg->rtx_retries = 0;
+	seg->first_tx = eas_tick_get();
 	seg->rtx_deadline = seg->first_tx + rto;
 
 	sock->snd_nxt += seg->len;

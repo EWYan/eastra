@@ -163,7 +163,7 @@ static void test_aligned_alloc(void)
 
 	for (size_t i = 0; i < sizeof(aligns) / sizeof(aligns[0]); i++) {
 		size_t a = aligns[i];
-		void *p  = eas_aligned_alloc(a, 100);
+		void *p = eas_aligned_alloc(a, 100);
 		TEST_ASSERT_NOT_NULL(p, "aligned_alloc returned NULL");
 		TEST_ASSERT_EQ((uintptr_t)p & (a - 1), 0,
 			       "aligned_alloc returned misaligned pointer");

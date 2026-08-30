@@ -27,7 +27,7 @@ static void process_ticks(eas_tick_t ticks)
 
 static void test_sleep_blocks_and_wakes(struct eas_thread *high, struct eas_thread *medium)
 {
-	eas_tick_t start    = eas_tick_get();
+	eas_tick_t start = eas_tick_get();
 	eas_tick_t duration = EAS_MS_TO_TICKS(25);
 
 	assert(duration > 1);
@@ -51,8 +51,8 @@ static void test_sleep_blocks_and_wakes(struct eas_thread *high, struct eas_thre
 static void test_sleepers_wake_by_deadline(struct eas_thread *high, struct eas_thread *medium,
 					   struct eas_thread *low)
 {
-	eas_tick_t start           = eas_tick_get();
-	eas_tick_t high_duration   = EAS_MS_TO_TICKS(50);
+	eas_tick_t start = eas_tick_get();
+	eas_tick_t high_duration = EAS_MS_TO_TICKS(50);
 	eas_tick_t medium_duration = EAS_MS_TO_TICKS(20);
 
 	assert(high_duration > medium_duration);
@@ -142,10 +142,10 @@ int main(void)
 {
 	eas_kernel_init();
 
-	struct eas_thread *low    = eas_thread_create(&threads[0], "low", 10, stacks[0],
-						      sizeof(stacks[0]), worker, NULL);
-	struct eas_thread *high   = eas_thread_create(&threads[1], "high", 30, stacks[1],
-						      sizeof(stacks[1]), worker, NULL);
+	struct eas_thread *low = eas_thread_create(&threads[0], "low", 10, stacks[0],
+						   sizeof(stacks[0]), worker, NULL);
+	struct eas_thread *high = eas_thread_create(&threads[1], "high", 30, stacks[1],
+						    sizeof(stacks[1]), worker, NULL);
 	struct eas_thread *medium = eas_thread_create(&threads[2], "medium", 20, stacks[2],
 						      sizeof(stacks[2]), worker, NULL);
 

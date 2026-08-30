@@ -36,7 +36,7 @@ static const char g_digits_upper[] = "0123456789ABCDEF";
 static size_t fmt_uint(char *buf, size_t bufsz, uint64_t value, unsigned int base, bool upper)
 {
 	const char *digits = upper ? g_digits_upper : g_digits_lower;
-	size_t n           = 0;
+	size_t n = 0;
 
 	do {
 		if (n >= bufsz)
@@ -47,8 +47,8 @@ static size_t fmt_uint(char *buf, size_t bufsz, uint64_t value, unsigned int bas
 
 	/* reverse in place */
 	for (size_t i = 0; i < n / 2; i++) {
-		char tmp       = buf[i];
-		buf[i]         = buf[n - 1 - i];
+		char tmp = buf[i];
+		buf[i] = buf[n - 1 - i];
 		buf[n - 1 - i] = tmp;
 	}
 	return n;
@@ -68,7 +68,7 @@ static void emit_number(uint64_t value, unsigned int base, bool upper, int width
 	char buf[32];
 	size_t ndigits = fmt_uint(buf, sizeof(buf), value, base, upper);
 
-	size_t prefix_len  = (sign != '\0') ? 1 : 0;
+	size_t prefix_len = (sign != '\0') ? 1 : 0;
 	size_t content_len = prefix_len + ndigits;
 
 	if (left_align) {
@@ -223,24 +223,24 @@ static const char *parse_precision(const char *fmt, struct fmt_spec *s)
 		p = p * 10 + (*fmt - '0');
 		fmt++;
 	}
-	s->precision     = p;
+	s->precision = p;
 	s->has_precision = true;
 	return fmt;
 }
 
 static const char *parse_spec(const char *fmt, struct fmt_spec *s)
 {
-	s->width         = 0;
-	s->precision     = -1;
+	s->width = 0;
+	s->precision = -1;
 	s->has_precision = false;
-	s->zero_pad      = false;
-	s->left_align    = false;
-	s->plus          = false;
-	s->space         = false;
-	s->alt           = false;
-	s->length        = '\0';
-	s->length2       = 0;
-	s->conv          = '\0';
+	s->zero_pad = false;
+	s->left_align = false;
+	s->plus = false;
+	s->space = false;
+	s->alt = false;
+	s->length = '\0';
+	s->length2 = 0;
+	s->conv = '\0';
 
 	fmt = parse_flags(fmt, s);
 	fmt = parse_width(fmt, s);
@@ -306,7 +306,7 @@ static size_t fmt_double_body(char *buf, size_t bufsz, double v, char conv, int 
 
 	/* Decimal exponent estimation via scaling. */
 	int exp10 = 0;
-	double t  = v;
+	double t = v;
 	if (t != 0.0) {
 		if (t >= 10.0) {
 			while (t >= 10.0) {
@@ -325,7 +325,7 @@ static size_t fmt_double_body(char *buf, size_t bufsz, double v, char conv, int 
 	if (conv == 'e' || conv == 'E') {
 		use_exp = true;
 	} else if (conv == 'g' || conv == 'G') {
-		int gp  = (prec == 0) ? 1 : prec;
+		int gp = (prec == 0) ? 1 : prec;
 		use_exp = (exp10 < -4 || exp10 >= gp);
 		/* %g's precision counts significant digits.  For %e style that
 		 * is digits-after-point = gp-1; for %f style it is gp-1-exp10
@@ -346,7 +346,7 @@ static size_t fmt_double_body(char *buf, size_t bufsz, double v, char conv, int 
 			lead = 0;
 		if (lead > 9)
 			lead = 9;
-		buf[len++]  = (char)('0' + lead);
+		buf[len++] = (char)('0' + lead);
 		double frac = t - lead;
 		if (prec > 0 || alt) {
 			if (len < bufsz)
@@ -435,7 +435,7 @@ static void emit_double(double v, char conv, const struct fmt_spec *s)
 	bool negative = false;
 	if (v < 0.0) {
 		negative = true;
-		v        = -v;
+		v = -v;
 	}
 
 	/* inf / nan detection without libm (v != v is NaN). */
@@ -550,7 +550,7 @@ void vprintk(const char *format, va_list args)
 				uint64_t mag;
 				if (v < 0) {
 					sign = '-';
-					mag  = (uint64_t)(-v);
+					mag = (uint64_t)(-v);
 				} else {
 					if (s.plus)
 						sign = '+';

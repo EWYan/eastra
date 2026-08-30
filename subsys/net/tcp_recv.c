@@ -109,7 +109,7 @@ static void tcp_ooo_drain(struct tcp_sock *sock)
 		if (e->seq != sock->rcv_nxt)
 			break;
 
-		struct nbuf *nb  = e->nb;
+		struct nbuf *nb = e->nb;
 		uint32_t seg_end = e->seq + e->len;
 		dlist_remove(&e->node);
 		tcp_ooo_free(e);
@@ -143,7 +143,7 @@ static bool tcp_ooo_queue(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf *
 	struct tcp_ooo_entry *new = tcp_ooo_alloc();
 	if (new == NULL)
 		return false; /* queue full: drop, the peer retransmits */
-	new->nb  = nb;
+	new->nb = nb;
 	new->seq = seg_seq;
 	new->len = len;
 
@@ -205,8 +205,8 @@ static void tcp_input_data(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf 
 static uint16_t tcp_parse_mss(const struct tcp_hdr *tcp, uint16_t hdr_len)
 {
 	const uint8_t *opt = (const uint8_t *)tcp + TCP_HDR_LEN;
-	uint16_t opt_len   = hdr_len - TCP_HDR_LEN;
-	uint16_t i         = 0;
+	uint16_t opt_len = hdr_len - TCP_HDR_LEN;
+	uint16_t i = 0;
 
 	while (i + 1u < opt_len) {
 		uint8_t kind = opt[i];
@@ -312,12 +312,12 @@ static void tcp_handle_listen(struct tcp_sock *listener, uint8_t flags, uint32_t
 	if (child == NULL)
 		return;
 
-	child->local_ip    = listener->local_ip;
-	child->local_port  = listener->local_port;
-	child->parent      = listener;
-	child->recv        = listener->recv;
-	child->arg         = listener->arg;
-	child->remote_ip   = src_ip;
+	child->local_ip = listener->local_ip;
+	child->local_port = listener->local_port;
+	child->parent = listener;
+	child->recv = listener->recv;
+	child->arg = listener->arg;
+	child->remote_ip = src_ip;
 	child->remote_port = src_port;
 	/* Seed the window state from the client's SYN (it carries no
 	 * ack, so snd_wl2 stays zero). */
@@ -480,10 +480,10 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
 
 	uint16_t src_port = net_ntohs(tcp->src_port);
 	uint16_t dst_port = net_ntohs(tcp->dst_port);
-	uint8_t flags     = tcp->flags;
-	uint32_t seg_seq  = net_ntohl(tcp->seq);
-	uint32_t seg_ack  = net_ntohl(tcp->ack);
-	uint32_t seg_wnd  = net_ntohs(tcp->window);
+	uint8_t flags = tcp->flags;
+	uint32_t seg_seq = net_ntohl(tcp->seq);
+	uint32_t seg_ack = net_ntohl(tcp->ack);
+	uint32_t seg_wnd = net_ntohs(tcp->window);
 
 	/* Header length (in bytes) from the data-off field. */
 	uint16_t hdr_len = (uint16_t)((tcp->data_off >> 4) * 4u);
@@ -516,7 +516,7 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
 	 * on the destination port: a new connection request, handled
 	 * by the listener path. */
 	struct tcp_sock *match = NULL;
-	struct tcp_sock *wild  = NULL;
+	struct tcp_sock *wild = NULL;
 	struct tcp_sock *it;
 	dlist_for_each_entry(&tcp_socks, it, struct tcp_sock, list_node) {
 		if (it->local_port != dst_port)

@@ -46,10 +46,10 @@ static void echo_recv(void *arg, struct udp_sock *sock, struct nbuf *nb, uint32_
 {
 	(void)arg;
 	(void)sock;
-	g_echo_nb       = nb;
-	g_echo_src_ip   = src_ip;
+	g_echo_nb = nb;
+	g_echo_src_ip = src_ip;
 	g_echo_src_port = src_port;
-	g_echo_got      = true;
+	g_echo_got = true;
 }
 
 static void test_udp_echo(void)

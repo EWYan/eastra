@@ -75,8 +75,8 @@ static void tcp_inject(struct net_if *iface, uint32_t src_ip, uint32_t dst_ip, u
 		       uint16_t dst_port, uint8_t flags, uint32_t seq, uint32_t ack,
 		       const void *payload, size_t plen)
 {
-	uint16_t tcp_len   = (uint16_t)(TCP_HDR_LEN + plen);
-	uint16_t ip_len    = (uint16_t)(IPv4_HDR_LEN + tcp_len);
+	uint16_t tcp_len = (uint16_t)(TCP_HDR_LEN + plen);
+	uint16_t ip_len = (uint16_t)(IPv4_HDR_LEN + tcp_len);
 	uint16_t frame_len = (uint16_t)(ETH_HDR_LEN + ip_len);
 
 	struct nbuf *nb = nbuf_alloc(0, frame_len);
@@ -88,28 +88,28 @@ static void tcp_inject(struct net_if *iface, uint32_t src_ip, uint32_t dst_ip, u
 	eth->type = net_htons(ETH_TYPE_IPv4);
 
 	struct ipv4_hdr *ip = nbuf_put(nb, IPv4_HDR_LEN);
-	ip->ver_ihl         = (4u << 4) | 5u;
-	ip->tos             = 0;
-	ip->tot_len         = net_htons(ip_len);
-	ip->id              = 0;
-	ip->frag_off        = 0;
-	ip->ttl             = 64;
-	ip->proto           = IPv4_PROTO_TCP;
-	ip->chksum          = 0;
-	ip->src             = src_ip;
-	ip->dst             = dst_ip;
-	ip->chksum          = net_chksum_ip(ip, IPv4_HDR_LEN);
+	ip->ver_ihl = (4u << 4) | 5u;
+	ip->tos = 0;
+	ip->tot_len = net_htons(ip_len);
+	ip->id = 0;
+	ip->frag_off = 0;
+	ip->ttl = 64;
+	ip->proto = IPv4_PROTO_TCP;
+	ip->chksum = 0;
+	ip->src = src_ip;
+	ip->dst = dst_ip;
+	ip->chksum = net_chksum_ip(ip, IPv4_HDR_LEN);
 
 	struct tcp_hdr *tcp = nbuf_put(nb, TCP_HDR_LEN);
-	tcp->src_port       = net_htons(src_port);
-	tcp->dst_port       = net_htons(dst_port);
-	tcp->seq            = net_htonl(seq);
-	tcp->ack            = net_htonl(ack);
-	tcp->data_off       = (uint8_t)((TCP_HDR_LEN / 4u) << 4);
-	tcp->flags          = flags;
-	tcp->window         = net_htons(0xFFFF);
-	tcp->urg_ptr        = 0;
-	tcp->chksum         = 0;
+	tcp->src_port = net_htons(src_port);
+	tcp->dst_port = net_htons(dst_port);
+	tcp->seq = net_htonl(seq);
+	tcp->ack = net_htonl(ack);
+	tcp->data_off = (uint8_t)((TCP_HDR_LEN / 4u) << 4);
+	tcp->flags = flags;
+	tcp->window = net_htons(0xFFFF);
+	tcp->urg_ptr = 0;
+	tcp->chksum = 0;
 	if (plen > 0)
 		memcpy(nbuf_put(nb, (uint16_t)plen), payload, plen);
 
@@ -152,16 +152,16 @@ static void test_tcp_recv_cb(void *arg, struct tcp_sock *sock, struct nbuf *nb, 
 		n = sizeof(test_tcp_rxbuf) - 1;
 	memcpy(test_tcp_rxbuf, nb->payload, n);
 	test_tcp_rxbuf[n] = '\0';
-	test_tcp_rxlen    = n;
+	test_tcp_rxlen = n;
 	nbuf_free(nb);
 }
 
 static void test_tcp_reset_cbs(void)
 {
 	test_tcp_accepted = NULL;
-	test_tcp_accepts  = 0;
+	test_tcp_accepts = 0;
 	test_tcp_rxbuf[0] = '\0';
-	test_tcp_rxlen    = 0;
+	test_tcp_rxlen = 0;
 }
 
 __attribute__((unused)) static void test_tcp_passive_handshake(void)
@@ -171,7 +171,7 @@ __attribute__((unused)) static void test_tcp_passive_handshake(void)
 		   NET_MAKE_IP(255, 255, 255, 0), 0);
 	net_if_set_up(&tcp_fake_if);
 	tcp_fake_if.link_flags = 0;
-	tcp_fake_if.output     = tcp_capture_output;
+	tcp_fake_if.output = tcp_capture_output;
 
 	struct tcp_sock *sock = tcp_new();
 	TEST_ASSERT_NOT_NULL(sock, "tcp_new failed");
@@ -180,8 +180,8 @@ __attribute__((unused)) static void test_tcp_passive_handshake(void)
 	tcp_accept(sock, test_tcp_accept_cb, NULL);
 	test_tcp_reset_cbs();
 
-	uint32_t peer_ip   = NET_MAKE_IP(192, 168, 99, 7);
-	uint32_t our_ip    = NET_MAKE_IP(192, 168, 99, 1);
+	uint32_t peer_ip = NET_MAKE_IP(192, 168, 99, 7);
+	uint32_t our_ip = NET_MAKE_IP(192, 168, 99, 1);
 	uint16_t peer_port = 5000;
 
 	uint32_t saved_count = tcp_tx_count;
@@ -245,7 +245,7 @@ static void test_tcp_data_path(void)
 		   NET_MAKE_IP(255, 255, 255, 0), 0);
 	net_if_set_up(&tcp_fake_if);
 	tcp_fake_if.link_flags = 0;
-	tcp_fake_if.output     = tcp_capture_output;
+	tcp_fake_if.output = tcp_capture_output;
 
 	struct tcp_sock *l = tcp_new();
 	TEST_ASSERT_NOT_NULL(l, "tcp_new failed");
@@ -255,8 +255,8 @@ static void test_tcp_data_path(void)
 	tcp_recv(l, test_tcp_recv_cb, NULL); /* children inherit it at fork */
 	test_tcp_reset_cbs();
 
-	uint32_t peer_ip   = NET_MAKE_IP(192, 168, 99, 7);
-	uint32_t our_ip    = NET_MAKE_IP(192, 168, 99, 1);
+	uint32_t peer_ip = NET_MAKE_IP(192, 168, 99, 7);
+	uint32_t our_ip = NET_MAKE_IP(192, 168, 99, 1);
 	uint16_t peer_port = 5000;
 
 	/* Handshake (peer ISN 2000); the accept callback yields the child. */
@@ -274,7 +274,7 @@ static void test_tcp_data_path(void)
 
 	/* tcp_send: one tracked data segment on the wire. */
 	uint32_t saved_count = tcp_tx_count;
-	net_err_t err        = tcp_send(child, "ping", 4);
+	net_err_t err = tcp_send(child, "ping", 4);
 	TEST_ASSERT_EQ(err, NET_ERR_OK, "tcp_send failed");
 
 	cap = tcp_tx_capture;

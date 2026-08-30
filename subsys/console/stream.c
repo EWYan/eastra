@@ -82,7 +82,7 @@ static void stream_rx_fill(struct uart_stream *stream)
 			break;
 
 		size_t stored = ringbuf_add_data(&stream->rx_ringbuf, 0, chunk, (size_t)got);
-		notify        = notify || (stored > 0);
+		notify = notify || (stored > 0);
 
 		/* If the ring is full, drop the tail of this burst on the
 		 * floor -- the alternative is stalling with the IRQ asserted,
@@ -140,7 +140,7 @@ int stream_set_txbuf(struct uart_stream *stream, void *buf, size_t size)
 		return -EINVAL;
 
 	unsigned int key = arch_irq_lock();
-	bool ok          = ringbuf_init(&stream->tx_ringbuf, buf, size);
+	bool ok = ringbuf_init(&stream->tx_ringbuf, buf, size);
 	arch_irq_restore(key);
 
 	return ok ? 0 : -EINVAL;
@@ -152,7 +152,7 @@ int stream_set_rxbuf(struct uart_stream *stream, void *buf, size_t size)
 		return -EINVAL;
 
 	unsigned int key = arch_irq_lock();
-	bool ok          = ringbuf_init(&stream->rx_ringbuf, buf, size);
+	bool ok = ringbuf_init(&stream->rx_ringbuf, buf, size);
 	arch_irq_restore(key);
 
 	return ok ? 0 : -EINVAL;
@@ -172,7 +172,7 @@ ssize_t stream_write(struct uart_stream *stream, const void *buf, size_t size)
 
 	while (remaining > 0) {
 		unsigned int key = arch_irq_lock();
-		size_t added     = ringbuf_add_data(&stream->tx_ringbuf, 0, p, remaining);
+		size_t added = ringbuf_add_data(&stream->tx_ringbuf, 0, p, remaining);
 		arch_irq_restore(key);
 
 		if (added > 0) {
@@ -200,12 +200,12 @@ ssize_t stream_read(struct uart_stream *stream, void *buf, size_t size)
 	if (stream->rx_ringbuf.buffer == NULL)
 		return -EINVAL;
 
-	uint8_t *p       = buf;
+	uint8_t *p = buf;
 	size_t got_total = 0;
 
 	while (got_total == 0) {
 		unsigned int key = arch_irq_lock();
-		size_t got       = ringbuf_get_data(&stream->rx_ringbuf, 0, p, size, false);
+		size_t got = ringbuf_get_data(&stream->rx_ringbuf, 0, p, size, false);
 		arch_irq_restore(key);
 
 		if (got > 0) {

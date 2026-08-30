@@ -116,7 +116,7 @@ void ksched_init(void)
 	mlist_init(&g_suspended_list);
 
 	g_current_thread = NULL;
-	g_idle_thread    = NULL;
+	g_idle_thread = NULL;
 
 	ksched_timer_init();
 
@@ -226,7 +226,7 @@ void ksched_resched(void)
 	}
 
 	struct eas_thread *next = ksched_pick_next();
-	g_switch_target         = (next != current) ? next : NULL;
+	g_switch_target = (next != current) ? next : NULL;
 }
 
 void eas_sched_lock(void)
@@ -238,7 +238,7 @@ void eas_sched_lock(void)
 
 void eas_sched_unlock(void)
 {
-	unsigned int key  = arch_irq_lock();
+	unsigned int key = arch_irq_lock();
 	bool need_resched = false;
 
 	if (g_sched_lock_count > 0) {
@@ -246,7 +246,7 @@ void eas_sched_unlock(void)
 		if (g_sched_lock_count == 0) {
 			if (g_resched_needed == 1) {
 				g_resched_needed = 0;
-				need_resched     = true;
+				need_resched = true;
 			}
 
 			struct mlist_node *pos;

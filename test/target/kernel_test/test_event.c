@@ -101,7 +101,7 @@ static volatile int waiter_done;
 static void waiter_worker(void *arg)
 {
 	(void)arg;
-	int ret     = eas_event_wait(&handoff_ev, 0x1, EAS_EVENT_OR, NULL, EAS_EVENT_WAIT_FOREVER);
+	int ret = eas_event_wait(&handoff_ev, 0x1, EAS_EVENT_OR, NULL, EAS_EVENT_WAIT_FOREVER);
 	waiter_done = (ret == 0) ? 1 : -1;
 	for (;;)
 		eas_thread_sleep(1000);
@@ -148,9 +148,9 @@ static volatile int multi_done[3];
 
 static void multi_waiter_worker(void *arg)
 {
-	int idx       = (int)(intptr_t)arg;
+	int idx = (int)(intptr_t)arg;
 	uint32_t bits = (idx == 0) ? 0x1 : (idx == 1 ? 0x2 : 0x4);
-	int ret       = eas_event_wait(&multi_ev, bits, EAS_EVENT_OR, NULL, EAS_EVENT_WAIT_FOREVER);
+	int ret = eas_event_wait(&multi_ev, bits, EAS_EVENT_OR, NULL, EAS_EVENT_WAIT_FOREVER);
 	multi_done[idx] = (ret == 0) ? 1 : -1;
 	for (;;)
 		eas_thread_sleep(1000);

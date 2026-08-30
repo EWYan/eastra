@@ -105,7 +105,7 @@ static void test_lock_unlock_state(void)
 static void high_prio_deferred_worker(void *arg)
 {
 	struct worker_ctx *ctx = arg;
-	ctx->ran               = 1;
+	ctx->ran = 1;
 	worker_park();
 }
 
@@ -153,7 +153,7 @@ static void test_lock_defers_higher_priority(void)
 static void yield_probe_worker(void *arg)
 {
 	struct worker_ctx *ctx = arg;
-	ctx->yield_seen        = 1;
+	ctx->yield_seen = 1;
 	worker_park();
 }
 

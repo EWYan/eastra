@@ -176,7 +176,7 @@ static int uart_16550_irq_recvbuf(const struct device *dev, uint8_t *rx, int siz
 static void uart_16550_irq_tx_enable(const struct device *dev, bool enable)
 {
 	uint8_t ier = rd(dev, REG_IER);
-	ier         = enable ? (ier | IER_TX_ENABLE) : (ier & ~IER_TX_ENABLE);
+	ier = enable ? (ier | IER_TX_ENABLE) : (ier & ~IER_TX_ENABLE);
 	wr(dev, REG_IER, ier);
 }
 
@@ -188,7 +188,7 @@ static int uart_16550_irq_tx_ready(const struct device *dev)
 static void uart_16550_irq_rx_enable(const struct device *dev, bool enable)
 {
 	uint8_t ier = rd(dev, REG_IER);
-	ier         = enable ? (ier | IER_RX_ENABLE) : (ier & ~IER_RX_ENABLE);
+	ier = enable ? (ier | IER_RX_ENABLE) : (ier & ~IER_RX_ENABLE);
 	wr(dev, REG_IER, ier);
 }
 
@@ -211,7 +211,7 @@ static int uart_16550_irq_callback_set(const struct device *dev, uart_irq_callba
 	struct uart_16550_data *d = data_of(dev);
 	if (d == NULL)
 		return -ENOSYS;
-	d->cb        = cb;
+	d->cb = cb;
 	d->user_data = user_data;
 	return 0;
 }
@@ -219,15 +219,15 @@ static int uart_16550_irq_callback_set(const struct device *dev, uart_irq_callba
 /* ---------------- ops table --------------------------------------- */
 
 const struct uart_driver_ops uart_16550_driver_ops = {
-	.poll_send        = uart_16550_poll_send,
-	.poll_recv        = uart_16550_poll_recv,
-	.irq_sendbuf      = uart_16550_irq_sendbuf,
-	.irq_recvbuf      = uart_16550_irq_recvbuf,
-	.irq_tx_enable    = uart_16550_irq_tx_enable,
-	.irq_tx_ready     = uart_16550_irq_tx_ready,
-	.irq_rx_enable    = uart_16550_irq_rx_enable,
-	.irq_rx_ready     = uart_16550_irq_rx_ready,
-	.irq_update       = uart_16550_irq_update,
+	.poll_send = uart_16550_poll_send,
+	.poll_recv = uart_16550_poll_recv,
+	.irq_sendbuf = uart_16550_irq_sendbuf,
+	.irq_recvbuf = uart_16550_irq_recvbuf,
+	.irq_tx_enable = uart_16550_irq_tx_enable,
+	.irq_tx_ready = uart_16550_irq_tx_ready,
+	.irq_rx_enable = uart_16550_irq_rx_enable,
+	.irq_rx_ready = uart_16550_irq_rx_ready,
+	.irq_update = uart_16550_irq_update,
 	.irq_callback_set = uart_16550_irq_callback_set,
 };
 

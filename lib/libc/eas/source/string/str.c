@@ -80,7 +80,7 @@ eas_no_builtin("strchr") char *strchr(const char *s, int c)
 
 eas_no_builtin("strrchr") char *strrchr(const char *s, int c)
 {
-	char ch           = (char)c;
+	char ch = (char)c;
 	const char *match = NULL;
 	for (;;) {
 		if (*s == ch)

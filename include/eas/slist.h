@@ -105,7 +105,7 @@ static inline void slist_append(struct slist *list, struct slist_node *node)
 
 static inline void slist_insert_after(struct slist_node *after, struct slist_node *node)
 {
-	node->next  = after->next;
+	node->next = after->next;
 	after->next = node;
 }
 
@@ -168,9 +168,9 @@ static inline unsigned int slist_length(const struct slist *list)
 
 #define slist_for_each_entry_safe(list, entry, tmp, type, member)                               \
 	for ((entry) = ((list)->head != NULL) ? slist_entry((list)->head, type, member) : NULL, \
-	    (tmp)    = ((entry) != NULL && (entry)->member.next != NULL)                        \
-			       ? slist_entry((entry)->member.next, type, member)                \
-			       : NULL;                                                          \
+	    (tmp) = ((entry) != NULL && (entry)->member.next != NULL)                           \
+			    ? slist_entry((entry)->member.next, type, member)                   \
+			    : NULL;                                                             \
 	     (entry) != NULL;                                                                   \
 	     (entry) = (tmp), (tmp) = ((entry) != NULL && (entry)->member.next != NULL)         \
 					      ? slist_entry((entry)->member.next, type, member) \

@@ -198,7 +198,7 @@ static inline int eas_heap_size2bucket(size_t size)
 
 	/* floor(log2(size)) - CONFIG_HEAP_MIN_SHIFT */
 	int shift = CONFIG_HEAP_MIN_SHIFT;
-	size_t v  = size >> CONFIG_HEAP_MIN_SHIFT;
+	size_t v = size >> CONFIG_HEAP_MIN_SHIFT;
 	while (v > 1U) {
 		v >>= 1;
 		shift++;
@@ -224,16 +224,16 @@ static inline void eas_heap_bucket_insert(struct eas_heap_impl *impl, int bidx,
 					  struct eas_heap_freenode *node)
 {
 	struct eas_heap_freenode *sent = &impl->buckets[bidx];
-	struct eas_heap_freenode *cur  = sent->next;
+	struct eas_heap_freenode *cur = sent->next;
 
 	/* find first node whose size >= node's size */
 	while (cur != sent && EAS_HEAP_NODE_SIZE(cur) < EAS_HEAP_NODE_SIZE(node))
 		cur = cur->next;
 
-	node->prev      = cur->prev;
-	node->next      = cur;
+	node->prev = cur->prev;
+	node->next = cur;
 	cur->prev->next = node;
-	cur->prev       = node;
+	cur->prev = node;
 }
 
 /** Remove @p node from its bucket (caller ensures it's linked). */
@@ -241,8 +241,8 @@ static inline void eas_heap_bucket_remove(struct eas_heap_freenode *node)
 {
 	node->prev->next = node->next;
 	node->next->prev = node->prev;
-	node->prev       = NULL;
-	node->next       = NULL;
+	node->prev = NULL;
+	node->next = NULL;
 }
 
 /* Physical neighbor helpers ------------------------------------------------*/

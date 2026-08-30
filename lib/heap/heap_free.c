@@ -36,7 +36,7 @@ static struct eas_heap_freenode *eas_heap_coalesce(struct eas_heap_impl *impl,
 			eas_heap_bucket_remove(prev);
 
 			size_t merged = EAS_HEAP_NODE_SIZE(prev) + EAS_HEAP_NODE_SIZE(node);
-			prev->size    = merged; /* stays free (bit clear) */
+			prev->size = merged; /* stays free (bit clear) */
 			/* `preceding` of prev is unchanged. */
 			node = prev;
 		}
@@ -50,7 +50,7 @@ static struct eas_heap_freenode *eas_heap_coalesce(struct eas_heap_impl *impl,
 		eas_heap_bucket_remove(next);
 
 		size_t merged = EAS_HEAP_NODE_SIZE(node) + EAS_HEAP_NODE_SIZE(next);
-		node->size    = merged; /* stays free */
+		node->size = merged; /* stays free */
 	}
 
 	return node;

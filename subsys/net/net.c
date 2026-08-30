@@ -104,7 +104,7 @@ static eas_tick_t net_process_timers(void)
 		tcp_tmr();
 	}
 
-	eas_tick_t now                  = eas_tick_get();
+	eas_tick_t now = eas_tick_get();
 	eas_tick_t next_timer_remaining = ntimer_remaining(&arp_timer, now);
 	if (ntimer_remaining(&tcp_timer, now) < next_timer_remaining)
 		next_timer_remaining = ntimer_remaining(&tcp_timer, now);
@@ -160,9 +160,9 @@ int net_input(struct net_if *iface, struct nbuf *nb)
 
 	struct net_event evt;
 
-	evt.type  = NET_EVENT_RX;
+	evt.type = NET_EVENT_RX;
 	evt.iface = iface;
-	evt.nb    = nb;
+	evt.nb = nb;
 
 	int ret = eas_msgq_put(&net_mbox, &evt, EAS_MSGQ_NO_WAIT);
 	if (ret != 0) {

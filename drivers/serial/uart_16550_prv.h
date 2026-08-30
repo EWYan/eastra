@@ -59,11 +59,11 @@ int uart_16550_device_init(const struct device *dev);
 	static const struct uart_16550_config node##_cfg = {__VA_ARGS__}; \
 	static struct uart_16550_data node##_data;                        \
 	struct device node = {                                            \
-		.name   = (dev_name),                                     \
-		.api    = &uart_16550_driver_ops,                         \
+		.name = (dev_name),                                       \
+		.api = &uart_16550_driver_ops,                            \
 		.config = &node##_cfg,                                    \
-		.data   = &node##_data,                                   \
-		.init   = uart_16550_device_init,                         \
+		.data = &node##_data,                                     \
+		.init = uart_16550_device_init,                           \
 	}
 
 #ifdef __cplusplus

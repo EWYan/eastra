@@ -62,7 +62,7 @@ static inline void mutex_maxtaskpriority_update(struct eas_mutex *mutex, uint8_t
 static void current_thread_priority_disinherit(void)
 {
 	struct eas_thread *cur = g_current_thread;
-	uint8_t priority       = cur->init_priority;
+	uint8_t priority = cur->init_priority;
 
 	if (!mlist_is_empty(&cur->mutex_list)) {
 		struct mlist_node *pos;
@@ -79,9 +79,9 @@ static void current_thread_priority_disinherit(void)
 
 static inline void mutex_reset(struct eas_mutex *mutex)
 {
-	mutex->lock_count   = 0;
+	mutex->lock_count = 0;
 	mutex->max_priority = 0;
-	mutex->holder       = NULL;
+	mutex->holder = NULL;
 	mlist_node_init(&mutex->list_node);
 }
 
@@ -91,8 +91,8 @@ int eas_mutex_init(struct eas_mutex *mutex)
 		return -EINVAL;
 
 	mlist_init(&mutex->waiters);
-	mutex->holder       = NULL;
-	mutex->lock_count   = 0;
+	mutex->holder = NULL;
+	mutex->lock_count = 0;
 	mutex->max_priority = 0;
 	mlist_node_init(&mutex->list_node);
 	return 0;
@@ -106,15 +106,15 @@ int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout)
 		return EINVAL;
 
 	struct eas_thread *cur = g_current_thread;
-	bool wakeup            = false;
-	eas_tick_t pre_ticks   = eas_tick_get();
+	bool wakeup = false;
+	eas_tick_t pre_ticks = eas_tick_get();
 
 	for (;;) {
 		unsigned int key = arch_irq_lock();
 
 		if (mutex->lock_count == 0) { /* mutex is free */
 			mutex->lock_count = 1;
-			mutex->holder     = cur;
+			mutex->holder = cur;
 			mlist_prepend(&cur->mutex_list, &mutex->list_node);
 			arch_irq_restore(key);
 			return 0;
@@ -165,7 +165,7 @@ int eas_mutex_unlock(struct eas_mutex *mutex)
 		return EINVAL;
 
 	bool switch_required = false;
-	unsigned int key     = arch_irq_lock();
+	unsigned int key = arch_irq_lock();
 
 	mutex->lock_count--;
 	if (mutex->lock_count == 0) {
@@ -178,7 +178,7 @@ int eas_mutex_unlock(struct eas_mutex *mutex)
 		struct mlist_node *node = mlist_peek_head(&mutex->waiters);
 		if (node != NULL) {
 			struct eas_thread *thread = mlist_entry(node, struct eas_thread, wait_node);
-			switch_required           = ksched_wakeup(thread);
+			switch_required = ksched_wakeup(thread);
 		}
 
 		mutex_reset(mutex);

@@ -31,17 +31,17 @@
 
 struct nbuf *nbuf_alloc(uint16_t headroom, uint16_t size)
 {
-	size_t total    = sizeof(struct nbuf) + eas_align_mask(NBUF_ALIGN) + headroom + size;
+	size_t total = sizeof(struct nbuf) + eas_align_mask(NBUF_ALIGN) + headroom + size;
 	struct nbuf *nb = eas_malloc(total);
 	if (nb == NULL)
 		return NULL;
 
-	nb->head    = (uint8_t *)eas_align_up_ptr(nb + 1, NBUF_ALIGN);
+	nb->head = (uint8_t *)eas_align_up_ptr(nb + 1, NBUF_ALIGN);
 	nb->payload = nb->head + headroom;
-	nb->size    = headroom + size;
-	nb->len     = 0;
-	nb->ref     = 1;
-	nb->flags   = 0;
+	nb->size = headroom + size;
+	nb->len = 0;
+	nb->ref = 1;
+	nb->flags = 0;
 	return nb;
 }
 

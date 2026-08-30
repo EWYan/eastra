@@ -47,7 +47,7 @@ static void sleep_worker(void *arg)
 	ctx->start = eas_tick_get();
 	eas_thread_sleep(50);
 	ctx->elapsed = eas_tick_get() - ctx->start;
-	ctx->done    = 1;
+	ctx->done = 1;
 
 	for (;;)
 		eas_thread_sleep(1000);
@@ -105,8 +105,8 @@ struct prio_ctx {
 static void prio_worker(void *arg)
 {
 	struct prio_ctx *ctx = arg;
-	int slot             = ctx->idx++;
-	ctx->order[slot]     = (int)(eas_thread_current() - prio_threads);
+	int slot = ctx->idx++;
+	ctx->order[slot] = (int)(eas_thread_current() - prio_threads);
 
 	for (;;)
 		eas_thread_sleep(1000);

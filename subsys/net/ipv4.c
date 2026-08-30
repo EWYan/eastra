@@ -163,16 +163,16 @@ net_err_t ipv4_output(struct nbuf *nb, uint32_t src, uint32_t dst, uint8_t proto
 	if (ip == NULL)
 		return NET_ERR_BUF;
 
-	ip->ver_ihl  = (4u << 4) | 5u;
-	ip->tos      = tos;
-	ip->tot_len  = net_htons((uint16_t)(nb->len));
-	ip->id       = 0;
+	ip->ver_ihl = (4u << 4) | 5u;
+	ip->tos = tos;
+	ip->tot_len = net_htons((uint16_t)(nb->len));
+	ip->id = 0;
 	ip->frag_off = 0;
-	ip->ttl      = ttl;
-	ip->proto    = proto;
-	ip->chksum   = 0;
-	ip->src      = src;
-	ip->dst      = dst;
+	ip->ttl = ttl;
+	ip->proto = proto;
+	ip->chksum = 0;
+	ip->src = src;
+	ip->dst = dst;
 
 	ip->chksum = net_chksum_ip(ip, IPv4_HDR_LEN);
 

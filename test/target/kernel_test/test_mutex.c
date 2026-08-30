@@ -126,7 +126,7 @@ static void blocker_worker(void *arg)
 
 static void test_blocking_handoff(void)
 {
-	holder_ran  = 0;
+	holder_ran = 0;
 	blocker_ran = 0;
 	eas_mutex_init(&handoff_mutex);
 
@@ -190,7 +190,7 @@ static void pi_high_worker(void *arg)
 static void test_priority_inheritance(void)
 {
 	pi_low_boosted = 0;
-	pi_high_done   = 0;
+	pi_high_done = 0;
 	eas_mutex_init(&pi_mutex);
 
 	/* Low priority 10 holds; high priority 30 blocks -> low boosted to 30. */

@@ -57,8 +57,8 @@ int eas_event_wait(struct eas_event *event, uint32_t event_bits, uint8_t option,
 		return EINVAL;
 
 	struct eas_thread *cur = g_current_thread;
-	bool wakeup            = false;
-	eas_tick_t pre_ticks   = eas_tick_get();
+	bool wakeup = false;
+	eas_tick_t pre_ticks = eas_tick_get();
 
 	for (;;) {
 		unsigned int key = arch_irq_lock();
@@ -88,7 +88,7 @@ int eas_event_wait(struct eas_event *event, uint32_t event_bits, uint8_t option,
 
 		/* Stash the wait parameters on the thread so eas_event_set()
 		 * can re-check the condition when bits are raised. */
-		cur->event_flags  = event_bits;
+		cur->event_flags = event_bits;
 		cur->event_option = option;
 
 		mlist_remove(&cur->state_node);
@@ -109,7 +109,7 @@ int eas_event_set(struct eas_event *event, uint32_t event_bits, uint8_t option)
 		return -EINVAL;
 
 	bool switch_required = false;
-	unsigned int key     = arch_irq_lock();
+	unsigned int key = arch_irq_lock();
 
 	/* Update the flag word.  EAS_EVENT_AND clears bits (ANDs the
 	 * complement); EAS_EVENT_OR sets bits. */

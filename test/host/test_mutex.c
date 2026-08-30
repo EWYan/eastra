@@ -112,7 +112,7 @@ static void test_unlock_by_non_holder_rejected(void)
 	eas_mutex_init(&m);
 
 	/* threads[0] holds it. */
-	m.holder     = &threads[0];
+	m.holder = &threads[0];
 	m.lock_count = 1;
 	mlist_prepend(&threads[0].mutex_list, &m.list_node);
 
@@ -123,7 +123,7 @@ static void test_unlock_by_non_holder_rejected(void)
 
 	/* Clean up so we don't corrupt other tests. */
 	mlist_remove(&m.list_node);
-	m.holder     = NULL;
+	m.holder = NULL;
 	m.lock_count = 0;
 
 	puts("  unlock by non-holder rejected OK");
@@ -134,7 +134,7 @@ static void test_lock_no_wait_when_held_by_another(void)
 	struct eas_mutex m;
 
 	eas_mutex_init(&m);
-	m.holder     = &threads[0];
+	m.holder = &threads[0];
 	m.lock_count = 1;
 
 	int ret = eas_mutex_lock(&m, EAS_MUTEX_NO_WAIT);
@@ -142,7 +142,7 @@ static void test_lock_no_wait_when_held_by_another(void)
 	assert(m.lock_count == 1);
 	assert(mlist_is_empty(&m.waiters));
 
-	m.holder     = NULL;
+	m.holder = NULL;
 	m.lock_count = 0;
 
 	puts("  lock NO_WAIT when held by another OK");
@@ -180,7 +180,7 @@ static void test_unlock_wakes_one_waiter(void)
 	eas_mutex_init(&m);
 
 	/* Current thread holds the mutex. */
-	m.holder     = g_current_thread;
+	m.holder = g_current_thread;
 	m.lock_count = 1;
 	mlist_prepend(&g_current_thread->mutex_list, &m.list_node);
 
@@ -220,7 +220,7 @@ static void test_priority_inheritance(void)
 	eas_mutex_init(&m);
 
 	/* threads[0] is low priority (10) and holds the mutex. */
-	m.holder     = &threads[0];
+	m.holder = &threads[0];
 	m.lock_count = 1;
 	mlist_prepend(&threads[0].mutex_list, &m.list_node);
 	assert(threads[0].sched_priority == 10);
@@ -238,7 +238,7 @@ static void test_priority_inheritance(void)
 	 * unlock path (which calls current_thread_priority_disinherit on
 	 * g_current_thread) exercises the restore. */
 	struct eas_thread *saved = g_current_thread;
-	g_current_thread         = &threads[0];
+	g_current_thread = &threads[0];
 	eas_mutex_unlock(&m);
 	g_current_thread = saved;
 
@@ -251,14 +251,14 @@ int main(void)
 {
 	eas_kernel_init();
 
-	struct eas_thread *low    = eas_thread_create(&threads[0], "low", 10, stacks[0],
-						      sizeof(stacks[0]), worker, NULL);
-	struct eas_thread *high   = eas_thread_create(&threads[1], "high", 30, stacks[1],
-						      sizeof(stacks[1]), worker, NULL);
+	struct eas_thread *low = eas_thread_create(&threads[0], "low", 10, stacks[0],
+						   sizeof(stacks[0]), worker, NULL);
+	struct eas_thread *high = eas_thread_create(&threads[1], "high", 30, stacks[1],
+						    sizeof(stacks[1]), worker, NULL);
 	struct eas_thread *medium = eas_thread_create(&threads[2], "medium", 20, stacks[2],
 						      sizeof(stacks[2]), worker, NULL);
-	struct eas_thread *extra  = eas_thread_create(&threads[3], "extra", 5, stacks[3],
-						      sizeof(stacks[3]), worker, NULL);
+	struct eas_thread *extra = eas_thread_create(&threads[3], "extra", 5, stacks[3],
+						     sizeof(stacks[3]), worker, NULL);
 
 	assert(low != NULL);
 	assert(high != NULL);

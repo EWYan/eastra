@@ -61,7 +61,7 @@ void arch_stack_init(struct eas_thread *thread, void (*entry)(void *arg), void *
 		sp[i] = 0;
 
 	/* mepc -> trampoline; mstatus -> MPP=M, MPIE=1 (irqs enabled). */
-	sp[RISCV_TF_MEPC / sizeof(reg_t)]    = (reg_t)(void *)riscv_thread_entry_trampoline;
+	sp[RISCV_TF_MEPC / sizeof(reg_t)] = (reg_t)(void *)riscv_thread_entry_trampoline;
 	sp[RISCV_TF_MSTATUS / sizeof(reg_t)] = (reg_t)RISCV_MSTATUS_INITIAL;
 
 	/* s0 = entry function, s1 = user argument. */

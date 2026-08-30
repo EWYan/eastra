@@ -54,11 +54,11 @@ struct eas_thread *eas_thread_create(struct eas_thread *storage, const char *nam
 
 	memset(t, 0, sizeof(*t));
 	t->sched_priority = (uint8_t)priority;
-	t->init_priority  = (uint8_t)priority;
-	t->stack_base     = stack;
-	t->stack_size     = stack_size;
-	t->entry          = entry;
-	t->arg            = arg;
+	t->init_priority = (uint8_t)priority;
+	t->stack_base = stack;
+	t->stack_size = stack_size;
+	t->entry = entry;
+	t->arg = arg;
 
 	mlist_node_init(&t->state_node);
 	mlist_node_init(&t->wait_node);
@@ -172,7 +172,7 @@ void eas_thread_sleep(uint32_t ms)
 		return;
 	}
 
-	unsigned int key           = arch_irq_lock();
+	unsigned int key = arch_irq_lock();
 	struct eas_thread *current = g_current_thread;
 
 	ksched_remove_from_ready(current);

@@ -36,7 +36,7 @@ typedef uintptr_t eas_mem_word_t;
 
 eas_no_builtin("memset") void *memset(void *s, int c, size_t n)
 {
-	unsigned char *d   = (unsigned char *)s;
+	unsigned char *d = (unsigned char *)s;
 	unsigned char byte = (unsigned char)c;
 
 	/* Byte fill until word-aligned (or done). */
@@ -48,7 +48,7 @@ eas_no_builtin("memset") void *memset(void *s, int c, size_t n)
 	/* Word fill as long as possible. */
 	if (n >= EAS_MEM_WORD_BYTES) {
 		eas_mem_word_t *dw = (eas_mem_word_t *)d;
-		eas_mem_word_t wv  = (eas_mem_word_t)byte;
+		eas_mem_word_t wv = (eas_mem_word_t)byte;
 
 		wv |= wv << 8;
 #ifdef EAS_MEM_WORD_HAS_32
@@ -78,7 +78,7 @@ eas_no_builtin("memset") void *memset(void *s, int c, size_t n)
 eas_no_builtin("memcpy") void *memcpy(void *eas_restrict dst, const void *eas_restrict src,
 				      size_t n)
 {
-	unsigned char *d       = (unsigned char *)dst;
+	unsigned char *d = (unsigned char *)dst;
 	const unsigned char *s = (const unsigned char *)src;
 
 	/* Use word copy only when source and destination have identical
@@ -93,7 +93,7 @@ eas_no_builtin("memcpy") void *memcpy(void *eas_restrict dst, const void *eas_re
 
 		/* Word copy. */
 		if (n >= EAS_MEM_WORD_BYTES) {
-			eas_mem_word_t *dw       = (eas_mem_word_t *)d;
+			eas_mem_word_t *dw = (eas_mem_word_t *)d;
 			const eas_mem_word_t *sw = (const eas_mem_word_t *)s;
 
 			do {
@@ -117,7 +117,7 @@ eas_no_builtin("memcpy") void *memcpy(void *eas_restrict dst, const void *eas_re
 
 eas_no_builtin("memmove") void *memmove(void *dst, const void *src, size_t n)
 {
-	unsigned char *d       = (unsigned char *)dst;
+	unsigned char *d = (unsigned char *)dst;
 	const unsigned char *s = (const unsigned char *)src;
 
 	if (d == s || n == 0)
@@ -158,7 +158,7 @@ eas_no_builtin("memcmp") int memcmp(const void *s1, const void *s2, size_t n)
 eas_no_builtin("memchr") void *memchr(const void *s, int c, size_t n)
 {
 	const unsigned char *p = (const unsigned char *)s;
-	unsigned char byte     = (unsigned char)c;
+	unsigned char byte = (unsigned char)c;
 
 	while (n != 0) {
 		if (*p == byte)

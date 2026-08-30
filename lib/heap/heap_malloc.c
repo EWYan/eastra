@@ -31,7 +31,7 @@ static struct eas_heap_allocnode *eas_heap_carve(struct eas_heap_impl *impl,
 						 struct eas_heap_freenode *node, size_t need)
 {
 	size_t node_size = EAS_HEAP_NODE_SIZE(node);
-	size_t remain    = node_size - need;
+	size_t remain = node_size - need;
 
 	/* Unlink the node from its current bucket. */
 	eas_heap_bucket_remove(node);
@@ -46,7 +46,7 @@ static struct eas_heap_allocnode *eas_heap_carve(struct eas_heap_impl *impl,
 		node->size = need; /* allocated, bit clear now */
 
 		split->size = remain; /* free */
-		int bidx    = eas_heap_size2bucket(remain);
+		int bidx = eas_heap_size2bucket(remain);
 		eas_heap_bucket_insert(impl, bidx, split);
 
 		/* The chunk after `split` (if any) must learn that its predecessor
@@ -88,7 +88,7 @@ void *eas_heap_malloc(struct eas_heap *heap, size_t bytes)
 	if (need < EAS_HEAP_MIN_CHUNK)
 		need = EAS_HEAP_MIN_CHUNK;
 
-	int bidx                       = eas_heap_size2bucket(need);
+	int bidx = eas_heap_size2bucket(need);
 	struct eas_heap_freenode *node = NULL;
 
 	/* (1) Best-fit search within the target bucket. */
@@ -161,7 +161,7 @@ void *eas_heap_aligned_alloc(struct eas_heap *heap, size_t align, size_t bytes)
 		return NULL;
 
 	uintptr_t user = (uintptr_t)raw;
-	user           = (user + (align - 1)) & ~((uintptr_t)align - 1);
+	user = (user + (align - 1)) & ~((uintptr_t)align - 1);
 
 	if ((void *)user == raw)
 		return raw; /* already aligned */
@@ -187,7 +187,7 @@ void *eas_heap_aligned_alloc(struct eas_heap *heap, size_t align, size_t bytes)
 
 	/* Tail chunk: allocated, its physical predecessor (front) is free. */
 	new_hdr->preceding = front_size | EAS_HEAP_PREVFREE_BIT;
-	new_hdr->size      = new_size | EAS_HEAP_ALLOC_BIT;
+	new_hdr->size = new_size | EAS_HEAP_ALLOC_BIT;
 
 	/* The chunk physically after the block learns its new predecessor
 	 * size (new_size); PREVFREE stays clear because new_hdr is allocated.

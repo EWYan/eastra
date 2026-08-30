@@ -68,10 +68,10 @@ struct tcp_seg *tcp_seg_alloc(void)
 	if (seg == NULL)
 		return NULL;
 	dlist_node_init(&seg->node);
-	seg->nb          = NULL;
-	seg->iface       = NULL;
-	seg->tcp         = NULL;
-	seg->len         = 0;
+	seg->nb = NULL;
+	seg->iface = NULL;
+	seg->tcp = NULL;
+	seg->len = 0;
 	seg->rtx_retries = 0;
 	return seg;
 }
@@ -124,7 +124,7 @@ void tcp_conn_abort(struct tcp_sock *sock)
 	tcp_purge_queues(sock);
 	sock->state = TCP_CLOSED;
 	sock->flags &= ~TCP_FLAGS_CONNECTED;
-	sock->remote_ip   = 0;
+	sock->remote_ip = 0;
 	sock->remote_port = 0;
 }
 
@@ -138,7 +138,7 @@ void tcp_seg_retransmit(struct tcp_sock *sock, struct tcp_seg *seg, eas_tick_t n
 		is_syn ? TCP_SYN_RTO_TICKS : (sock->rtt_valid ? sock->rto : TCP_DATA_RTO_TICKS);
 
 	seg->rtx_retries++;
-	uint8_t shift     = seg->rtx_retries > 4 ? 4 : seg->rtx_retries;
+	uint8_t shift = seg->rtx_retries > 4 ? 4 : seg->rtx_retries;
 	seg->rtx_deadline = now + (rto << shift);
 
 	NET_DBG("rtx :%u seq=%u attempt %u\n", sock->local_port, net_ntohl(seg->tcp->seq),
@@ -180,14 +180,14 @@ void tcp_rtt_update(struct tcp_sock *sock, eas_tick_t rtt)
 {
 	if (!sock->rtt_valid) {
 		sock->rtt_valid = true;
-		sock->srtt      = rtt;
-		sock->rttvar    = rtt / 2u;
+		sock->srtt = rtt;
+		sock->rttvar = rtt / 2u;
 	} else {
 		eas_tick_t diff = (rtt > sock->srtt) ? rtt - sock->srtt : sock->srtt - rtt;
 		/* RTTVAR = 3/4 RTTVAR + 1/4 |SRTT - RTT|; SRTT = 7/8 SRTT +
 		 * 1/8 RTT. */
 		sock->rttvar = (sock->rttvar * 3u + diff) / 4u;
-		sock->srtt   = (sock->srtt * 7u + rtt) / 8u;
+		sock->srtt = (sock->srtt * 7u + rtt) / 8u;
 	}
 
 	/* RTO = SRTT + 4 * RTTVAR, floored at the configured initial RTO
@@ -214,7 +214,7 @@ static void tcp_rtx_fire(struct tcp_sock *sock)
 		if (!CLOCK_EXPIRED(seg->rtx_deadline, now))
 			break;
 
-		bool is_syn         = (seg->tcp != NULL && (seg->tcp->flags & TCP_SYN));
+		bool is_syn = (seg->tcp != NULL && (seg->tcp->flags & TCP_SYN));
 		uint8_t max_retries = is_syn ? TCP_SYN_MAX_RETRIES : TCP_DATA_MAX_RETRIES;
 
 		if (seg->rtx_retries >= max_retries) {
@@ -283,7 +283,7 @@ struct tcp_sock *tcp_new(void)
 	dlist_node_init(&sock->list_node);
 	tcp_window_init(sock, tcp_new_iss());
 	sock->snd_mss = CONFIG_TCP_MSS;
-	sock->state   = TCP_CLOSED;
+	sock->state = TCP_CLOSED;
 	return sock;
 }
 
@@ -343,7 +343,7 @@ net_err_t tcp_bind(struct tcp_sock *sock, uint32_t ip, uint16_t port)
 		}
 	}
 
-	sock->local_ip   = ip;
+	sock->local_ip = ip;
 	sock->local_port = port;
 	dlist_append(&tcp_socks, &sock->list_node);
 	net_unlock();
@@ -367,7 +367,7 @@ void tcp_accept(struct tcp_sock *sock, tcp_accept_fn accept, void *arg)
 		return;
 	net_lock();
 	sock->accept = accept;
-	sock->arg    = arg;
+	sock->arg = arg;
 	net_unlock();
 }
 
@@ -378,14 +378,14 @@ net_err_t tcp_connect(struct tcp_sock *sock, uint32_t ip, uint16_t port)
 	if (sock->local_port == 0)
 		return NET_ERR_VAL; /* must be bound first */
 
-	sock->remote_ip   = ip;
+	sock->remote_ip = ip;
 	sock->remote_port = port;
 
 	/* Active open: pick our ISN, send SYN, move to SYN_SENT. */
 	net_lock();
 	net_err_t err = tcp_send_con_sync(sock);
 	if (err != NET_ERR_OK) {
-		sock->remote_ip   = 0;
+		sock->remote_ip = 0;
 		sock->remote_port = 0;
 	}
 	net_unlock();
@@ -397,7 +397,7 @@ void tcp_disconnect(struct tcp_sock *sock)
 	if (sock == NULL)
 		return;
 	net_lock();
-	sock->remote_ip   = 0;
+	sock->remote_ip = 0;
 	sock->remote_port = 0;
 	sock->flags &= ~TCP_FLAGS_CONNECTED;
 	net_unlock();
@@ -409,6 +409,6 @@ void tcp_recv(struct tcp_sock *sock, tcp_recv_fn recv, void *arg)
 		return;
 	net_lock();
 	sock->recv = recv;
-	sock->arg  = arg;
+	sock->arg = arg;
 	net_unlock();
 }

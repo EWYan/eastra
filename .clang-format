@@ -63,8 +63,10 @@ PointerAlignment: Right
 DerivePointerAlignment: false
 
 # ---- Alignment ---------------------------------------------------------
+# Assignments are NOT aligned across consecutive lines, matching Linux
+# and Zephyr: block realignment on every rename is diff noise.
 AlignAfterOpenBracket: Align
-AlignConsecutiveAssignments: Consecutive
+AlignConsecutiveAssignments: None
 AlignConsecutiveDeclarations: false
 AlignConsecutiveMacros: true
 AlignEscapedNewlines: Left

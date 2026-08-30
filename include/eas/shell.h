@@ -48,9 +48,9 @@ struct eas_shell_cmd {
 #define EAS_SHELL_CMD_ADD(_name, _fn, _info)                                                       \
 	__attribute__((used, section(".eas.shell.cmd." #_name))) static const struct eas_shell_cmd \
 		__eas_shell_cmd_##_name = {                                                        \
-			.name  = #_name,                                                           \
+			.name = #_name,                                                            \
 			.entry = (_fn),                                                            \
-			.info  = (_info),                                                          \
+			.info = (_info),                                                           \
 	}
 
 /**

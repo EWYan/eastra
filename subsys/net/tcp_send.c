@@ -43,7 +43,7 @@ static net_err_t tcp_send_payload(struct nbuf *nb, uint8_t flags, uint32_t seq, 
 	if (nb == NULL)
 		return NET_ERR_ARG;
 
-	uint16_t opt_len    = (opt_mss != 0) ? 4u : 0u;
+	uint16_t opt_len = (opt_mss != 0) ? 4u : 0u;
 	struct tcp_hdr *tcp = nbuf_push(nb, TCP_HDR_LEN + opt_len);
 	if (tcp == NULL) {
 		return NET_ERR_BUF;
@@ -51,21 +51,21 @@ static net_err_t tcp_send_payload(struct nbuf *nb, uint8_t flags, uint32_t seq, 
 
 	tcp->src_port = net_htons(src_port);
 	tcp->dst_port = net_htons(dst_port);
-	tcp->seq      = net_htonl(seq);
-	tcp->ack      = net_htonl(ack);
+	tcp->seq = net_htonl(seq);
+	tcp->ack = net_htonl(ack);
 	tcp->data_off = (uint8_t)(((TCP_HDR_LEN + opt_len) / 4u) << 4);
-	tcp->flags    = flags;
-	tcp->window   = net_htons(wnd);
-	tcp->chksum   = 0;
-	tcp->urg_ptr  = 0;
+	tcp->flags = flags;
+	tcp->window = net_htons(wnd);
+	tcp->chksum = 0;
+	tcp->urg_ptr = 0;
 
 	if (opt_len != 0) {
 		/* MSS option (kind 2, len 4). */
 		uint8_t *opts = (uint8_t *)tcp + TCP_HDR_LEN;
-		opts[0]       = 2u;
-		opts[1]       = 4u;
-		opts[2]       = (uint8_t)(opt_mss >> 8);
-		opts[3]       = (uint8_t)(opt_mss & 0xFFu);
+		opts[0] = 2u;
+		opts[1] = 4u;
+		opts[2] = (uint8_t)(opt_mss >> 8);
+		opts[3] = (uint8_t)(opt_mss & 0xFFu);
 	}
 
 	/* Route once: we need the source IP for the TCP checksum, the
@@ -82,7 +82,7 @@ static net_err_t tcp_send_payload(struct nbuf *nb, uint8_t flags, uint32_t seq, 
 
 	if (seg != NULL) {
 		seg->iface = iface;
-		seg->tcp   = tcp;
+		seg->tcp = tcp;
 	}
 
 	tcp->chksum = net_chksum_tcp(nb, src_ip, dst_ip, (uint16_t)nb->len);
@@ -191,9 +191,9 @@ static struct tcp_seg *seg_split_tail(struct tcp_seg *seg, uint16_t keep)
 		nbuf_free(nb);
 		return NULL;
 	}
-	tail->nb     = nb;
-	tail->len    = rest;
-	seg->len     = keep;
+	tail->nb = nb;
+	tail->len = rest;
+	seg->len = keep;
 	seg->nb->len = keep; /* unsent nbufs carry pure payload */
 	return tail;
 }
@@ -210,7 +210,7 @@ void tcp_send_flush_unsent(struct tcp_sock *sock)
 			break; /* window closed or full: persist probe takes over */
 
 		struct tcp_seg *seg = dlist_entry(sock->unsent.head.next, struct tcp_seg, node);
-		uint32_t avail      = sock->snd_wnd - flight;
+		uint32_t avail = sock->snd_wnd - flight;
 
 		if (seg->len > avail) {
 			/* Partly-opened window: send what fits, keep the tail
@@ -295,7 +295,7 @@ net_err_t tcp_send(struct tcp_sock *sock, const void *data, uint16_t len)
 		return NET_ERR_OK;
 
 	const uint8_t *pos = data;
-	uint16_t left      = len;
+	uint16_t left = len;
 
 	net_lock();
 	while (left > 0) {
@@ -322,7 +322,7 @@ net_err_t tcp_send(struct tcp_sock *sock, const void *data, uint16_t len)
 			net_unlock();
 			return NET_ERR_MEM;
 		}
-		seg->nb  = nb;
+		seg->nb = nb;
 		seg->len = chunk;
 		dlist_append(&sock->unsent, &seg->node);
 

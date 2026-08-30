@@ -100,11 +100,11 @@ int e1000_device_init(const struct device *dev);
 	static const struct e1000_config node##_cfg = {__VA_ARGS__}; \
 	static struct e1000_data node##_data;                        \
 	struct device node = {                                       \
-		.name   = (dev_name),                                \
-		.api    = &e1000_driver_ops,                         \
+		.name = (dev_name),                                  \
+		.api = &e1000_driver_ops,                            \
 		.config = &node##_cfg,                               \
-		.data   = &node##_data,                              \
-		.init   = e1000_device_init,                         \
+		.data = &node##_data,                                \
+		.init = e1000_device_init,                           \
 	}
 
 #ifdef __cplusplus

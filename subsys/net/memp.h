@@ -38,12 +38,12 @@ void memp_free(const struct memp_des *memp, void *mem);
 #define MEMPOOL_DECLARE_ALIGN(pool, block_num, block_size, align)                               \
 	static __attribute__((                                                                  \
 		aligned(align))) uint8_t pool##mem[block_num][eas_align_up(block_size, align)]; \
-	static struct memp_block *pool##_free        = NULL;                                    \
+	static struct memp_block *pool##_free = NULL;                                           \
 	static const struct memp_des pool##_pool_des = {                                        \
 		.size = (eas_align_up(block_size, align)),                                      \
-		.num  = (block_num),                                                            \
+		.num = (block_num),                                                             \
 		.free = &pool##_free,                                                           \
-		.mem  = (uint8_t *)pool##mem,                                                   \
+		.mem = (uint8_t *)pool##mem,                                                    \
 	}
 
 #define MEMPOOL_DECLARE(pool, block_num, block_size) \

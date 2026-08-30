@@ -44,7 +44,7 @@ void *eas_malloc(size_t bytes)
 		return NULL;
 
 	unsigned int key = arch_irq_lock();
-	void *p          = eas_heap_malloc(&g_default_heap, bytes);
+	void *p = eas_heap_malloc(&g_default_heap, bytes);
 	arch_irq_restore(key);
 	return p;
 }
@@ -55,7 +55,7 @@ void *eas_aligned_alloc(size_t align, size_t bytes)
 		return NULL;
 
 	unsigned int key = arch_irq_lock();
-	void *p          = eas_heap_aligned_alloc(&g_default_heap, align, bytes);
+	void *p = eas_heap_aligned_alloc(&g_default_heap, align, bytes);
 	arch_irq_restore(key);
 	return p;
 }
@@ -70,7 +70,7 @@ void *eas_calloc(size_t n, size_t size)
 	size_t bytes = n * size;
 
 	unsigned int key = arch_irq_lock();
-	void *p          = eas_heap_malloc(&g_default_heap, bytes);
+	void *p = eas_heap_malloc(&g_default_heap, bytes);
 	arch_irq_restore(key);
 
 	if (p != NULL)
@@ -93,7 +93,7 @@ void *eas_realloc(void *ptr, size_t bytes)
 	 * re-entrant one or this path deadlocks.
 	 */
 	unsigned int key = arch_irq_lock();
-	void *p          = eas_heap_realloc(&g_default_heap, ptr, bytes);
+	void *p = eas_heap_realloc(&g_default_heap, ptr, bytes);
 	arch_irq_restore(key);
 	return p;
 }

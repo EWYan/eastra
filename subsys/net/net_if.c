@@ -22,7 +22,7 @@
 
 #include <string.h>
 
-struct dlist net_if_list      = DLIST_INIT(net_if_list);
+struct dlist net_if_list = DLIST_INIT(net_if_list);
 struct net_if *net_if_default = NULL;
 
 static void net_if_invoke_status_cb(struct net_if *iface)
@@ -52,7 +52,7 @@ struct net_if *net_if_add(struct net_if *iface, const struct device *dev, net_de
 
 	iface->ip_addr = ipaddr;
 	iface->netmask = netmask;
-	iface->gw      = gw;
+	iface->gw = gw;
 
 	if (init != NULL)
 		init(iface);

@@ -128,7 +128,7 @@ static void print_hex(unsigned long val)
  */
 static void handle_syscall(unsigned long *frame)
 {
-	unsigned long nr   = frame[RISCV_TF_A7 / sizeof(unsigned long)];
+	unsigned long nr = frame[RISCV_TF_A7 / sizeof(unsigned long)];
 	unsigned long arg0 = frame[RISCV_TF_A0 / sizeof(unsigned long)];
 	struct eas_thread *next;
 
@@ -142,7 +142,7 @@ static void handle_syscall(unsigned long *frame)
 
 		case EAS_SYS_START:
 			/* a0 = first thread (passed by arch_syscall_start). */
-			next            = (struct eas_thread *)arg0;
+			next = (struct eas_thread *)arg0;
 			g_switch_target = next;
 			break;
 
@@ -157,7 +157,7 @@ static void handle_syscall(unsigned long *frame)
 void riscv_trap_handler(unsigned long *frame)
 {
 	unsigned long mcause = r_mcause();
-	unsigned long code   = mcause & MCAUSE_CODE_MASK;
+	unsigned long code = mcause & MCAUSE_CODE_MASK;
 
 	if (mcause & MCAUSE_IRQ_BIT) {
 		/* Interrupt.  Local interrupts (timer/software) go straight to
