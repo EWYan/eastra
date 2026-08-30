@@ -405,35 +405,44 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 				 * listener.  Save parent: the callback may remove the
 				 * listener (or the child) itself. */
 				struct tcp_sock *parent = sock->parent;
-				sock->parent = NULL;
-				if (parent != NULL && parent->accept != NULL) {
-					parent->accept(parent->arg, parent, sock);
-				} else {
-					/* The accept callback was unregistered
-					 * mid-handshake: nobody will ever
-					 * claim this connection.  Remove the
-					 * PCB outright -- the peer's next
-					 * segment gets a RST from the demux.
-					 * @p sock is not referenced after
-					 * this. */
-					NET_DBG("syn-rcvd :%u no accept cb, removing child\n",
-						sock->local_port);
-					tcp_remove(sock);
+				if (parent != NULL) {
+					/* Passive open: hand the child to its
+					 * listener's accept callback.  Detach
+					 * first so the connection stops
+					 * counting against the backlog and
+					 * outlives the listener.  Save parent:
+					 * the callback may remove the listener
+					 * (or the child) itself. */
+					sock->parent = NULL;
+					if (parent->accept != NULL) {
+						parent->accept(parent->arg, parent, sock);
+					} else {
+						/* The accept callback was unregistered
+						 * mid-handshake: nobody will ever
+						 * claim this connection.  Remove the
+						 * PCB outright -- the peer's next
+						 * segment gets a RST from the demux.
+						 * @p sock is not referenced after
+						 * this. */
+						NET_DBG("syn-rcvd :%u no accept cb, removing "
+							"child\n",
+							sock->local_port);
+						tcp_remove(sock);
+					}
 				}
+				/* parent == NULL: simultaneous open -- the
+				 * socket is app-owned and simply stays
+				 * ESTABLISHED. */
 			} else if (flags & TCP_RST) {
-				if (sock->parent != NULL) {
-					/* Handshake failed on a listener's child: discard the
-					 * child entirely; the parent listener keeps serving
-					 * new connections.  tcp_remove() frees whatever is
-					 * still outstanding. */
+				/* Handshake failed.  A listener's child is
+				 * discarded outright (nobody owns it); an
+				 * app-owned socket (simultaneous open) is
+				 * aborted to CLOSED for the application to
+				 * release with tcp_remove(). */
+				if (sock->parent != NULL)
 					tcp_remove(sock);
-				} else {
-					struct tcp_seg *seg, *tmp;
-					dlist_for_each_entry_safe(&sock->unacked, seg, tmp,
-								  struct tcp_seg, node)
-						tcp_seg_free(seg);
-					sock->state = TCP_LISTEN;
-				}
+				else
+					tcp_conn_abort(sock);
 			}
 
 			break;

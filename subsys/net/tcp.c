@@ -304,12 +304,21 @@ void tcp_remove(struct tcp_sock *sock)
 	net_lock();
 	tcp_purge_queues(sock);
 
-	/* A listener going away: drop the parent back-pointer of every
-	 * child it forked so none of them dangles at freed memory. */
-	struct tcp_sock *it;
-	dlist_for_each_entry(&tcp_socks, it, struct tcp_sock, list_node) {
-		if (it->parent == sock)
+	/* A listener going away: its handshaking children (SYN_RCVD) can
+	 * never be claimed anymore -- reclaim them outright.  Established
+	 * children are already detached (parent NULL) and keep living. */
+	struct tcp_sock *it, *tmp;
+	dlist_for_each_entry_safe(&tcp_socks, it, tmp, struct tcp_sock, list_node)
+	{
+		if (it->parent != sock)
+			continue;
+		if (it->state == TCP_SYN_RCVD) {
+			NET_DBG("listen :%u removed, reclaim handshaking child :%u\n",
+				sock->local_port, it->local_port);
+			tcp_remove(it);
+		} else {
 			it->parent = NULL;
+		}
 	}
 
 	if (dlist_node_in_list(&sock->list_node))
