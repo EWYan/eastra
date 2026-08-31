@@ -242,6 +242,20 @@ void tcp_send_flush_unsent(struct tcp_sock *sock)
 			break;
 		}
 		tcp_unacked_append(sock, seg, false);
+
+		/* A queued FIN just went on the wire: the closing state
+		 * machine advances only now -- never while the FIN is still
+		 * waiting behind unsent data. */
+		if (seg->flags & TCP_FIN) {
+			sock->flags &= ~TCP_FLAGS_CLOSING;
+			if (sock->state == TCP_ESTABLISHED) {
+				sock->state = TCP_FIN_WAIT_1;
+				NET_DBG("close :%u -> fin-wait-1\n", sock->local_port);
+			} else if (sock->state == TCP_CLOSE_WAIT) {
+				sock->state = TCP_LAST_ACK;
+				NET_DBG("close :%u -> last-ack\n", sock->local_port);
+			}
+		}
 	}
 
 	/* Data still queued with nothing going out: schedule persist
@@ -290,8 +304,11 @@ net_err_t tcp_send(struct tcp_sock *sock, const void *data, uint16_t len)
 	if (sock == NULL || data == NULL)
 		return NET_ERR_ARG;
 	/* Half-close: after the peer's FIN (CLOSE_WAIT) we may still
-	 * send. */
+	 * send.  A close() with its FIN still queued refuses further
+	 * data -- bytes behind a FIN can never be delivered. */
 	if (sock->state != TCP_ESTABLISHED && sock->state != TCP_CLOSE_WAIT)
+		return NET_ERR_CONN;
+	if (sock->flags & TCP_FLAGS_CLOSING)
 		return NET_ERR_CONN;
 	if (len == 0)
 		return NET_ERR_OK;

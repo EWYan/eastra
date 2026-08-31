@@ -57,6 +57,9 @@ enum tcp_state {
 
 /** TCP socket flags. */
 #define TCP_FLAGS_CONNECTED 0x01u
+#define TCP_FLAGS_CLOSING                            \
+	0x02u /**< close() issued; FIN queued behind \
+		   unsent data, not yet on the wire */
 
 #include <eas/clock.h>
 

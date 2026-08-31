@@ -428,6 +428,14 @@ net_err_t tcp_close(struct tcp_sock *sock)
 		return NET_ERR_ARG;
 
 	net_lock();
+	/* A close() that had to queue its FIN behind unsent data leaves
+	 * TCP_FLAGS_CLOSING set: repeated calls are no-ops until the
+	 * FIN is actually on the wire. */
+	if (sock->flags & TCP_FLAGS_CLOSING) {
+		net_unlock();
+		return NET_ERR_OK;
+	}
+
 	switch (sock->state) {
 		case TCP_ESTABLISHED:
 		case TCP_CLOSE_WAIT:
@@ -446,7 +454,9 @@ net_err_t tcp_close(struct tcp_sock *sock)
 			return NET_ERR_CONN; /* no connection to close */
 	}
 
-	uint8_t next = (sock->state == TCP_ESTABLISHED) ? TCP_FIN_WAIT_1 : TCP_LAST_ACK;
+	/* Closing: refuse further application data -- anything queued
+	 * behind the FIN could never be delivered. */
+	sock->flags |= TCP_FLAGS_CLOSING;
 
 	/* Push out whatever the window admits so the FIN follows the
 	 * data. */
@@ -454,16 +464,23 @@ net_err_t tcp_close(struct tcp_sock *sock)
 
 	if (dlist_is_empty(&sock->unsent)) {
 		/* All data gone (or was never queued): send the FIN tracked
-		 * right now, after everything in flight. */
+		 * right now, after everything in flight.  The state advances
+		 * immediately: FIN_WAIT_1/LAST_ACK mean the FIN is on the
+		 * wire. */
 		net_err_t err = tcp_send_tracked_ctl(sock, TCP_FIN | TCP_ACK, sock->snd_nxt,
 						     sock->rcv_nxt, 0);
 		if (err != NET_ERR_OK) {
 			net_unlock();
 			return err;
 		}
+		sock->state = (sock->state == TCP_ESTABLISHED) ? TCP_FIN_WAIT_1 : TCP_LAST_ACK;
 	} else {
-		/* Data still queued (window full): append the FIN behind it;
-		 * the flush loop sends it in order. */
+		/* Data still queued (window full): append the FIN behind
+		 * it.  The state stays ESTABLISHED/CLOSE_WAIT until the
+		 * flush loop actually transmits the FIN -- entering
+		 * FIN_WAIT_1/LAST_ACK early would let the next ack
+		 * advance us to FIN_WAIT_2/CLOSED with data still
+		 * unsent. */
 		struct tcp_seg *seg = tcp_seg_alloc();
 		if (seg == NULL) {
 			net_unlock();
@@ -480,9 +497,11 @@ net_err_t tcp_close(struct tcp_sock *sock)
 		dlist_append(&sock->unsent, &seg->node);
 	}
 
-	sock->state = next;
 	NET_DBG("close :%u -> %s\n", sock->local_port,
-		next == TCP_FIN_WAIT_1 ? "fin-wait-1" : "last-ack");
+		sock->flags & TCP_FLAGS_CLOSING && sock->state != TCP_FIN_WAIT_1 &&
+				sock->state != TCP_LAST_ACK
+			? "fin queued"
+			: (sock->state == TCP_FIN_WAIT_1 ? "fin-wait-1" : "last-ack"));
 	net_unlock();
 	return NET_ERR_OK;
 }
