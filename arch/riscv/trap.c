@@ -188,6 +188,8 @@ void riscv_trap_handler(unsigned long *frame)
 	puts_console(cause_name(code));
 	puts_console(" @ pc=");
 	print_hex(r_mepc());
+	puts_console(" mtval=");
+	print_hex(r_mtval());
 	putc_console('\n');
 
 	for (;;)
