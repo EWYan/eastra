@@ -132,7 +132,6 @@ void arm64_trap_handler(unsigned long *frame)
 
 	puts_console("unknown trap \n");
 	while (1) {
-		
 	}
 }
 

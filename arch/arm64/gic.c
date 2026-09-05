@@ -30,6 +30,8 @@
 #define GICD_CTLR      (GICD_BASE + 0x000)
 #define GICD_ISENABLER (GICD_BASE + 0x100)
 #define GICD_ICENABLER (GICD_BASE + 0x180)
+#define GICD_ITARGETSR (GICD_BASE + 0x800)
+#define GICD_ICPENDR   (GICD_BASE + 0x280)
 
 /* CPU interface registers. */
 #define GICC_CTLR (GICC_BASE + 0x000)
@@ -37,17 +39,18 @@
 #define GICC_IAR  (GICC_BASE + 0x00C)
 #define GICC_EOIR (GICC_BASE + 0x010)
 
-#define GICD_ENABLE 1u
-#define GICC_ENABLE 1u
+/* Enable both group 0 and group 1. */
+#define GICD_ENABLE 3u
+#define GICC_ENABLE 3u
 #define GIC_PMR_ALL 0xFFu
 
 void gic_init(void)
 {
-	/* CPU interface: accept all priorities, enable group 1. */
+	/* CPU interface: accept all priorities, enable groups 0 + 1. */
 	sys_write32(GICC_PMR, GIC_PMR_ALL);
 	sys_write32(GICC_CTLR, GICC_ENABLE);
 
-	/* Distributor: enable group 1. */
+	/* Distributor: enable groups 0 + 1. */
 	sys_write32(GICD_CTLR, GICD_ENABLE);
 
 	/* Enable the EL1 physical timer PPI (id 30 -> ISENABLER0 bit 30). */
@@ -56,6 +59,18 @@ void gic_init(void)
 
 void gic_irq_enable(unsigned int id)
 {
+	/* Route SPIs to CPU 0 (affinity 0b01).  PPIs (id 16..31) are
+	 * per-CPU and ignore ITARGETSR, so skip them. */
+	if (id >= ARM64_GIC_SPI_BASE) {
+		unsigned int reg = id / 4u;
+		unsigned int shift = (id % 4u) * 8u;
+		uint32_t val = sys_read32(GICD_ITARGETSR + reg * 4u);
+		val = (val & ~(0xffu << shift)) | (0x01u << shift);
+		sys_write32(GICD_ITARGETSR + reg * 4u, val);
+		/* Clear any pending edge so the enable doesn't fire a
+		 * stale interrupt. */
+		sys_write32(GICD_ICPENDR + (id / 32u) * 4u, 1u << (id % 32u));
+	}
 	sys_write32(GICD_ISENABLER + (id / 32u) * 4u, 1u << (id % 32u));
 }
 
