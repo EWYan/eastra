@@ -508,6 +508,12 @@ def main():
         for compat in compatibles:
             nodes.extend(compat_map.pop(compat, []))
 
+        # Skip templates that match no nodes in this board's DT;
+        # no point generating an empty file (and its include-path /
+        # library entries) for a driver the board doesn't use.
+        if not nodes:
+            continue
+
         # Build the render context: plain dicts/lists for the template.
         ctx_nodes = []
         parent_of = {id(c): p for p in walk(root) for c in p.children}
