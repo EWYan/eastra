@@ -1,0 +1,17 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# Raspberry Pi 4B (aarch64) defaults
+#
+# The image is linked at 0x80000: the VideoCore firmware loads
+# kernel8.img there and starts CPU0 at that address.  The first 512 KiB
+# of DRAM stay reserved for the firmware (armstub / spin tables / GPU
+# data), so the usable RAM length is 2 GiB - 512 KiB.
+
+CONFIG_RAM_BASE=0x00080000
+CONFIG_RAM_SIZE=2146959360
+
+CONFIG_SERIAL=y
+CONFIG_SHELL_STACK_SIZE=4096
+CONFIG_NET_THREAD_STACK_SIZE=8192
+CONFIG_NR_IRQS=192

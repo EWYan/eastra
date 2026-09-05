@@ -1,0 +1,47 @@
+/*
+ * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ */
+
+/dts-v1/;
+
+/* Raspberry Pi 4B: BCM2711 peripherals.
+ *
+ * The PL011 UART (UART0, /dev/ttyAMA0 on Linux) sits at 0xfe201000 on
+ * GPIO14/15.  Its interrupt (GIC SPI 121) and the 48 MHz UART clock
+ * fixed by the firmware (config.txt: enable_uart=1) match the QEMU
+ * raspi4b model, so the same node description serves both targets.
+ *
+ * Node/property names follow the Devicetree Specification and Linux
+ * conventions so the same source also documents the hardware.
+ */
+
+/ {
+    model = "Raspberry Pi 4 Model B";
+    compatible = "raspberrypi,4-model-b";
+    #address-cells = <2>;
+    #size-cells = <2>;
+
+    chosen {
+        stdout-path = "serial0:115200n8";
+    };
+
+    aliases {
+        serial0 = &uart0;
+    };
+
+    soc {
+        #address-cells = <2>;
+        #size-cells = <2>;
+        compatible = "simple-bus";
+        ranges;
+
+        uart0: uart@fe201000 {
+            compatible = "arm,pl011";
+            reg = <0x0 0xfe201000 0x0 0x1000>;
+            interrupts = <153>;
+            clock-frequency = <48000000>;
+            current-speed = <115200>;
+            status = "okay";
+        };
+    };
+};

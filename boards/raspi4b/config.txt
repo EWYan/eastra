@@ -1,0 +1,12 @@
+# eastra boot configuration for Raspberry Pi 4B.
+# Copy to the FAT32 boot partition of the SD card.
+
+# 64-bit raw kernel image loaded at 0x80000.
+arm_64bit=1
+kernel=kernel8.img
+
+# Primary UART = PL011 (UART0, 0xfe201000) on GPIO14/15, clock fixed
+# at 48 MHz (matches board.dts).  disable-bt moves the PL011 off
+# Bluetooth so it lands on the header pins.
+enable_uart=1
+dtoverlay=disable-bt

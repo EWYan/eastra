@@ -1,0 +1,20 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# Raspberry Pi 4B board configuration
+
+config BOARD_RASPI4B
+	bool
+	default y
+	select ARCH_ARM64
+	select SOC_RASPI4B_ARM64
+
+menu "Raspberry Pi 4B board"
+
+config RAM_BASE
+	hex "RAM base address"
+
+config RAM_SIZE
+	int "RAM size in bytes"
+
+endmenu
