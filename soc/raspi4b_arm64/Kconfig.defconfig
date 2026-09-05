@@ -1,0 +1,26 @@
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# QEMU raspi4b ARM64 SoC defaults.
+#
+# Sourced after the board / arch / driver Kconfig files so the
+# BCM2711-specific default values land here and the board
+# defconfig only carries board-level choices (RAM base/size).
+
+if SOC_RASPI4B_ARM64
+
+# ---- GIC-400 (BCM2711) ----------------------------------------------
+# QEMU raspi4b maps the GIC at ctrl_base(0xff800000) + 0x40000:
+#   GICD = 0xff841000,  GICC = 0xff842000
+
+config GICD_BASE
+	default 0xff841000
+
+config GICC_BASE
+	default 0xff842000
+
+# ---- PL011 UART ----------------------------------------------------
+#
+# Instance parameters come from the device tree (board.dts); no
+# Kconfig defaults needed.
+#
+endif # SOC_RASPI4B_ARM64

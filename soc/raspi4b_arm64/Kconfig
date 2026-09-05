@@ -1,0 +1,14 @@
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# QEMU raspi4b ARM64 SoC configuration.
+#
+# The QEMU "raspi4b" machine: BCM2711 with a GIC-400 interrupt
+# controller, a PL011 UART at 0xfe201000, and the ARM generic
+# timer.  A board selects SOC_RASPI4B_ARM64; the peripheral base
+# defaults live in Kconfig.defconfig.
+
+config SOC_RASPI4B_ARM64
+	bool "QEMU raspi4b ARM64 SoC"
+	help
+	  The QEMU "raspi4b" machine (aarch64).  Provides a BCM2711
+	  with GIC-400, a PL011 UART, and the ARM generic timer.

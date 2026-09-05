@@ -62,13 +62,29 @@ _start:
 	ubfx x0, x0, #0, #12
 	cbnz x0, park
 
-	/* CurrentEL: {EL in bits [3:2]}.  EL1 -> go; EL2 -> drop; EL3
-	 * (0xc) or anything else -> unsupported, park. */
+	/* Set up a valid stack and vector early so any fault during the
+	 * EL drop (e.g. an MMIO trap on raspi4b) doesn't cascade into
+	 * a double fault with an invalid sp.  These are overwritten once
+	 * we reach EL1. */
+	ldr x0, =__isr_stack_top__
+	mov sp, x0
 	mrs x0, CurrentEL
 	cmp x0, #0xc
-	b.hs park
+	b.eq 1f
 	cmp x0, #0x8
-	b.eq drop_to_el1
+	b.eq 2f
+	/* Already at EL1: install the EL1 vector and continue. */
+	ldr x0, =g_trap_vector
+	msr vbar_el1, x0
+	b el1_init
+1:	/* EL3: install vector, then drop to EL2. */
+	ldr x0, =g_trap_vector
+	msr vbar_el3, x0
+	b drop_to_el2
+2:	/* EL2: install vector, then drop to EL1. */
+	ldr x0, =g_trap_vector
+	msr vbar_el2, x0
+	b drop_to_el1
 
 el1_init:
 	/* EL1 entry: use SP_EL1, mask DAIF, install the vector. */
@@ -121,11 +137,35 @@ park:
 	.size _start, .-_start
 
 /**
+ * EL3 -> EL1 drop: give EL1 access to the physical counter/timer
+ * (CNTP* registers, GIC PPI 30) via the EL2 control registers, then
+ * eret directly to EL1 init.
+ */
+drop_to_el2:
+	/* SCR_EL3.RW=1 so lower ELs run AArch64; NS=1 for non-secure. */
+	mov x0, #(1 << 10) | (1 << 0)
+	msr scr_el3, x0
+	isb
+	mrs x0, cnthctl_el2
+	orr x0, x0, #0x3 /* EL1PCTEN | EL1PCEN */
+	msr cnthctl_el2, x0
+	ldr x0, =drop_to_el1
+	msr elr_el3, x0
+	mov x0, #0x3c9 /* M = EL2h, DAIF masked */
+	msr spsr_el3, x0
+	eret
+
+/**
  * EL2 -> EL1 drop: give EL1 access to the physical counter/timer
  * (CNTP* registers, GIC PPI 30) and eret into the EL1 init above with
  * SPSR = EL1h + DAIF masked.
  */
 drop_to_el1:
+	/* HCR_EL2.RW=1 so EL1 runs AArch64. */
+	mrs x0, hcr_el2
+	orr x0, x0, #(1 << 31)
+	msr hcr_el2, x0
+	isb
 	mrs x0, cnthctl_el2
 	orr x0, x0, #0x3 /* EL1PCTEN | EL1PCEN */
 	msr cnthctl_el2, x0
