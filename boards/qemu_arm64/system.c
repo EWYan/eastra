@@ -51,7 +51,7 @@ void eas_board_init(void)
 	eas_malloc_init(__heap_start__, (size_t)(__heap_end__ - __heap_start__));
 
 	/* Interrupt-driven console stream on top of the UART. */
-	/*console_init(&DT_CONSOLE);*/ /* TEMP DEBUG: RX path disabled */
+	console_init(&DT_CONSOLE);
 
 	eas_kernel_init();
 }
