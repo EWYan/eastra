@@ -191,8 +191,10 @@ static int uart_pl011_irq_rx_ready(const struct device *dev)
 
 static void uart_pl011_irq_update(const struct device *dev)
 {
-	/* Clear all pending interrupts at the device. */
-	wr(dev, REG_ICR, 0x7FF);
+	/* Read MIS to latch the current interrupt status; the actual
+	 * clear happens in the ISR entry after the callback has
+	 * processed the data (see uart_pl011_irq_entry). */
+	(void)rd(dev, REG_MIS);
 }
 
 static int uart_pl011_irq_callback_set(const struct device *dev, uart_irq_callback_t cb,
@@ -231,10 +233,14 @@ static void uart_pl011_irq_entry(int irq, void *arg)
 	if (dev == NULL)
 		return;
 
-	/* Ack all pending interrupts at the device. */
-	wr(dev, REG_ICR, 0x7FF);
-
 	struct uart_pl011_data *d = data_of(dev);
 	if (d && d->cb)
 		d->cb(dev, d->user_data);
+
+	/* Clear pending interrupts after the callback has drained the
+	 * FIFOs.  Doing it here (rather than at entry) avoids clearing
+	 * a still-active level before the data is consumed, which would
+	 * cause the GIC to re-deliver and re-enter the ISR in a tight
+	 * loop on QEMU's PL011 model. */
+	wr(dev, REG_ICR, 0x7FF);
 }
