@@ -49,10 +49,9 @@
 
 /* Byte offset of the sp field within struct eas_thread -- the frame
  * is stored below the interrupted sp, and the assembly trap entry
- * loads/stores thread->sp through this offset.  Must match
- * offsetof(struct eas_thread, sp) (asserted below).  With
- * THREAD_NAME_SIZE = 16 the layout gives 40, same as RV64. */
-#define EAS_THREAD_SP_OFFSET 40
+ * loads/stores thread->sp through this offset.  sp is the first member
+ * so the offset is 0, independent of ABI or CONFIG_THREAD_NAME_SIZE. */
+#define EAS_THREAD_SP_OFFSET 0
 
 #ifndef __ASSEMBLER__
 

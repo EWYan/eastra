@@ -102,16 +102,8 @@
 
 /* Byte offset of the sp field within struct eas_thread, used by the
  * assembly trap handler to load/store the saved stack pointer.
- * Must match offsetof(struct eas_thread, sp) -- verified by a
- * _Static_assert in the C section below.
- *
- * The offset differs between RV32 and RV64 because the struct fields
- * before sp (pointers, size_t) change width with the ABI. */
-#if RISCV_XLEN == 32
-#define EAS_THREAD_SP_OFFSET 28
-#else
-#define EAS_THREAD_SP_OFFSET 40
-#endif
+ * sp is the first member so the offset is 0 on both RV32 and RV64. */
+#define EAS_THREAD_SP_OFFSET 0
 
 #ifndef __ASSEMBLER__
 

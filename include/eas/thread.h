@@ -60,12 +60,12 @@ typedef void (*eas_thread_entry_t)(void *arg);
 #define EAS_THREAD_PRIO_IDLE 0
 
 struct eas_thread {
+	void *sp; /* saved stack pointer (arch-owned) */
 	uint8_t sched_priority;
 	uint8_t init_priority;
 	char name[CONFIG_THREAD_NAME_SIZE + 1];
 	void *stack_base;
 	size_t stack_size;
-	void *sp; /* saved stack pointer (arch-owned) */
 	eas_thread_entry_t entry;
 	void *arg;
 	eas_tick_t expire_ticks;
