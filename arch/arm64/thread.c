@@ -1,0 +1,62 @@
+/*
+ * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ */
+
+/**
+ * @file
+ * @brief ARM64 thread stack initialization
+ *
+ * Builds the initial exception frame for a new thread so that the
+ * first context restore lands in the entry trampoline.
+ *
+ * The initial frame matches the regular exception frame layout (see
+ * arm64_context.h): x0..x30, elr_el1, spsr_el1.  Only elr, x0 and
+ * x19 carry meaningful values; everything else is zeroed for
+ * debuggability.
+ */
+
+#include <eas/config.h>
+#include <eas/thread.h>
+#include <eas/arch.h>
+#include "arm64_context.h"
+#include "sysreg.h"
+
+typedef unsigned long reg_t;
+
+/**
+ * @brief Entry trampoline reached by the first context restore.
+ *
+ * x19 carries the entry function pointer and x0 the user argument
+ * (both restored from the frame).  Forwards to the real entry and
+ * idles forever if it returns.  (Not naked: the compiler frame sits
+ * on the ISR stack and is never unwound.)
+ */
+void arm64_thread_entry_trampoline(void)
+{
+	__asm__ volatile("blr    x19            \n"
+			 "1:  wfi                \n"
+			 "    b    1b            \n");
+}
+
+void arch_stack_init(struct eas_thread *thread, void (*entry)(void *arg), void *arg)
+{
+	reg_t *sp = (reg_t *)((char *)thread->stack_base + thread->stack_size);
+
+	/* 16-byte stack alignment per the AArch64 ABI. */
+	sp = (reg_t *)((uintptr_t)sp & ~(uintptr_t)0xF);
+
+	sp -= ARM64_TF_SIZE / sizeof(reg_t);
+
+	for (unsigned int i = 0; i < ARM64_TF_SIZE / sizeof(reg_t); i++)
+		sp[i] = 0;
+
+	/* elr -> trampoline; spsr -> EL1h, interrupts enabled on eret. */
+	sp[ARM64_TF_ELR / sizeof(reg_t)] = (reg_t)(void *)arm64_thread_entry_trampoline;
+	sp[ARM64_TF_SPSR / sizeof(reg_t)] = ARM64_SPSR_EL1H;
+
+	/* x0 = user argument; x19 = entry function. */
+	sp[ARM64_TF_X0 / sizeof(reg_t)] = (reg_t)(void *)arg;
+	sp[19] = (reg_t)(void *)entry;
+
+	eas_thread_sp_set(thread, sp);
+}

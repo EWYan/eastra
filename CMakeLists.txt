@@ -164,8 +164,10 @@ set_target_properties(${EAS_ELF_TARGET} PROPERTIES
 )
 
 # Disassembly, sorted symbol table, and compile_commands.json sync.
+# -d (executable sections only, not -D): data-as-code disassembly both
+# bloats the listing and trips binutils assertions on some targets.
 add_custom_command(TARGET ${EAS_ELF_TARGET} POST_BUILD
-    COMMAND ${CMAKE_OBJDUMP} -D ${EAS_ELF_TARGET} > ${EAS_IMAGE}.asm
+    COMMAND ${CMAKE_OBJDUMP} -d ${EAS_ELF_TARGET} > ${EAS_IMAGE}.asm
     COMMAND ${CMAKE_NM} -n ${EAS_ELF_TARGET} > ${EAS_IMAGE}.sym
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${CMAKE_BINARY_DIR}/compile_commands.json

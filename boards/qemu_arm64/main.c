@@ -1,0 +1,54 @@
+/*
+ * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ */
+
+/**
+ * @file
+ * @brief QEMU virt aarch64 board main entry
+ *
+ * Called from head.S after eas_board_init().  Creates the main
+ * thread and starts the scheduler.  The scheduler never returns.
+ *
+ * Networking is not wired yet on aarch64 (the e1000 is PCI-only and
+ * QEMU virt aarch64 has no such device); the shell runs standalone.
+ */
+
+#include <eas/config.h>
+#include "eas/shell.h"
+#include <eas/sys/printk.h>
+
+#include <eas/thread.h>
+#include <eas/clock.h>
+#include <eas/arch.h>
+#include <eas/kernel.h>
+
+static struct eas_thread g_main_thread;
+static char g_main_stack[CONFIG_MAIN_STACK_SIZE];
+
+static void main_entry(void *arg)
+{
+	(void)arg;
+
+	printk("\n[eastra] main_entry... (aarch64)\n");
+
+	eas_shell_init();
+
+	for (;;) {
+		eas_thread_sleep(5000);
+	}
+}
+
+void eas_board_main(void)
+{
+	/* eas_kernel_init() was already called from eas_board_init() so
+	 * the clock tick handler is registered before the timer fires. */
+
+	eas_thread_create(&g_main_thread, "main", 20, g_main_stack, sizeof(g_main_stack),
+			  main_entry, NULL);
+
+	eas_kernel_start();
+
+	/* Should never reach here. */
+	for (;;)
+		arch_cpu_idle();
+}

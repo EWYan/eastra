@@ -1,0 +1,33 @@
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# QEMU virt ARM64 SoC defaults.
+#
+# Sourced after the board / arch / driver Kconfig files so the
+# QEMU-virt-specific default values land here and the board
+# defconfig only carries board-level choices (RAM base/size).
+#
+# kconfiglib evaluates a symbol's default only when the symbol is
+# visible, so each default is guarded by "if SOC_QEMU_VIRT_ARM64".
+
+if SOC_QEMU_VIRT_ARM64
+
+# ---- GIC-400 ---------------------------------------------------------
+
+config GICD_BASE
+	default 0x08000000
+
+config GICC_BASE
+	default 0x08010000
+
+# ---- PL011 UART ------------------------------------------------------
+
+config PL0110_BASE
+	default 0x09000000
+
+config PL0110_IRQ
+	default 33
+
+config PL0110_CLK_HZ
+	default 24000000
+
+endif # SOC_QEMU_VIRT_ARM64

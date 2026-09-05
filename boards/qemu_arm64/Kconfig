@@ -1,0 +1,23 @@
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# QEMU virt ARM64 (aarch64) board configuration
+
+config BOARD_QEMU_ARM64
+	bool
+	default y
+	select ARCH_ARM64
+	select SOC_QEMU_VIRT_ARM64
+
+menu "QEMU virt aarch64 board"
+
+config RAM_BASE
+	hex "RAM base address"
+	help
+	  Physical address where QEMU loads the kernel with -kernel.
+
+config RAM_SIZE
+	int "RAM size in bytes"
+	help
+	  Total RAM size in bytes.  QEMU virt's -m 128M gives 134217728.
+
+endmenu

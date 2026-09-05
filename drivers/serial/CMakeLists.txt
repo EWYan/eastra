@@ -11,3 +11,7 @@ eas_library(eas_serial
 if(CONFIG_UART_16550)
     target_sources(eas_serial PRIVATE uart_16550.c)
 endif()
+
+if(CONFIG_UART_PL011)
+    target_sources(eas_serial PRIVATE uart_pl011.c)
+endif()

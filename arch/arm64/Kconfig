@@ -1,0 +1,21 @@
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# ARM64 (AArch64) architecture configuration
+
+config ARCH_ARM64
+	bool
+	default y
+	help
+	  AArch64 (ARMv8-A) port.  Runs entirely at EL1 with per-thread
+	  SP_EL1 stacks; all context switches happen inside the exception
+	  handler (same model as the RISC-V M-mode port).
+
+config ARCH_ARM64_MARCH
+	string "GCC -march flag"
+	default "armv8-a"
+	help
+	  Base architecture for the build.  The kernel is compiled without
+	  FP/SIMD (-mgeneral-regs-only in the toolchain file), so no FPU
+	  state save/restore is needed.
+
+source "arch/arm64/Kconfig.gic"
