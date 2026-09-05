@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include <eas/config.h>
+#include <eas/arch.h>
 #include <eas/console.h>
 #include <eas/thread.h>
 #include <eas/sys/printk.h>
@@ -44,7 +45,7 @@ static inline int shell_read(char *buf, int size)
 /* Echo a single character back to the console. */
 static inline void shell_echo(char c)
 {
-	console_write(&c, 1);
+	arch_putc(c);
 }
 
 /*
