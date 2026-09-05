@@ -20,14 +20,8 @@ config GICC_BASE
 	default 0x08010000
 
 # ---- PL011 UART ------------------------------------------------------
-
-config PL0110_BASE
-	default 0x09000000
-
-config PL0110_IRQ
-	default 33
-
-config PL0110_CLK_HZ
-	default 24000000
-
+#
+# Instance parameters come from the device tree (board.dts); no
+# Kconfig defaults needed.
+#
 endif # SOC_QEMU_VIRT_ARM64

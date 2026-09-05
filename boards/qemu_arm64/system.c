@@ -21,16 +21,13 @@
  * reaching into the arch include tree). */
 void gic_init(void);
 
+#include <generated/dt_devices.h>
 #include <eas/console.h>
 #include <eas/drivers/uart.h>
 #include <eas/mm.h>
 #include <eas/arch.h>
 #include <eas/kernel.h>
 #include <eas/sys/printk.h>
-
-/* PL011 device from drivers/serial/uart_pl011.c (hand-registered:
- * the aarch64 board does not use the device-tree generation yet). */
-extern const struct device pl0110;
 
 extern char __isr_stack_bottom__[];
 extern char __isr_stack_top__[];
@@ -43,19 +40,18 @@ void eas_board_init(void)
 	 * before any frame exists on it.) */
 	gic_init();
 
-	/* Console UART.  The aarch64 board has no device tree yet, so run
-	 * the hand-registered PL011 instance's uniform init hook directly
-	 * (programs the UART, registers its ISR); then select it as the
-	 * early polling console for printk/trap output. */
-	pl0110.init(&pl0110);
-	uart_console_set(&pl0110);
+	/* Console UART: the DT-generated PL011 instance's uniform init
+	 * hook programs the UART and registers its ISR; then select it
+	 * as the early polling console for printk/trap output. */
+	DT_ALIAS_serial0_INIT();
+	uart_console_set(&DT_CONSOLE);
 	printk("\n[eastra] qemu_arm64 boot\n");
 
 	/* Kernel heap over the RAM region carved out by the linker script. */
 	eas_malloc_init(__heap_start__, (size_t)(__heap_end__ - __heap_start__));
 
 	/* Interrupt-driven console stream on top of the UART. */
-	/*console_init(&pl0110);*/ /* TEMP DEBUG: RX path disabled */
+	/*console_init(&DT_CONSOLE);*/ /* TEMP DEBUG: RX path disabled */
 
 	eas_kernel_init();
 }

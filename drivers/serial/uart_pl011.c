@@ -4,15 +4,14 @@
 
 /**
  * @file
- * @brief ARM PL011 UART driver (polling + interrupt driven)
+ * @brief ARM PL011 UART driver
  *
- * Minimal PrimeCell PL011 (ARM DDI 0183) driver behind the generic
- * uart device framework.  Phase 1 for the aarch64 port: QEMU virt's
- * PL011 at 0x09000000 with GIC id 33.
+ * A small, self-contained PL011 (PrimeCell, ARM DDI 0183) driver that
+ * plugs into the generic @ref uart_driver_ops abstraction defined in
+ * @c <eas/drivers/uart.h>.
  *
  * The driver registers its ISR inside the device.init hook (the ISR
- * receives the device pointer) and serves the console stream's TX/RX
- * callbacks, mirroring uart_16550.c.
+ * receives the device pointer).
  */
 
 #include <errno.h>
@@ -25,193 +24,90 @@
 #include <eas/device.h>
 #include <eas/drivers/uart.h>
 #include <eas/irq.h>
-#include "sys_io.h"
+#include <sys_io.h>
 
-#define REG_DR    0x000
-#define REG_FR    0x018
-#define REG_IBRD  0x024
-#define REG_FBRD  0x028
-#define REG_LCR   0x02c
-#define REG_CR    0x030
-#define REG_IMSC  0x038
-#define REG_MIS   0x040
-#define REG_ICR   0x044
+#include "uart_pl011_prv.h"
 
-#define FR_TXFF (1u << 5)
-#define FR_RXFE (1u << 4)
+/* ---------------- PL011 register map (byte offsets) ---------------- */
 
-#define LCR_FEN    (1u << 4)
-#define LCR_8BITS  (3u << 5)
+#define REG_DR    0x000 /* RW: data                              */
+#define REG_FR    0x018 /* R:  flag                              */
+#define REG_IBRD  0x024 /* RW: integer baud divisor              */
+#define REG_FBRD  0x028 /* RW: fractional baud divisor           */
+#define REG_LCR_H 0x02c /* RW: line control                      */
+#define REG_CR    0x030 /* RW: control                           */
+#define REG_IMSC  0x038 /* RW: interrupt mask set                */
+#define REG_MIS   0x040 /* R:  masked interrupt status           */
+#define REG_ICR   0x044 /* W:  interrupt clear                   */
 
-#define CR_UARTEN  (1u << 0)
-#define CR_TXE     (1u << 8)
-#define CR_RXE     (1u << 9)
+#define FR_TXFF (1u << 5) /* TX FIFO full                          */
+#define FR_RXFE (1u << 4) /* RX FIFO empty                         */
 
-#define IMSC_RX (1u << 4) /* RX interrupt              */
-#define IMSC_RT (1u << 6) /* receive timeout interrupt */
+#define LCR_H_FEN    (1u << 4)  /* enable FIFOs                     */
+#define LCR_H_8BITS  (3u << 5)  /* 8 data bits                      */
 
+#define CR_UARTEN (1u << 0)  /* UART enable                         */
+#define CR_TXE    (1u << 8)  /* TX enable                            */
+#define CR_RXE    (1u << 9)  /* RX enable                            */
+
+#define IMSC_TX (1u << 5)  /* TX interrupt                          */
+#define IMSC_RX (1u << 4)  /* RX interrupt                          */
+#define IMSC_RT (1u << 6)  /* receive timeout interrupt             */
+
+#define MIS_TX (1u << 5)
 #define MIS_RX (1u << 4)
 #define MIS_RT (1u << 6)
 
-struct pl011_config {
-	uintptr_t base;
-	unsigned int irq;
-	unsigned int clk_hz;
-	unsigned int baudrate;
-};
+/* ---------------- accessors --------------------------------------- */
 
-struct pl011_data {
-	uart_irq_callback_t cb;
-	void *user_data;
-};
-
-static const struct pl011_config pl0110_config = {
-	.base = CONFIG_PL0110_BASE,
-	.irq = CONFIG_PL0110_IRQ,
-	.clk_hz = CONFIG_PL0110_CLK_HZ,
-	.baudrate = 115200,
-};
-
-static struct pl011_data pl0110_data;
-
-static inline uintptr_t base_of(const struct device *dev)
+static inline const struct uart_pl011_config *cfg_of(const struct device *dev)
 {
-	return ((const struct pl011_config *)dev->config)->base;
+	return (const struct uart_pl011_config *)dev->config;
+}
+
+static inline struct uart_pl011_data *data_of(const struct device *dev)
+{
+	return (struct uart_pl011_data *)dev->data;
 }
 
 static inline uint32_t rd(const struct device *dev, unsigned reg)
 {
-	return sys_read32(base_of(dev) + reg);
+	return sys_read32(cfg_of(dev)->base + reg);
 }
 
 static inline void wr(const struct device *dev, unsigned reg, uint32_t v)
 {
-	sys_write32(base_of(dev) + reg, v);
+	sys_write32(cfg_of(dev)->base + reg, v);
 }
 
-/* ---- interrupt handling --------------------------------------------------*/
+/* ---------------- ops --------------------------------------------- */
 
-static void pl011_irq_entry(int irq, void *arg)
+static void uart_pl011_irq_entry(int irq, void *arg);
+
+int uart_pl011_device_init(const struct device *dev)
 {
-	(void)irq;
-	const struct device *dev = arg;
+	const struct uart_pl011_config *cfg = cfg_of(dev);
+	uint32_t divisor;
 
-	uint32_t mis = rd(dev, REG_MIS);
-	if (mis & (MIS_RX | MIS_RT)) {
-		const struct uart_driver_ops *ops = uart_ops(dev);
-		if (ops != NULL && ops->irq_callback_set != NULL) {
-			struct pl011_data *data = (struct pl011_data *)dev->data;
-			if (data->cb != NULL)
-				data->cb(dev, data->user_data);
-		}
-	}
-}
-
-/* ---- framework ops --------------------------------------------------------*/
-
-static void pl011_poll_send(const struct device *dev, unsigned char c)
-{
-	while (rd(dev, REG_FR) & FR_TXFF)
-		;
-	wr(dev, REG_DR, c);
-}
-
-static int pl011_poll_recv(const struct device *dev, unsigned char *c)
-{
-	if (rd(dev, REG_FR) & FR_RXFE)
+	if (dev == NULL || cfg == NULL || cfg->base == 0 || cfg->clk_hz == 0 || cfg->baudrate == 0)
 		return -1;
-	*c = (unsigned char)rd(dev, REG_DR);
-	return 0;
-}
 
-static int pl011_irq_sendbuf(const struct device *dev, const uint8_t *tx, int size)
-{
-	for (int i = 0; i < size; i++)
-		pl011_poll_send(dev, tx[i]);
-	return size;
-}
-
-static int pl011_irq_recvbuf(const struct device *dev, uint8_t *rx, int size)
-{
-	int n = 0;
-	while (n < size && !(rd(dev, REG_FR) & FR_RXFE)) {
-		rx[n++] = (uint8_t)rd(dev, REG_DR);
-	}
-	return n;
-}
-
-static void pl011_irq_tx_enable(const struct device *dev, bool enable)
-{
-	uint32_t imsc = rd(dev, REG_IMSC);
-	/* TX interrupt drives the drain loop; the port transmits slowly
-	 * enough that polling + RX interrupts cover the console. */
-	wr(dev, REG_IMSC, enable ? (imsc | (1u << 5)) : (imsc & ~(1u << 5)));
-	(void)imsc;
-}
-
-static int pl011_irq_tx_ready(const struct device *dev)
-{
-	return (rd(dev, REG_FR) & FR_TXFF) == 0;
-}
-
-static void pl011_irq_rx_enable(const struct device *dev, bool enable)
-{
-	uint32_t imsc = rd(dev, REG_IMSC);
-	uint32_t mask = IMSC_RX | IMSC_RT;
-	wr(dev, REG_IMSC, enable ? (imsc | mask) : (imsc & ~mask));
-}
-
-static int pl011_irq_rx_ready(const struct device *dev)
-{
-	return (rd(dev, REG_FR) & FR_RXFE) == 0;
-}
-
-static void pl011_irq_update(const struct device *dev)
-{
-	(void)dev;
-}
-
-static int pl011_irq_callback_set(const struct device *dev, uart_irq_callback_t cb,
-				  void *user_data)
-{
-	struct pl011_data *data = (struct pl011_data *)dev->data;
-	data->cb = cb;
-	data->user_data = user_data;
-	return 0;
-}
-
-static const struct uart_driver_ops pl011_ops = {
-	.poll_send = pl011_poll_send,
-	.poll_recv = pl011_poll_recv,
-	.irq_sendbuf = pl011_irq_sendbuf,
-	.irq_recvbuf = pl011_irq_recvbuf,
-	.irq_tx_enable = pl011_irq_tx_enable,
-	.irq_tx_ready = pl011_irq_tx_ready,
-	.irq_rx_enable = pl011_irq_rx_enable,
-	.irq_rx_ready = pl011_irq_rx_ready,
-	.irq_update = pl011_irq_update,
-	.irq_callback_set = pl011_irq_callback_set,
-};
-
-/* ---- device init -----------------------------------------------------------*/
-
-int pl0110_device_init(const struct device *dev)
-{
-	const struct pl011_config *cfg = (const struct pl011_config *)dev->config;
+	/* Divisor = clk / (16 * baud); rounded. */
+	divisor = (cfg->clk_hz + (8u * cfg->baudrate)) / (16u * cfg->baudrate);
+	if (divisor == 0)
+		divisor = 1;
 
 	/* Disable while programming. */
 	wr(dev, REG_CR, 0);
 
-	/* Divisor for 115200 from cfg->clk_hz (QEMU ignores this; real
-	 * hardware needs the firmware-configured UARTCLK). */
-	uint32_t divisor = (cfg->clk_hz + (8u * cfg->baudrate)) / (16u * cfg->baudrate);
+	/* Program baud rate divisor (IBRD = integer, FBRD = fractional). */
 	wr(dev, REG_IBRD, divisor >> 6);
 	wr(dev, REG_FBRD, divisor & 0x3Fu);
 
 	/* 8N1, enable FIFOs. */
-	wr(dev, REG_LCR, LCR_FEN | LCR_8BITS);
+	wr(dev, REG_LCR_H, LCR_H_FEN | LCR_H_8BITS);
 
-	/* Mask all interrupt sources; console_init enables what it needs. */
+	/* Mask all interrupt sources; caller enables what it needs. */
 	wr(dev, REG_IMSC, 0);
 
 	/* Clear pending interrupts. */
@@ -222,18 +118,123 @@ int pl0110_device_init(const struct device *dev)
 
 	((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
 
-	/* Register the ISR with the kernel IRQ table (the handler
-	 * receives the device pointer and serves the console stream). */
+	/* Register the ISR with the kernel IRQ table if the instance
+	 * has an interrupt line.  The handler receives the device
+	 * pointer. */
 	if (cfg->irq != 0)
-		eas_irq_connect(cfg->irq, 1, pl011_irq_entry, (void *)dev);
+		eas_irq_connect(cfg->irq, 1, uart_pl011_irq_entry, (void *)dev);
 
 	return 0;
 }
 
-const struct device pl0110 = {
-	.name = "pl0110",
-	.config = &pl0110_config,
-	.api = &pl011_ops,
-	.data = &pl0110_data,
-	.init = pl0110_device_init,
+static void uart_pl011_poll_send(const struct device *dev, unsigned char c)
+{
+	while (rd(dev, REG_FR) & FR_TXFF)
+		;
+	wr(dev, REG_DR, c);
+}
+
+static int uart_pl011_poll_recv(const struct device *dev, unsigned char *c)
+{
+	if (rd(dev, REG_FR) & FR_RXFE)
+		return -1;
+	*c = (unsigned char)rd(dev, REG_DR);
+	return 0;
+}
+
+static int uart_pl011_irq_sendbuf(const struct device *dev, const uint8_t *tx, int size)
+{
+	int i;
+	for (i = 0; i < size; i++) {
+		if (rd(dev, REG_FR) & FR_TXFF)
+			break;
+		wr(dev, REG_DR, tx[i]);
+	}
+	return i;
+}
+
+static int uart_pl011_irq_recvbuf(const struct device *dev, uint8_t *rx, int size)
+{
+	int i;
+	for (i = 0; i < size; i++) {
+		if (rd(dev, REG_FR) & FR_RXFE)
+			break;
+		rx[i] = (uint8_t)rd(dev, REG_DR);
+	}
+	return i;
+}
+
+static void uart_pl011_irq_tx_enable(const struct device *dev, bool enable)
+{
+	uint32_t imsc = rd(dev, REG_IMSC);
+	imsc = enable ? (imsc | IMSC_TX) : (imsc & ~IMSC_TX);
+	wr(dev, REG_IMSC, imsc);
+}
+
+static int uart_pl011_irq_tx_ready(const struct device *dev)
+{
+	return (rd(dev, REG_FR) & FR_TXFF) ? 0 : 1;
+}
+
+static void uart_pl011_irq_rx_enable(const struct device *dev, bool enable)
+{
+	uint32_t imsc = rd(dev, REG_IMSC);
+	uint32_t mask = IMSC_RX | IMSC_RT;
+	imsc = enable ? (imsc | mask) : (imsc & ~mask);
+	wr(dev, REG_IMSC, imsc);
+}
+
+static int uart_pl011_irq_rx_ready(const struct device *dev)
+{
+	return (rd(dev, REG_FR) & FR_RXFE) ? 0 : 1;
+}
+
+static void uart_pl011_irq_update(const struct device *dev)
+{
+	/* Clear all pending interrupts at the device. */
+	wr(dev, REG_ICR, 0x7FF);
+}
+
+static int uart_pl011_irq_callback_set(const struct device *dev, uart_irq_callback_t cb,
+				       void *user_data)
+{
+	struct uart_pl011_data *d = data_of(dev);
+	if (d == NULL)
+		return -ENOSYS;
+	d->cb = cb;
+	d->user_data = user_data;
+	return 0;
+}
+
+/* ---------------- ops table --------------------------------------- */
+
+const struct uart_driver_ops uart_pl011_driver_ops = {
+	.poll_send = uart_pl011_poll_send,
+	.poll_recv = uart_pl011_poll_recv,
+	.irq_sendbuf = uart_pl011_irq_sendbuf,
+	.irq_recvbuf = uart_pl011_irq_recvbuf,
+	.irq_tx_enable = uart_pl011_irq_tx_enable,
+	.irq_tx_ready = uart_pl011_irq_tx_ready,
+	.irq_rx_enable = uart_pl011_irq_rx_enable,
+	.irq_rx_ready = uart_pl011_irq_rx_ready,
+	.irq_update = uart_pl011_irq_update,
+	.irq_callback_set = uart_pl011_irq_callback_set,
 };
+
+/* ---------------- IRQ entry --------------------------------------- */
+
+static void uart_pl011_irq_entry(int irq, void *arg)
+{
+	const struct device *dev = arg;
+
+	(void)irq;
+	if (dev == NULL)
+		return;
+
+	/* Ack all pending interrupts at the device. */
+	wr(dev, REG_ICR, 0x7FF);
+
+	struct uart_pl011_data *d = data_of(dev);
+	if (d && d->cb)
+		d->cb(dev, d->user_data);
+}

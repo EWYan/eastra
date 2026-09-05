@@ -1,21 +1,3 @@
 ##
-
-
-# PL011 UART driver configuration
-#
-
-config PL0110_BASE
-	hex "PL011 UART base address"
-	help
-	  MMIO base of the PL011 UART instance.
-
-config PL0110_IRQ
-	int "PL011 UART IRQ number (GIC id)"
-	help
-	  GIC interrupt id wired to the PL011 (QEMU virt: 33).
-
-config PL0110_CLK_HZ
-	int "PL011 input clock frequency (Hz)"
-	help
-	  UARTCLK frequency used for the baud divisor.  QEMU ignores the
-	  divisor; real hardware needs the firmware-configured clock.
+# No per-instance Kconfig symbols for PL011: instances are declared
+# via device-tree generation.  This file is kept for documentation.
