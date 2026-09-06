@@ -12,6 +12,10 @@ menu "Drivers"
 
 source "drivers/serial/Kconfig"
 
+source "drivers/gpio/Kconfig"
+
+source "drivers/i2c/Kconfig"
+
 source "drivers/ethernet/Kconfig"
 
 endmenu

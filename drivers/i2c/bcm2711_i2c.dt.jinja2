@@ -1,0 +1,19 @@
+{#
+ # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ #
+ # BCM2711 BSC I2C DT configuration template.
+ #}
+{% set compatible = ["brcm,bcm2711-i2c"] %}
+{% set required = ["reg"] %}
+{% set init = true %}
+/* Generated from board.dts by gen_dt.py -- do not edit. */
+
+#include "bcm2711_i2c_prv.h"
+
+{% for n in nodes -%}
+BCM2711_I2C_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
+    .name = "{{ n.label or n.name }}",
+    .base = {{ n.reg[0].addr | hex }},
+);
+
+{% endfor %}

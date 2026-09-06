@@ -1,0 +1,23 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# I2C driver configuration
+#
+
+config I2C
+	bool "I2C driver framework"
+	default n
+	help
+	  Generic master-mode I2C abstraction
+	  (include/eas/drivers/i2c.h).
+
+if I2C
+
+config BCM2711_I2C
+	bool "Broadcom BCM2711 BSC I2C driver"
+	default y if SOC_BCM2711
+	help
+	  Driver for the BCM2711 BSC controllers (Raspberry Pi 4B / QEMU
+	  raspi4b).  Instances are declared via device-tree generation.
+
+endif # I2C
