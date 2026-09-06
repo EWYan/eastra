@@ -14,7 +14,7 @@ arch/board split is meant to make porting to real silicon straightforward.
 | `drivers/` | Serial (UART 16550)                                       |
 | `subsys/`  | Console, shell                                            |
 | `lib/`     | Minimal libc, utils (printk), heap implementation         |
-| `boards/`  | Board support: `qemu_riscv32`, `qemu_riscv64`             |
+| `boards/`  | Board support: `qemu/riscv32`, `qemu/riscv64`             |
 | `soc/`     | SoC support: `qemu_virt_riscv`                             |
 | `cmake/`   | Build helpers: eas_library(), Kconfig, flags, targets     |
 | `scripts/` | Kconfig driver, style checkers                            |
@@ -52,7 +52,7 @@ below).
 ### 1. Build and boot on QEMU (RISC-V 64-bit)
 
 ```
-cmake -B build/qemu_riscv64 -DBOARD=qemu_riscv64 -GNinja
+cmake -B build/qemu_riscv64 -DBOARD=qemu/riscv64 -GNinja
 cmake --build build/qemu_riscv64
 cmake --build build/qemu_riscv64 --target qemu
 ```
@@ -93,7 +93,7 @@ ctest --test-dir build_host --output-on-failure
 ### 4. Use clang/lld instead of GCC
 
 ```
-cmake -B build/qemu_riscv64-clang -DBOARD=qemu_riscv64 -DEAS_TOOLCHAIN=clang -GNinja
+cmake -B build/qemu_riscv64-clang -DBOARD=qemu/riscv64 -DEAS_TOOLCHAIN=clang -GNinja
 cmake --build build/qemu_riscv64-clang
 cmake --build build/qemu_riscv64-clang --target qemu
 ```

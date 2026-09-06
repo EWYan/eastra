@@ -4,13 +4,13 @@
 # eastra top-level CMake build.
 #
 #   Target (bare-metal firmware):
-#     cmake -B build/qemu_riscv64 -DBOARD=qemu_riscv64 -GNinja
-#     cmake --build build/qemu_riscv64
+#     cmake -B build/qemu_riscv64 -DBOARD=qemu/riscv64 -GNinja
+#     cmake --build build/qemu/riscv64
 #
 #   Boot under QEMU / edit config / host tests:
-#     cmake --build build/qemu_riscv64 --target qemu
-#     cmake --build build/qemu_riscv64 --target menuconfig
-#     cmake --build build/qemu_riscv64 --target test
+#     cmake --build build/qemu/riscv64 --target qemu
+#     cmake --build build/qemu/riscv64 --target menuconfig
+#     cmake --build build/qemu/riscv64 --target test
 #
 #   Use -DEAS_TOOLCHAIN=clang to select clang/lld instead of gcc.
 
@@ -21,7 +21,7 @@ set(EAS_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
 if(NOT BOARD)
     message(FATAL_ERROR
         "No board selected. Configure with -DBOARD=<board>, e.g.\n"
-        "  cmake -B build/qemu_riscv64 -DBOARD=qemu_riscv64\n"
+        "  cmake -B build/qemu/riscv64 -DBOARD=qemu/riscv64\n"
         "For host-side unit tests use test/host instead:\n"
         "  cmake -B build_host -S test/host")
 endif()
@@ -44,8 +44,8 @@ include(${EAS_BOARD_CMAKE})
 # the user; otherwise derive it from the compiler (EAS_TOOLCHAIN, gcc
 # by default) and the board's architecture (ARCH), giving a
 # file path of cmake/toolchains/<compiler>/<arch>.cmake.
-#   cmake -DBOARD=qemu_riscv64                       # gcc/riscv.cmake
-#   cmake -DBOARD=qemu_riscv64 -DEAS_TOOLCHAIN=clang # clang/riscv.cmake
+#   cmake -DBOARD=qemu/riscv64                       # gcc/riscv.cmake
+#   cmake -DBOARD=qemu/riscv64 -DEAS_TOOLCHAIN=clang # clang/riscv.cmake
 if(NOT EAS_TOOLCHAIN)
     set(EAS_TOOLCHAIN gcc)
 endif()

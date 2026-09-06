@@ -49,7 +49,7 @@ endif()
 set(EAS_GENERATED_DIR ${CMAKE_BINARY_DIR}/include/generated)
 set(EAS_AUTOCONF_H    ${EAS_GENERATED_DIR}/autoconf.h)
 set(EAS_KCONFIG_CMAKE ${CMAKE_BINARY_DIR}/eas_kconfig.cmake)
-set(EAS_DEFCONFIG     ${EAS_BOARD_DIR}/${BOARD}_defconfig)
+set(EAS_DEFCONFIG     ${EAS_BOARD_DIR}/defconfig)
 set(EAS_DOTCONFIG     ${CMAKE_BINARY_DIR}/.config)
 
 # Decide which .config to seed kconfiglib with on the *first* configure

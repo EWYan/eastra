@@ -1,7 +1,7 @@
 # Raspberry Pi 4B (real hardware)
 
 Bare-metal eastra port for the Raspberry Pi 4 Model B, sharing the
-`soc/raspi4b_arm64` SoC layer with `boards/qemu_raspi4b`.
+`soc/raspi4b_arm64` SoC layer with `boards/qemu/raspi4b`.
 
 ## Build
 

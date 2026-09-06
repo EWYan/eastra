@@ -15,7 +15,7 @@
 #                  <dotconfig-out> <autoconf.h> <eas_kconfig.cmake>
 #
 # <srctree>       root of the source tree (where Kconfig lives)
-# <board>         board name (e.g. qemu_riscv64)
+# <board>         board name (e.g. qemu/riscv64)
 # <arch>          arch directory name (e.g. riscv)
 # <soc>           SoC directory name (e.g. qemu_virt_riscv); may be empty
 #                 for host-side builds that have no board/SoC

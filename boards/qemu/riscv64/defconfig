@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
 #
 # Default configuration for the QEMU virt RISC-V64 board.
-# Selected with:  make BOARD=qemu_riscv64 defconfig
+# Selected with:  make BOARD=qemu/riscv64 defconfig
 #
 # BOARD and ARCH are not Kconfig symbols -- they are environment
 # variables consumed by the root Kconfig's osource lines.
