@@ -36,7 +36,7 @@ extern char __isr_stack_top__[];
 /* GPIO controller (BCM2711): select the PL011 for the header pins.
  * GPFSEL1 covers GPIO10-19, three bits per pin: pin14 in bits [14:12],
  * pin15 in bits [17:15].  ALT0 (0b100) routes UART0_TXD/RXD. */
-#define GPIO_GPFSEL1        0xfe200004UL
+#define GPIO_GPFSEL1          0xfe200004UL
 #define GPFSEL1_PIN14_15_MASK (0x3fu << 12)
 #define GPFSEL1_ALT0_UART0    (0x24u << 12)
 

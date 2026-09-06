@@ -43,16 +43,16 @@
 #define FR_TXFF (1u << 5) /* TX FIFO full                          */
 #define FR_RXFE (1u << 4) /* RX FIFO empty                         */
 
-#define LCR_H_FEN    (1u << 4)  /* enable FIFOs                     */
-#define LCR_H_8BITS  (3u << 5)  /* 8 data bits                      */
+#define LCR_H_FEN   (1u << 4) /* enable FIFOs                     */
+#define LCR_H_8BITS (3u << 5) /* 8 data bits                      */
 
-#define CR_UARTEN (1u << 0)  /* UART enable                         */
-#define CR_TXE    (1u << 8)  /* TX enable                            */
-#define CR_RXE    (1u << 9)  /* RX enable                            */
+#define CR_UARTEN (1u << 0) /* UART enable                         */
+#define CR_TXE    (1u << 8) /* TX enable                            */
+#define CR_RXE    (1u << 9) /* RX enable                            */
 
-#define IMSC_TX (1u << 5)  /* TX interrupt                          */
-#define IMSC_RX (1u << 4)  /* RX interrupt                          */
-#define IMSC_RT (1u << 6)  /* receive timeout interrupt             */
+#define IMSC_TX (1u << 5) /* TX interrupt                          */
+#define IMSC_RX (1u << 4) /* RX interrupt                          */
+#define IMSC_RT (1u << 6) /* receive timeout interrupt             */
 
 #define MIS_TX (1u << 5)
 #define MIS_RX (1u << 4)
