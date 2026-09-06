@@ -1,0 +1,23 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# GPIO driver configuration
+#
+
+config GPIO
+	bool "GPIO driver framework"
+	default n
+	help
+	  Generic pin-level GPIO abstraction
+	  (include/eas/drivers/gpio.h).
+
+if GPIO
+
+config BCM2711_GPIO
+	bool "Broadcom BCM2711 GPIO driver"
+	default y if SOC_BCM2711
+	help
+	  Driver for the BCM2711 GPIO bank (Raspberry Pi 4B / QEMU
+	  raspi4b).  Instances are declared via device-tree generation.
+
+endif # GPIO
