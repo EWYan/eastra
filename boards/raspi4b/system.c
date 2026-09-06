@@ -59,5 +59,11 @@ void eas_board_init(void)
 	uart_console_set(&DT_CONSOLE);
 	printk("\n[eastra] raspi4b boot\n");
 
+	/* Bring up the BSC I2C controllers and SPI0 (the GPIO bank
+	 * needs no init). */
+	DT_NODE_i2c0_INIT();
+	DT_NODE_i2c1_INIT();
+	DT_NODE_spi0_INIT();
+
 	console_init(&DT_CONSOLE);
 }

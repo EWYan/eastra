@@ -43,5 +43,30 @@
             current-speed = <115200>;
             status = "okay";
         };
+
+        gpio0: gpio@fe200000 {
+            compatible = "brcm,bcm2711-gpio";
+            reg = <0x0 0xfe200000 0x0 0x1000>;
+            status = "okay";
+        };
+
+        spi0: spi@fe204000 {
+            compatible = "brcm,bcm2711-spi";
+            reg = <0x0 0xfe204000 0x0 0x20>;
+            clock-frequency = <500000000>;
+            status = "okay";
+        };
+
+        i2c0: i2c@fe205000 {
+            compatible = "brcm,bcm2711-i2c";
+            reg = <0x0 0xfe205000 0x0 0x24>;
+            status = "okay";
+        };
+
+        i2c1: i2c@fe804000 {
+            compatible = "brcm,bcm2711-i2c";
+            reg = <0x0 0xfe804000 0x0 0x24>;
+            status = "okay";
+        };
     };
 };
