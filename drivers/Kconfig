@@ -16,6 +16,8 @@ source "drivers/gpio/Kconfig"
 
 source "drivers/i2c/Kconfig"
 
+source "drivers/spi/Kconfig"
+
 source "drivers/ethernet/Kconfig"
 
 endmenu

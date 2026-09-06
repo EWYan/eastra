@@ -1,0 +1,23 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# SPI driver configuration
+#
+
+config SPI
+	bool "SPI driver framework"
+	default n
+	help
+	  Generic master-mode SPI abstraction
+	  (include/eas/drivers/spi.h).
+
+if SPI
+
+config BCM2711_SPI
+	bool "Broadcom BCM2711 SPI0 driver"
+	default y if SOC_BCM2711
+	help
+	  Driver for the BCM2711 SPI0 controller (Raspberry Pi 4B / QEMU
+	  raspi4b).  Instances are declared via device-tree generation.
+
+endif # SPI
