@@ -8,12 +8,12 @@
  *
  * Board hook called by eas_boot() (kernel/init.c) after BSS is
  * cleared and the boot stack is set up.  Muxes GPIO14/15 to the PL011
- * (real silicon boots the pins as inputs; QEMU wires them to the UART
- * already), initializes the GIC, console UART (PL011) and the
- * interrupt-driven console stream.  The kernel heap and kernel
- * objects are initialized by eas_boot() after this hook returns.
- * Interrupts are left disabled here; the first eret into the initial
- * thread enables them.
+ * via the GPIO driver API (real silicon boots the pins as inputs; QEMU
+ * wires them to the UART already), initializes the GIC, console UART
+ * (PL011) and the interrupt-driven console stream.  The kernel heap
+ * and kernel objects are initialized by eas_boot() after this hook
+ * returns.  Interrupts are left disabled here; the first eret into the
+ * initial thread enables them.
  */
 
 #include <eas/config.h>
@@ -25,28 +25,20 @@ void gic_init(void);
 
 #include <generated/dt_devices.h>
 #include <eas/console.h>
+#include <eas/drivers/gpio.h>
 #include <eas/drivers/uart.h>
 #include <eas/arch.h>
 #include <eas/sys/printk.h>
-#include <sys_io.h>
 
 extern char __isr_stack_bottom__[];
 extern char __isr_stack_top__[];
 
-/* GPIO controller (BCM2711): select the PL011 for the header pins.
- * GPFSEL1 covers GPIO10-19, three bits per pin: pin14 in bits [14:12],
- * pin15 in bits [17:15].  ALT0 (0b100) routes UART0_TXD/RXD. */
-#define GPIO_GPFSEL1          0xfe200004UL
-#define GPFSEL1_PIN14_15_MASK (0x3fu << 12)
-#define GPFSEL1_ALT0_UART0    (0x24u << 12)
-
+/* The console UART rides the GPIO bank: pin14/15 are muxed to the
+ * PL011 (ALT0 = UART0_TXD/RXD) through the standard GPIO API. */
 static void board_uart_pins_init(void)
 {
-	uint32_t val = sys_read32(GPIO_GPFSEL1);
-
-	val &= ~GPFSEL1_PIN14_15_MASK;
-	val |= GPFSEL1_ALT0_UART0;
-	sys_write32(GPIO_GPFSEL1, val);
+	gpio_config(&DT_NODE_gpio0, 14, GPIO_ALT0, GPIO_PULL_NONE);
+	gpio_config(&DT_NODE_gpio0, 15, GPIO_ALT0, GPIO_PULL_NONE);
 }
 
 void eas_board_init(void)
