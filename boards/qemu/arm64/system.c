@@ -18,15 +18,12 @@
 #include <eas/config.h>
 #include "board.h"
 
-/* GIC bring-up (arch-private; declared here to keep the board from
- * reaching into the arch include tree). */
-void gic_init(void);
-
 #include <generated/dt_devices.h>
 #include <eas/console.h>
 #include <eas/drivers/uart.h>
 #include <eas/arch.h>
 #include <eas/sys/printk.h>
+#include <gic.h>
 
 extern char __isr_stack_bottom__[];
 extern char __isr_stack_top__[];
