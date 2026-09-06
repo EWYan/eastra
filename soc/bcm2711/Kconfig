@@ -1,0 +1,16 @@
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# Broadcom BCM2711 SoC configuration (Raspberry Pi 4).
+#
+# The BCM2711: a GIC-400 interrupt controller, a PL011 UART at
+# 0xfe201000, and the ARM generic timer.  It runs on real hardware
+# (boards/raspi4b) and under QEMU's "raspi4b" machine
+# (boards/qemu/raspi4b); both boards select SOC_BCM2711.  The
+# peripheral base defaults live in Kconfig.defconfig.
+
+config SOC_BCM2711
+	bool "Broadcom BCM2711 (Raspberry Pi 4, Cortex-A72)"
+	help
+	  Broadcom BCM2711 (aarch64, quad Cortex-A72): GIC-400, a PL011
+	  UART, and the ARM generic timer.  Used by the Raspberry Pi 4B
+	  board and QEMU's raspi4b machine.

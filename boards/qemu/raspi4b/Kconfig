@@ -7,7 +7,7 @@ config BOARD_QEMU_RASPI4B
 	bool
 	default y
 	select ARCH_ARM64
-	select SOC_RASPI4B_ARM64
+	select SOC_BCM2711
 
 menu "QEMU raspi4b board"
 

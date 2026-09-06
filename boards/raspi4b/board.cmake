@@ -5,4 +5,4 @@
 # the toolchain / Kconfig / build-system dispatch.
 
 set(ARCH                  arm64)
-set(SOC                   raspi4b_arm64)
+set(SOC                   bcm2711)
