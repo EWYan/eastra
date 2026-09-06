@@ -33,7 +33,7 @@
 #include <eas/thread.h>
 #include <errno.h>
 
-#include <eas/kernel.h>
+#include "init.h"
 #include <sched.h>
 
 static struct eas_thread threads[4];

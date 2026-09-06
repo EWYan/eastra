@@ -6,10 +6,12 @@
  * @file
  * @brief Raspberry Pi 4B board initialization
  *
- * Called from head.S after BSS is cleared and the boot stack is set
- * up.  Muxes GPIO14/15 to the PL011 (real silicon boots the pins as
- * inputs; QEMU wires them to the UART already), initializes the GIC,
- * console UART (PL011), kernel heap, then calls eas_kernel_init().
+ * Board hook called by eas_boot() (kernel/init.c) after BSS is
+ * cleared and the boot stack is set up.  Muxes GPIO14/15 to the PL011
+ * (real silicon boots the pins as inputs; QEMU wires them to the UART
+ * already), initializes the GIC, console UART (PL011) and the
+ * interrupt-driven console stream.  The kernel heap and kernel
+ * objects are initialized by eas_boot() after this hook returns.
  * Interrupts are left disabled here; the first eret into the initial
  * thread enables them.
  */
@@ -24,9 +26,7 @@ void gic_init(void);
 #include <generated/dt_devices.h>
 #include <eas/console.h>
 #include <eas/drivers/uart.h>
-#include <eas/mm.h>
 #include <eas/arch.h>
-#include <eas/kernel.h>
 #include <eas/sys/printk.h>
 #include <sys_io.h>
 
@@ -59,9 +59,5 @@ void eas_board_init(void)
 	uart_console_set(&DT_CONSOLE);
 	printk("\n[eastra] raspi4b boot\n");
 
-	eas_malloc_init(__heap_start__, (size_t)(__heap_end__ - __heap_start__));
-
 	console_init(&DT_CONSOLE);
-
-	eas_kernel_init();
 }

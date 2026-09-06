@@ -6,11 +6,12 @@
  * @file
  * @brief Kernel public entry point
  *
- * Startup interface for board boot code and applications.  The arch
- * boot sequence calls eas_kernel_init() to bring up scheduler/clock
- * data structures, then creates the initial threads and calls
- * eas_kernel_start() to enter the scheduler (never returns on a real
- * arch port).
+ * The arch boot code (head.S) calls eas_boot() after memory and the
+ * boot stack are set up.  eas_boot() owns the startup order: it calls
+ * the board hooks eas_board_init() and eas_board_main() at fixed
+ * points around the kernel-side initialization, then enters the
+ * scheduler via eas_kernel_start() (never returns on a real arch
+ * port).
  *
  * Per-subsystem public APIs (threads, synchronization, timers) live
  * in their own headers under <eas/...>; include the ones you need.
@@ -26,13 +27,36 @@ extern "C" {
 #endif
 
 /**
- * @brief Initialize kernel data structures.
+ * @brief Kernel C-level boot entry (target builds only).
  *
- * Calls per-subsystem init (e.g. ksched_init) and prepares the
- * scheduler for thread creation.  Called from arch boot code before
- * any thread is created.
+ * Called from the arch boot code (head.S) once BSS is cleared and the
+ * boot stack is up.  Brings up the board hardware (eas_board_init),
+ * initializes the kernel heap and kernel objects, then hands control
+ * to the board application (eas_board_main).  Never returns.
+ *
+ * Compiled only when EAS_TARGET is defined (target builds); host-side
+ * unit tests link init.c without it.
  */
-void eas_kernel_init(void);
+void eas_boot(void);
+
+/**
+ * @brief Board hook: bring up board hardware.
+ *
+ * Called first by eas_boot().  Expected to initialize the interrupt
+ * controller, the console UART and the interrupt-driven console
+ * stream.  Kernel services (heap, scheduler, timers) are not
+ * available yet.
+ */
+void eas_board_init(void);
+
+/**
+ * @brief Board hook: board application entry.
+ *
+ * Called last by eas_boot(), after the kernel heap and kernel objects
+ * are initialized.  Expected to create the initial threads and call
+ * eas_kernel_start(), which never returns on a real arch port.
+ */
+void eas_board_main(void);
 
 /**
  * @brief Enter the scheduler and start the first thread.

@@ -6,8 +6,9 @@
  * @file
  * @brief QEMU virt board main entry (RV32)
  *
- * Called from head.S after eas_board_init().  Creates the main
- * thread and starts the scheduler.  The scheduler never returns.
+ * Board hook called by eas_boot() after eas_board_init().  Creates
+ * the main thread and starts the scheduler.  The scheduler never
+ * returns.
  */
 
 #include <eas/config.h>
@@ -38,9 +39,8 @@ static void main_entry(void *arg)
 
 void eas_board_main(void)
 {
-	/* eas_kernel_init() was already called from eas_board_init() so
-	 * the clock tick handler is registered before the timer fires.
-	 * Here we just create the first threads and start the scheduler. */
+	/* eas_boot() has already run eas_kernel_init(), so the clock
+	 * tick handler is registered before the timer fires. */
 
 	eas_thread_create(&g_main_thread, "main", 20, g_main_stack, sizeof(g_main_stack),
 			  main_entry, NULL);

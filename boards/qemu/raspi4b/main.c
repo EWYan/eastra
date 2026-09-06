@@ -6,8 +6,9 @@
  * @file
  * @brief QEMU raspi4b board main entry
  *
- * Called from head.S after eas_board_init().  Creates the main
- * thread and starts the scheduler.  The scheduler never returns.
+ * Board hook called by eas_boot() after eas_board_init().  Creates
+ * the main thread and starts the scheduler.  The scheduler never
+ * returns.
  */
 
 #include <eas/config.h>

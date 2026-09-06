@@ -29,7 +29,7 @@
 #include <eas/semaphore.h>
 #include <eas/thread.h>
 
-#include <eas/kernel.h>
+#include "init.h"
 #include <sched.h>
 
 static struct eas_thread threads[4];

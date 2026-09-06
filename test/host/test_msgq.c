@@ -16,7 +16,7 @@
 #include <string.h>
 
 #include <eas/clock.h>
-#include <eas/kernel.h>
+#include "init.h"
 #include <eas/msgq.h>
 #include <eas/sched.h>
 #include <eas/thread.h>

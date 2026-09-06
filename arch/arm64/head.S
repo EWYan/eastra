@@ -13,8 +13,9 @@
  * line).  Secondary cores are parked.  When booted at EL2 the boot
  * drops to EL1 (SPSel = 1, DAIF masked, EL1 physical timer/counter
  * access enabled) before continuing; at EL1 it points VBAR_EL1 at the
- * vector table, clears BSS, then calls the board-supplied
- * eas_board_init() followed by eas_board_main().
+ * vector table, clears BSS, then calls the kernel boot entry
+ * eas_boot() (kernel/init.c), which sequences board bring-up and
+ * kernel initialization.
  *
  * The exception vector table is the AArch64 layout: 16 slots of 128
  * bytes each (4 entry classes x 4 exception groups), 2K-aligned.
@@ -53,8 +54,7 @@
     .extern g_isr_nest_count
     .extern g_current_thread
     .extern g_switch_target
-    .extern eas_board_init
-    .extern eas_board_main
+    .extern eas_boot
 
 _start:
 	/* Park secondary cores (MPIDR affinity != 0). */
@@ -128,8 +128,7 @@ el1_init:
 	str x2, [x0], #8
 	b 3b
 4:
-	bl eas_board_init
-	bl eas_board_main
+	bl eas_boot
 
 park:
 	wfi

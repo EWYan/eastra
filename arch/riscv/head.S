@@ -8,9 +8,10 @@
  *
  * Entered in M-mode with a0=mhartid, a1=fdt at the board's load
  * address (linked first via the .text.boot section).  Only hart 0
- * boots; any other hart parks.  Sets up gp, the trap vector, the boot
- * stack, clears BSS, then calls the board-supplied eas_board_init()
- * followed by eas_board_main().
+ * boots; any other hart parks.  Sets up gp, the trap vector and the
+ * boot stack, clears BSS, then calls the kernel boot entry eas_boot()
+ * (kernel/init.c), which sequences board bring-up and kernel
+ * initialization.
  */
 
 #include <riscv_encoding.h>
@@ -24,8 +25,7 @@
     .extern __bss_end__
     .extern __isr_stack_top__
     .extern g_trap_vector
-    .extern eas_board_init
-    .extern eas_board_main
+    .extern eas_boot
 
 _boot:
 .option push
@@ -64,8 +64,7 @@ _boot:
     j       1b
 2:
 
-    call    eas_board_init
-    call    eas_board_main
+    call    eas_boot
 
 park:
     wfi

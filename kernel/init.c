@@ -4,19 +4,63 @@
 
 /**
  * @file
- * @brief Kernel initialization
+ * @brief Kernel initialization and boot
  *
- * Entry point for the C-level kernel startup.  Called from the arch
- * boot code after memory and the stack are set up.
+ * eas_kernel_init() brings up the per-subsystem kernel objects and
+ * eas_kernel_start() enters the scheduler.  In target builds this
+ * file also hosts eas_boot(), the C-level boot entry the arch boot
+ * code (head.S) calls: it owns the startup order and invokes the
+ * board hooks (eas_board_init / eas_board_main) at the fixed points
+ * between kernel-side initialization steps.  Host-side unit tests
+ * link this file for the service APIs only (they compile without
+ * EAS_TARGET), so the boot code is compiled out there.
  */
 
+#include <stddef.h>
+
 #include <eas/config.h>
-#include <eas/thread.h>
+#include <eas/kernel.h>
 #include <eas/arch.h>
+#include "init.h"
 #include "thread.h"
 #include "sched.h"
 #include "clock.h"
 #include "timer.h"
+
+/* ---- Boot (target builds only) -------------------------------------------*/
+
+#ifdef EAS_TARGET
+
+#include <eas/mm.h>
+
+/* Heap bounds carved out by the board's linker script. */
+extern char __heap_start__[];
+extern char __heap_end__[];
+
+void eas_boot(void)
+{
+	/* Board bring-up: interrupt controller, console UART.  No
+	 * kernel services may be used here yet. */
+	eas_board_init();
+
+#ifdef CONFIG_MALLOC_DEFAULT_HEAP
+	/* Kernel heap over the RAM region reserved by the linker
+	 * script. */
+	eas_malloc_init(__heap_start__, (size_t)(__heap_end__ - __heap_start__));
+#endif
+
+	/* Kernel objects: timer, scheduler, clock.  The order is owned
+	 * here so no board can get it wrong (e.g. the clock tick handler
+	 * must be registered before the hardware timer is armed and the
+	 * scheduler starts). */
+	eas_kernel_init();
+
+	/* Board application: create the initial threads and enter the
+	 * scheduler (never returns on a real arch port). */
+	eas_board_main();
+}
+
+#endif /* EAS_TARGET */
 
 /* ---- Init ---------------------------------------------------------------*/
 

@@ -15,6 +15,10 @@ eas_library(eas_kernel
         timer.c
         msgq.c
 )
+# EAS_TARGET enables the target-only boot code in init.c (eas_boot,
+# which references board hooks and linker-provided heap bounds that do
+# not exist in host-side unit-test builds).
+target_compile_definitions(eas_kernel PRIVATE EAS_TARGET)
 target_include_directories(eas_kernel PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
 )

@@ -6,13 +6,13 @@
  * @file
  * @brief QEMU virt board initialization (RV32)
  *
- * Called from head.S after BSS is cleared and the boot stack is set up.
- * Initializes the console, PLIC, and kernel heap, then calls
- * eas_kernel_init() -- which registers the clock tick handler and arms
- * the hardware timer.  Interrupts are left disabled here; the first
- * mret into the initial thread sets mstatus.MIE (via MPIE in the
- * thread's initial frame) so the tick starts flowing once the
- * scheduler runs.
+ * Board hook called by eas_boot() (kernel/init.c) after BSS is
+ * cleared and the boot stack is set up.  Initializes the console,
+ * PLIC, and the interrupt-driven console stream.  The kernel heap and
+ * kernel objects are initialized by eas_boot() after this hook
+ * returns.  Interrupts are left disabled here; the first mret into
+ * the initial thread sets mstatus.MIE (via MPIE in the thread's
+ * initial frame) so the tick starts flowing once the scheduler runs.
  */
 
 #include <eas/config.h>
@@ -21,9 +21,7 @@
 
 #include <eas/console.h>
 #include <eas/drivers/uart.h>
-#include <eas/mm.h>
 #include <eas/arch.h>
-#include <eas/kernel.h>
 
 #include <generated/dt_devices.h>
 
@@ -43,12 +41,5 @@ void eas_board_init(void)
 	for (const char *p = "[eastra] qemu_riscv32 boot\n"; *p; p++)
 		arch_putc(*p);
 
-	/* Kernel heap over the RAM region carved out by the linker script. */
-	eas_malloc_init(__heap_start__, (size_t)(__heap_end__ - __heap_start__));
-
 	console_init(&DT_CONSOLE);
-
-	/* Initialize the kernel: scheduler, clock (registers tick handler
-	 * and arms the hardware timer), etc. */
-	eas_kernel_init();
 }

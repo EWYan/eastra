@@ -7,7 +7,7 @@
 #include <eas/sched.h>
 #include <eas/thread.h>
 #include <clock.h>
-#include <eas/kernel.h>
+#include "init.h"
 #include <sched.h>
 #include <timer.h>
 
