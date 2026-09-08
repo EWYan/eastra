@@ -52,34 +52,22 @@ if(EAS_DTC_PROGRAM AND EXISTS ${EAS_BOARD_DTS} AND EAS_DT_TEMPLATES)
     set(EAS_DT_DEPFILE ${CMAKE_BINARY_DIR}/board.dts.d)
 
     # The list of outputs is only known after gen_dt.py runs (it comes
-    # from the driver templates).  Two-step approach:
-    #   stamp:  dtc + gen_dt.py, writes eas_dt_files.cmake listing outputs
-    #   sources: read that list back at configure time if it exists
+    # from the driver templates): gen_dt.py writes eas_dt_files.cmake
+    # listing them, and that list is read back here at configure time
+    # (the first-configure bootstrap below guarantees it exists).
+    #
+    # The generated sources (and dt_devices.h) must be declared as
+    # real OUTPUTs of the command BEFORE it is defined.  Without
+    # that, ninja plans the whole build before gen_dt.py rewrites
+    # them and links the stale eas_dt archive in the same pass (the
+    # recompile only happens on the NEXT build).
     set(EAS_DT_STAMP ${CMAKE_BINARY_DIR}/eas_dt.stamp)
     set(EAS_DT_FILES_CMAKE ${CMAKE_BINARY_DIR}/eas_dt_files.cmake)
+    set(EAS_DT_HEADER ${EAS_DT_INCLUDE_DIR}/dt_devices.h)
 
-    add_custom_command(
-        OUTPUT ${EAS_DT_STAMP}
-        COMMAND ${CMAKE_C_COMPILER} -E -P -x assembler-with-cpp
-                -I ${EAS_BOARD_DIR} -I ${EAS_ROOT}/boards
-                -MD -MT ${EAS_DT_STAMP} -MF ${EAS_DT_DEPFILE}
-                -o ${EAS_DT_DTS_PP} ${EAS_BOARD_DTS}
-        COMMAND ${EAS_DTC_PROGRAM} -I dts -O dtb -@
-                -o ${EAS_DT_DTB} ${EAS_DT_DTS_PP}
-        COMMAND ${Python3_EXECUTABLE} ${EAS_DT_SCRIPT}
-                ${EAS_ROOT}/drivers ${EAS_DT_DTB}
-                ${EAS_DT_DIR} ${EAS_DT_INCLUDE_DIR} ${EAS_BOARD_DTS}
-                ${EAS_DT_FILES_CMAKE}
-        COMMAND ${CMAKE_COMMAND} -E touch ${EAS_DT_STAMP}
-        DEPENDS ${EAS_BOARD_DTS} ${EAS_DT_TEMPLATES} ${EAS_DT_SCRIPT}
-        COMMENT "DT: generating driver configuration from board.dts"
-    )
-    add_custom_target(eas_dt_stamp DEPENDS ${EAS_DT_STAMP})
-
-    # The output list (eas_dt_files.cmake) is written by gen_dt.py, so
-    # on the first configure it does not exist yet.  Run the pipeline
-    # once here (mirroring kconfig.cmake's first-run execute_process)
-    # so the eas_dt library below can be created with real sources.
+    # First-configure bootstrap (mirroring kconfig.cmake's first-run
+    # execute_process): run the pipeline once so eas_dt_files.cmake
+    # exists before the outputs are referenced below.
     if(NOT EXISTS ${EAS_DT_FILES_CMAKE})
         execute_process(
             COMMAND ${CMAKE_C_COMPILER} -E -P -x assembler-with-cpp
@@ -107,10 +95,26 @@ if(EAS_DTC_PROGRAM AND EXISTS ${EAS_BOARD_DTS} AND EAS_DT_TEMPLATES)
             message(FATAL_ERROR "device-tree generation failed")
         endif()
     endif()
-
-    # gen_dt.py also writes the output list; the first-configure
-    # bootstrap above guarantees it exists by this point.
     include(${EAS_DT_FILES_CMAKE})
+
+    add_custom_command(
+        OUTPUT ${EAS_DT_STAMP} ${EAS_DT_GENERATED_SOURCES} ${EAS_DT_HEADER}
+        COMMAND ${CMAKE_C_COMPILER} -E -P -x assembler-with-cpp
+                -I ${EAS_BOARD_DIR} -I ${EAS_ROOT}/boards
+                -MD -MT ${EAS_DT_STAMP} -MF ${EAS_DT_DEPFILE}
+                -o ${EAS_DT_DTS_PP} ${EAS_BOARD_DTS}
+        COMMAND ${EAS_DTC_PROGRAM} -I dts -O dtb -@
+                -o ${EAS_DT_DTB} ${EAS_DT_DTS_PP}
+        COMMAND ${Python3_EXECUTABLE} ${EAS_DT_SCRIPT}
+                ${EAS_ROOT}/drivers ${EAS_DT_DTB}
+                ${EAS_DT_DIR} ${EAS_DT_INCLUDE_DIR} ${EAS_BOARD_DTS}
+                ${EAS_DT_FILES_CMAKE}
+        COMMAND ${CMAKE_COMMAND} -E touch ${EAS_DT_STAMP}
+        DEPENDS ${EAS_BOARD_DTS} ${EAS_DT_TEMPLATES} ${EAS_DT_SCRIPT}
+        COMMENT "DT: generating driver configuration from board.dts"
+    )
+    add_custom_target(eas_dt_stamp
+        DEPENDS ${EAS_DT_STAMP} ${EAS_DT_GENERATED_SOURCES} ${EAS_DT_HEADER})
 
     add_library(eas_dt STATIC ${EAS_DT_GENERATED_SOURCES})
     target_link_libraries(eas_dt PUBLIC eas_include_flags eas_compile_flags)
