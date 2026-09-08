@@ -15,3 +15,7 @@ endif()
 if(CONFIG_UART_PL011)
     target_sources(eas_serial PRIVATE uart_pl011.c)
 endif()
+
+if(CONFIG_UART_STM32)
+    target_sources(eas_serial PRIVATE uart_stm32.c)
+endif()

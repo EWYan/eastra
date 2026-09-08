@@ -8,6 +8,7 @@ usage() {
     echo ""
     echo "Boards:"
     echo "  qemu/arm64      QEMU virt ARM64 (aarch64)"
+    echo "  qemu/b-l475     QEMU b-l475e-iot01a (STM32L4x5, Cortex-M4)"
     echo "  qemu/riscv32    QEMU virt RISC-V 32-bit"
     echo "  qemu/riscv64    QEMU virt RISC-V 64-bit"
     echo "  qemu/raspi4b    QEMU raspi4b (BCM2711, Cortex-A72)"
@@ -15,6 +16,7 @@ usage() {
     echo ""
     echo "Shorthand aliases (without the qemu/ prefix):"
     echo "  --arm64         => qemu/arm64"
+    echo "  --stm32         => qemu/b-l475"
     echo "  --rv32          => qemu/riscv32"
     echo "  --rv64          => qemu/riscv64"
     echo "  --pi4b          => qemu/raspi4b"
@@ -29,6 +31,9 @@ fi
 case "$1" in
     --arm64)
         BOARD=qemu/arm64
+        ;;
+    --stm32)
+        BOARD=qemu/b-l475
         ;;
     --rv32)
         BOARD=qemu/riscv32

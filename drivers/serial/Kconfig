@@ -14,7 +14,7 @@ if SERIAL
 
 config UART_16550
 	bool "NS16550 UART driver"
-	default y if !ARCH_ARM64
+	default y if !ARCH_ARM64 && !ARCH_ARM
 	help
 	  Driver for the NS16550A-compatible UART, as found on the QEMU
 	  virt machine.
@@ -27,5 +27,14 @@ config UART_PL011
 	help
 	  Driver for the ARM PL011 UART (QEMU virt aarch64, Raspberry Pi
 	  PL011).  Instances are declared via device-tree generation.
+
+config UART_STM32
+	bool "STM32 USART driver"
+	default y if SOC_STM32L4X5
+	help
+	  Driver for the STM32 USART block (L4/F4 generation,
+	  CR1/ISR/RDR/TDR register set).  QEMU's b-l475e-iot01a machine
+	  and the B-L475E-IOT01A Discovery kit.  Instances are declared
+	  via device-tree generation.
 
 endif # SERIAL

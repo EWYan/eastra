@@ -1,0 +1,115 @@
+/*
+ * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ */
+
+/**
+ * @file
+ * @brief ARMv7-M core peripherals (NVIC / SCB / SysTick)
+ *
+ * Register map of the SCS (System Control Space) that every
+ * Cortex-M3/4/7 implements.  Usable from assembly (plain numeric
+ * defines) and from C (inline accessors).
+ *
+ * The arch maps the kernel IRQ space as:
+ *
+ *   1                   SysTick (exception 15)
+ *   2..15               reserved
+ *   16..16+NR_IRQS-17   NVIC external IRQ 0.. (vector number - 16;
+ *                       DT 'interrupts' cells carry this 0-based number)
+ */
+
+#ifndef EAS_ARCH_ARM_ARMV7M_H
+#define EAS_ARCH_ARM_ARMV7M_H
+
+#define ARMV7M_SCS_BASE 0xE000E000u
+
+/* ---- SysTick -------------------------------------------------- */
+
+#define ARMV7M_SYST_CSR 0xE000E010u /* control & status           */
+#define ARMV7M_SYST_RVR 0xE000E014u /* reload value               */
+#define ARMV7M_SYST_CVR 0xE000E018u /* current value              */
+
+#define ARMV7M_SYST_CSR_ENABLE    (1u << 0)
+#define ARMV7M_SYST_CSR_TICKINT   (1u << 1)
+#define ARMV7M_SYST_CSR_CLKSOURCE (1u << 2) /* 1 = processor clock */
+#define ARMV7M_SYST_CSR_COUNTFLAG (1u << 16)
+
+/* ---- NVIC ----------------------------------------------------- */
+
+#define ARMV7M_NVIC_ISER0 0xE000E100u /* interrupt set-enable 0..31 */
+#define ARMV7M_NVIC_ICER0 0xE000E180u /* interrupt clear-enable      */
+#define ARMV7M_NVIC_IPR0  0xE000E400u /* interrupt priority, bytes   */
+
+/* ---- SCB ------------------------------------------------------ */
+
+#define ARMV7M_SCB_VTOR  0xE000ED08u /* vector table offset          */
+#define ARMV7M_SCB_ICSR  0xE000ED04u /* interrupt control & state    */
+#define ARMV7M_SCB_SHPR3 0xE000ED20u /* system handler priority 8..11 */
+#define ARMV7M_SCB_CCR   0xE000ED14u /* configuration & control      */
+#define ARMV7M_SCB_SHCSR 0xE000ED24u /* system handler control & state */
+#define ARMV7M_SCB_CFSR  0xE000ED28u /* configurable fault status    */
+#define ARMV7M_SCB_HFSR  0xE000ED2Cu /* hard fault status            */
+#define ARMV7M_SCB_BFAR  0xE000ED38u /* bus fault address            */
+#define ARMV7M_SCB_MMFAR 0xE000ED34u /* memmanage fault address      */
+
+#define ARMV7M_ICSR_PENDSVSET (1u << 28)
+
+/** CCR bits. */
+#define ARMV7M_CCR_DIV_0_TRP (1u << 4) /* trap divide-by-zero        */
+
+/** EXC_RETURN that resumes thread mode on the PSP with a basic
+ *  (non-FPU) frame -- PendSV always tail-loads a thread. */
+#define ARMV7M_EXC_RETURN_THREAD_PSP 0xFFFFFFFDu
+
+#ifndef __ASSEMBLER__
+
+#include <stdint.h>
+
+/** Exception nesting depth (defined in irq.c, touched by trap.c). */
+extern volatile unsigned int g_isr_nest_count;
+
+/** Word write into the SCS. */
+static inline void armv7m_write(uint32_t addr, uint32_t value)
+{
+	*(volatile uint32_t *)addr = value;
+}
+
+/** Word read from the SCS. */
+static inline uint32_t armv7m_read(uint32_t addr)
+{
+	return *(volatile uint32_t *)addr;
+}
+
+/** Enable an NVIC external interrupt (0-based). */
+static inline void armv7m_irq_nvic_enable(unsigned int irq)
+{
+	armv7m_write(ARMV7M_NVIC_ISER0 + (irq / 32u) * 4u, 1u << (irq % 32u));
+}
+
+/** Disable an NVIC external interrupt (0-based). */
+static inline void armv7m_irq_nvic_disable(unsigned int irq)
+{
+	armv7m_write(ARMV7M_NVIC_ICER0 + (irq / 32u) * 4u, 1u << (irq % 32u));
+}
+
+/**
+ * @brief Set the priority of an NVIC external interrupt.
+ *
+ * STM32L4 implements 4 priority bits; @p prio is a kernel-level
+ * number (0 = highest) shifted into the MSBs of the IPR byte.
+ */
+static inline void armv7m_irq_nvic_set_prio(unsigned int irq, unsigned int prio)
+{
+	volatile uint8_t *ipr = (volatile uint8_t *)(ARMV7M_NVIC_IPR0 + irq);
+	*ipr = (uint8_t)((prio & 0xFu) << 4);
+}
+
+/** Raise the PendSV exception (deferred context switch). */
+static inline void armv7m_pendsv_trigger(void)
+{
+	armv7m_write(ARMV7M_SCB_ICSR, ARMV7M_ICSR_PENDSVSET);
+}
+
+#endif /* __ASSEMBLER__ */
+
+#endif /* EAS_ARCH_ARM_ARMV7M_H */

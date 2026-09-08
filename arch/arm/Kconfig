@@ -1,0 +1,25 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# ARM (ARMv7-M) architecture configuration.
+#
+# A Cortex-M class port: NVIC + PendSV context switching, SysTick
+# kernel clock, Thumb-2 code.  Selected by boards whose ARCH is arm.
+
+config ARCH_ARM
+	bool "ARM (ARMv7-M) architecture"
+	default y
+	help
+	  ARMv7-M (Cortex-M3/M4/M7) port: NVIC interrupt controller,
+	  PendSV/SVC based context switching, SysTick kernel clock.
+
+config ARM_SYSTICK_HZ
+	int "SysTick reference clock (HCLK) in Hz"
+	default 4000000
+	help
+	  Frequency of the processor clock feeding SysTick
+	  (CLKSOURCE = processor clock).  Together with
+	  CONFIG_TICKS_PER_SEC it derives the reload value.  Set this
+	  to the board's actual HCLK; on a chip left in its reset
+	  clock state this is the reset default (4 MHz MSI on
+	  STM32L4, which QEMU models).

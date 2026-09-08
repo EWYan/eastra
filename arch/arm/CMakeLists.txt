@@ -1,0 +1,18 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+eas_library(eas_arch
+    SOURCES
+        head.S
+        trap.c
+        irq.c
+        timer.c
+        thread.c
+        cpu_idle.c
+    CONFIG ARCH_ARM
+)
+target_include_directories(eas_arch PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${EAS_ROOT}/kernel
+)

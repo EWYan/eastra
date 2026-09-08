@@ -1,0 +1,23 @@
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# QEMU b-l475e-iot01a (STM32L4x5, Cortex-M4) board configuration
+
+config BOARD_QEMU_B_L475
+	bool
+	default y
+	select ARCH_ARM
+	select SOC_STM32L4X5
+
+menu "QEMU b-l475e-iot01a board"
+
+config RAM_BASE
+	hex "RAM base address"
+	help
+	  SRAM1 start.
+
+config RAM_SIZE
+	int "RAM size in bytes"
+	help
+	  SRAM1 size (96 KiB on STM32L4x5XG).
+
+endmenu

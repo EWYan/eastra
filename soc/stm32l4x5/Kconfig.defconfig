@@ -1,0 +1,13 @@
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# ST STM32L4x5 SoC defaults.
+
+if SOC_STM32L4X5
+
+# The kernel leaves the chip in its reset clock state: MSI 4 MHz
+# feeds HCLK/PCLK, which is also what QEMU's RCC model powers up
+# with.  SysTick counts against HCLK.
+config ARM_SYSTICK_HZ
+	default 4000000
+
+endif # SOC_STM32L4X5
