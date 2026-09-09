@@ -5,6 +5,7 @@
 eas_library(eas_arch
     SOURCES
         head.S
+        vector.S
         trap.c
         irq.c
         timer.c
