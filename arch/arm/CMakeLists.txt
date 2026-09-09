@@ -8,6 +8,7 @@ eas_library(eas_arch
         trap.c
         irq.c
         timer.c
+        syscall.c
         thread.c
         cpu_idle.c
     CONFIG ARCH_ARM

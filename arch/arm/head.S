@@ -29,9 +29,10 @@
  * The hardware-pushed frame (r0-r3, r12, lr, return pc, xpsr) is
  * restored by the exception-return sequence itself.
  *
- * Syscalls ride SVC with the number in r3 and the argument in r0;
- * the hardware already stacks the return pc past the 16-bit "svc #0"
- * instruction, so no mepc-style fixup is needed (unlike RISC-V).
+ * Syscalls ride SVC with the number in r3 and the argument in r0
+ * (stubs in syscall.c); the hardware already stacks the return pc
+ * past the 16-bit "svc #0" instruction, so no mepc-style fixup is
+ * needed (unlike RISC-V).
  */
 
 #include "armv7m.h"
@@ -430,28 +431,6 @@ armv7m_exit_tail:
     cpsie i
 1:
     pop {pc}
-
-/* ---------------- syscall stubs ---------------------------------- */
-
-/** Syscall number in r3, argument in r0 (see trap.c). */
-    .global arch_syscall_yield
-    .type arch_syscall_yield, %function
-    .thumb_func
-arch_syscall_yield:
-    movs r3, #1
-    cpsie i
-    svc #0
-    bx lr
-    .size arch_syscall_yield, . - arch_syscall_yield
-
-    .global arch_syscall_start
-    .type arch_syscall_start, %function
-    .thumb_func
-arch_syscall_start:
-    movs r3, #2
-    svc #0
-    bx lr
-    .size arch_syscall_start, . - arch_syscall_start
 
 /* ---------------- passive & fault handlers ---------------------- */
 

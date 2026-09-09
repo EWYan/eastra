@@ -29,7 +29,7 @@
 void armv7m_svc_dispatch(uint32_t *frame)
 {
 	/* The asm entry passes the stacked basic frame; the syscall
-	 * number rides r3 and the argument r0 (see head.S).
+	 * number rides r3 and the argument r0 (see syscall.c).
 	 * Hardware stacks the return pc past the svc instruction, so
 	 * no fixup is needed here. */
 	uint32_t nr = frame[ARMV7M_HW_R3];
