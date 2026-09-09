@@ -23,7 +23,7 @@ void arch_timer_init(void)
 {
 	uint64_t freq = SYSREG_READ(cntfrq_el0);
 
-	timer_interval = freq / 1000u; /* CONFIG_TICKS_PER_SEC == 1000 */
+	timer_interval = freq / CONFIG_TICKS_PER_SEC;
 	if (timer_interval == 0)
 		timer_interval = 1;
 
