@@ -30,11 +30,19 @@ endif()
 get_filename_component(EAS_ARM_TOOLCHAIN_DIR ${EAS_ARM_NONE_EABI_GCC} DIRECTORY)
 set(CROSS_COMPILE ${EAS_ARM_TOOLCHAIN_DIR}/arm-none-eabi- CACHE STRING "Cross toolchain prefix")
 
-set(CMAKE_C_COMPILER   ${CROSS_COMPILE}gcc)
-set(CMAKE_ASM_COMPILER ${CROSS_COMPILE}gcc)
-set(CMAKE_OBJCOPY      ${CROSS_COMPILE}objcopy)
-set(CMAKE_OBJDUMP      ${CROSS_COMPILE}objdump)
-set(CMAKE_NM           ${CROSS_COMPILE}nm)
+# Windows hosts: find_program() locates arm-none-eabi-gcc.exe, but the
+# CROSS_COMPILE prefix construction below strips the suffix; restore it
+# so CMake's exists() check on the compiler path passes.
+set(EAS_TOOLCHAIN_EXE_SUFFIX "")
+if(CMAKE_HOST_WIN32)
+    set(EAS_TOOLCHAIN_EXE_SUFFIX ".exe")
+endif()
+
+set(CMAKE_C_COMPILER   ${CROSS_COMPILE}gcc${EAS_TOOLCHAIN_EXE_SUFFIX})
+set(CMAKE_ASM_COMPILER ${CROSS_COMPILE}gcc${EAS_TOOLCHAIN_EXE_SUFFIX})
+set(CMAKE_OBJCOPY      ${CROSS_COMPILE}objcopy${EAS_TOOLCHAIN_EXE_SUFFIX})
+set(CMAKE_OBJDUMP      ${CROSS_COMPILE}objdump${EAS_TOOLCHAIN_EXE_SUFFIX})
+set(CMAKE_NM           ${CROSS_COMPILE}nm${EAS_TOOLCHAIN_EXE_SUFFIX})
 
 # Freestanding target: static linking only.
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
