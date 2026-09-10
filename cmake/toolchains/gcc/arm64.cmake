@@ -3,8 +3,13 @@
 #
 
 # Cross-compilation toolchain file for bare-metal AArch64 targets
-# using GNU GCC (aarch64-linux-gnu-).  Selected automatically when
-# BOARD is set and the board's ARCH is arm64.
+# using GNU GCC.  Selected automatically when BOARD is set and the
+# board's ARCH is arm64.
+#
+# Prefer the distro Linux-target cross toolchain (aarch64-linux-gnu-);
+# fall back to the Arm GNU bare-metal toolchain (aarch64-none-elf-),
+# which is the usual install on Windows/macOS hosts.  Both link the
+# freestanding image the same way.
 #
 # Loaded by project() -- must not create targets.  Arch flags are
 # fixed for the port: ARMv8-A, general-purpose registers only (the
@@ -13,7 +18,25 @@
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR aarch64)
 
-set(CROSS_COMPILE aarch64-linux-gnu- CACHE STRING "Cross toolchain prefix")
+# Select the cross-compiler prefix: the distro aarch64-linux-gnu-
+# toolchain when present, otherwise the Arm GNU aarch64-none-elf-
+# toolchain (found by name so CMake resolves the host-specific
+# suffix, e.g. .exe on Windows, via its own PATH search).
+find_program(EAS_AARCH64_LINUX_GCC aarch64-linux-gnu-gcc)
+if(EAS_AARCH64_LINUX_GCC)
+    set(EAS_AARCH64_PREFIX aarch64-linux-gnu-)
+else()
+    find_program(EAS_AARCH64_NONE_ELF_GCC aarch64-none-elf-gcc)
+    if(NOT EAS_AARCH64_NONE_ELF_GCC)
+        message(FATAL_ERROR
+            "No AArch64 cross-compiler found.  Install either the distro\n"
+            "aarch64-linux-gnu-gcc toolchain or the Arm GNU Toolchain\n"
+            "(aarch64-none-elf-gcc) and put it on PATH.")
+    endif()
+    set(EAS_AARCH64_PREFIX aarch64-none-elf-)
+endif()
+
+set(CROSS_COMPILE ${EAS_AARCH64_PREFIX} CACHE STRING "Cross toolchain prefix")
 
 set(CMAKE_C_COMPILER   ${CROSS_COMPILE}gcc)
 set(CMAKE_ASM_COMPILER ${CROSS_COMPILE}gcc)
