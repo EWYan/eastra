@@ -1,0 +1,24 @@
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# ALIENTEK Explorer STM32F407ZGT6 board configuration
+
+config BOARD_STM32F407ZG_EXPLORER
+	bool
+	default y
+	select ARCH_ARM
+	select SOC_STM32F4XX
+
+menu "ALIENTEK Explorer STM32F407ZGT6 board"
+
+config RAM_BASE
+	hex "RAM base address"
+	help
+	  Main SRAM start (112 KiB SRAM1 + 16 KiB SRAM2, contiguous).
+
+config RAM_SIZE
+	int "RAM size in bytes"
+	help
+	  Contiguous main SRAM size (128 KiB on STM32F407ZG).  The
+	  64 KiB CCM core-coupled RAM at 0x10000000 stays unused.
+
+endmenu

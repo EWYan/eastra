@@ -31,6 +31,7 @@ config UART_PL011
 config UART_STM32
 	bool "STM32 USART driver"
 	default y if SOC_STM32L4X5
+	default y if SOC_STM32F4XX
 	help
 	  Driver for the STM32 USART block (L4/F4 generation,
 	  CR1/ISR/RDR/TDR register set).  QEMU's b-l475e-iot01a machine

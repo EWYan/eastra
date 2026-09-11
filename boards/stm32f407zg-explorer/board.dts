@@ -1,0 +1,48 @@
+/*
+ * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ */
+
+/*
+ * ALIENTEK Explorer STM32F407ZGT6 (Cortex-M4F): peripherals the
+ * bring-up actually uses.  Node/property names follow the
+ * Devicetree Specification and Linux conventions.  NVIC interrupt
+ * numbers are 0-based external lines (vector - 16).
+ *
+ * USART1 is routed to the onboard CH340 USB-serial bridge via the
+ * P6 jumpers (PA9/PA10).  After the PLL bring-up in system.c the
+ * kernel clock tree is HCLK 168 MHz, PCLK2 84 MHz.
+ */
+
+/dts-v1/;
+
+/ {
+	model = "ALIENTEK Explorer STM32F407ZGT6";
+	compatible = "alientek,explorer-stm32f407zg", "st,stm32f407";
+
+	#address-cells = <1>;
+	#size-cells = <1>;
+
+	chosen {
+		stdout-path = "serial0:115200n8";
+	};
+
+	aliases {
+		serial0 = &usart1;
+	};
+
+	soc {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		compatible = "simple-bus";
+		ranges;
+
+		usart1: usart@40011000 {
+			compatible = "st,stm32-usart";
+			reg = <0x40011000 0x400>;
+			interrupts = <37>;
+			clock-frequency = <84000000>;
+			current-speed = <115200>;
+			status = "okay";
+		};
+	};
+};
