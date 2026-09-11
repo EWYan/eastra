@@ -8,3 +8,10 @@ if(CONFIG_BCM2711_GPIO)
             bcm2711_gpio.c
     )
 endif()
+
+if(CONFIG_GPIO_STM32)
+    eas_library(eas_gpio_stm32
+        SOURCES
+            gpio_stm32.c
+    )
+endif()

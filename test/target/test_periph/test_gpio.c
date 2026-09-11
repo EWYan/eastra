@@ -10,10 +10,16 @@
  *   gpio set <pin> <0|1>   configure as output and drive it
  *   gpio get <pin>         read the pin level
  *
- * Under QEMU's raspi4b machine GPLEV reads back the model's internal
- * level copy, so "set 21 1" followed by "get 21" observes the output
- * value.  On real silicon GPIO21 sits on header pin 40 -- an LED
- * between it and GND blinks with `gpio set 21 1`.
+ * Operates on the board's primary GPIO bank, selected by the @c gpio0
+ * alias in board.dts (the label/alias stays board property, never
+ * the driver's).  Examples:
+ *
+ *   - QEMU's raspi4b machine: GPLEV reads back the model's internal
+ *     level copy, so "set 21 1" followed by "get 21" observes the
+ *     output value; on real silicon GPIO21 sits on header pin 40 --
+ *     an LED between it and GND lights with `gpio set 21 1`.
+ *   - ALIENTEK Explorer (alias -> GPIOF): the user LEDs hang on
+ *     PF9/PF10, active low -- `gpio set 9 0` lights LED0.
  */
 
 #include <eas/config.h>
@@ -56,7 +62,7 @@ static void gpio_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 {
 	(void)self;
 
-	const struct device *dev = &DT_NODE_gpio0;
+	const struct device *dev = &DT_ALIAS_gpio0;
 
 	if (argc < 3) {
 		printk("usage: gpio set <pin> <0|1> | gpio get <pin>\n");

@@ -28,6 +28,7 @@
 
 	aliases {
 		serial0 = &usart1;
+		gpio0 = &gpiof;
 	};
 
 	soc {
@@ -35,6 +36,18 @@
 		#size-cells = <1>;
 		compatible = "simple-bus";
 		ranges;
+
+		gpioa: gpio@40020000 {
+			compatible = "st,stm32-gpio";
+			reg = <0x40020000 0x400>;
+			status = "okay";
+		};
+
+		gpiof: gpio@40021400 {
+			compatible = "st,stm32-gpio";
+			reg = <0x40021400 0x400>;
+			status = "okay";
+		};
 
 		usart1: usart@40011000 {
 			compatible = "st,stm32-usart";

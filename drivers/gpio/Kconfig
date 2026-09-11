@@ -20,4 +20,15 @@ config BCM2711_GPIO
 	  Driver for the BCM2711 GPIO bank (Raspberry Pi 4B / QEMU
 	  raspi4b).  Instances are declared via device-tree generation.
 
+config GPIO_STM32
+	bool "STM32 GPIO driver"
+	default y if SOC_STM32F4XX
+	default y if SOC_STM32L4X5
+	help
+	  Driver for the STM32 GPIO ports (L4/F4 generation, one device
+	  per GPIOA..I bank, 16 pins each; AF numbers passed as
+	  GPIO_ALT(n)).  The peripheral clock (RCC AHB1ENR/AHB2ENR)
+	  belongs to board-level bring-up, like the USART driver.
+	  Instances are declared via device-tree generation.
+
 endif # GPIO

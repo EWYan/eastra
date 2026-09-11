@@ -51,6 +51,24 @@ enum gpio_mode {
 	GPIO_ALT5 = 2,       /**< Alternate function 5.              */
 };
 
+/**
+ * Pin function-select encoding, two families:
+ *
+ *  - Controllers whose hardware function-select field takes one of a
+ *    handful of raw values (the BCM2711: GPIO_DIR_* / GPIO_ALT0..5
+ *    carry the GPFSEL encoding directly).
+ *  - Controllers with a separate wide alternate-function number (the
+ *    STM32: AF0..AF15 live in their own register field), which take
+ *    @c GPIO_ALT(n).
+ *
+ * The ALT base keeps the encodings disjoint: GPIO_ALT(n) evaluates
+ * to 8..23, which never collides with the raw GPFSEL values 0..7.
+ */
+#define GPIO_ALT_MODE_BASE 8
+
+/** @brief Alternate function @p n (0..15) on controllers with a wide AF number. */
+#define GPIO_ALT(n) ((enum gpio_mode)(GPIO_ALT_MODE_BASE + (unsigned)(n)))
+
 /** Pull-up / pull-down selection. */
 enum gpio_pull {
 	GPIO_PULL_NONE = 0, /**< No pull resistor.  */

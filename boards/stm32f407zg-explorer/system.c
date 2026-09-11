@@ -24,6 +24,7 @@
 
 #include <generated/dt_devices.h>
 #include <eas/console.h>
+#include <eas/drivers/gpio.h>
 #include <eas/drivers/uart.h>
 #include <eas/arch.h>
 #include <eas/sys/printk.h>
@@ -66,45 +67,11 @@
 #define FLASH_ACR (0x40023C00u + 0x00u)
 #define FLASH_ACR_LATENCY_5WS 5u
 
-/* ---- GPIO (AHB1; bases at 0x40020000 + port * 0x400) -------------- */
-
-#define GPIOA_BASE 0x40020000u
-#define GPIOF_BASE 0x40021400u
-
-#define GPIO_MODER(base) ((base) + 0x00u)
-#define GPIO_OTYPER(base) ((base) + 0x04u)
-#define GPIO_OSPEEDR(base) ((base) + 0x08u)
-#define GPIO_ODR(base) ((base) + 0x14u)
-#define GPIO_AFRL(base) ((base) + 0x20u)
-
-/* Alternate function 7 = USART1/2/3 on STM32F4. */
-#define GPIO_AF7 7u
+/* ---- GPIO / USART pinout (RM0090) --------------------------------- */
 
 /* Explorer user LEDs: PF9 (LED0) / PF10 (LED1), active low. */
 #define LED0_PIN 9u
 #define LED1_PIN 10u
-
-/* Program one pin's mode (00 input, 01 output, 10 alternate) and,
- * for the alternate mode, the AF number.
- */
-static void gpio_pin_cfg(uintptr_t port, unsigned pin, uint32_t mode, unsigned af)
-{
-	uint32_t val;
-
-	val = sys_read32(GPIO_MODER(port));
-	val &= ~(0x3u << (pin * 2u));
-	val |= mode << (pin * 2u);
-	sys_write32(GPIO_MODER(port), val);
-
-	if (mode == 2u) {
-		uint32_t afr = sys_read32(pin < 8u ? GPIO_AFRL(port) : GPIO_AFRL(port) + 4u);
-		uint32_t shift = (pin % 8u) * 4u;
-
-		afr &= ~(0xFu << shift);
-		afr |= af << shift;
-		sys_write32(pin < 8u ? GPIO_AFRL(port) : GPIO_AFRL(port) + 4u, afr);
-	}
-}
 
 static void clock_init(void)
 {
@@ -141,34 +108,32 @@ static void clock_init(void)
 static void board_console_pins_init(void)
 {
 	/* Peripheral clocks: GPIOA for the console pins, GPIOF for
-	 * the user LEDs, USART1 on APB2. */
+	 * the user LEDs, USART1 on APB2.  The GPIO driver leaves the
+	 * RCC gates to the board, like the USART driver. */
 	sys_set_bits(RCC_AHB1ENR, RCC_AHB1ENR_GPIOA);
 	sys_set_bits(RCC_AHB1ENR, RCC_AHB1ENR_GPIOF);
 	sys_set_bits(RCC_APB2ENR, RCC_APB2ENR_USART1);
 
 	/* USART1 on PA9/PA10 (AF7), routed to the onboard CH340
 	 * USB-serial bridge through the P6 jumpers. */
-	gpio_pin_cfg(GPIOA_BASE, 9u, 2u, GPIO_AF7);
-	gpio_pin_cfg(GPIOA_BASE, 10u, 2u, GPIO_AF7);
+	gpio_config(&DT_NODE_gpioa, 9u, GPIO_ALT(7), GPIO_PULL_NONE);
+	gpio_config(&DT_NODE_gpioa, 10u, GPIO_ALT(7), GPIO_PULL_NONE);
 }
 
 static void board_leds_init(void)
 {
 	/* Output, push-pull, active low: drive both high (dark). */
-	gpio_pin_cfg(GPIOF_BASE, LED0_PIN, 1u, 0);
-	gpio_pin_cfg(GPIOF_BASE, LED1_PIN, 1u, 0);
-	sys_set_bits(GPIO_ODR(GPIOF_BASE), (1u << LED0_PIN) | (1u << LED1_PIN));
+	gpio_config(&DT_NODE_gpiof, LED0_PIN, GPIO_DIR_OUTPUT, GPIO_PULL_NONE);
+	gpio_config(&DT_NODE_gpiof, LED1_PIN, GPIO_DIR_OUTPUT, GPIO_PULL_NONE);
+	gpio_set(&DT_NODE_gpiof, LED0_PIN, false);
+	gpio_set(&DT_NODE_gpiof, LED1_PIN, false);
 }
 
 void board_led_set(unsigned led, int on)
 {
-	uint32_t pin = led == BOARD_LED_0 ? LED0_PIN : LED1_PIN;
-	uint32_t mask = 1u << pin;
+	unsigned pin = led == BOARD_LED_0 ? LED0_PIN : LED1_PIN;
 
-	if (on)
-		sys_clear_bits(GPIO_ODR(GPIOF_BASE), mask);
-	else
-		sys_set_bits(GPIO_ODR(GPIOF_BASE), mask);
+	gpio_set(&DT_NODE_gpiof, pin, on != 0);
 }
 
 void eas_board_init(void)

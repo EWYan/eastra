@@ -1,0 +1,21 @@
+{#
+ # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ #
+ # STM32 GPIO DT configuration template.  init is false: the port
+ # needs no bring-up sequence (its RCC clock gate belongs to the
+ # board, like the USART driver).
+ #}
+{% set compatible = ["st,stm32-gpio"] %}
+{% set required = ["reg"] %}
+{% set init = false %}
+/* Generated from board.dts by gen_dt.py -- do not edit. */
+
+#include "gpio_stm32_prv.h"
+
+{% for n in nodes -%}
+GPIO_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
+    .name  = "{{ n.label or n.name }}",
+    .base  = {{ n.reg[0].addr | hex }},
+);
+
+{% endfor %}
