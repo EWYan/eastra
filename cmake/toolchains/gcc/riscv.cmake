@@ -32,13 +32,30 @@ set(CMAKE_SYSTEM_PROCESSOR riscv${_riscv_bits})
 # Select the cross-compiler prefix.  Some distros ship a dedicated
 # riscv32-unknown-elf-gcc for RV32; others rely on the riscv64
 # multilib toolchain (a single driver that builds both RV32 and RV64
-# via -march/-mabi).  Prefer the width-matching prefix, falling back
-# to the multilib riscv64 prefix if the former is not found.
+# via -march/-mabi).  Prefer the width-matching prefix, then the
+# multilib riscv64 prefix, then the unified riscv-none-elf- prefix
+# (xPack / SiFive embedded distributions).  The embedded builds
+# configure libgcc with --with-cmodel=medany, which matters for
+# RV64 kernels linked above 2 GiB (e.g. QEMU virt DRAM at
+# 0x80000000): distro libgcc defaults to medlow, whose absolute
+# R_RISCV_HI20 relocations cannot reach that high and fail to link.
 find_program(_riscv_native_gcc riscv${_riscv_bits}-unknown-elf-gcc)
 if(_riscv_native_gcc)
     set(CROSS_COMPILE riscv${_riscv_bits}-unknown-elf- CACHE STRING "Cross toolchain prefix")
 else()
-    set(CROSS_COMPILE riscv64-unknown-elf- CACHE STRING "Cross toolchain prefix")
+    find_program(_riscv64_multilib_gcc riscv64-unknown-elf-gcc)
+    if(_riscv64_multilib_gcc)
+        set(CROSS_COMPILE riscv64-unknown-elf- CACHE STRING "Cross toolchain prefix")
+    else()
+        find_program(_riscv_none_elf_gcc riscv-none-elf-gcc)
+        if(_riscv_none_elf_gcc)
+            set(CROSS_COMPILE riscv-none-elf- CACHE STRING "Cross toolchain prefix")
+        else()
+            message(FATAL_ERROR
+                "No RISC-V cross compiler found: expected riscv${_riscv_bits}-unknown-elf-gcc, "
+                "riscv64-unknown-elf-gcc or riscv-none-elf-gcc on PATH.")
+        endif()
+    endif()
 endif()
 
 set(CMAKE_C_COMPILER   ${CROSS_COMPILE}gcc)
