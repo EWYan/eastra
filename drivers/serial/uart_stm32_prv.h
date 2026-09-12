@@ -30,6 +30,7 @@ struct uart_stm32_config {
 	unsigned irq;      /**< NVIC external irq number (0 if unused) */
 	uint32_t clk_hz;   /**< PCLK feeding the USART                */
 	uint32_t baudrate; /**< Target line rate                      */
+	uint8_t legacy;    /**< 1: F1-era register layout (SR/DR)     */
 };
 
 /** Runtime state for a USART instance. */

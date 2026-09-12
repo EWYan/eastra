@@ -34,32 +34,68 @@
 
 #include "uart_stm32_prv.h"
 
-/* ---------------- STM32 USART register map (byte offsets) -------- */
-/* (L4 generation; the legacy SR/DR pair became ISR/RDR/TDR)       */
-
-#define REG_CR1 0x00 /* RW: control 1                                  */
-#define REG_CR2 0x04 /* RW: control 2                                  */
-#define REG_CR3 0x08 /* RW: control 3                                  */
-#define REG_BRR 0x0C /* RW: baud rate                                  */
-#define REG_ISR 0x1C /* R:  interrupt & status                         */
-#define REG_ICR 0x20 /* W:  interrupt flag clear                       */
-#define REG_RDR 0x24 /* R:  receive data                               */
-#define REG_TDR 0x28 /* W:  transmit data                              */
-
-/* CR1 bits */
-#define CR1_UE     (1u << 0) /* usart enable                          */
+/* ---------------- bits --------------------------------------------- */
+/* CR1 bits (UE differs per generation: see the layout tables)      */
+#define CR1_UE     (1u << 0) /* usart enable (F4/L4)                  */
 #define CR1_RE     (1u << 2) /* receiver enable                       */
 #define CR1_TE     (1u << 3) /* transmitter enable                    */
 #define CR1_RXNEIE (1u << 5) /* rx-not-empty interrupt enable        */
 #define CR1_TXEIE  (1u << 7) /* tx-empty interrupt enable             */
 
-/* ISR bits */
+/* Status bits: ISR on F4, SR on F1 -- same positions. */
 #define ISR_PE   (1u << 0) /* parity error                             */
 #define ISR_FE   (1u << 1) /* framing error                            */
 #define ISR_ORE  (1u << 3) /* overrun                                  */
 #define ISR_RXNE (1u << 5) /* rx data register not empty             */
-#define ISR_TC   (1u << 6) /* transmission complete                    */
+#define ISR_TC   (1u << 6) /* transmission complete                   */
 #define ISR_TXE  (1u << 7) /* tx data register empty                   */
+
+/* ---------------- register layouts -------------------------------- */
+/* Two generations share the peripheral: the F4/L4 block (CR1 at
+ * 0x00, BRR at 0x0C, ISR/ICR/RDR/TDR at 0x1C/0x20/0x24/0x28) and
+ * the F1-era block (SR/DR at 0x00/0x04, BRR at 0x08, CR1 at 0x0C).
+ * Status bits and the TE/RE/RXNEIE/TXEIE CR1 bits sit at the same
+ * positions in both; only UE moves (bit 0 -> bit 13) and the error
+ * flags change their clear path (ICR write vs the SR+DR read
+ * sequence).  Some F407-compatible aftermarket parts expose the F1
+ * layout, so the generation is selected per instance.
+ */
+
+struct uart_stm32_layout {
+	uint8_t cr1;    /* control 1 offset                            */
+	uint8_t cr2;    /* control 2 offset                            */
+	uint8_t cr3;    /* control 3 offset                            */
+	uint8_t brr;    /* baud rate offset                            */
+	uint8_t status; /* status offset (ISR on F4, SR on F1)         */
+	uint8_t icr;    /* flag-clear offset (0: none, read sequence)  */
+	uint8_t rdr;    /* receive data offset                         */
+	uint8_t tdr;    /* transmit data offset                        */
+	uint32_t ue;    /* CR1 UE bit mask                             */
+};
+
+static const struct uart_stm32_layout uart_stm32_layout_f4 = {
+	.cr1 = 0x00,
+	.cr2 = 0x04,
+	.cr3 = 0x08,
+	.brr = 0x0C,
+	.status = 0x1C,
+	.icr = 0x20,
+	.rdr = 0x24,
+	.tdr = 0x28,
+	.ue = CR1_UE,
+};
+
+static const struct uart_stm32_layout uart_stm32_layout_f1 = {
+	.cr1 = 0x0C,
+	.cr2 = 0x10,
+	.cr3 = 0x14,
+	.brr = 0x08,
+	.status = 0x00,
+	.icr = 0x00,
+	.rdr = 0x04,
+	.tdr = 0x04,
+	.ue = 1u << 13, /* CR1_UE on the F1 generation                 */
+};
 
 /* ---------------- accessors --------------------------------------- */
 
@@ -71,6 +107,11 @@ static inline const struct uart_stm32_config *cfg_of(const struct device *dev)
 static inline struct uart_stm32_data *data_of(const struct device *dev)
 {
 	return (struct uart_stm32_data *)dev->data;
+}
+
+static inline const struct uart_stm32_layout *layout_of(const struct device *dev)
+{
+	return cfg_of(dev)->legacy ? &uart_stm32_layout_f1 : &uart_stm32_layout_f4;
 }
 
 static inline uint32_t rd(const struct device *dev, unsigned reg)
@@ -90,6 +131,7 @@ static void uart_stm32_irq_entry(int irq, void *arg);
 int uart_stm32_device_init(const struct device *dev)
 {
 	const struct uart_stm32_config *cfg = cfg_of(dev);
+	const struct uart_stm32_layout *lay = layout_of(dev);
 	uint32_t brr;
 
 	if (dev == NULL || cfg == NULL || cfg->base == 0 || cfg->clk_hz == 0 || cfg->baudrate == 0)
@@ -101,17 +143,23 @@ int uart_stm32_device_init(const struct device *dev)
 		brr = 1;
 
 	/* Disable while programming. */
-	wr(dev, REG_CR1, 0);
+	wr(dev, lay->cr1, 0);
 
-	wr(dev, REG_CR2, 0); /* 8N1 defaults */
-	wr(dev, REG_CR3, 0);
-	wr(dev, REG_BRR, brr);
+	wr(dev, lay->cr2, 0); /* 8N1 defaults */
+	wr(dev, lay->cr3, 0);
+	wr(dev, lay->brr, brr);
 
-	/* Clear latched error flags. */
-	wr(dev, REG_ICR, ISR_PE | ISR_FE | ISR_ORE);
+	/* Clear latched error flags: through ICR where it exists,
+	 * otherwise through the F1 SR+DR read sequence. */
+	if (lay->icr != 0) {
+		wr(dev, lay->icr, ISR_PE | ISR_FE | ISR_ORE);
+	} else {
+		(void)rd(dev, lay->status);
+		(void)rd(dev, lay->rdr);
+	}
 
 	/* Enable the USART, TX and RX. */
-	wr(dev, REG_CR1, CR1_UE | CR1_TE | CR1_RE);
+	wr(dev, lay->cr1, lay->ue | CR1_TE | CR1_RE);
 
 	((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
 
@@ -126,70 +174,79 @@ int uart_stm32_device_init(const struct device *dev)
 
 static void uart_stm32_poll_send(const struct device *dev, unsigned char c)
 {
-	while ((rd(dev, REG_ISR) & ISR_TXE) == 0)
+	const struct uart_stm32_layout *lay = layout_of(dev);
+
+	while ((rd(dev, lay->status) & ISR_TXE) == 0)
 		;
-	wr(dev, REG_TDR, c);
+	wr(dev, lay->tdr, c);
 }
 
 static int uart_stm32_poll_recv(const struct device *dev, unsigned char *c)
 {
-	if ((rd(dev, REG_ISR) & ISR_RXNE) == 0)
+	const struct uart_stm32_layout *lay = layout_of(dev);
+
+	if ((rd(dev, lay->status) & ISR_RXNE) == 0)
 		return -1;
-	*c = (unsigned char)rd(dev, REG_RDR);
+	*c = (unsigned char)rd(dev, lay->rdr);
 	return 0;
 }
 
 static int uart_stm32_irq_sendbuf(const struct device *dev, const uint8_t *tx, int size)
 {
+	const struct uart_stm32_layout *lay = layout_of(dev);
 	int i;
 	for (i = 0; i < size; i++) {
-		if ((rd(dev, REG_ISR) & ISR_TXE) == 0)
+		if ((rd(dev, lay->status) & ISR_TXE) == 0)
 			break;
-		wr(dev, REG_TDR, tx[i]);
+		wr(dev, lay->tdr, tx[i]);
 	}
 	return i;
 }
 
 static int uart_stm32_irq_recvbuf(const struct device *dev, uint8_t *rx, int size)
 {
+	const struct uart_stm32_layout *lay = layout_of(dev);
 	int i;
 	for (i = 0; i < size; i++) {
-		if ((rd(dev, REG_ISR) & ISR_RXNE) == 0)
+		if ((rd(dev, lay->status) & ISR_RXNE) == 0)
 			break;
-		rx[i] = (uint8_t)rd(dev, REG_RDR);
+		rx[i] = (uint8_t)rd(dev, lay->rdr);
 	}
 	return i;
 }
 
 static void uart_stm32_irq_tx_enable(const struct device *dev, bool enable)
 {
-	uint32_t cr1 = rd(dev, REG_CR1);
+	const struct uart_stm32_layout *lay = layout_of(dev);
+	uint32_t cr1 = rd(dev, lay->cr1);
+
 	cr1 = enable ? (cr1 | CR1_TXEIE) : (cr1 & ~CR1_TXEIE);
-	wr(dev, REG_CR1, cr1);
+	wr(dev, lay->cr1, cr1);
 }
 
 static int uart_stm32_irq_tx_ready(const struct device *dev)
 {
-	return (rd(dev, REG_ISR) & ISR_TXE) ? 1 : 0;
+	return (rd(dev, layout_of(dev)->status) & ISR_TXE) ? 1 : 0;
 }
 
 static void uart_stm32_irq_rx_enable(const struct device *dev, bool enable)
 {
-	uint32_t cr1 = rd(dev, REG_CR1);
+	const struct uart_stm32_layout *lay = layout_of(dev);
+	uint32_t cr1 = rd(dev, lay->cr1);
 	cr1 = enable ? (cr1 | CR1_RXNEIE) : (cr1 & ~CR1_RXNEIE);
-	wr(dev, REG_CR1, cr1);
+	wr(dev, lay->cr1, cr1);
 }
 
 static int uart_stm32_irq_rx_ready(const struct device *dev)
 {
-	return (rd(dev, REG_ISR) & ISR_RXNE) ? 1 : 0;
+	return (rd(dev, layout_of(dev)->status) & ISR_RXNE) ? 1 : 0;
 }
 
 static void uart_stm32_irq_update(const struct device *dev)
 {
 	/* Latch the current status; flags clear through ICR in the
 	 * ISR entry after the callback drained the data. */
-	(void)rd(dev, REG_ISR);
+	(void)rd(dev, layout_of(dev)->status);
 }
 
 static int uart_stm32_irq_callback_set(const struct device *dev, uart_irq_callback_t cb,
@@ -234,6 +291,16 @@ static void uart_stm32_irq_entry(int irq, void *arg)
 
 	/* Clear error flags after the callback has drained the data.
 	 * RXNE clears by reading RDR and TXE by writing TDR, both done
-	 * inside the callback; only the sticky error flags need ICR. */
-	wr(dev, REG_ICR, ISR_PE | ISR_FE | ISR_ORE);
+	 * inside the callback; only the sticky error flags need ICR.
+	 * The F1 generation has no ICR -- its SR+DR read sequence is
+	 * completed by the status read below (the callback already
+	 * read DR). */
+	{
+		const struct uart_stm32_layout *lay = layout_of(dev);
+
+		if (lay->icr != 0)
+			wr(dev, lay->icr, ISR_PE | ISR_FE | ISR_ORE);
+		else
+			(void)rd(dev, lay->status);
+	}
 }

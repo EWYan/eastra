@@ -50,7 +50,13 @@
 		};
 
 		usart1: usart@40011000 {
-			compatible = "st,stm32-usart";
+			/* "st,stm32-usart-f1": the F407-compatible
+			 * aftermarket part populating this board keeps
+			 * the F1-era USART register layout (SR/DR at
+			 * 0x00/0x04, CR1 at 0x0C) instead of the F4 one;
+			 * the driver selects the generation by this
+			 * compatible. */
+			compatible = "st,stm32-usart-f1", "st,stm32f407";
 			reg = <0x40011000 0x400>;
 			interrupts = <37>;
 			clock-frequency = <84000000>;

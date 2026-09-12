@@ -3,7 +3,7 @@
  #
  # STM32 USART DT configuration template.
  #}
-{% set compatible = ["st,stm32-usart"] %}
+{% set compatible = ["st,stm32-usart-f1", "st,stm32-usart"] %}
 {% set required = ["reg", "interrupts", "clock-frequency"] %}
 {% set init = true %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
@@ -17,6 +17,7 @@ UART_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
     .irq      = {{ n.interrupts[0] }},
     .clk_hz   = {{ n.props["clock-frequency"] }},
     .baudrate = {{ n.props["current-speed"] | default(115200) }},
+    .legacy   = {{ 1 if n.compatible == "st,stm32-usart-f1" else 0 }},
 );
 
 {% endfor %}
