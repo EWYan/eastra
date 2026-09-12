@@ -100,6 +100,23 @@ FDT_END = 9
 DTB_MAGIC = 0xD00DFEED
 
 
+def _looks_like_string(raw):
+    """True for DT text values: single strings and string lists.
+
+    A string property is printable bytes terminated by NUL; a string
+    list separates entries with NUL, so splitting on NUL must yield
+    non-empty printable segments.  Leading or consecutive NUL bytes
+    (big-endian high zeros of small integer cells) fail that test,
+    which keeps integer properties out of the string path.
+    """
+    if not raw or raw[-1] != 0:
+        return False
+    for part in raw[:-1].split(b"\0"):
+        if not part or any(not 32 <= b < 127 for b in part):
+            return False
+    return True
+
+
 class Prop:
     """A typed DT property value: int, str, or list of ints."""
 
@@ -171,12 +188,7 @@ def parse_dtb(path):
             nend = strings + nameoff
             nend_idx = blob.index(b"\0", nend)
             pname = blob[nend:nend_idx].decode("ascii")
-            is_string = (
-                plen > 0
-                and b"\0" in raw
-                and all(32 <= b < 127 for b in raw[:-1])
-                and raw[-1] == 0
-            )
+            is_string = _looks_like_string(raw)
             stack[-1].props[pname] = Prop(raw, is_string)
         elif token == FDT_NOP:
             pass
