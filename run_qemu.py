@@ -2,18 +2,28 @@
 #
 # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
 #
-# Build and run QEMU for the given board (replacement for the former
+# Build and run the given board (replacement for the former
 # run_qemu.sh; works on Linux, Windows and macOS hosts).
 #
-# Wipes the board's build directory (build/<board with / -> _>),
-# reconfigures with CMake/Ninja, builds the image, and boots it via
-# the board's generated 'qemu' target.
+# The build lives in build/<board with / -> _>.  Three actions can be
+# selected individually or combined:
+#
+#   --full    full rebuild: wipe the build directory first, then
+#             configure and build from scratch
+#   --build   incremental build: (re)configure and build without
+#             wiping, so only changed inputs rebuild
+#   --run     run the image: boot it under QEMU (qemu/ boards and
+#             the raspi4b smoke target) or flash it on the hardware
+#             board via OpenOCD (everything else)
+#
+# With no options both --build and --run run (the common edit-build-
+# run loop).
 #
 # Usage:
-#   python3 run_qemu.py <board>
+#   python3 run_qemu.py [--full] [--build] [--run] <board>
 #
 # Exit code: 0 on success, 1 on failure (unknown board, build error,
-# QEMU exited non-zero).
+# QEMU/flash exited non-zero).
 
 import subprocess
 import sys
@@ -21,6 +31,9 @@ import shutil
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent
+
+# Action options; they may be combined and default to build + run.
+OPTIONS = ("--full", "--build", "--run")
 
 # Shorthand aliases (without the qemu/ prefix).
 BOARD_ALIASES = {
@@ -46,9 +59,14 @@ USAGE_BOARDS = [
 
 
 def usage():
-    print("Usage: run_qemu.py <board>")
+    print("Usage: run_qemu.py [--full] [--build] [--run] <board>")
     print()
-    print("Build and run QEMU for the given board.")
+    print("Build and run the given board (QEMU boot or hardware flash).")
+    print()
+    print("Options (combine freely; default: --build --run):")
+    print("  --full    full rebuild: wipe build/<board> first")
+    print("  --build   incremental build (configure is idempotent)")
+    print("  --run     flash & run on hardware / boot under QEMU")
     print()
     print("Boards:")
     for name, desc in USAGE_BOARDS:
@@ -72,23 +90,43 @@ def run(cmd):
 
 def main():
     args = sys.argv[1:]
-    if len(args) != 1:
+    opts = [a for a in args if a in OPTIONS]
+
+    # Board tokens: --xxx shorthands resolve through BOARD_ALIASES,
+    # anything else is taken as a board name (unknown --options fail
+    # the startswith('--') guard below).
+    rest = []
+    for a in args:
+        if a in OPTIONS:
+            continue
+        rest.append(BOARD_ALIASES.get(a, a))
+
+    if len(rest) != 1 or any(a.startswith("--") for a in rest):
         usage()
 
-    board = BOARD_ALIASES.get(args[0], args[0])
+    if not opts:
+        opts = ["--build", "--run"]
+
+    board = rest[0]
     if not (board.startswith("qemu/") or board == "raspi4b" or board == "stm32f407zg-explorer"):
         usage()
 
     build_dir = REPO_ROOT / "build" / board.replace("/", "_")
 
-    shutil.rmtree(build_dir, ignore_errors=True)
-    run(["cmake", "-B", build_dir, f"-DBOARD={board}", "-GNinja"])
-    run(["cmake", "--build", build_dir])
+    if "--full" in opts or "--build" in opts:
+        if "--full" in opts:
+            shutil.rmtree(build_dir, ignore_errors=True)
+        run(["cmake", "-B", build_dir, f"-DBOARD={board}", "-GNinja"])
+        run(["cmake", "--build", build_dir])
 
-    if (board.startswith("qemu/") or board == "raspi4b"):
-        run(["cmake", "--build", build_dir, "--target", "qemu"])
-    else:
-        run(["cmake", "--build", build_dir, "--target", "flash"])
+    if "--run" in opts:
+        if not (build_dir / "build.ninja").exists():
+            sys.exit(f"run_qemu.py: {build_dir} is not configured; "
+                     "run with --build (or --full) first")
+        if board.startswith("qemu/") or board == "raspi4b":
+            run(["cmake", "--build", build_dir, "--target", "qemu"])
+        else:
+            run(["cmake", "--build", build_dir, "--target", "flash"])
 
 
 if __name__ == "__main__":
