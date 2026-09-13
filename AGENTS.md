@@ -14,9 +14,10 @@
 - Style check (run before committing C/C++/CMake changes):
   - `scripts/check_style.sh` must report all files clean
     (`--fix-c` reformats C/C++ in place).
-- Target builds (must both pass before considering work done):
+- Target builds and host unit tests: **do not run them yourself.**  After
+  committing, remind the user to run:
   - `cmake -B build/qemu_riscv64 -DBOARD=qemu/riscv64 && cmake --build build/qemu_riscv64`
   - `cmake -B build/qemu_riscv32 -DBOARD=qemu/riscv32 && cmake --build build/qemu_riscv32`
-- Host unit tests: `cmake -B build_host -S test/host && cmake --build build_host`
-  (note: several test files have pre-existing -Werror unused-variable failures;
-  only regressions in files actually touched matter).
+  - `cmake -B build_host -S test/host && cmake --build build_host`
+    (note: several test files have pre-existing -Werror unused-variable failures;
+    only regressions in files actually touched matter).
