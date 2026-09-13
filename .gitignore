@@ -8,7 +8,9 @@ build_host/
 *.sym
 *.elf
 *.sh
+*.svd
 
 # Editor / tooling
 .cache/
+.vscode
 compile_commands.json
