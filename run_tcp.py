@@ -15,7 +15,7 @@
 # Usage:
 #
 #   python3 run_tcp.py &
-#   python3 run_qemu.py --rv64
+#   python3 run_board.py --rv64
 #   $ test_tcp
 #
 # Exit code: the helper's exit code (Ctrl+C stops it).

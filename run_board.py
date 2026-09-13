@@ -3,7 +3,8 @@
 # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
 #
 # Build and run the given board (replacement for the former
-# run_qemu.sh; works on Linux, Windows and macOS hosts).
+# run_qemu.sh and run_qemu.py; works on Linux, Windows and macOS
+# hosts).
 #
 # The build lives in build/<board with / -> _>.  Three actions can be
 # selected individually or combined:
@@ -20,7 +21,7 @@
 # run loop).
 #
 # Usage:
-#   python3 run_qemu.py [--full] [--build] [--run] <board>
+#   python3 run_board.py [--full] [--build] [--run] <board>
 #
 # Exit code: 0 on success, 1 on failure (unknown board, build error,
 # QEMU/flash exited non-zero).
@@ -59,7 +60,7 @@ USAGE_BOARDS = [
 
 
 def usage():
-    print("Usage: run_qemu.py [--full] [--build] [--run] <board>")
+    print("Usage: run_board.py [--full] [--build] [--run] <board>")
     print()
     print("Build and run the given board (QEMU boot or hardware flash).")
     print()
@@ -121,7 +122,7 @@ def main():
 
     if "--run" in opts:
         if not (build_dir / "build.ninja").exists():
-            sys.exit(f"run_qemu.py: {build_dir} is not configured; "
+            sys.exit(f"run_board.py: {build_dir} is not configured; "
                      "run with --build (or --full) first")
         if board.startswith("qemu/") or board == "raspi4b":
             run(["cmake", "--build", build_dir, "--target", "qemu"])
@@ -134,4 +135,4 @@ if __name__ == "__main__":
         main()
     except subprocess.CalledProcessError as e:
         cmd = " ".join(str(c) for c in e.cmd)
-        sys.exit(f"run_qemu.py: command failed ({e.returncode}): {cmd}")
+        sys.exit(f"run_board.py: command failed ({e.returncode}): {cmd}")
