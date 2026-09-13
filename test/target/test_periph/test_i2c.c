@@ -37,7 +37,7 @@ static void i2c_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 	(void)argc;
 	(void)argv;
 
-	const struct device *dev = &DT_NODE_i2c1;
+	const struct device *dev = DT_I2C1;
 
 	/* Probe: zero-length transaction; ACK -> 0, NACK -> -ENODEV. */
 	int rc = i2c_probe(dev, TMP105_ADDR);

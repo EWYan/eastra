@@ -40,9 +40,9 @@ as bring-up-able.  dt_devices.h then provides macros named after the
 board's own identifiers (node label / alias), never the driver, so board
 code survives swapping a device for another compatible:
 
-  DT_NODE_uart0_INIT()        call init on that instance
-  DT_ALIAS_serial0_INIT()     same, by /aliases name
-  DT_INIT_ALL()                init every instance, DT order
+  DT_UART0_INIT()             call init on that instance
+  DT_ALIAS_SERIAL0_INIT()     same, by /aliases name
+  DT_INIT_ALL()               init every instance, DT order
 
 Board code (system.c / main.c) invokes them explicitly, in whatever
 order and phase the board needs -- there is no generated init
@@ -71,9 +71,14 @@ Instance numbering follows DT node order, which makes the numbered
 symbols unstable under board.dts edits.  dt_devices.h therefore also
 maps the stable board-side identifiers to the numbered symbols:
 
-  DT_NODE_uart0             node label (DT label -> symbol)
-  DT_ALIAS_serial0          /aliases property
-  DT_CONSOLE                /chosen stdout-path instance
+  DT_UART0                    node label (DT label -> symbol)
+  DT_ALIAS_SERIAL0            /aliases property
+  DT_CONSOLE                  /chosen stdout-path instance
+
+The device macros expand to a pointer to the instance, so call sites
+pass them straight to APIs taking a 'const struct device *' -- no '&'
+at the use site.  Labels and aliases are upper-cased into the macro
+name (labels are lowercase by DT convention).
 
 Only nodes claimed by some template appear there; an alias pointing
 at an unclaimed node (no driver template matched it) is skipped, as
@@ -589,11 +594,12 @@ def main():
     for stem, prefix, out_name, init, ctx_nodes in instances:
         for ctx in ctx_nodes:
             sym = f"{prefix}_{ctx['unit']}"
+            ptr = f"(&{sym})"
             what = f"{out_name}: {ctx['name']}"
             if ctx["label"]:
-                emit(f"DT_NODE_{ctx['label']}", sym, what)
+                emit(f"DT_{ctx['label'].upper()}", ptr, what)
             if ctx["alias"]:
-                emit(f"DT_ALIAS_{ctx['alias']}", sym, what)
+                emit(f"DT_ALIAS_{ctx['alias'].upper()}", ptr, what)
 
             # Bring-up macros for init-bearing templates: board code
             # calls these explicitly, so init ordering lives in the
@@ -607,13 +613,13 @@ def main():
                 init_calls.append(f"({sym}.init(&{sym}))")
                 if ctx["label"]:
                     emit(
-                        f"DT_NODE_{ctx['label']}_INIT()",
+                        f"DT_{ctx['label'].upper()}_INIT()",
                         f"({sym}.init(&{sym}))",
                         f"init {what}",
                     )
                 if ctx["alias"]:
                     emit(
-                        f"DT_ALIAS_{ctx['alias']}_INIT()",
+                        f"DT_ALIAS_{ctx['alias'].upper()}_INIT()",
                         f"({sym}.init(&{sym}))",
                         f"init {what}",
                     )
@@ -630,7 +636,8 @@ def main():
             for ctx in ctx_nodes:
                 if ctx["alias"] == stdout_alias:
                     emit(
-                        "DT_CONSOLE", f"{prefix}_{ctx['unit']}",
+                        "DT_CONSOLE",
+                        f"(&{prefix}_{ctx['unit']})",
                         f"chosen stdout-path: {out_name}: {ctx['name']}",
                     )
 

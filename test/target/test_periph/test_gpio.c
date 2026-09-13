@@ -62,7 +62,7 @@ static void gpio_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 {
 	(void)self;
 
-	const struct device *dev = &DT_ALIAS_gpio0;
+	const struct device *dev = DT_ALIAS_GPIO0;
 
 	if (argc < 3) {
 		printk("usage: gpio set <pin> <0|1> | gpio get <pin>\n");

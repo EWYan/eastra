@@ -34,8 +34,8 @@ extern char __isr_stack_top__[];
  * PL011 (ALT0 = UART0_TXD/RXD) through the standard GPIO API. */
 static void board_uart_pins_init(void)
 {
-	gpio_config(&DT_NODE_gpio0, 14, GPIO_ALT0, GPIO_PULL_NONE);
-	gpio_config(&DT_NODE_gpio0, 15, GPIO_ALT0, GPIO_PULL_NONE);
+	gpio_config(DT_GPIO0, 14, GPIO_ALT0, GPIO_PULL_NONE);
+	gpio_config(DT_GPIO0, 15, GPIO_ALT0, GPIO_PULL_NONE);
 }
 
 void eas_board_init(void)
@@ -44,15 +44,15 @@ void eas_board_init(void)
 
 	gic_init();
 
-	DT_ALIAS_serial0_INIT();
-	uart_console_set(&DT_CONSOLE);
+	DT_ALIAS_SERIAL0_INIT();
+	uart_console_set(DT_CONSOLE);
 	printk("\n[eastra] raspi4b boot\n");
 
 	/* Bring up the BSC I2C controllers and SPI0 (the GPIO bank
 	 * needs no init). */
-	DT_NODE_i2c0_INIT();
-	DT_NODE_i2c1_INIT();
-	DT_NODE_spi0_INIT();
+	DT_I2C0_INIT();
+	DT_I2C1_INIT();
+	DT_SPI0_INIT();
 
-	console_init(&DT_CONSOLE);
+	console_init(DT_CONSOLE);
 }

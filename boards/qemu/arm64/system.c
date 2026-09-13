@@ -39,10 +39,10 @@ void eas_board_init(void)
 	/* Console UART: the DT-generated PL011 instance's uniform init
 	 * hook programs the UART and registers its ISR; then select it
 	 * as the early polling console for printk/trap output. */
-	DT_ALIAS_serial0_INIT();
-	uart_console_set(&DT_CONSOLE);
+	DT_ALIAS_SERIAL0_INIT();
+	uart_console_set(DT_CONSOLE);
 	printk("\n[eastra] qemu_arm64 boot\n");
 
 	/* Interrupt-driven console stream on top of the UART. */
-	console_init(&DT_CONSOLE);
+	console_init(DT_CONSOLE);
 }

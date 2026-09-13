@@ -34,12 +34,12 @@ void eas_board_init(void)
 	/* Bring up the console UART (instance from board.dts; the
 	 * generated macros are named by node label/alias, not driver, so
 	 * swapping the chip keeps this code valid). */
-	DT_ALIAS_serial0_INIT();
+	DT_ALIAS_SERIAL0_INIT();
 
-	uart_console_set(&DT_CONSOLE);
+	uart_console_set(DT_CONSOLE);
 	arch_putc('\n');
 	for (const char *p = "[eastra] qemu_riscv32 boot\n"; *p; p++)
 		arch_putc(*p);
 
-	console_init(&DT_CONSOLE);
+	console_init(DT_CONSOLE);
 }

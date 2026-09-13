@@ -31,7 +31,7 @@ static void spi_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 	(void)argc;
 	(void)argv;
 
-	const struct device *dev = &DT_NODE_spi0;
+	const struct device *dev = DT_SPI0;
 
 	static const struct spi_config cfg = {
 		.max_hz = 1000000, /* 1 MHz (QEMU stores the divider, no timing) */

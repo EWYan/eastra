@@ -84,10 +84,10 @@ void eas_board_init(void)
 {
 	board_console_pins_init();
 
-	DT_NODE_usart1_INIT();
-	DT_NODE_usart2_INIT();
-	uart_console_set(&DT_CONSOLE);
+	DT_USART1_INIT();
+	DT_USART2_INIT();
+	uart_console_set(DT_CONSOLE);
 	printk("\n[eastra] qemu_b-l475 boot\n");
 
-	console_init(&DT_CONSOLE);
+	console_init(DT_CONSOLE);
 }

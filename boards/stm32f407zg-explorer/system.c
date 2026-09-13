@@ -117,8 +117,8 @@ static void board_console_pins_init(void)
 	/* USART1 on PA9/PA10 (AF7), routed to the onboard CH340
 	 * USB-serial bridge through the P6 jumpers.  The GPIO driver
 	 * leaves the RCC gates to the board, like the USART driver. */
-	gpio_config(&DT_NODE_gpioa, 9u, GPIO_ALT(7), GPIO_PULL_NONE);
-	gpio_config(&DT_NODE_gpioa, 10u, GPIO_ALT(7), GPIO_PULL_NONE);
+	gpio_config(DT_GPIOA, 9u, GPIO_ALT(7), GPIO_PULL_NONE);
+	gpio_config(DT_GPIOA, 10u, GPIO_ALT(7), GPIO_PULL_NONE);
 }
 
 void eas_board_init(void)
@@ -128,9 +128,9 @@ void eas_board_init(void)
 	board_rcc_init();
 	board_console_pins_init();
 
-	DT_NODE_usart1_INIT();
-	uart_console_set(&DT_CONSOLE);
+	DT_USART1_INIT();
+	uart_console_set(DT_CONSOLE);
 	printk("\n[eastra] stm32f407zg-explorer boot\n");
 
-	console_init(&DT_CONSOLE);
+	console_init(DT_CONSOLE);
 }

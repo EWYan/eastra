@@ -23,7 +23,7 @@ extern char __heap_end__[];
  * through the generic GPIO API; the RCC clock gate lives in
  * system.c (board_rcc_init()).
  */
-#define BOARD_LED_GPIO_DEV (&DT_NODE_gpiof)
+#define BOARD_LED_GPIO_DEV DT_GPIOF
 #define BOARD_LED_0_PIN    9u
 #define BOARD_LED_1_PIN    10u
 
