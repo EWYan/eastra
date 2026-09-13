@@ -50,10 +50,7 @@ struct dlist {
 
 #define DLIST_DECLARE(name) struct dlist name = DLIST_INIT(name)
 
-#define DLIST_NODE_INIT(name) \
-	{                     \
-		NULL, NULL    \
-	}
+#define DLIST_NODE_INIT(name) {NULL, NULL}
 
 static inline void dlist_init(struct dlist *list)
 {

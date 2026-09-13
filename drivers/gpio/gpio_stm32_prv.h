@@ -44,13 +44,13 @@ extern const struct gpio_driver_ops gpio_stm32_driver_ops;
  *
  * @param node  Symbol base; the @c struct device is named @p node.
  */
-#define GPIO_STM32_DEVICE_DEFINE(node, dev_name, ...)                      \
-	static const struct gpio_stm32_config node##_cfg = {__VA_ARGS__};  \
-	struct device node = {                                             \
-		.name = (dev_name),                                        \
-		.api = &gpio_stm32_driver_ops,                             \
-		.config = &node##_cfg,                                     \
-		.data = NULL,                                              \
+#define GPIO_STM32_DEVICE_DEFINE(node, dev_name, ...)                     \
+	static const struct gpio_stm32_config node##_cfg = {__VA_ARGS__}; \
+	struct device node = {                                            \
+		.name = (dev_name),                                       \
+		.api = &gpio_stm32_driver_ops,                            \
+		.config = &node##_cfg,                                    \
+		.data = NULL,                                             \
 	}
 
 #ifdef __cplusplus

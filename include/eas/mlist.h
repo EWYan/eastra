@@ -35,14 +35,11 @@ struct mlist {
 
 #define mlist_entry(ptr, type, member) ((type *)((uintptr_t)(ptr) - offsetof(type, member)))
 
-#define MLIST_INIT(name)                            \
-	{                                           \
-		{                                   \
-			&(name).head, &(name).head, \
-			{                           \
-				.count = 0          \
-			}                           \
-		}                                   \
+#define MLIST_INIT(name)                                         \
+	{                                                        \
+		{                                                \
+			&(name).head, &(name).head, {.count = 0} \
+		}                                                \
 	}
 
 #define MLIST_DECLARE(name) struct mlist name = MLIST_INIT(name)

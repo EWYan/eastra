@@ -37,17 +37,11 @@ struct slist {
 
 #define slist_entry(ptr, type, member) ((type *)((uintptr_t)(ptr) - offsetof(type, member)))
 
-#define SLIST_INIT(name) \
-	{                \
-		NULL     \
-	}
+#define SLIST_INIT(name) {NULL}
 
 #define SLIST_DECLARE(name) struct slist name = SLIST_INIT(name)
 
-#define SLIST_NODE_INIT(name) \
-	{                     \
-		NULL          \
-	}
+#define SLIST_NODE_INIT(name) {NULL}
 
 static inline void slist_init(struct slist *list)
 {
