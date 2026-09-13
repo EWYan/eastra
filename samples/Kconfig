@@ -1,0 +1,12 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+# Board capability: the board provides user LEDs (BOARD_LED_GPIO_DEV
+# / BOARD_LED_x_PIN macros in board.h, driven through the generic
+# GPIO API).  Selected by boards that have them; samples depend on
+# it.
+config BOARD_HAS_LEDS
+	bool
+
+source "samples/blink/Kconfig"

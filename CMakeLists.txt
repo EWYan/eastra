@@ -123,6 +123,7 @@ add_subdirectory(drivers)
 add_subdirectory(subsys)
 add_subdirectory(arch)
 add_subdirectory(boards)
+add_subdirectory(samples)
 add_subdirectory(test/target)
 
 # Collect every library registered by eas_library() above.

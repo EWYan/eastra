@@ -22,6 +22,7 @@ source "kernel/Kconfig"
 source "drivers/Kconfig"
 source "lib/Kconfig"
 source "subsys/Kconfig"
+source "samples/Kconfig"
 source "test/target/Kconfig"
 
 # SoC defaults are sourced last so that the symbols they provide

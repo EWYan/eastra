@@ -69,10 +69,6 @@
 
 /* ---- GPIO / USART pinout (RM0090) --------------------------------- */
 
-/* Explorer user LEDs: PF9 (LED0) / PF10 (LED1), active low. */
-#define LED0_PIN 9u
-#define LED1_PIN 10u
-
 static void clock_init(void)
 {
 	uint32_t cfgr;
@@ -125,28 +121,11 @@ static void board_console_pins_init(void)
 	gpio_config(&DT_NODE_gpioa, 10u, GPIO_ALT(7), GPIO_PULL_NONE);
 }
 
-static void board_leds_init(void)
-{
-	/* Output, push-pull, active low: drive both high (dark). */
-	gpio_config(&DT_NODE_gpiof, LED0_PIN, GPIO_DIR_OUTPUT, GPIO_PULL_NONE);
-	gpio_config(&DT_NODE_gpiof, LED1_PIN, GPIO_DIR_OUTPUT, GPIO_PULL_NONE);
-	gpio_set(&DT_NODE_gpiof, LED0_PIN, false);
-	gpio_set(&DT_NODE_gpiof, LED1_PIN, false);
-}
-
-void board_led_set(unsigned led, int on)
-{
-	unsigned pin = led == BOARD_LED_0 ? LED0_PIN : LED1_PIN;
-
-	gpio_set(&DT_NODE_gpiof, pin, on != 0);
-}
-
 void eas_board_init(void)
 {
 	clock_init();
 
 	board_rcc_init();
-	board_leds_init();
 	board_console_pins_init();
 
 	DT_NODE_usart1_INIT();

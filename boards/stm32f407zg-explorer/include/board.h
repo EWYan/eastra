@@ -11,6 +11,7 @@
 #define EAS_BOARD_STM32F407ZG_EXPLORER_BOARD_H
 
 #include <eas/config.h>
+#include <generated/dt_devices.h>
 
 /** Heap region: from the end of the kernel image to the top of RAM
  *  (linker script symbols). */
@@ -18,18 +19,12 @@ extern char __heap_start__[];
 extern char __heap_end__[];
 
 /*
- * User LEDs (active low, PF9/PF10; see boards/stm32f407zg-explorer
- * system.c for the pin bring-up).
+ * User LEDs (active low, PF9/PF10 on the GPIOF bank).  Driven
+ * through the generic GPIO API; the RCC clock gate lives in
+ * system.c (board_rcc_init()).
  */
-#define BOARD_LED_0 0u
-#define BOARD_LED_1 1u
-
-/**
- * @brief Drive one of the user LEDs.
- *
- * @param led BOARD_LED_0 or BOARD_LED_1.
- * @param on  1 lit, 0 dark.
- */
-void board_led_set(unsigned led, int on);
+#define BOARD_LED_GPIO_DEV (&DT_NODE_gpiof)
+#define BOARD_LED_0_PIN    9u
+#define BOARD_LED_1_PIN    10u
 
 #endif /* EAS_BOARD_STM32F407ZG_EXPLORER_BOARD_H */

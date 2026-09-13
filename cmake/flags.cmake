@@ -40,6 +40,14 @@ target_include_directories(eas_include_flags INTERFACE
     ${EAS_ROOT}/arch/${ARCH}/include
     ${CMAKE_BINARY_DIR}/include          # generated/autoconf.h
 )
+# Board headers are part of the public API surface (board.h hooks
+# consumed by samples and tests), so a board's include directory is
+# shared globally when it exists.
+if(EXISTS ${EAS_ROOT}/boards/${BOARD}/include)
+    target_include_directories(eas_include_flags INTERFACE
+        ${EAS_ROOT}/boards/${BOARD}/include
+    )
+endif()
 add_dependencies(eas_include_flags eas_kconfig)
 
 # Populated by the toolchain file (<toolchain>/<arch>.cmake); starts
