@@ -11,6 +11,7 @@ eas_library(net
         ethernet.c
         arp.c
         ipv4.c
+        icmp.c
         udp.c
         tcp.c
         tcp_recv.c

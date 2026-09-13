@@ -7,6 +7,7 @@
 #
 #   test_net  -- unit tests (nbuf, routing, byte order)
 #   test_udp  -- on-wire UDP echo round-trip
+#   test_icmp -- on-wire ICMP ping
 #   test_tcp  -- TCP handshake/data unit tests + on-wire runs
 #
 # WHOLE_ARCHIVE: the shell commands are registered via a linker
@@ -17,6 +18,7 @@ eas_library(eas_test_net
     SOURCES
         test_net.c
         test_udp.c
+        test_icmp.c
         test_tcp.c
     CONFIG TEST
     DEPENDS eas_shell

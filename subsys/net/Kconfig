@@ -13,8 +13,8 @@ config NET
 	  Enable the TCP/IP network stack subsystem.  This provides
 	  a from-scratch implementation of nbuf (packet buffers),
 	  net_dev/net_if (device and interface abstractions), Ethernet
-	  framing, ARP, IPv4, UDP, and TCP, running in a dedicated net
-	  thread.
+	  framing, ARP, IPv4, ICMP, UDP, and TCP, running in a dedicated
+	  net thread.
 
 config NET_THREAD_STACK_SIZE
 	int "Net thread stack size"

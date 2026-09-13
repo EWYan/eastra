@@ -81,6 +81,43 @@ struct ipv4_hdr {
 	uint32_t dst;      /**< Destination IP (network byte order).   */
 } __attribute__((packed));
 
+/* ---- ICMP ---------------------------------------------------------------*/
+
+#define ICMP_HDR_LEN      4u
+#define ICMP_ECHO_HDR_LEN 8u
+
+#define ICMP_TYPE_ECHO_REPLY    0u
+#define ICMP_TYPE_DST_UNREACH   3u
+#define ICMP_TYPE_SOURCE_QUENCH 4u
+#define ICMP_TYPE_REDIRECT      5u
+#define ICMP_TYPE_ECHO          8u
+#define ICMP_TYPE_TIME_EXCEEDED 11u
+
+/* Destination-unreachable codes. */
+#define ICMP_CODE_NET_UNREACH   0u
+#define ICMP_CODE_HOST_UNREACH  1u
+#define ICMP_CODE_PROTO_UNREACH 2u
+#define ICMP_CODE_PORT_UNREACH  3u
+/* Time-exceeded codes. */
+#define ICMP_CODE_TTL_EXCEEDED     0u
+#define ICMP_CODE_REASSEM_EXCEEDED 1u
+
+struct icmp_hdr {
+	uint8_t type;
+	uint8_t code;
+	uint16_t chksum;
+	/**< Echo: id + seq follow; errors: a 4-byte unused field
+	 * followed by the quoted datagram. */
+} __attribute__((packed));
+
+struct icmp_echo_hdr {
+	uint8_t type;
+	uint8_t code;
+	uint16_t chksum;
+	uint16_t id;  /**< Identifier (network byte order).  */
+	uint16_t seq; /**< Sequence number (network byte order). */
+} __attribute__((packed));
+
 /* ---- UDP ----------------------------------------------------------------*/
 
 #define UDP_HDR_LEN 8u

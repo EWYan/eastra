@@ -23,6 +23,7 @@
 #include <eas/net/net_if.h>
 #include <eas/net/prot.h>
 
+#include "icmp.h"
 #include "udp.h"
 #include "tcp.h"
 #include "net_if.h"
@@ -127,12 +128,22 @@ void ipv4_input(struct nbuf *nb, struct net_if *iface)
 			tcp_input(nb, iface, src_ip, dst_ip);
 			break;
 		case IPv4_PROTO_ICMP:
-			/* TODO: ICMP input */
-			nbuf_free(nb);
+			icmp_input(nb, iface, src_ip, dst_ip);
 			break;
-		default:
+		default: {
+			/* Tell the sender we do not serve this protocol
+			 * (RFC 792 destination unreachable, code 2).
+			 * Quote from a stack copy of the header + the
+			 * first payload bytes before the buffer goes. */
+			uint8_t quote[IPv4_HDR_LEN + 8u];
+			uint16_t payload = (uint16_t)(tot_len - ip_hdr_len);
+			uint16_t qlen = (uint16_t)(IPv4_HDR_LEN + (payload > 8u ? 8u : payload));
+
+			memcpy(quote, ip, qlen);
 			nbuf_free(nb);
+			icmp_dest_unreach(iface, src_ip, quote, qlen);
 			break;
+		}
 	}
 }
 
