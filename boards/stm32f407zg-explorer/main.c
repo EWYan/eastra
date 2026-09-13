@@ -40,28 +40,24 @@ static void main_entry(void *arg)
 	eas_shell_init();
 
 #ifdef CONFIG_ETH_STM32
-	/* Register the interface BEFORE the device init opens the RX
-	 * interrupt: the ISR resolves iface->dev on the first frame,
-	 * which can arrive between DMA start and net_if_add().  The
-	 * Kconfig values are host byte order; the stack stores
-	 * network byte order (as NET_MAKE_IP produces), so swap. */
-	net_init();
-	{
-		static struct net_if eth_if;
+	/* Bring up the net stack first (net thread + protocol state),
+	 * then the NIC via its generated init macro.  One explorer
+	 * detail differs from the QEMU board: the net_if is registered
+	 * BEFORE the device init opens the RX interrupt (the ISR
+	 * resolves iface->dev, and a frame can arrive between DMA start
+	 * and here). */
+	static struct net_if eth_if;
 
-		if (net_if_add(&eth_if, DT_ETH0, net_eth_dev_init, NULL,
-			       net_htonl(CONFIG_NET_STATIC_IP),
-			       net_htonl(CONFIG_NET_STATIC_NETMASK),
-			       net_htonl(CONFIG_NET_STATIC_GW)) != NULL) {
-			if (DT_ETH0_INIT() == 0) {
-				net_if_set_up(&eth_if);
-				net_if_set_default(&eth_if);
-				printk("[eastra] eth0 up\n");
-			} else {
-				net_if_remove(&eth_if);
-				printk("[eastra] eth0 init failed\n");
-			}
-		}
+	net_init();
+	net_if_add(&eth_if, DT_ETH0, net_eth_dev_init, NULL, NET_MAKE_IP(192, 168, 1, 10),
+		   NET_MAKE_IP(255, 255, 255, 0), NET_MAKE_IP(192, 168, 1, 1));
+
+	if (DT_ETH0_INIT() == 0) {
+		net_if_set_up(&eth_if);
+		net_if_set_default(&eth_if);
+		printk("[eastra] eth0 up\n");
+	} else {
+		printk("[eastra] eth0 init failed\n");
 	}
 #endif
 

@@ -22,22 +22,4 @@ config RAM_SIZE
 	  Contiguous main SRAM size (128 KiB on STM32F407ZG).  The
 	  64 KiB CCM core-coupled RAM at 0x10000000 stays unused.
 
-config NET_STATIC_IP
-	hex "Static IPv4 address (host byte order)"
-	default 0xC0A8010A
-	depends on NET
-	help
-	  192.168.1.10 by default -- override in the board defconfig to
-	  match the deployment LAN.
-
-config NET_STATIC_NETMASK
-	hex "Static IPv4 netmask (host byte order)"
-	default 0xFFFFFF00
-	depends on NET
-
-config NET_STATIC_GW
-	hex "Static IPv4 gateway (host byte order)"
-	default 0xC0A80101
-	depends on NET
-
 endmenu
