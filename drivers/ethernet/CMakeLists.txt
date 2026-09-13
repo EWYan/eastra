@@ -8,3 +8,10 @@ eas_library(eas_ethernet
     CONFIG E1000
     DEPENDS net
 )
+
+eas_library(eas_eth_stm32
+    SOURCES
+        eth_stm32.c
+    CONFIG ETH_STM32
+    DEPENDS net
+)

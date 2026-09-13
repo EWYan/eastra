@@ -1,0 +1,27 @@
+{#
+ # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ #
+ # STM32 MAC+DMA Ethernet DT configuration template.
+ # required: reg, interrupts
+ # optional: max-frame-size (MTU), phy-address (-1 scans the MDIO bus)
+ # (RCC gates, SYSCFG RMII selection and pin muxing are board bring-up,
+ #  like every other driver's clock/pin policy.)
+ #}
+{% set compatible = ["st,stm32-eth"] %}
+{% set required = ["reg", "interrupts"] %}
+{% set init = true %}
+/* Generated from board.dts by gen_dt.py -- do not edit. */
+
+#include <eas/config.h>
+
+#include "eth_stm32_prv.h"
+
+{% for n in nodes -%}
+ETH_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
+    .base     = {{ n.reg[0].addr | hex }},
+    .irq      = {{ n.interrupts[0] }},
+    .phy_addr = {{ n.props["phy-address"] | default(-1) }},
+    .mtu      = {{ n.props["max-frame-size"] | default(1500) }},
+);
+
+{% endfor %}

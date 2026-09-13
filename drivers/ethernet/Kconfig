@@ -24,3 +24,28 @@ config E1000_ECAM_BASE
 	  node instead (reg / interrupts).
 
 endif # E1000
+
+menuconfig ETH_STM32
+	bool "STM32 MAC+DMA Ethernet driver (RMII)"
+	depends on NET
+	help
+	  Driver for the STM32F4-generation Ethernet MAC with an
+	  external RMII PHY (YT8512C on the Explorer boards).  Clocks,
+	  the SYSCFG RMII selection and the pin muxing are board
+	  bring-up; the PHY is driven over MDIO (address auto-scanned
+	  unless the device tree pins it down).
+
+if ETH_STM32
+
+config ETH_STM32_CLOCK_FROM_MCO
+	bool "Drive the RMII 50 MHz reference from PA8 (MCO1)"
+	default n
+	help
+	  Set when the board wires PA8 (MCO1, PLLI2S/4) to the PHY's
+	  reference-clock input.  Leave off when the PHY generates the
+	  50 MHz RMII clock from its own crystal and feeds ETH_REF_CLK
+	  (the common ALIENTEK LAN8720/YT8512 module design).  The MDIO
+	  PHY address comes from the device tree (phy-address, -1
+	  scans the bus).
+
+endif # ETH_STM32
