@@ -101,8 +101,8 @@ cmake --build build/qemu_riscv64-clang --target qemu
 ### 5. Check code style
 
 ```
-scripts/check_style.sh           # C + CMake, report only
-scripts/check_style.sh --fix-c   # rewrite C/C++ files in place
+python scripts/check_style.py           # C + CMake, report only
+python scripts/check_style.py --fix-c   # rewrite C/C++ files in place
 ```
 
 ## Licensing

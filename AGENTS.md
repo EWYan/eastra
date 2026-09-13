@@ -12,7 +12,7 @@
 ## Build verification
 
 - Style check (run before committing C/C++/CMake changes):
-  - `scripts/check_style.sh` must report all files clean
+  - `python scripts/check_style.py` must report all files clean
     (`--fix-c` reformats C/C++ in place).
 - Target builds and host unit tests: **do not run them yourself.**  After
   committing, remind the user to run:
