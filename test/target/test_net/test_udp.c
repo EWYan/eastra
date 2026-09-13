@@ -6,13 +6,14 @@
  * @file
  * @brief "test_udp" shell command -- on-wire UDP echo round-trip
  *
- * Sends a datagram to the QEMU user-network gateway (10.0.2.2:7777)
- * and checks the echo reply.  Requires CONFIG_E1000 and a UDP echo
- * server on the host:
+ * Sends a datagram to a UDP echo server on port 7777 and checks the
+ * echo reply.  The destination defaults to the QEMU user-network
+ * gateway (10.0.2.2); pass a dotted address to target another host:
  *
  *   python3 scripts/test_udp_helper.py &
  *   cmake --build build/qemu_riscv64 --target qemu
- *   $ test_udp
+ *   $ test_udp                     (QEMU: echo via 10.0.2.2)
+ *   $ test_udp 192.168.1.5         (hardware: echo via the PC)
  */
 
 #include <stddef.h>
@@ -52,7 +53,7 @@ static void echo_recv(void *arg, struct udp_sock *sock, struct nbuf *nb, uint32_
 	g_echo_got = true;
 }
 
-static void test_udp_echo(void)
+static void test_udp_echo(uint32_t dest_ip)
 {
 	struct net_if *iface = net_if_default;
 	if (iface == NULL) {
@@ -71,7 +72,7 @@ static void test_udp_echo(void)
 	TEST_ASSERT_NOT_NULL(tx, "tx nbuf_alloc failed");
 	memcpy(nbuf_put(tx, sizeof(payload) - 1), payload, sizeof(payload) - 1);
 
-	net_err_t err = udp_sendto(sock, tx, NET_MAKE_IP(10, 0, 2, 2), ECHO_PORT);
+	net_err_t err = udp_sendto(sock, tx, dest_ip, ECHO_PORT);
 	TEST_ASSERT_EQ(err, NET_ERR_OK, "udp_sendto failed");
 
 	for (uint32_t waited = 0; waited < ECHO_WAIT_MS && !g_echo_got; waited += 50)
@@ -88,22 +89,58 @@ static void test_udp_echo(void)
 			 "echo payload mismatch");
 	nbuf_free(g_echo_nb);
 	g_echo_nb = NULL;
-	printk("  udp echo round-trip OK (host 10.0.2.2:%u)\n", ECHO_PORT);
+	printk("  udp echo round-trip OK (host %u.%u.%u.%u:%u)\n", NET_IP4_OCTET0(dest_ip),
+	       NET_IP4_OCTET1(dest_ip), NET_IP4_OCTET2(dest_ip), NET_IP4_OCTET3(dest_ip),
+	       ECHO_PORT);
 
 	udp_remove(sock);
+}
+
+/** Parse "a.b.c.d" into a network-byte-order IPv4 address; returns
+ * false on malformed input. */
+static bool parse_ipv4(const char *s, uint32_t *out)
+{
+	uint32_t ip = 0;
+	unsigned octet = 0, seen = 0;
+
+	for (; *s; s++) {
+		if (*s == '.') {
+			if (octet > 255u || seen == 3u)
+				return false;
+			ip = (ip << 8) | octet;
+			octet = 0;
+			seen++;
+			continue;
+		}
+		if (*s < '0' || *s > '9')
+			return false;
+		octet = octet * 10u + (unsigned)(*s - '0');
+		if (octet > 255u)
+			return false;
+	}
+	if (seen != 3u || octet > 255u)
+		return false;
+	ip = (ip << 8) | octet;
+	*out = net_htonl(ip);
+	return true;
 }
 
 static void test_udp_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 {
 	(void)self;
-	(void)argc;
-	(void)argv;
+
+	uint32_t dest_ip = NET_MAKE_IP(10, 0, 2, 2);
+
+	if (argc > 2 || (argc == 2 && !parse_ipv4(argv[1], &dest_ip))) {
+		printk("usage: test_udp [a.b.c.d]\n");
+		return;
+	}
 
 	EAS_TEST_RESET();
 
 	printk("\n[test_udp] running on-wire UDP echo test...\n");
 
-	test_udp_echo();
+	test_udp_echo(dest_ip);
 
 	if (EAS_TEST_FAILURES() == 0)
 		printk("\n[test_udp] ALL PASSED\n");
@@ -111,4 +148,4 @@ static void test_udp_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[]
 		printk("\n[test_udp] %d FAILURE(S)\n", EAS_TEST_FAILURES());
 }
 
-EAS_SHELL_CMD_ADD(test_udp, test_udp_cmd, "run on-wire UDP echo test");
+EAS_SHELL_CMD_ADD(test_udp, test_udp_cmd, "run UDP echo test [a.b.c.d]");
