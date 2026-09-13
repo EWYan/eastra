@@ -84,8 +84,22 @@ void armv7m_fault(uint32_t *frame, uint32_t exc_return)
 	printk("\n[arm] fault: exc_return=%08x\n", exc_return);
 	printk("[arm] pc=%08x lr=%08x xpsr=%08x\n", frame[ARMV7M_HW_PC], frame[ARMV7M_HW_LR],
 	       frame[ARMV7M_HW_PSR]);
-	printk("[arm] cfsr=%08x hfsr=%08x bfar=%08x mmfar=%08x\n", cfsr, hfsr,
-	       armv7m_read(ARMV7M_SCB_BFAR), armv7m_read(ARMV7M_SCB_MMFAR));
+	printk("[arm] r0=%08x r1=%08x r2=%08x r3=%08x r12=%08x\n", frame[ARMV7M_HW_R0],
+	       frame[ARMV7M_HW_R1], frame[ARMV7M_HW_R2], frame[ARMV7M_HW_R3],
+	       frame[ARMV7M_HW_R12]);
+	printk("[arm] frame=%08x cfsr=%08x hfsr=%08x bfar=%08x mmfar=%08x\n", (uint32_t)frame,
+	       cfsr, hfsr, armv7m_read(ARMV7M_SCB_BFAR), armv7m_read(ARMV7M_SCB_MMFAR));
+
+	struct eas_thread *cur = g_current_thread;
+
+	if (cur != NULL)
+		printk("[arm] faulted thread: %s (stack %08x..%08x sp-saved %08x)\n",
+		       eas_thread_get_name(cur), (uint32_t)eas_thread_get_stack_base(cur),
+		       (uint32_t)eas_thread_get_stack_base(cur) +
+			       (uint32_t)eas_thread_get_stack_size(cur),
+		       (uint32_t)eas_thread_sp_get(cur));
+	else
+		printk("[arm] faulted before any thread was current\n");
 
 	for (;;)
 		arch_cpu_idle();
