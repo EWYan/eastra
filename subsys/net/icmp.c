@@ -160,7 +160,11 @@ static net_err_t icmp_echo_send(uint32_t dst_ip, uint8_t type, uint16_t id, uint
 	echo->seq = net_htons(seq);
 	echo->chksum = net_chksum(echo, ICMP_ECHO_HDR_LEN);
 
-	return ipv4_output(nb, iface->ip_addr, dst_ip, IPv4_PROTO_ICMP, 0, 0, iface);
+	/* ipv4_output consumes nb only on success. */
+	net_err_t err = ipv4_output(nb, iface->ip_addr, dst_ip, IPv4_PROTO_ICMP, 0, 0, iface);
+	if (err != NET_ERR_OK)
+		nbuf_free(nb);
+	return err;
 }
 
 net_err_t icmp_echo_request(uint32_t dst_ip, uint16_t id, uint16_t seq)

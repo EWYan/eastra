@@ -73,6 +73,10 @@ static void test_udp_echo(uint32_t dest_ip)
 	memcpy(nbuf_put(tx, sizeof(payload) - 1), payload, sizeof(payload) - 1);
 
 	net_err_t err = udp_sendto(sock, tx, dest_ip, ECHO_PORT);
+	if (err != NET_ERR_OK) {
+		/* udp_sendto returns the buffer on failure. */
+		nbuf_free(tx);
+	}
 	TEST_ASSERT_EQ(err, NET_ERR_OK, "udp_sendto failed");
 
 	for (uint32_t waited = 0; waited < ECHO_WAIT_MS && !g_echo_got; waited += 50)
