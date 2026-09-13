@@ -73,28 +73,50 @@ struct uart_stm32_layout {
 	uint32_t ue;    /* CR1 UE bit mask                             */
 };
 
+/* Register offsets, F4/L4 generation (byte). */
+#define F4_REG_CR1 0x00 /* RW: control 1                          */
+#define F4_REG_CR2 0x04 /* RW: control 2                          */
+#define F4_REG_CR3 0x08 /* RW: control 3                          */
+#define F4_REG_BRR 0x0C /* RW: baud rate                          */
+#define F4_REG_ISR 0x1C /* R:  interrupt & status                 */
+#define F4_REG_ICR 0x20 /* W:  interrupt flag clear               */
+#define F4_REG_RDR 0x24 /* R:  receive data                       */
+#define F4_REG_TDR 0x28 /* W:  transmit data                      */
+
+/* Register offsets, F1 generation (byte): the SR/DR pair, BRR before
+ * the control registers, no ICR -- RDR and TDR share the DR. */
+#define F1_REG_SR  0x00 /* RW: status (clear via SR+DR read)      */
+#define F1_REG_DR  0x04 /* RW: data (RX and TX)                   */
+#define F1_REG_BRR 0x08 /* RW: baud rate                          */
+#define F1_REG_CR1 0x0C /* RW: control 1                          */
+#define F1_REG_CR2 0x10 /* RW: control 2                          */
+#define F1_REG_CR3 0x14 /* RW: control 3                          */
+
+/* CR1_UE above covers the F4 generation; on F1 it moves to bit 13. */
+#define F1_CR1_UE (1u << 13)
+
 static const struct uart_stm32_layout uart_stm32_layout_f4 = {
-	.cr1 = 0x00,
-	.cr2 = 0x04,
-	.cr3 = 0x08,
-	.brr = 0x0C,
-	.status = 0x1C,
-	.icr = 0x20,
-	.rdr = 0x24,
-	.tdr = 0x28,
+	.cr1 = F4_REG_CR1,
+	.cr2 = F4_REG_CR2,
+	.cr3 = F4_REG_CR3,
+	.brr = F4_REG_BRR,
+	.status = F4_REG_ISR,
+	.icr = F4_REG_ICR,
+	.rdr = F4_REG_RDR,
+	.tdr = F4_REG_TDR,
 	.ue = CR1_UE,
 };
 
 static const struct uart_stm32_layout uart_stm32_layout_f1 = {
-	.cr1 = 0x0C,
-	.cr2 = 0x10,
-	.cr3 = 0x14,
-	.brr = 0x08,
-	.status = 0x00,
-	.icr = 0x00,
-	.rdr = 0x04,
-	.tdr = 0x04,
-	.ue = 1u << 13, /* CR1_UE on the F1 generation                 */
+	.cr1 = F1_REG_CR1,
+	.cr2 = F1_REG_CR2,
+	.cr3 = F1_REG_CR3,
+	.brr = F1_REG_BRR,
+	.status = F1_REG_SR,
+	.icr = 0,
+	.rdr = F1_REG_DR,
+	.tdr = F1_REG_DR,
+	.ue = F1_CR1_UE,
 };
 
 /* ---------------- accessors --------------------------------------- */
