@@ -12,13 +12,22 @@ target_include_directories(eas_board PRIVATE
 )
 
 # Flash target: SWD via an ST-Link probe and OpenOCD.  'program'
-# writes the ELF, verifies it, then resets the core to run it.
+# writes the ELF and verifies it.  The trailing sequence must not
+# rely on the boot strap: the F407-compatible aftermarket part on
+# this board vectors into the system bootloader on every warm
+# reset regardless of BOOT0, so 'reset' alone parks the core in
+# the ROM loader.  'reset halt' + 'resume' at the flash reset
+# vector (read live from 0x08000004, Thumb bit masked) jumps
+# straight into the firmware instead.
 find_program(EAS_OPENOCD_PROGRAM openocd)
 if(EAS_OPENOCD_PROGRAM)
     add_custom_target(flash
         COMMAND ${EAS_OPENOCD_PROGRAM}
                 -f interface/stlink.cfg -f target/stm32f4x.cfg
-                -c "program ${EAS_ELF_TARGET} verify reset exit"
+                -c "program ${EAS_ELF_TARGET} verify"
+                -c "reset halt"
+                -c "resume [expr [mrw 0x08000004] & ~1]"
+                -c "shutdown"
         DEPENDS ${EAS_ELF_TARGET}
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
         USES_TERMINAL
