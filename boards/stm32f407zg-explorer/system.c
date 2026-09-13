@@ -105,17 +105,22 @@ static void clock_init(void)
 		;
 }
 
-static void board_console_pins_init(void)
+static void board_rcc_init(void)
 {
-	/* Peripheral clocks: GPIOA for the console pins, GPIOF for
-	 * the user LEDs, USART1 on APB2.  The GPIO driver leaves the
-	 * RCC gates to the board, like the USART driver. */
+	/* Peripheral clocks first: every later pin/peripheral write
+	 * needs its RCC gate open -- writes to an unclocked block are
+	 * silently dropped on the bus.  GPIOA carries the console
+	 * pins, GPIOF the user LEDs, USART1 the console stream. */
 	sys_set_bits(RCC_AHB1ENR, RCC_AHB1ENR_GPIOA);
 	sys_set_bits(RCC_AHB1ENR, RCC_AHB1ENR_GPIOF);
 	sys_set_bits(RCC_APB2ENR, RCC_APB2ENR_USART1);
+}
 
+static void board_console_pins_init(void)
+{
 	/* USART1 on PA9/PA10 (AF7), routed to the onboard CH340
-	 * USB-serial bridge through the P6 jumpers. */
+	 * USB-serial bridge through the P6 jumpers.  The GPIO driver
+	 * leaves the RCC gates to the board, like the USART driver. */
 	gpio_config(&DT_NODE_gpioa, 9u, GPIO_ALT(7), GPIO_PULL_NONE);
 	gpio_config(&DT_NODE_gpioa, 10u, GPIO_ALT(7), GPIO_PULL_NONE);
 }
@@ -140,6 +145,7 @@ void eas_board_init(void)
 {
 	clock_init();
 
+	board_rcc_init();
 	board_leds_init();
 	board_console_pins_init();
 
