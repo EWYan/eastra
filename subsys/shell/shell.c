@@ -72,6 +72,7 @@ static int shell_get_cmdline(char *buf, int size)
 
 		if (c == '\r' || c == '\n') {
 			shell_echo('\n');
+			shell_echo('\r');
 			break;
 		}
 
