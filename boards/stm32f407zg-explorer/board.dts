@@ -43,6 +43,12 @@
 			status = "okay";
 		};
 
+		gpiob: gpio@40020400 {
+			compatible = "st,stm32-gpio";
+			reg = <0x40020400 0x400>;
+			status = "okay";
+		};
+
 		gpioc: gpio@40020800 {
 			compatible = "st,stm32-gpio";
 			reg = <0x40020800 0x400>;
@@ -91,6 +97,22 @@
 			reg = <0x40028000 0x1000>;
 			interrupts = <61>;
 			max-frame-size = <1500>;
+			status = "okay";
+		};
+
+		/* I2C bus on PB8 (SCL) / PB9 (SDA): the Explorer board
+		 * wires the 24C02 EEPROM (and, per the board manual, a
+		 * 3-axis magnetometer and an audio codec) to these
+		 * GPIOs, driven bit-banged -- the hardware I2C1 of the
+		 * F407-compatible clone stalls transfers.  delay-loops
+		 * is the half-bit busy-loop count (~5 us @ 168 MHz =
+		 * 100 kHz).  The driver configures its own pins. */
+		i2c1: i2c-soft {
+			compatible = "st,stm32-i2c-soft";
+			bank = "B";
+			scl-pin = <8>;
+			sda-pin = <9>;
+			delay-loops = <250>;
 			status = "okay";
 		};
 	};

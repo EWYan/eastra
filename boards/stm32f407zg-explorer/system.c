@@ -45,10 +45,12 @@
 #define RCC_CR_PLLRDY (1u << 25)
 
 #define RCC_AHB1ENR_GPIOA  (1u << 0)
+#define RCC_AHB1ENR_GPIOB  (1u << 1)
 #define RCC_AHB1ENR_GPIOC  (1u << 2)
 #define RCC_AHB1ENR_GPIOD  (1u << 3)
 #define RCC_AHB1ENR_GPIOF  (1u << 5)
 #define RCC_AHB1ENR_GPIOG  (1u << 6)
+#define RCC_APB1ENR_I2C1   (1u << 21)
 #define RCC_APB2ENR_USART1 (1u << 4)
 
 /* Ethernet MAC + DMA (AHB1) and SYSCFG (APB2). */
@@ -122,10 +124,12 @@ static void board_rcc_init(void)
 	/* Peripheral clocks first: every later pin/peripheral write
 	 * needs its RCC gate open -- writes to an unclocked block are
 	 * silently dropped on the bus.  GPIOA carries the console
-	 * pins, GPIOB/GPIOC the Ethernet RMII pins, GPIOF the user
-	 * LEDs, USART1 the console stream. */
-	sys_set_bits(RCC_AHB1ENR, RCC_AHB1ENR_GPIOA | RCC_AHB1ENR_GPIOC | RCC_AHB1ENR_GPIOD |
-					  RCC_AHB1ENR_GPIOF | RCC_AHB1ENR_GPIOG);
+	 * pins, GPIOB the bit-bang I2C pins, GPIOC/GPIOG the
+	 * Ethernet RMII pins, GPIOF the user LEDs, USART1 the
+	 * console stream. */
+	sys_set_bits(RCC_AHB1ENR, RCC_AHB1ENR_GPIOA | RCC_AHB1ENR_GPIOB | RCC_AHB1ENR_GPIOC |
+					  RCC_AHB1ENR_GPIOD | RCC_AHB1ENR_GPIOF |
+					  RCC_AHB1ENR_GPIOG);
 	sys_set_bits(RCC_APB2ENR, RCC_APB2ENR_USART1 | RCC_APB2ENR_SYSCFG);
 
 #ifdef CONFIG_ETH_STM32
@@ -204,6 +208,9 @@ void eas_board_init(void)
 	board_console_pins_init();
 
 	DT_USART1_INIT();
+#ifdef CONFIG_I2C_STM32_SOFT
+	DT_I2C1_INIT();
+#endif
 	uart_console_set(DT_CONSOLE);
 	printk("\n[eastra] stm32f407zg-explorer boot\n");
 

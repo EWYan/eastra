@@ -28,3 +28,9 @@ CONFIG_SAMPLE_BLINK=y
 # crystal, so no MCO clock output is needed)
 CONFIG_NET=y
 CONFIG_ETH_STM32=y
+
+# I2C bus on PB8/PB9 (24C02 EEPROM et al) -- software bit-bang:
+# the clone's hardware I2C1 stalls transfers (SCL held low)
+CONFIG_I2C=y
+CONFIG_I2C_STM32_SOFT=y
+# CONFIG_I2C_STM32 is not set
