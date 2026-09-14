@@ -77,4 +77,10 @@ list(APPEND EAS_ARCH_LDFLAGS
     -mthumb
     -mfloat-abi=soft
     -Wl,--build-id=none
+    # printk's software float formatting pulls prebuilt libgcc helpers
+    # (e.g. _arm_fixunsdfsi.o) whose objects predate .note.GNU-stack;
+    # ld then implies an executable stack and warns (and will change
+    # the default outright in future binutils).  Nothing loads this
+    # image through an OS, so declare the stack non-executable.
+    -Wl,-z,noexecstack
 )
