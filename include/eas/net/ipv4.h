@@ -54,6 +54,19 @@ struct net_if *ipv4_route(uint32_t dst_ip);
 bool ipv4_is_broadcast(struct net_if *iface, uint32_t ip);
 
 /**
+ * @brief Parse a dotted-quad IPv4 address ("a.b.c.d").
+ *
+ * Strict: exactly four decimal octets separated by dots, each 0-255
+ * with at least one digit; whitespace and trailing characters are
+ * rejected.
+ *
+ * @param s   NUL-terminated string.
+ * @param ip  Set to the parsed address (network byte order).
+ * @return true when @p s is a valid dotted quad.
+ */
+bool ipv4_parse(const char *s, uint32_t *ip);
+
+/**
  * @brief Transmit an IP packet.
  *
  * Builds the IPv4 header (with source address selected from @p iface),

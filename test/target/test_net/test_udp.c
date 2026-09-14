@@ -25,6 +25,7 @@
 #include <eas/thread.h>
 
 #include <eas/net/err.h>
+#include <eas/net/ipv4.h>
 #include <eas/net/net.h>
 #include <eas/net/net_if.h>
 #include <eas/net/nbuf.h>
@@ -100,42 +101,13 @@ static void test_udp_echo(uint32_t dest_ip)
 	udp_remove(sock);
 }
 
-/** Parse "a.b.c.d" into a network-byte-order IPv4 address; returns
- * false on malformed input. */
-static bool parse_ipv4(const char *s, uint32_t *out)
-{
-	uint32_t ip = 0;
-	unsigned octet = 0, seen = 0;
-
-	for (; *s; s++) {
-		if (*s == '.') {
-			if (octet > 255u || seen == 3u)
-				return false;
-			ip = (ip << 8) | octet;
-			octet = 0;
-			seen++;
-			continue;
-		}
-		if (*s < '0' || *s > '9')
-			return false;
-		octet = octet * 10u + (unsigned)(*s - '0');
-		if (octet > 255u)
-			return false;
-	}
-	if (seen != 3u || octet > 255u)
-		return false;
-	ip = (ip << 8) | octet;
-	*out = net_htonl(ip);
-	return true;
-}
-
 static void test_udp_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 {
 	(void)self;
 
 	uint32_t dest_ip = NET_MAKE_IP(10, 0, 2, 2);
 
-	if (argc > 2 || (argc == 2 && !parse_ipv4(argv[1], &dest_ip))) {
+	if (argc > 2 || (argc == 2 && !ipv4_parse(argv[1], &dest_ip))) {
 		printk("usage: test_udp [a.b.c.d]\n");
 		return;
 	}

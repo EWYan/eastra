@@ -55,6 +55,38 @@ bool ipv4_is_broadcast(struct net_if *iface, uint32_t ip)
 	return false;
 }
 
+bool ipv4_parse(const char *s, uint32_t *ip)
+{
+	if (s == NULL || ip == NULL)
+		return false;
+
+	uint32_t addr = 0;
+	unsigned octet = 0, digits = 0;
+
+	for (unsigned seen = 0;; s++) {
+		if (*s >= '0' && *s <= '9') {
+			octet = octet * 10u + (unsigned)(*s - '0');
+			if (octet > 255u)
+				return false;
+			digits++;
+			continue;
+		}
+		if (*s == '.' && digits > 0) {
+			addr = (addr << 8) | octet;
+			octet = 0;
+			digits = 0;
+			seen++;
+			continue;
+		}
+		if (*s == '\0' && digits > 0 && seen == 3u) {
+			addr = (addr << 8) | octet;
+			*ip = net_htonl(addr);
+			return true;
+		}
+		return false;
+	}
+}
+
 void ipv4_input(struct nbuf *nb, struct net_if *iface)
 {
 	if (nb == NULL || iface == NULL) {
