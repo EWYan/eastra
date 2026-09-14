@@ -135,6 +135,21 @@ static int gpio_stm32_config(const struct device *dev, unsigned pin, enum gpio_m
 	return 0;
 }
 
+static int gpio_stm32_set_open_drain(const struct device *dev, unsigned pin, bool od)
+{
+	if (pin >= GPIO_STM32_PINS_PER_PORT)
+		return -EINVAL;
+
+	uint32_t v = rd(dev, REG_OTYPER);
+
+	if (od)
+		v |= 1u << pin;
+	else
+		v &= ~(1u << pin);
+	wr(dev, REG_OTYPER, v);
+	return 0;
+}
+
 static int gpio_stm32_set(const struct device *dev, unsigned pin, bool value)
 {
 	if (pin >= GPIO_STM32_PINS_PER_PORT)
@@ -159,6 +174,7 @@ static int gpio_stm32_get(const struct device *dev, unsigned pin)
 
 const struct gpio_driver_ops gpio_stm32_driver_ops = {
 	.config = gpio_stm32_config,
+	.set_open_drain = gpio_stm32_set_open_drain,
 	.set = gpio_stm32_set,
 	.get = gpio_stm32_get,
 };

@@ -85,6 +85,16 @@ struct gpio_driver_ops {
 	int (*config)(const struct device *dev, unsigned pin, enum gpio_mode mode,
 		      enum gpio_pull pull);
 
+	/**
+	 * @brief Select open-drain output for a pin (optional).
+	 *
+	 * Meaningful only on controllers with a per-pin output-type
+	 * register (STM32 OTYPER): I2C and similar wired-AND buses
+	 * need it.  Controllers without the concept (BCM2711) leave
+	 * the hook NULL; the wrapper returns @c -ENOSYS.
+	 */
+	int (*set_open_drain)(const struct device *dev, unsigned pin, bool od);
+
 	/** Drive an output pin to @p value (no effect on inputs). */
 	int (*set)(const struct device *dev, unsigned pin, bool value);
 
@@ -112,6 +122,18 @@ static inline int gpio_config(const struct device *dev, unsigned pin, enum gpio_
 	if (ops == NULL || ops->config == NULL)
 		return -ENOSYS;
 	return ops->config(dev, pin, mode, pull);
+}
+
+/**
+ * @brief Select open-drain output for a pin (where supported).
+ * @return 0, or -ENOSYS when the controller has no output-type concept.
+ */
+static inline int gpio_set_open_drain(const struct device *dev, unsigned pin, bool od)
+{
+	const struct gpio_driver_ops *ops = gpio_ops(dev);
+	if (ops == NULL || ops->set_open_drain == NULL)
+		return -ENOSYS;
+	return ops->set_open_drain(dev, pin, od);
 }
 
 /** @brief Drive an output pin. */
