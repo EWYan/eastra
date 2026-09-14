@@ -20,4 +20,25 @@ config BCM2711_I2C
 	  Driver for the BCM2711 BSC controllers (Raspberry Pi 4B / QEMU
 	  raspi4b).  Instances are declared via device-tree generation.
 
+config I2C_STM32
+	bool "STM32 I2C driver (master, polled)"
+	default y if SOC_STM32F4XX
+	help
+	  Driver for the F1/F4-generation I2C block (RM0090 ch. 27),
+	  master mode, 7-bit addressing, standard mode up to 100 kHz,
+	  polled with timeouts.  Instances are declared via
+	  device-tree generation.
+
+config I2C_STM32_SOFT
+	bool "STM32 GPIO bit-bang I2C driver"
+	help
+	  Master-mode I2C over two GPIO pins (SCL push-pull, SDA
+	  open-drain), timed by a busy loop.  ALIENTEK Explorer
+	  boards wire their I2C devices (24C02 EEPROM and others)
+	  to plain GPIOs and the hardware I2C1 of the F407-compatible
+	  clone stalls transfers, so those boards instance this
+	  driver instead.  Pin/pull-up bring-up is done by the
+	  driver itself; instances are declared via device-tree
+	  generation.
+
 endif # I2C

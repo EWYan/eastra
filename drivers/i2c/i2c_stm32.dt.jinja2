@@ -1,0 +1,23 @@
+{#
+ # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ #
+ # STM32 I2C DT configuration template.
+ # required: reg, clock-frequency (SCL rate, Hz), pclk-frequency (PCLK1, Hz)
+ # (RCC gates and pin muxing are board bring-up, like every other
+ #  driver's clock/pin policy.)
+ #}
+{% set compatible = ["st,stm32-i2c"] %}
+{% set required = ["reg", "clock-frequency", "pclk-frequency"] %}
+{% set init = true %}
+/* Generated from board.dts by gen_dt.py -- do not edit. */
+
+#include "i2c_stm32_prv.h"
+
+{% for n in nodes -%}
+I2C_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
+    .base     = {{ n.reg[0].addr | hex }},
+    .scl      = {{ n.props["clock-frequency"] }},
+    .pclk     = {{ n.props["pclk-frequency"] }},
+);
+
+{% endfor %}
