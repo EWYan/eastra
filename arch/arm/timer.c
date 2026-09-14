@@ -30,15 +30,15 @@ void arch_timer_init(void)
 	if (reload > 0x1000000u) /* 24-bit counter */
 		reload = 0x1000000u;
 
-	armv7m_write(ARMV7M_SYST_RVR, reload - 1u);
-	armv7m_write(ARMV7M_SYST_CVR, 0);
-	armv7m_write(ARMV7M_SYST_CSR,
-		     ARMV7M_SYST_CSR_ENABLE | ARMV7M_SYST_CSR_TICKINT | ARMV7M_SYST_CSR_CLKSOURCE);
+	sys_write32(ARMV7M_SYST_RVR, reload - 1u);
+	sys_write32(ARMV7M_SYST_CVR, 0);
+	sys_write32(ARMV7M_SYST_CSR,
+		    ARMV7M_SYST_CSR_ENABLE | ARMV7M_SYST_CSR_TICKINT | ARMV7M_SYST_CSR_CLKSOURCE);
 }
 
 void arch_timer_rearm(void)
 {
 	/* Periodic mode re-arms itself; read CSR to swallow any
 	 * latched COUNTFLAG. */
-	(void)armv7m_read(ARMV7M_SYST_CSR);
+	(void)sys_read32(ARMV7M_SYST_CSR);
 }

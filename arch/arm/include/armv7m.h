@@ -65,31 +65,21 @@
 
 #include <stdint.h>
 
+#include "sys_io.h"
+
 /** Exception nesting depth (defined in irq.c, touched by trap.c). */
 extern volatile unsigned int g_isr_nest_count;
-
-/** Word write into the SCS. */
-static inline void armv7m_write(uint32_t addr, uint32_t value)
-{
-	*(volatile uint32_t *)addr = value;
-}
-
-/** Word read from the SCS. */
-static inline uint32_t armv7m_read(uint32_t addr)
-{
-	return *(volatile uint32_t *)addr;
-}
 
 /** Enable an NVIC external interrupt (0-based). */
 static inline void armv7m_irq_nvic_enable(unsigned int irq)
 {
-	armv7m_write(ARMV7M_NVIC_ISER0 + (irq / 32u) * 4u, 1u << (irq % 32u));
+	sys_write32(ARMV7M_NVIC_ISER0 + (irq / 32u) * 4u, 1u << (irq % 32u));
 }
 
 /** Disable an NVIC external interrupt (0-based). */
 static inline void armv7m_irq_nvic_disable(unsigned int irq)
 {
-	armv7m_write(ARMV7M_NVIC_ICER0 + (irq / 32u) * 4u, 1u << (irq % 32u));
+	sys_write32(ARMV7M_NVIC_ICER0 + (irq / 32u) * 4u, 1u << (irq % 32u));
 }
 
 /**
@@ -107,7 +97,7 @@ static inline void armv7m_irq_nvic_set_prio(unsigned int irq, unsigned int prio)
 /** Raise the PendSV exception (deferred context switch). */
 static inline void armv7m_pendsv_trigger(void)
 {
-	armv7m_write(ARMV7M_SCB_ICSR, ARMV7M_ICSR_PENDSVSET);
+	sys_write32(ARMV7M_SCB_ICSR, ARMV7M_ICSR_PENDSVSET);
 }
 
 #endif /* __ASSEMBLER__ */
