@@ -22,6 +22,9 @@ endif()
 if(CONFIG_SPI)
     list(APPEND EAS_TEST_PERIPH_SOURCES test_spi.c)
 endif()
+if(CONFIG_I2S)
+    list(APPEND EAS_TEST_PERIPH_SOURCES audio_test.c)
+endif()
 
 if(EAS_TEST_PERIPH_SOURCES)
     eas_library(eas_test_periph
