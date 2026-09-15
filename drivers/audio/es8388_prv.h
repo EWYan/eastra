@@ -1,0 +1,54 @@
+/*
+ * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/**
+ * @file
+ * @brief ES8388 audio codec driver-private declarations
+ */
+
+#ifndef EAS_DRIVERS_ES8388_PRV_H
+#define EAS_DRIVERS_ES8388_PRV_H
+
+#include <stddef.h>
+
+#include <eas/device.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** Immutable descriptor for one ES8388 instance. */
+struct es8388_config {
+	const char *bus; /**< I2C bus label ("i2c1" -> DT_I2C1) */
+	uint8_t addr;    /**< 7-bit control address (0x10)      */
+};
+
+/** Runtime state (bus device resolved from the label at init). */
+struct es8388_data {
+	const struct device *bus;
+};
+
+/** Uniform device.init hook: validates the bus binding. */
+int es8388_device_init(const struct device *dev);
+
+/**
+ * @brief Declare one ES8388 instance.
+ */
+#define ES8388_DEVICE_DEFINE(node, dev_name, ...)                     \
+	static const struct es8388_config node##_cfg = {__VA_ARGS__}; \
+	static struct es8388_data node##_data;                        \
+	struct device node = {                                        \
+		.name = (dev_name),                                   \
+		.config = &node##_cfg,                                \
+		.data = &node##_data,                                 \
+		.init = es8388_device_init,                           \
+	}
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* EAS_DRIVERS_ES8388_PRV_H */

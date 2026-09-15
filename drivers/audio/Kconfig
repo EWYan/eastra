@@ -1,0 +1,24 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# Audio codec driver configuration
+#
+
+config AUDIO
+	bool "Audio codec drivers"
+	default n
+	help
+	  Control-port drivers for external audio codecs
+	  (the audio DATA path is an I2S controller driver).
+
+if AUDIO
+
+config ES8388
+	bool "Everest ES8388 codec driver"
+	help
+	  Control-port driver for the ES8388 codec (write-only I2C
+	  registers) as found on the ALIENTEK Explorer board at
+	  address 0x10.  The instance binds to an I2C bus via its
+	  device-tree "bus" property.
+
+endif # AUDIO

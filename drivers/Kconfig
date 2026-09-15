@@ -18,6 +18,10 @@ source "drivers/i2c/Kconfig"
 
 source "drivers/spi/Kconfig"
 
+source "drivers/i2s/Kconfig"
+
+source "drivers/audio/Kconfig"
+
 source "drivers/ethernet/Kconfig"
 
 endmenu
