@@ -1,0 +1,54 @@
+/*
+ * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/**
+ * @file
+ * @brief STM32 I2S driver-private declarations
+ */
+
+#ifndef EAS_DRIVERS_I2S_STM32_PRV_H
+#define EAS_DRIVERS_I2S_STM32_PRV_H
+
+#include <eas/device.h>
+#include <eas/drivers/i2s.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** Immutable hardware descriptor for one I2S instance. */
+struct i2s_stm32_config {
+	uintptr_t base;       /**< SPI/I2S register block (SPI2 = 0x40003800) */
+	unsigned int irq;     /**< DMA stream IRQ (NVIC external line)        */
+	unsigned int stream;  /**< DMA stream used for TX (1-based, 1..8)     */
+	unsigned int channel; /**< DMA channel select (0..7)                 */
+};
+
+/** Driver ops table; instances reference it from device.api. */
+extern const struct i2s_driver_ops i2s_stm32_driver_ops;
+
+/** Uniform device.init hook: validates config, leaves the peripheral
+ *  disabled.  Clocks/pins are board bring-up. */
+int i2s_stm32_device_init(const struct device *dev);
+
+/**
+ * @brief Declare one I2S instance.
+ */
+#define I2S_STM32_DEVICE_DEFINE(node, dev_name, ...)                     \
+	static const struct i2s_stm32_config node##_cfg = {__VA_ARGS__}; \
+	struct device node = {                                           \
+		.name = (dev_name),                                      \
+		.api = &i2s_stm32_driver_ops,                            \
+		.config = &node##_cfg,                                   \
+		.data = NULL,                                            \
+		.init = i2s_stm32_device_init,                           \
+	}
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* EAS_DRIVERS_I2S_STM32_PRV_H */

@@ -1,0 +1,25 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# I2S driver configuration
+#
+
+config I2S
+	bool "I2S driver framework"
+	default n
+	help
+	  Generic master-mode playback I2S abstraction
+	  (include/eas/drivers/i2s.h).
+
+if I2S
+
+config I2S_STM32
+	bool "STM32 I2S driver (master TX, DMA double-buffered)"
+	default y if SOC_STM32F4XX
+	help
+	  Driver for the SPI-in-I2S-mode block (RM0090 ch. 28),
+	  Philips standard 16-bit stereo playback through a DMA
+	  double-buffered circular stream.  Instances are declared
+	  via device-tree generation.
+
+endif # I2S

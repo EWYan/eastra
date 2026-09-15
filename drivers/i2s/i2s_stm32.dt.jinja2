@@ -1,0 +1,23 @@
+{#
+ # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ # SPDX-License-Identifier: Apache-2.0
+ #
+ # STM32 I2S DT configuration template.
+ # required: reg, interrupts, tx-stream, tx-channel
+ #}
+{% set compatible = ["st,stm32-i2s"] %}
+{% set required = ["reg", "interrupts", "tx-stream", "tx-channel"] %}
+{% set init = true %}
+/* Generated from board.dts by gen_dt.py -- do not edit. */
+
+#include "i2s_stm32_prv.h"
+
+{% for n in nodes -%}
+I2S_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
+    .base     = {{ n.reg[0].addr | hex }},
+    .irq      = {{ n.interrupts[0] }},
+    .stream   = {{ n.props["tx-stream"] }},
+    .channel  = {{ n.props["tx-channel"] }},
+);
+
+{% endfor %}
