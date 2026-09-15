@@ -115,5 +115,26 @@
 			delay-loops = <250>;
 			status = "okay";
 		};
+
+		/* I2S2 (in SPI2) as audio master TX to the ES8388 codec:
+		 * LRCK PB12, SCLK PB13, SD PC3, MCLK PC6 (AF5).  DMA1
+		 * Stream4/channel 0 carries playback. */
+		i2s2: i2s@40003800 {
+			compatible = "st,stm32-i2s";
+			reg = <0x40003800 0x400>;
+			interrupts = <20>;
+			tx-stream = <4>;
+			tx-channel = <0>;
+			status = "okay";
+		};
+
+		/* ES8388 audio codec control port (write-only) on the
+		 * soft I2C bus.  Audio data flows through i2s2. */
+		es8388: codec@10 {
+			compatible = "everest,es8388";
+			bus = "i2c1";
+			addr = <0x10>;
+			status = "okay";
+		};
 	};
 };

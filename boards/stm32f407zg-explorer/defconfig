@@ -34,3 +34,9 @@ CONFIG_ETH_STM32=y
 CONFIG_I2C=y
 CONFIG_I2C_STM32_SOFT=y
 # CONFIG_I2C_STM32 is not set
+
+# audio: I2S2 master TX + ES8388 codec (control port on the I2C bus)
+CONFIG_I2S=y
+CONFIG_I2S_STM32=y
+CONFIG_AUDIO=y
+CONFIG_ES8388=y

@@ -37,6 +37,7 @@
 #define RCC_PLLCFGR (RCC_BASE + 0x04u) /* PLL configuration              */
 #define RCC_CFGR    (RCC_BASE + 0x08u) /* clock configuration            */
 #define RCC_AHB1ENR (RCC_BASE + 0x30u) /* GPIO clocks                    */
+#define RCC_APB1ENR (RCC_BASE + 0x40u) /* SPI2 (bit 14)                  */
 #define RCC_APB2ENR (RCC_BASE + 0x44u) /* USART1 (bit 4)                 */
 
 #define RCC_CR_HSEON  (1u << 16)
@@ -58,6 +59,10 @@
 #define RCC_AHB1ENR_ENTX   (1u << 26)
 #define RCC_AHB1ENR_ENRX   (1u << 27)
 #define RCC_APB2ENR_SYSCFG (1u << 14)
+
+/* Audio: DMA1 (AHB1) for the I2S stream, SPI2 (APB1) for I2S2. */
+#define RCC_AHB1ENR_DMA1 (1u << 21)
+#define RCC_APB1ENR_SPI2 (1u << 14)
 
 /* SYSCFG memory remap / PMC block: the RMII selection lives in
  * SYSCFG_PMC at +0x04 (bit 23).  Must be programmed before the
@@ -194,6 +199,22 @@ static void board_eth_phy_reset(void)
 
 #endif /* CONFIG_ETH_STM32 */
 
+#ifdef CONFIG_I2S_STM32
+
+/* I2S2 audio pins to the ES8388 codec (ALIENTEK Explorer mapping):
+ * LRCK PB12, SCLK PB13, SD PC3, MCLK PC6 -- all AF5; PC2 (AF6) is
+ * the I2S2ext data pin (codec ADC -> MCU, used for recording). */
+static void board_i2s_pins_init(void)
+{
+	gpio_config(DT_GPIOB, 12u, GPIO_ALT(5), GPIO_PULL_NONE);
+	gpio_config(DT_GPIOB, 13u, GPIO_ALT(5), GPIO_PULL_NONE);
+	gpio_config(DT_GPIOC, 3u, GPIO_ALT(5), GPIO_PULL_NONE);
+	gpio_config(DT_GPIOC, 6u, GPIO_ALT(5), GPIO_PULL_NONE);
+	gpio_config(DT_GPIOC, 2u, GPIO_ALT(6), GPIO_PULL_NONE);
+}
+
+#endif /* CONFIG_I2S_STM32 */
+
 void eas_board_init(void)
 {
 	clock_init();
@@ -205,11 +226,23 @@ void eas_board_init(void)
 	board_eth_pins_init();
 #endif
 
+#ifdef CONFIG_I2S_STM32
+	sys_set_bits(RCC_AHB1ENR, RCC_AHB1ENR_DMA1);
+	sys_set_bits(RCC_APB1ENR, RCC_APB1ENR_SPI2);
+	board_i2s_pins_init();
+#endif
+
 	board_console_pins_init();
 
 	DT_USART1_INIT();
 #ifdef CONFIG_I2C_STM32_SOFT
 	DT_I2C1_INIT();
+#endif
+#ifdef CONFIG_I2S_STM32
+	DT_I2S2_INIT();
+#endif
+#ifdef CONFIG_ES8388
+	DT_ES8388_INIT();
 #endif
 	uart_console_set(DT_CONSOLE);
 	printk("\n[eastra] stm32f407zg-explorer boot\n");
