@@ -15,6 +15,7 @@
 #include <stddef.h>
 
 #include <eas/device.h>
+#include <eas/drivers/codec.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -31,6 +32,15 @@ struct es8388_data {
 	const struct device *bus;
 };
 
+/** One {register, value} write of the control-port init sequence. */
+struct es8388_reg_write {
+	uint8_t reg;
+	uint8_t val;
+};
+
+/** Codec ops table implemented by this driver. */
+extern const struct codec_driver_ops es8388_codec_ops;
+
 /** Uniform device.init hook: validates the bus binding. */
 int es8388_device_init(const struct device *dev);
 
@@ -42,6 +52,7 @@ int es8388_device_init(const struct device *dev);
 	static struct es8388_data node##_data;                        \
 	struct device node = {                                        \
 		.name = (dev_name),                                   \
+		.api = &es8388_codec_ops,                             \
 		.config = &node##_cfg,                                \
 		.data = &node##_data,                                 \
 		.init = es8388_device_init,                           \

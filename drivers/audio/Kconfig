@@ -8,8 +8,9 @@ config AUDIO
 	bool "Audio codec drivers"
 	default n
 	help
-	  Control-port drivers for external audio codecs
-	  (the audio DATA path is an I2S controller driver).
+	  Control-port drivers for external audio codecs, implementing
+	  the generic codec_driver_ops API (include/eas/drivers/codec.h;
+	  the audio DATA path is an I2S controller driver).
 
 if AUDIO
 

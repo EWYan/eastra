@@ -17,6 +17,9 @@
  * The audio DATA path is I2S (see drivers/i2s) -- this driver only
  * shapes what the codec does with the stream: power, MCLK divider,
  * data format, output routing and volumes.
+ *
+ * The driver implements the generic codec_driver_ops (see
+ * eas/drivers/codec.h); consumers speak codec_* to the device.
  */
 
 #include <errno.h>
@@ -25,13 +28,43 @@
 #include <string.h>
 
 #include <eas/device.h>
-#include <eas/drivers/es8388.h>
+#include <eas/drivers/codec.h>
 #include <eas/drivers/i2c.h>
 #include <eas/thread.h>
 
 #include <generated/dt_devices.h>
 
 #include "es8388_prv.h"
+
+/** ES8388 register addresses used by the driver (write-only port). */
+/*
+ * ES8388 register map (control port is write-only; names follow the
+ * function each register serves in this driver).  R23 (0x17) is the
+ * DAC data-format register -- note dai_cfg() writes it via decimal
+ * "23" in the ALIENTEK reference code.
+ */
+#define ES8388_REG_RESET     0x00u /* chip power mgmt: 0x80 reset, 0x06 ref on */
+#define ES8388_REG_PWR_SEQ   0x01u /* chip power sequencing                    */
+#define ES8388_REG_POWER     0x02u /* ADC/DAC power-down bits                  */
+#define ES8388_REG_MIC_BIAS  0x03u /* mic bias control                         */
+#define ES8388_REG_DAC_ROUT  0x04u /* DAC -> LOUT1/2, ROUT1/2 routing          */
+#define ES8388_REG_MCLK_DIV  0x08u /* master/slave + MCLK/fs divider           */
+#define ES8388_REG_ADC_GAIN  0x09u /* ADC L/R PGA gain                         */
+#define ES8388_REG_ADC_CTRL  0x0Cu /* ADC data selection + width               */
+#define ES8388_REG_ADC_FS    0x0Du /* ADC MCLK/fs ratio                        */
+#define ES8388_REG_ADC_DIG_L 0x10u /* ADC digital gain L                       */
+#define ES8388_REG_ADC_DIG_R 0x11u /* ADC digital gain R                       */
+#define ES8388_REG_DAC_CTRL  0x17u /* DAC data format + width                  */
+#define ES8388_REG_DAC_FS    0x18u /* DAC MCLK/fs ratio                        */
+#define ES8388_REG_DAC_DIG_L 0x1Au /* DAC digital gain L                       */
+#define ES8388_REG_DAC_DIG_R 0x1Bu /* DAC digital gain R                       */
+#define ES8388_REG_LOUT_MIX  0x27u /* L output mixer gain                      */
+#define ES8388_REG_ROUT_MIX  0x2Au /* R output mixer gain                      */
+#define ES8388_REG_LRC_MUX   0x2Bu /* LRC source select (DACLRC = ADCLRC)      */
+#define ES8388_REG_LOUT1_VOL 0x2Eu /* headphone L volume (0..33)               */
+#define ES8388_REG_ROUT1_VOL 0x2Fu /* headphone R volume                       */
+#define ES8388_REG_LOUT2_VOL 0x30u /* speaker L volume                         */
+#define ES8388_REG_ROUT2_VOL 0x31u /* speaker R volume                         */
 
 /** Resolve the I2C bus device from the DT "bus" property. */
 static const struct device *bus_dev(const char *bus)
@@ -65,6 +98,34 @@ static int es8388_write_reg(const struct device *dev, uint8_t reg, uint8_t val)
 	return i2c_write(bus_of(dev), cfg_of(dev)->addr, msg, sizeof(msg));
 }
 
+/** Power-up and default-path init sequence: reset, reference,
+ *  16-bit I2S at MCLK/256, DAC path live but muted and routed
+ *  nowhere yet. */
+static const struct es8388_reg_write es8388_init_seq[] = {
+	{ES8388_REG_RESET, 0x80},   /* soft reset                        */
+	{ES8388_REG_RESET, 0x00},   /* ... release reset                 */
+	{ES8388_REG_PWR_SEQ, 0x58}, /* power up sequencing               */
+	{ES8388_REG_PWR_SEQ, 0x50},
+	{ES8388_REG_POWER, 0xF3},
+	{ES8388_REG_POWER, 0xF0},     /* ... partial power stages          */
+	{ES8388_REG_MIC_BIAS, 0x09},  /* mic bias off                      */
+	{ES8388_REG_RESET, 0x06},     /* reference 500k, bias on           */
+	{ES8388_REG_DAC_ROUT, 0x00},  /* DAC power, no channel routing yet */
+	{ES8388_REG_MCLK_DIV, 0x00},  /* slave mode, MCLK / fs = 256       */
+	{ES8388_REG_LRC_MUX, 0x80},   /* DAC LRC = ADCLRC                  */
+	{ES8388_REG_ADC_GAIN, 0x88},  /* ADC L/R PGA +24 dB                */
+	{ES8388_REG_ADC_CTRL, 0x4C},  /* ADC: left data = left ADC, 16 bit */
+	{ES8388_REG_ADC_FS, 0x02},    /* ADC fs = MCLK / 256               */
+	{ES8388_REG_ADC_DIG_L, 0x00}, /* ADC digital gain min              */
+	{ES8388_REG_ADC_DIG_R, 0x00},
+	{ES8388_REG_DAC_CTRL, 0x18},  /* DAC: 16 bit, I2S                  */
+	{ES8388_REG_DAC_FS, 0x02},    /* DAC fs = MCLK / 256               */
+	{ES8388_REG_DAC_DIG_L, 0x00}, /* DAC digital gain min              */
+	{ES8388_REG_DAC_DIG_R, 0x00},
+	{ES8388_REG_LOUT_MIX, 0xB8}, /* L out volume                      */
+	{ES8388_REG_ROUT_MIX, 0xB8}, /* R out volume                      */
+};
+
 int es8388_device_init(const struct device *dev)
 {
 	if (dev == NULL || cfg_of(dev) == NULL)
@@ -81,44 +142,22 @@ int es8388_device_init(const struct device *dev)
 	return 0;
 }
 
-int es8388_init(const struct device *dev)
+/** Power-up and default-path init: walk the init sequence, wait for
+ *  the power stages to settle, then switch the DAC on (ADC off). */
+static int es8388_codec_init(const struct device *dev)
 {
-	static const struct {
-		uint8_t reg;
-		uint8_t val;
-	} init_seq[] = {
-		{0x00, 0x80},                             /* reset the chip                    */
-		{0x00, 0x00},                             /* ... release reset                 */
-		{0x01, 0x58},                             /* power up sequencing               */
-		{0x01, 0x50}, {0x02, 0xF3}, {0x02, 0xF0}, /* ... partial power stages          */
-		{0x03, 0x09},                             /* mic bias off                      */
-		{0x00, 0x06},                             /* reference 500k, bias on           */
-		{0x04, 0x00},                             /* DAC power, no channel routing yet */
-		{0x08, 0x00},                             /* slave mode, MCLK / fs = 256       */
-		{0x2B, 0x80},                             /* DAC LRC = ADCLRC                  */
-		{0x09, 0x88},                             /* ADC L/R PGA +24 dB                */
-		{0x0C, 0x4C},                             /* ADC: left data = left ADC, 16 bit */
-		{0x0D, 0x02},                             /* ADC fs = MCLK / 256               */
-		{0x10, 0x00},                             /* ADC digital gain min              */
-		{0x11, 0x00}, {0x17, 0x18},               /* DAC: 16 bit, I2S                  */
-		{0x18, 0x02},                             /* DAC fs = MCLK / 256               */
-		{0x1A, 0x00},                             /* DAC digital gain min              */
-		{0x1B, 0x00}, {0x27, 0xB8},               /* L out volume                      */
-		{0x2A, 0xB8},                             /* R out volume                      */
-	};
-
-	for (unsigned int i = 0; i < sizeof(init_seq) / sizeof(init_seq[0]); i++) {
-		int rc = es8388_write_reg(dev, init_seq[i].reg, init_seq[i].val);
+	for (unsigned int i = 0; i < sizeof(es8388_init_seq) / sizeof(es8388_init_seq[0]); i++) {
+		int rc = es8388_write_reg(dev, es8388_init_seq[i].reg, es8388_init_seq[i].val);
 
 		if (rc != 0)
 			return rc;
 	}
 
-	eas_thread_sleep(100);                    /* wait for the power stages to settle */
-	return es8388_write_reg(dev, 0x02, 0x0A); /* DAC on, ADC off */
+	eas_thread_sleep(100); /* wait for the power stages to settle */
+	return es8388_write_reg(dev, ES8388_REG_POWER, 0x0A); /* DAC on, ADC off */
 }
 
-int es8388_adda_cfg(const struct device *dev, bool dacen, bool adcen)
+static int es8388_power_cfg(const struct device *dev, bool dacen, bool adcen)
 {
 	uint8_t v = 0;
 
@@ -126,34 +165,42 @@ int es8388_adda_cfg(const struct device *dev, bool dacen, bool adcen)
 	v |= (!adcen) << 1;
 	v |= (!dacen) << 2;
 	v |= (!adcen) << 3;
-	return es8388_write_reg(dev, 0x02, v);
+	return es8388_write_reg(dev, ES8388_REG_POWER, v);
 }
 
-int es8388_output_cfg(const struct device *dev, bool out1, bool out2)
+static int es8388_output_route(const struct device *dev, bool out1, bool out2)
 {
 	uint8_t v = 0;
 
 	v |= out1 * (3u << 4);
 	v |= out2 * (3u << 2);
-	return es8388_write_reg(dev, 0x04, v);
+	return es8388_write_reg(dev, ES8388_REG_DAC_ROUT, v);
 }
 
-int es8388_i2s_cfg(const struct device *dev, uint8_t fmt, uint8_t len)
+static int es8388_dai_cfg(const struct device *dev, uint8_t fmt, uint8_t width)
 {
-	/* fmt: 0 = I2S, 1 = MSB, 2 = LSB, 3 = PCM/DSP
-	 * len: 0 = 24, 1 = 20, 2 = 18, 3 = 16, 4 = 32 bit */
-	return es8388_write_reg(dev, 23, (uint8_t)((fmt << 1) | (len << 3)));
+	/* fmt maps 1:1 onto DACCONTROL1 bits [2:1]; width onto [4:3]
+	 * (0 = 24, 1 = 20, 2 = 18, 3 = 16, 4 = 32 bit). */
+	return es8388_write_reg(dev, ES8388_REG_DAC_CTRL, (uint8_t)((fmt << 1) | (width << 3)));
 }
 
-int es8388_volume_set(const struct device *dev, uint8_t hp, uint8_t spk)
+static int es8388_volume_set(const struct device *dev, unsigned int hp, unsigned int spk)
 {
 	if (hp > 33u || spk > 33u)
 		return -EINVAL;
 
-	int rc = es8388_write_reg(dev, 0x2E, hp); /* LOUT1 (headphone L) */
+	int rc = es8388_write_reg(dev, ES8388_REG_LOUT1_VOL, (uint8_t)hp); /* headphone L */
 
-	rc |= es8388_write_reg(dev, 0x2F, hp);  /* ROUT1 (headphone R) */
-	rc |= es8388_write_reg(dev, 0x30, spk); /* LOUT2 (speaker L)   */
-	rc |= es8388_write_reg(dev, 0x31, spk); /* ROUT2 (speaker R)   */
+	rc |= es8388_write_reg(dev, ES8388_REG_ROUT1_VOL, (uint8_t)hp);  /* headphone R */
+	rc |= es8388_write_reg(dev, ES8388_REG_LOUT2_VOL, (uint8_t)spk); /* speaker L   */
+	rc |= es8388_write_reg(dev, ES8388_REG_ROUT2_VOL, (uint8_t)spk); /* speaker R   */
 	return rc;
 }
+
+const struct codec_driver_ops es8388_codec_ops = {
+	.init = es8388_codec_init,
+	.power_cfg = es8388_power_cfg,
+	.dai_cfg = es8388_dai_cfg,
+	.output_route = es8388_output_route,
+	.volume_set = es8388_volume_set,
+};

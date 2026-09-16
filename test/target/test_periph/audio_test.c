@@ -6,13 +6,14 @@
 
 /**
  * @file
- * @brief "audio" shell command -- ES8388 + I2S playback demo
+ * @brief "audio" shell command -- codec + I2S playback demo
  *
- * Initializes the codec and the I2S2 controller, then plays a 1 kHz
- * sine tone for a few seconds through the double-buffered DMA
- * playback path.  Audible proof of the whole audio chain: codec
- * power-up (I2C), MCLK/BCLK/LRCK wiring, DMA streaming, and the
- * output stage (headphone jack / speaker).
+ * Initializes the audio codec and the I2S2 controller through the
+ * generic codec/i2s driver APIs, then plays a 1 kHz sine tone for a
+ * few seconds through the double-buffered DMA playback path.
+ * Audible proof of the whole audio chain: codec power-up (I2C),
+ * MCLK/BCLK/LRCK wiring, DMA streaming, and the output stage
+ * (headphone jack / speaker).
  *
  * The refill callback runs in interrupt context: it refills the
  * buffer the DMA just finished from a 48-sample sine table (one
@@ -23,7 +24,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <eas/drivers/es8388.h>
+#include <eas/drivers/codec.h>
 #include <eas/drivers/i2s.h>
 #include <eas/shell.h>
 #include <eas/sys/printk.h>
@@ -93,16 +94,16 @@ static void audio_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 	(void)argc;
 	(void)argv;
 
-	printk("audio: ES8388 init...\n");
-	if (es8388_init(DT_ES8388) != 0) {
+	printk("audio: codec init...\n");
+	if (codec_init(DT_ES8388) != 0) {
 		printk("audio: codec init failed\n");
 		return;
 	}
 
-	es8388_adda_cfg(DT_ES8388, true, false);  /* DAC on, ADC off  */
-	es8388_output_cfg(DT_ES8388, true, true); /* headphone + spk  */
-	es8388_i2s_cfg(DT_ES8388, 0, 3);          /* I2S, 16 bit      */
-	es8388_volume_set(DT_ES8388, 25, 25);     /* moderate volume  */
+	codec_power_cfg(DT_ES8388, true, false);                 /* DAC on, ADC off  */
+	codec_output_route(DT_ES8388, true, true);               /* headphone + spk  */
+	codec_dai_cfg(DT_ES8388, CODEC_DAI_I2S, CODEC_WIDTH_16); /* I2S, 16 bit      */
+	codec_volume_set(DT_ES8388, 25, 25);                     /* moderate volume  */
 
 	if (i2s_sample_rate_set(DT_I2S2, SAMPLE_HZ) != 0) {
 		printk("audio: sample rate %u unsupported\n", SAMPLE_HZ);
