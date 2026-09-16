@@ -140,8 +140,10 @@ net_err_t udp_sendto(struct udp_sock *sock, struct nbuf *nb, uint32_t dst_ip, ui
 	uint32_t src_ip = sock->local_ip;
 	if (src_ip == 0) {
 		iface = ipv4_route(dst_ip);
-		if (iface == NULL)
+		if (iface == NULL) {
+			net_unlock();
 			return NET_ERR_RTE;
+		}
 		src_ip = iface->ip_addr;
 	}
 
