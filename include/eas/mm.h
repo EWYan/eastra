@@ -114,6 +114,17 @@ void eas_free(void *ptr);
  */
 int eas_malloc_info(struct eas_heap_info *info);
 
+/**
+ * @brief Validate the default heap's chunk integrity.
+ *
+ * Walks every chunk in every region checking size/preceding/flag
+ * consistency (requires CONFIG_HEAP_VALIDATE; otherwise always
+ * returns true).
+ *
+ * @return true when the heap is consistent.
+ */
+bool eas_malloc_validate(void);
+
 #ifdef __cplusplus
 }
 #endif

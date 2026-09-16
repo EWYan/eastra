@@ -114,3 +114,10 @@ int eas_malloc_info(struct eas_heap_info *info)
 		return -EINVAL;
 	return eas_heap_info_get(&g_default_heap, info);
 }
+
+bool eas_malloc_validate(void)
+{
+	if (!g_default_ready)
+		return false;
+	return eas_heap_validate(&g_default_heap);
+}

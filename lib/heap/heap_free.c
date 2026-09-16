@@ -19,6 +19,8 @@
  */
 
 #include <eas/config.h>
+#include <eas/sys/printk.h>
+
 #include "heap_internal.h"
 
 /**
@@ -67,11 +69,15 @@ void eas_heap_free(struct eas_heap *heap, void *ptr)
 		(struct eas_heap_allocnode *)((char *)ptr - EAS_HEAP_HDR_SIZE);
 
 #if CONFIG_HEAP_FREE_CHECK
-	if (!eas_heap_addr_in_region(impl, hdr))
+	if (!eas_heap_addr_in_region(impl, hdr)) {
+		printk("heap: free of foreign pointer %p ignored\n", ptr);
 		return;
+	}
 
-	if (!EAS_HEAP_NODE_IS_ALLOC(hdr))
+	if (!EAS_HEAP_NODE_IS_ALLOC(hdr)) {
+		printk("heap: double free of %p ignored\n", ptr);
 		return; /* double free guard */
+	}
 #endif
 
 #if CONFIG_HEAP_STATS
