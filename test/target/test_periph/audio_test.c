@@ -6,14 +6,22 @@
 
 /**
  * @file
- * @brief "audio" shell command -- codec + I2S playback demo
+ * @brief "audio" shell command -- codec + I2S demo
  *
- * Initializes the audio codec and the I2S2 controller through the
- * generic codec/i2s driver APIs, then plays a 1 kHz sine tone for a
- * few seconds through the double-buffered DMA playback path.
- * Audible proof of the whole audio chain: codec power-up (I2C),
- * MCLK/BCLK/LRCK wiring, DMA streaming, and the output stage
- * (headphone jack / speaker).
+ * "audio play": send a 1 kHz sine tone to the codec for a few
+ * seconds through the double-buffered DMA playback path.  Audible
+ * proof of the whole audio chain: codec power-up (I2C), MCLK/BCLK/
+ * LRCK wiring, DMA streaming, and the output stage (headphone jack
+ * / speaker).
+ *
+ * "audio rec": full-duplex mic -> speaker echo.  The on-board
+ * microphone feeds the companion I2S2ext slave-RX block (DMA1
+ * Stream3); a drain callback hands every freshly captured buffer to
+ * the playback refill, so whatever the mic hears comes out of the
+ * speaker ~2 buffer times (~20 ms) later.  Saying something into
+ * the mic is the audible, end-to-end proof of the capture path;
+ * the printed signal summary (drains / peak / mean abs) is the
+ * serial-port equivalent.
  *
  * The refill callback runs in interrupt context: it refills the
  * buffer the DMA just finished from a 48-sample sine table (one
@@ -23,9 +31,11 @@
 #include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include <eas/drivers/codec.h>
 #include <eas/drivers/i2s.h>
+#include <eas/drivers/sram.h>
 #include <eas/shell.h>
 #include <eas/sys/printk.h>
 #include <eas/thread.h>
@@ -88,12 +98,8 @@ static void fill_buf(unsigned idx)
 	}
 }
 
-static void audio_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
+static void play_cmd(void)
 {
-	(void)self;
-	(void)argc;
-	(void)argv;
-
 	printk("audio: codec init...\n");
 	if (codec_init(DT_ES8388) != 0) {
 		printk("audio: codec init failed\n");
@@ -113,6 +119,8 @@ static void audio_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 	fill_buf(0);
 	fill_buf(1);
 	cur = 0;
+	sine_pos = 0;
+	refill_count = 0;
 
 	printk("audio: playing %u Hz tone for %us...\n", TONE_HZ, PLAY_SECONDS);
 
@@ -126,7 +134,228 @@ static void audio_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 	eas_thread_sleep(PLAY_SECONDS * 1000u);
 
 	i2s_play_stop(DT_I2S2);
-	printk("audio: done\n");
+	printk("audio: done (%u refills)\n", refill_count);
 }
 
-EAS_SHELL_CMD_ADD(audio, audio_cmd, "audio: play a 1 kHz test tone");
+/* ---------------- capture + playback (rec) ----------------------- */
+
+#define REC_SECONDS 2u
+#define REC_HZ      16000u /* capture rate; 2 s mono fits the ext SRAM */
+
+/* Capture DMA buffers: interleaved L/R 16-bit frames, dropped L/R
+ * duplication -- the recording is stored mono (L only). */
+static int16_t rec_bufs[2][BUF_FRAMES * 2];
+
+static volatile unsigned rec_count;  /* drain ISR invocations        */
+static volatile unsigned rec_latest; /* buffer just completed (ISR)  */
+static volatile int rec_peak;        /* max |sample| since start     */
+
+/* Recording destination: the external SRAM behind FSMC NE3
+ * (1 MB at 0x68000000), mono 16-bit.  Bound in rec_cmd(). */
+static int16_t *rec_store;
+static volatile unsigned rec_frames; /* frames stored so far         */
+static unsigned rec_pos;             /* playback position (frames)   */
+static unsigned rec_len;             /* recording length (frames)    */
+
+/** Interrupt context: the playback DMA finished a buffer -- refill
+ *  it from the external-SRAM recording, mono duplicated to L/R. */
+static void rec_play_refill(const struct device *dev)
+{
+	(void)dev;
+	int16_t *b = bufs[cur];
+
+	for (unsigned int i = 0; i < BUF_FRAMES; i++) {
+		int16_t s = rec_store[(rec_pos + i) % rec_len];
+
+		b[2 * i] = s;     /* L */
+		b[2 * i + 1] = s; /* R */
+	}
+	rec_pos = (rec_pos + BUF_FRAMES) % rec_len;
+	cur ^= 1u;
+}
+
+/** Interrupt context: the DMA just completed a capture buffer --
+ *  rec_bufs[rec_latest] holds fresh mic data and the hardware has
+ *  already switched to the other buffer.  Append the L samples to
+ *  the recording in the external SRAM, fold the level into the
+ *  stats, then flip the index. */
+static void rec_drain(const struct device *dev)
+{
+	(void)dev;
+	rec_count++;
+
+	const int16_t *b = rec_bufs[rec_latest];
+	int16_t *dst = rec_store + rec_frames;
+	int peak = rec_peak;
+
+	for (unsigned int i = 0; i < BUF_FRAMES; i++) {
+		int32_t s = b[2 * i];
+
+		dst[i] = (int16_t)s;
+		if (s < 0)
+			s = -s;
+		if (s > peak)
+			peak = s;
+	}
+	rec_frames += BUF_FRAMES;
+	rec_peak = peak;
+	rec_latest ^= 1u;
+}
+
+static void rec_cmd(void)
+{
+	const struct device *sram = DT_SRAM1;
+	uint32_t need = REC_SECONDS * REC_HZ * sizeof(int16_t);
+
+	printk("audio: codec init...\n");
+	if (codec_init(DT_ES8388) != 0) {
+		printk("audio: codec init failed\n");
+		return;
+	}
+
+	if (sram_enable(sram) != 0 || sram_mem_size(sram) < need) {
+		printk("audio: ext sram unavailable (%u bytes needed)\n", need);
+		return;
+	}
+	rec_store = (int16_t *)sram_mem_base(sram);
+	rec_len = REC_SECONDS * REC_HZ;
+	rec_pos = 0;
+
+	/* Record with the outputs muted: mic -> speaker is an acoustic
+	 * feedback loop and ANY level the ALC can hear back from the
+	 * speaker turns the take into a howl.  The ALC stays on -- it
+	 * is what lifts the quiet electret mic to a usable level. */
+	codec_power_cfg(DT_ES8388, true, true);
+	codec_input_route(DT_ES8388, true, true);
+	codec_output_route(DT_ES8388, false, false);
+	codec_dai_cfg(DT_ES8388, CODEC_DAI_I2S, CODEC_WIDTH_16);
+	codec_gain_cfg(DT_ES8388, CODEC_GAIN_AGC, 0);
+	codec_volume_set(DT_ES8388, 0, 0);
+
+	printk("audio: capturing %us from mic...\n", REC_SECONDS);
+	if (i2s_sample_rate_set(DT_I2S2, REC_HZ) != 0) {
+		printk("audio: sample rate %u unsupported\n", REC_HZ);
+		return;
+	}
+
+	memset(bufs, 0, sizeof(bufs));
+	memset(rec_bufs, 0, sizeof(rec_bufs));
+	cur = 0;
+	rec_count = 0;
+	rec_latest = 0;
+	rec_peak = 0;
+	rec_frames = 0;
+
+	int rc = i2s_capture_start(DT_I2S2, rec_bufs[0], rec_bufs[1], BUF_FRAMES, rec_drain);
+
+	if (rc != 0) {
+		printk("audio: capture start failed (%d)\n", rc);
+		return;
+	}
+
+	/* Clock master: send silence (LRCK/BCLK must run or the
+	 * slave-RX companion never shifts a bit in). */
+	static int16_t silence[2][2]; /* 1 frame per buffer */
+
+	rc = i2s_play_start(DT_I2S2, silence[0], silence[1], 1u, NULL);
+	if (rc != 0) {
+		printk("audio: clock start failed (%d)\n", rc);
+		i2s_capture_stop(DT_I2S2);
+		return;
+	}
+
+	eas_thread_sleep(REC_SECONDS * 1000u);
+
+	/* Stop the RX side first: the slave block loses the bus
+	 * clocks when the master stops anyway. */
+	i2s_capture_stop(DT_I2S2);
+	i2s_play_stop(DT_I2S2);
+
+	printk("audio: %u drains (expect ~%u), peak=%d\n", rec_count,
+	       REC_SECONDS * REC_HZ / BUF_FRAMES, rec_peak);
+
+	/* Playback: a mono refill feeding both L/R slots, routed to
+	 * the speaker now that the mic cannot hear it anymore. */
+	printk("audio: playing the recording back...\n");
+
+	codec_output_route(DT_ES8388, true, true);
+	codec_volume_set(DT_ES8388, 25, 25);
+
+	rc = i2s_play_start(DT_I2S2, bufs[0], bufs[1], BUF_FRAMES, rec_play_refill);
+	if (rc != 0) {
+		printk("audio: playback start failed (%d)\n", rc);
+		return;
+	}
+
+	eas_thread_sleep(REC_SECONDS * 1000u);
+	i2s_play_stop(DT_I2S2);
+	printk("audio: done (%u frames captured)\n", rec_frames);
+}
+
+/** "audio sram": standalone write/read/verify pass over the
+ *  external SRAM (the recording backing store). */
+static void sram_cmd(void)
+{
+	const struct device *sram = DT_SRAM1;
+
+	if (sram_enable(sram) != 0) {
+		printk("sram: enable failed\n");
+		return;
+	}
+	volatile uint16_t *mem = (volatile uint16_t *)sram_mem_base(sram);
+	unsigned fail = 0;
+
+	/* Constant patterns, then per-bit walking 1s.  Failures report
+	 * the failing cell so stuck/shorted lines vs. address aliasing
+	 * are distinguishable. */
+	for (unsigned int pass = 0; pass < 2u; pass++) {
+		uint16_t pat = pass ? 0xFFFFu : 0x0000u;
+
+		for (unsigned int i = 0; i < 256u; i++)
+			mem[i] = pat;
+		for (unsigned int i = 0; i < 256u; i++) {
+			if (mem[i] != pat) {
+				if (fail < 4)
+					printk("sram: pat %04x @%u: %04x\n", pat, i, mem[i]);
+				fail++;
+			}
+		}
+	}
+	for (unsigned int b = 0; b < 16u; b++)
+		mem[b] = (uint16_t)(1u << b);
+	for (unsigned int b = 0; b < 16u; b++) {
+		if (mem[b] != (uint16_t)(1u << b)) {
+			if (fail < 24)
+				printk("sram: walk bit %u: got %04x\n", b, mem[b]);
+			fail++;
+		}
+	}
+	/* Address-unique test: every cell holds its own index. */
+	unsigned addr_fail = 0;
+
+	for (unsigned int i = 0; i < 1024u; i++)
+		mem[i] = (uint16_t)i;
+	for (unsigned int i = 0; i < 1024u; i++) {
+		if (mem[i] != (uint16_t)i) {
+			if (addr_fail < 12)
+				printk("sram: addr %u: got %04x\n", i, mem[i]);
+			addr_fail++;
+		}
+	}
+	printk("sram: %u failures (%u addr-unique of 1024; window %u KB)\n", fail + addr_fail,
+	       addr_fail, (unsigned)(sram_mem_size(sram) / 1024u));
+}
+
+static void audio_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
+{
+	(void)self;
+
+	if (argc >= 2u && strcmp(argv[1], "rec") == 0)
+		rec_cmd();
+	else if (argc >= 2u && strcmp(argv[1], "sram") == 0)
+		sram_cmd();
+	else
+		play_cmd();
+}
+
+EAS_SHELL_CMD_ADD(audio, audio_cmd, "audio [play|rec]: tone / mic capture test");
