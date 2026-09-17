@@ -78,11 +78,11 @@ static inline int i2s_play_start(const struct device *dev, void *buf0, void *buf
 		return -ENOSYS;
 	return ops->play_start(dev, buf0, buf1, frames, refill);
 }
-
 /** @brief Stop playback. */
 static inline int i2s_play_stop(const struct device *dev)
 {
 	const struct i2s_driver_ops *ops = i2s_ops(dev);
+
 	if (ops == NULL || ops->play_stop == NULL)
 		return -ENOSYS;
 	return ops->play_stop(dev);

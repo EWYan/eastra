@@ -118,11 +118,12 @@
 
 		/* I2S2 (in SPI2) as audio master TX to the ES8388 codec:
 		 * LRCK PB12, SCLK PB13, SD PC3, MCLK PC6 (AF5).  DMA1
-		 * Stream4/channel 0 carries playback. */
+		 * Stream4/channel 0 carries playback; the TX DMA
+		 * completion rides on its NVIC line (DMA1_Stream4). */
 		i2s2: i2s@40003800 {
 			compatible = "st,stm32-i2s";
 			reg = <0x40003800 0x400>;
-			interrupts = <20>;
+			interrupts = <15>;
 			tx-stream = <4>;
 			tx-channel = <0>;
 			status = "okay";

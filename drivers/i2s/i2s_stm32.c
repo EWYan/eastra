@@ -79,7 +79,7 @@
 #define RCC_CR           0x40023800u
 #define RCC_CR_PLLI2SON  (1u << 26)
 #define RCC_CR_PLLI2SRDY (1u << 27)
-#define RCC_PLLI2SCFGR   0x40023890u
+#define RCC_PLLI2SCFGR   0x40023884u /* RM0090: RCC offset 0x84 */
 
 /* Standard-rate table: {rate/10, PLLI2SN, PLLI2SR, I2SDIV, ODD} for
  * pllm = 8, HSE = 8 MHz (VCO input 1 MHz).  From the ALIENTEK
@@ -96,7 +96,7 @@ static const uint16_t i2s_psc_tbl[][5] = {
 	{9600, 344, 2, 3, 1},  /* 96 kHz   */
 };
 
-/* ---------------- DMA (DMA1 Stream4 for I2S2 TX) ------------------ */
+/* ---------------- DMA (DMA1 Stream4 TX) ---------------------------- */
 
 /* Stream register block base: 0x10 + 0x18 * (stream - 1). */
 #define DMA1_BASE 0x40026000u
@@ -111,18 +111,26 @@ static const uint16_t i2s_psc_tbl[][5] = {
 #define DMA_CR_EN       (1u << 0)
 #define DMA_CR_TCIE     (1u << 4)
 #define DMA_CR_DIR_M2P  (1u << 6) /* memory -> peripheral      */
+#define DMA_CR_DIR_P2M  (0u << 6) /* peripheral -> memory      */
 #define DMA_CR_CIRC     (1u << 8)
 #define DMA_CR_MINC     (1u << 10)
-#define DMA_CR_PSIZE_16 (1u << 12)
-#define DMA_CR_MSIZE_16 (1u << 14)
+#define DMA_CR_PSIZE_16 (1u << 11)
+#define DMA_CR_MSIZE_16 (1u << 13)
 #define DMA_CR_DBM      (1u << 18)
 #define DMA_CR_CT       (1u << 19) /* current target (ro)       */
 
-/* DMA1 interrupt status: TCIF4 lives in HISR bit 27 (streams 4..7);
- * clear through HIFCR. */
-#define DMA1_HIFCR       0x4002600Cu
-#define DMA1_HISR        0x40026008u
-#define DMA_HIFCR_CTCIF4 (1u << 27)
+/* DMA1 interrupt status/clear registers (RM0090 10.3): streams 0..3
+ * report through the low word (LISR/LIFCR), streams 4..7 through the
+ * high word (HISR/HIFCR). */
+#define DMA1_LISR  0x40026000u /* +0x00: low interrupt status   */
+#define DMA1_HISR  0x40026004u /* +0x04: high interrupt status  */
+#define DMA1_LIFCR 0x40026008u /* +0x08: low flag clear (W1C)    */
+#define DMA1_HIFCR 0x4002600Cu /* +0x0C: high flag clear (W1C)   */
+/* RM0090: stream4 clear bits in the high word (all W1C): CTCIF4=5,
+ * CHTIF4=4, CTEIF4=3, CDMEIF4=2, CFEIF4=0.  Every interrupt-capable
+ * stream4 flag is cleared together so no stale source can keep the
+ * NVIC line re-pending. */
+#define DMA_HIFCR_STREAM4_ALL ((1u << 5) | (1u << 4) | (1u << 3) | (1u << 2) | (1u << 0))
 
 /* ---------------- accessors --------------------------------------- */
 
@@ -142,11 +150,11 @@ static inline void wr(const struct device *dev, unsigned reg, uint32_t v)
 }
 
 /** DMA stream register block base for this instance.
- *  RM0090: Stream N (1-based) registers start at 0x10 + 0x18*N
- *  (S4 = 0x70). */
+ *  RM0090: DMA1_StreamN registers start at 0x10 + 0x18*N
+ *  (Stream3 = 0x58, Stream4 = 0x70). */
 static inline uintptr_t dma_base(const struct device *dev)
 {
-	return DMA1_BASE + 0x10u + 0x18u * cfg_of(dev)->stream;
+	return DMA1_BASE + 0x10u + 0x18u * cfg_of(dev)->tx_stream;
 }
 
 /* ---------------- runtime state ----------------------------------- */
@@ -159,11 +167,13 @@ static void i2s_dma_irq_entry(int irq, void *arg)
 	(void)irq;
 	(void)arg;
 
-	/* Stream4 TCIF4: one of the two buffers completed.  Refill the
-	 * one that just finished (the NOT currently-targeted one). */
-	if ((sys_read32(DMA1_HISR) & DMA_HIFCR_CTCIF4) == 0)
+	/* Stream4 TCIF4 (HISR bit 5): one of the two buffers
+	 * completed.  Refill the one that just finished (the NOT
+	 * currently-targeted one) and sweep every stream4 flag so
+	 * nothing stale re-pends the line. */
+	if ((sys_read32(DMA1_HISR) & (1u << 5)) == 0)
 		return;
-	sys_write32(DMA1_HIFCR, DMA_HIFCR_CTCIF4);
+	sys_write32(DMA1_HIFCR, DMA_HIFCR_STREAM4_ALL);
 
 	if (g_refill != NULL)
 		g_refill(arg);
@@ -175,7 +185,11 @@ int i2s_stm32_device_init(const struct device *dev)
 {
 	if (dev == NULL || cfg_of(dev) == NULL || cfg_of(dev)->base == 0)
 		return -1;
-	if (cfg_of(dev)->stream == 0 || cfg_of(dev)->stream > 8u || cfg_of(dev)->channel > 7u)
+	/* DMA stream numbers are the DT values as-is (DMA1_StreamN):
+	 * 1..7 (0 is rejected, and Stream 8 does not exist --
+	 * dma_base() would compute garbage). */
+	if (cfg_of(dev)->tx_stream == 0 || cfg_of(dev)->tx_stream > 7u ||
+	    cfg_of(dev)->tx_channel > 7u)
 		return -1;
 
 	((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
@@ -226,9 +240,13 @@ static int i2s_stm32_play_start(const struct device *dev, void *buf0, void *buf1
 	if (g_playing)
 		return -EBUSY;
 
-	/* Register the DMA completion interrupt. */
-	g_refill = refill;
-	eas_irq_connect(cfg->irq, 2, i2s_dma_irq_entry, NULL);
+	/* Register the DMA completion interrupt only when the caller
+	 * actually wants refills: without a handler the TC interrupt
+	 * would fire with nobody to clear it and starve the CPU. */
+	if (refill != NULL) {
+		g_refill = refill;
+		eas_irq_connect(cfg->tx_irq, 2, i2s_dma_irq_entry, NULL);
+	}
 
 	/* I2S block: master TX, Philips, 16-bit; keep I2SE off while
 	 * configuring (RM0090: registers are programmed with the
@@ -249,8 +267,12 @@ static int i2s_stm32_play_start(const struct device *dev, void *buf0, void *buf1
 	sys_write32(dma + DMA_SxM1AR, (uintptr_t)b1);
 	sys_write32(dma + DMA_SxNDTR, (uint32_t)(frames * 2u)); /* 16-bit units */
 
+	/* TCIE gated on the refill handler: see play_start. */
 	uint32_t dmacr = DMA_CR_DBM | DMA_CR_CIRC | DMA_CR_DIR_M2P | DMA_CR_MINC | DMA_CR_PSIZE_16 |
-			 DMA_CR_MSIZE_16 | DMA_CR_TCIE | ((uint32_t)cfg->channel << 25);
+			 DMA_CR_MSIZE_16 | ((uint32_t)cfg->tx_channel << 25);
+
+	if (refill != NULL)
+		dmacr |= DMA_CR_TCIE;
 
 	/* Channel selection first, then arm with double-buffering. */
 	sys_write32(cr, dmacr);
@@ -262,10 +284,28 @@ static int i2s_stm32_play_start(const struct device *dev, void *buf0, void *buf1
 
 static int i2s_stm32_play_stop(const struct device *dev)
 {
+	const struct i2s_stm32_config *cfg = cfg_of(dev);
 	uintptr_t dma = dma_base(dev);
+	unsigned int t;
 
-	/* Stop taking new data, then detach from the bus. */
+	/* Mask the completion line first: after EN drops no new flag
+	 * can arrive, and a masked line cannot tail-chain even if a
+	 * transfer was mid-flight. */
+	if (g_refill != NULL)
+		eas_irq_disconnect(cfg->tx_irq);
+
+	/* Stop taking new data: RM0090 requires EN=0 and the stream
+	 * finishing its current transfer before any other CR access.
+	 * EN self-clears at the end of the in-flight item. */
 	sys_write32(dma + DMA_SxCR, sys_read32(dma + DMA_SxCR) & ~DMA_CR_EN);
+	for (t = 0; t < 100000u; t++) {
+		if ((sys_read32(dma + DMA_SxCR) & DMA_CR_EN) == 0)
+			break;
+	}
+
+	/* Sweep every stream4 flag: nothing may survive to re-pend. */
+	sys_write32(DMA1_HIFCR, DMA_HIFCR_STREAM4_ALL);
+
 	wr(dev, REG_CR2, rd(dev, REG_CR2) & ~CR2_TXDMAEN);
 	wr(dev, REG_I2SCFGR, rd(dev, REG_I2SCFGR) & ~I2SCFGR_I2SE);
 	g_playing = false;

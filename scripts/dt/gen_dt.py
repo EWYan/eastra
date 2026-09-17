@@ -113,12 +113,22 @@ def _looks_like_string(raw):
     non-empty printable segments.  Leading or consecutive NUL bytes
     (big-endian high zeros of small integer cells) fail that test,
     which keeps integer properties out of the string path.
+
+    Two further guards against u32-cell collisions: a 4-byte property
+    whose cells all look like plausible 7-bit-ASCII pairs (e.g.
+    <0x40003400> encodes as '@', '4' + NULs and would otherwise parse
+    as the 2-string list ["@", "4"]) is treated as an integer unless
+    every entry is at least 2 printable characters -- real DT strings
+    ("okay", "i2c1", ...) are never a single character.
     """
     if not raw or raw[-1] != 0:
         return False
-    for part in raw[:-1].split(b"\0"):
+    parts = raw[:-1].split(b"\0")
+    for part in parts:
         if not part or any(not 32 <= b < 127 for b in part):
             return False
+    if len(raw) % 4 == 0 and any(len(part) < 2 for part in parts):
+        return False
     return True
 
 

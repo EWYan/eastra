@@ -21,10 +21,10 @@ extern "C" {
 
 /** Immutable hardware descriptor for one I2S instance. */
 struct i2s_stm32_config {
-	uintptr_t base;       /**< SPI/I2S register block (SPI2 = 0x40003800) */
-	unsigned int irq;     /**< DMA stream IRQ (NVIC external line)        */
-	unsigned int stream;  /**< DMA stream used for TX (1-based, 1..8)     */
-	unsigned int channel; /**< DMA channel select (0..7)                 */
+	uintptr_t base;          /**< SPI/I2S register block (SPI2 = 0x40003800) */
+	unsigned int tx_irq;     /**< TX DMA stream IRQ (NVIC line)              */
+	unsigned int tx_stream;  /**< DMA stream used for TX (DMA1_StreamN, 1..7) */
+	unsigned int tx_channel; /**< DMA channel select (0..7)                  */
 };
 
 /** Driver ops table; instances reference it from device.api. */
