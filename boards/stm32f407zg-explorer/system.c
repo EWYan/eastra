@@ -49,6 +49,7 @@
 #define RCC_AHB1ENR_GPIOB  (1u << 1)
 #define RCC_AHB1ENR_GPIOC  (1u << 2)
 #define RCC_AHB1ENR_GPIOD  (1u << 3)
+#define RCC_AHB1ENR_GPIOE  (1u << 4)
 #define RCC_AHB1ENR_GPIOF  (1u << 5)
 #define RCC_AHB1ENR_GPIOG  (1u << 6)
 #define RCC_APB1ENR_I2C1   (1u << 21)
@@ -63,6 +64,10 @@
 /* Audio: DMA1 (AHB1) for the I2S stream, SPI2 (APB1) for I2S2. */
 #define RCC_AHB1ENR_DMA1 (1u << 21)
 #define RCC_APB1ENR_SPI2 (1u << 14)
+
+/* External SRAM: the FSMC hangs on AHB3, not AHB1. */
+#define RCC_AHB3ENR      (RCC_BASE + 0x38u)
+#define RCC_AHB3ENR_FSMC (1u << 0)
 
 /* SYSCFG memory remap / PMC block: the RMII selection lives in
  * SYSCFG_PMC at +0x04 (bit 23).  Must be programmed before the
@@ -133,8 +138,8 @@ static void board_rcc_init(void)
 	 * Ethernet RMII pins, GPIOF the user LEDs, USART1 the
 	 * console stream. */
 	sys_set_bits(RCC_AHB1ENR, RCC_AHB1ENR_GPIOA | RCC_AHB1ENR_GPIOB | RCC_AHB1ENR_GPIOC |
-					  RCC_AHB1ENR_GPIOD | RCC_AHB1ENR_GPIOF |
-					  RCC_AHB1ENR_GPIOG);
+					  RCC_AHB1ENR_GPIOD | RCC_AHB1ENR_GPIOE |
+					  RCC_AHB1ENR_GPIOF | RCC_AHB1ENR_GPIOG);
 	sys_set_bits(RCC_APB2ENR, RCC_APB2ENR_USART1 | RCC_APB2ENR_SYSCFG);
 
 #ifdef CONFIG_ETH_STM32
@@ -215,6 +220,84 @@ static void board_i2s_pins_init(void)
 
 #endif /* CONFIG_I2S_STM32 */
 
+#ifdef CONFIG_FSMC_SRAM_STM32
+
+/* FSMC pins for the external SRAM on NE3 -- the ALIENTEK Explorer
+ * wiring, all AF12 (RM0090 AF12 table; matches the ALIENTEK
+ * sram_init() list exactly):
+ *   CS  PG10 (NE3), NOE PD4, NWE PD5
+ *   A0..A5    PF0..PF5
+ *   A6..A9    PF12..PF15
+ *   A10..A15  PG0..PG5
+ *   A16..A18  PD11..PD13
+ *   NBL0/1    PE0/PE1    (byte lanes -- without these the SRAM
+ *                         never latches anything)
+ *   D0..D3    PD14, PD15, PD0, PD1
+ *   D4..D12   PE7..PE15
+ *   D13..D15  PD8..PD10 */
+static void board_fsmc_pins_init(void)
+{
+	static const struct {
+		const struct device *port;
+		unsigned int pin;
+	} fsmc_pins[] = {
+		/* control lines */
+		{DT_GPIOG, 10u},
+		{DT_GPIOD, 4u},
+		{DT_GPIOD, 5u},
+		/* A0..A5 */
+		{DT_GPIOF, 0u},
+		{DT_GPIOF, 1u},
+		{DT_GPIOF, 2u},
+		{DT_GPIOF, 3u},
+		{DT_GPIOF, 4u},
+		{DT_GPIOF, 5u},
+		/* A6..A9 */
+		{DT_GPIOF, 12u},
+		{DT_GPIOF, 13u},
+		{DT_GPIOF, 14u},
+		{DT_GPIOF, 15u},
+		/* A10..A15 */
+		{DT_GPIOG, 0u},
+		{DT_GPIOG, 1u},
+		{DT_GPIOG, 2u},
+		{DT_GPIOG, 3u},
+		{DT_GPIOG, 4u},
+		{DT_GPIOG, 5u},
+		/* A16..A18 */
+		{DT_GPIOD, 11u},
+		{DT_GPIOD, 12u},
+		{DT_GPIOD, 13u},
+		/* NBL0/NBL1 */
+		{DT_GPIOE, 0u},
+		{DT_GPIOE, 1u},
+		/* D0..D3 */
+		{DT_GPIOD, 14u},
+		{DT_GPIOD, 15u},
+		{DT_GPIOD, 0u},
+		{DT_GPIOD, 1u},
+		/* D4..D12 */
+		{DT_GPIOE, 7u},
+		{DT_GPIOE, 8u},
+		{DT_GPIOE, 9u},
+		{DT_GPIOE, 10u},
+		{DT_GPIOE, 11u},
+		{DT_GPIOE, 12u},
+		{DT_GPIOE, 13u},
+		{DT_GPIOE, 14u},
+		{DT_GPIOE, 15u},
+		/* D13..D15 */
+		{DT_GPIOD, 8u},
+		{DT_GPIOD, 9u},
+		{DT_GPIOD, 10u},
+	};
+
+	for (unsigned int i = 0; i < sizeof(fsmc_pins) / sizeof(fsmc_pins[0]); i++)
+		gpio_config(fsmc_pins[i].port, fsmc_pins[i].pin, GPIO_ALT(12), GPIO_PULL_UP);
+}
+
+#endif /* CONFIG_FSMC_SRAM_STM32 */
+
 void eas_board_init(void)
 {
 	clock_init();
@@ -232,6 +315,11 @@ void eas_board_init(void)
 	board_i2s_pins_init();
 #endif
 
+#ifdef CONFIG_FSMC_SRAM_STM32
+	sys_set_bits(RCC_AHB3ENR, RCC_AHB3ENR_FSMC);
+	board_fsmc_pins_init();
+#endif
+
 	board_console_pins_init();
 
 	DT_USART1_INIT();
@@ -243,6 +331,9 @@ void eas_board_init(void)
 #endif
 #ifdef CONFIG_ES8388
 	DT_ES8388_INIT();
+#endif
+#ifdef CONFIG_FSMC_SRAM_STM32
+	DT_SRAM1_INIT();
 #endif
 	uart_console_set(DT_CONSOLE);
 	printk("\n[eastra] stm32f407zg-explorer boot\n");

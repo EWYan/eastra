@@ -1,0 +1,25 @@
+{#
+ # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ # SPDX-License-Identifier: Apache-2.0
+ #
+ # STM32 FSMC NORSRAM DT configuration template.
+ # required: reg (the CPU window), bank
+ # optional: addset, datast (BTR timings in HCLK cycles)
+ #}
+{% set compatible = ["st,stm32-fsmc-sram"] %}
+{% set required = ["reg", "bank"] %}
+{% set init = true %}
+/* Generated from board.dts by gen_dt.py -- do not edit. */
+
+#include "fsmc_sram_stm32_prv.h"
+
+{% for n in nodes -%}
+FSMC_SRAM_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
+    .base     = {{ n.reg[0].addr | hex }},
+    .size     = {{ n.reg[0].size }},
+    .bank     = {{ n.props["bank"] }},
+    .addset   = {{ n.props.get("addset", "2") }},
+    .datast   = {{ n.props.get("datast", "8") }},
+);
+
+{% endfor %}

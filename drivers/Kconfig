@@ -22,6 +22,8 @@ source "drivers/i2s/Kconfig"
 
 source "drivers/audio/Kconfig"
 
+source "drivers/sram/Kconfig"
+
 source "drivers/ethernet/Kconfig"
 
 endmenu

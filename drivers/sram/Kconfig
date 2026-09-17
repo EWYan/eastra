@@ -1,0 +1,24 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# Static memory (FSMC NORSRAM) driver configuration
+#
+
+config FSMC
+	bool "STM32 static memory controller (FSMC NORSRAM)"
+	default n
+	help
+	  Generic abstraction for SRAM-like memories hanging off the
+	  F4 FSMC NORSRAM interface (include/eas/drivers/sram.h).
+
+if FSMC
+
+config FSMC_SRAM_STM32
+	bool "STM32 FSMC NORSRAM driver"
+	default y if SOC_STM32F4XX
+	help
+	  Maps a bank of the NORSRAM interface as flat linear memory.
+	  RCC gating and pin muxing are board bring-up; the bank and
+	  timing are device-tree properties.
+
+endif # FSMC
