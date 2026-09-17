@@ -50,10 +50,12 @@
 #define ES8388_REG_DAC_ROUT  0x04u /* DAC -> LOUT1/2, ROUT1/2 routing          */
 #define ES8388_REG_MCLK_DIV  0x08u /* master/slave + MCLK/fs divider           */
 #define ES8388_REG_ADC_GAIN  0x09u /* ADC L/R PGA gain                         */
+#define ES8388_REG_ADC_INSEL 0x0Au /* ADC input channel select (LIN/RIN 1|2)   */
 #define ES8388_REG_ADC_CTRL  0x0Cu /* ADC data selection + width               */
 #define ES8388_REG_ADC_FS    0x0Du /* ADC MCLK/fs ratio                        */
 #define ES8388_REG_ADC_DIG_L 0x10u /* ADC digital gain L                       */
 #define ES8388_REG_ADC_DIG_R 0x11u /* ADC digital gain R                       */
+#define ES8388_REG_ADC_ALC   0x12u /* ALC enable / max-min gain                */
 #define ES8388_REG_DAC_CTRL  0x17u /* DAC data format + width                  */
 #define ES8388_REG_DAC_FS    0x18u /* DAC MCLK/fs ratio                        */
 #define ES8388_REG_DAC_DIG_L 0x1Au /* DAC digital gain L                       */
@@ -184,6 +186,39 @@ static int es8388_dai_cfg(const struct device *dev, uint8_t fmt, uint8_t width)
 	return es8388_write_reg(dev, ES8388_REG_DAC_CTRL, (uint8_t)((fmt << 1) | (width << 3)));
 }
 
+static int es8388_input_route(const struct device *dev, bool input1, bool input2)
+{
+	/* R0A ADCINPUT: bits [6:4] select the L input, [2:0] the R
+	 * input; 0 = LIN1/RIN1 (on-board mic on the Explorer board,
+	 * per the ALIENTEK reference: es8388_input_cfg(0)), 5 =
+	 * LIN2/RIN2 differential.  input1 maps to channel 1. */
+	uint8_t v = (uint8_t)((input1 ? 0u : 5u) << 4) | (input1 ? 0u : 5u);
+
+	(void)input2;
+	return es8388_write_reg(dev, ES8388_REG_ADC_INSEL, v);
+}
+
+static int es8388_gain_cfg(const struct device *dev, uint8_t mode, uint8_t gain)
+{
+	/* CODEC_GAIN_FIXED mirrors the ALIENTEK es8388_mic_gain(): the
+	 * L/R PGA (R09) takes 0..8, 3 dB/step, both nibbles the same.
+	 * CODEC_GAIN_AGC mirrors es8388_alc_ctrl(3, 4, 4): stereo ALC
+	 * (R18) with the datasheet's max/min gain nibbles, which is
+	 * what lifts the quiet electret mic to a listenable level. */
+	uint8_t g = gain & 0x0Fu;
+
+	if (mode == CODEC_GAIN_FIXED) {
+		if (g > 8u)
+			return -EINVAL;
+		return es8388_write_reg(dev, ES8388_REG_ADC_GAIN, (uint8_t)(g | (g << 4)));
+	}
+
+	int rc = es8388_write_reg(dev, ES8388_REG_ADC_ALC, (uint8_t)(3u << 6) | (4u << 3) | 4u);
+
+	rc |= es8388_write_reg(dev, ES8388_REG_ADC_GAIN, 0x88); /* +24 dB headroom */
+	return rc;
+}
+
 static int es8388_volume_set(const struct device *dev, unsigned int hp, unsigned int spk)
 {
 	if (hp > 33u || spk > 33u)
@@ -202,5 +237,7 @@ const struct codec_driver_ops es8388_codec_ops = {
 	.power_cfg = es8388_power_cfg,
 	.dai_cfg = es8388_dai_cfg,
 	.output_route = es8388_output_route,
+	.input_route = es8388_input_route,
+	.gain_cfg = es8388_gain_cfg,
 	.volume_set = es8388_volume_set,
 };

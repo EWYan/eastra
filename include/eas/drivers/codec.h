@@ -16,7 +16,7 @@
  * in @c device.api; consumers speak only to @c struct device.
  *
  * Chip-specific knobs that no other codec shares (headphone/speaker
- * splits, exotic routing) belong behind these five hooks -- a driver
+ * splits, exotic routing) belong behind these hooks -- a driver
  * may expose its own <chip>.h on top, but nothing in the tree
  * consumes chip APIs directly.
  *
@@ -69,6 +69,26 @@ struct codec_driver_ops {
 	int (*output_route)(const struct device *dev, bool out1, bool out2);
 
 	/**
+	 * @brief Select the ADC input channel for recording.
+	 *
+	 * @param input1  @c true selects input channel 1 (on-board mic),
+	 *                @c false channel 2 (line-in on some boards).
+	 */
+	int (*input_route)(const struct device *dev, bool input1, bool input2);
+
+	/**
+	 * @brief Configure the capture-side gain / level control.
+	 *
+	 * @param mode   @c CODEC_GAIN_FIXED keeps the current analog
+	 *               PGA at a fixed value, @c CODEC_GAIN_AGC hands
+	 *               the level to the codec's automatic gain control
+	 *               (where the chip has one).
+	 * @param gain   Codec-scale analog gain used by
+	 *               @c CODEC_GAIN_FIXED (ignored otherwise).
+	 */
+	int (*gain_cfg)(const struct device *dev, uint8_t mode, uint8_t gain);
+
+	/**
 	 * @brief Set output volumes in the codec's own scale.
 	 *
 	 * The concrete range is the codec's; @p hp drives the
@@ -89,6 +109,10 @@ struct codec_driver_ops {
 #define CODEC_WIDTH_20 1u /**< 20 bits per sample. */
 #define CODEC_WIDTH_24 0u /**< 24 bits per sample. */
 #define CODEC_WIDTH_32 4u /**< 32 bits per sample. */
+
+/** Capture gain modes (@c gain_cfg @p mode). */
+#define CODEC_GAIN_FIXED 0u /**< Keep the PGA at @p gain, no AGC. */
+#define CODEC_GAIN_AGC   1u /**< Codec-side automatic level.     */
 
 /** Fetch the codec ops table attached to a device (NULL-safe). */
 static inline const struct codec_driver_ops *codec_ops(const struct device *dev)
@@ -136,6 +160,16 @@ static inline int codec_output_route(const struct device *dev, bool out1, bool o
 	return ops->output_route(dev, out1, out2);
 }
 
+/** @brief Select the ADC input channel (mic / line-in). */
+static inline int codec_input_route(const struct device *dev, bool input1, bool input2)
+{
+	const struct codec_driver_ops *ops = codec_ops(dev);
+
+	if (ops == NULL || ops->input_route == NULL)
+		return -ENOSYS;
+	return ops->input_route(dev, input1, input2);
+}
+
 /** @brief Set headphone and speaker volumes (codec scale). */
 static inline int codec_volume_set(const struct device *dev, unsigned int hp, unsigned int spk)
 {
@@ -144,6 +178,16 @@ static inline int codec_volume_set(const struct device *dev, unsigned int hp, un
 	if (ops == NULL || ops->volume_set == NULL)
 		return -ENOSYS;
 	return ops->volume_set(dev, hp, spk);
+}
+
+/** @brief Configure capture-side gain / level control. */
+static inline int codec_gain_cfg(const struct device *dev, uint8_t mode, uint8_t gain)
+{
+	const struct codec_driver_ops *ops = codec_ops(dev);
+
+	if (ops == NULL || ops->gain_cfg == NULL)
+		return -ENOSYS;
+	return ops->gain_cfg(dev, mode, gain);
 }
 
 #ifdef __cplusplus
