@@ -69,6 +69,10 @@
 #define I2SCFGR_I2SE       (1u << 10) /* I2S enable          */
 #define I2SCFGR_I2SMOD     (1u << 11) /* I2S mode (vs SPI)   */
 #define I2SCFGR_I2SCFG_MTX (2u << 8)  /* master transmit     */
+#define I2SCFGR_I2SCFG_SRX (1u << 8)  /* slave receive       */
+
+/* CR2 */
+#define CR2_RXDMAEN (1u << 0) /* receive DMA request enable */
 
 /* I2SPR */
 #define I2SPR_MCKOE (1u << 9) /* MCLK output enable         */
@@ -96,7 +100,7 @@ static const uint16_t i2s_psc_tbl[][5] = {
 	{9600, 344, 2, 3, 1},  /* 96 kHz   */
 };
 
-/* ---------------- DMA (DMA1 Stream4 TX) ---------------------------- */
+/* ---------------- DMA (DMA1 Stream4 TX, Stream3 RX) ---------------- */
 
 /* Stream register block base: 0x10 + 0x18 * (stream - 1). */
 #define DMA1_BASE 0x40026000u
@@ -131,6 +135,11 @@ static const uint16_t i2s_psc_tbl[][5] = {
  * stream4 flag is cleared together so no stale source can keep the
  * NVIC line re-pending. */
 #define DMA_HIFCR_STREAM4_ALL ((1u << 5) | (1u << 4) | (1u << 3) | (1u << 2) | (1u << 0))
+/* RM0090 10.3: stream3 flags live in the low word (all W1C clear bits
+ * in LIFCR): CTCIF3=27, CHTIF3=26, CTEIF3=25, CDMEIF3=24, CFEIF3=22.
+ * Every interrupt-capable stream3 flag is cleared together so no
+ * stale source can keep the NVIC line re-pending. */
+#define DMA_LIFCR_STREAM3_ALL ((1u << 27) | (1u << 26) | (1u << 25) | (1u << 24) | (1u << 22))
 
 /* ---------------- accessors --------------------------------------- */
 
@@ -160,7 +169,9 @@ static inline uintptr_t dma_base(const struct device *dev)
 /* ---------------- runtime state ----------------------------------- */
 
 static i2s_refill_fn g_refill;
+static i2s_drain_fn g_drain;
 static bool g_playing;
+static bool g_capturing;
 
 static void i2s_dma_irq_entry(int irq, void *arg)
 {
@@ -179,6 +190,22 @@ static void i2s_dma_irq_entry(int irq, void *arg)
 		g_refill(arg);
 }
 
+static void i2s_dma_rx_irq_entry(int irq, void *arg)
+{
+	(void)irq;
+	(void)arg;
+
+	/* Stream3 TCIF3 (LISR bit 27): one of the two capture buffers
+	 * filled.  Hand out the one that just completed and sweep
+	 * every stream3 flag so nothing stale re-pends the line. */
+	if ((sys_read32(DMA1_LISR) & (1u << 27)) == 0)
+		return;
+	sys_write32(DMA1_LIFCR, DMA_LIFCR_STREAM3_ALL);
+
+	if (g_drain != NULL)
+		g_drain(arg);
+}
+
 /* ---------------- init -------------------------------------------- */
 
 int i2s_stm32_device_init(const struct device *dev)
@@ -186,10 +213,17 @@ int i2s_stm32_device_init(const struct device *dev)
 	if (dev == NULL || cfg_of(dev) == NULL || cfg_of(dev)->base == 0)
 		return -1;
 	/* DMA stream numbers are the DT values as-is (DMA1_StreamN):
-	 * 1..7 (0 is rejected, and Stream 8 does not exist --
-	 * dma_base() would compute garbage). */
+	 * 1..7 for TX (0 is rejected), 1..7 for RX (0 = no capture).
+	 * Stream 8 does not exist -- dma_base() would compute garbage. */
 	if (cfg_of(dev)->tx_stream == 0 || cfg_of(dev)->tx_stream > 7u ||
 	    cfg_of(dev)->tx_channel > 7u)
+		return -1;
+	/* Capture is optional: either all RX properties or none. */
+	if ((cfg_of(dev)->ext_base == 0) != (cfg_of(dev)->rx_stream == 0))
+		return -1;
+	if (cfg_of(dev)->rx_stream > 7u || cfg_of(dev)->rx_channel > 7u)
+		return -1;
+	if (cfg_of(dev)->rx_stream != 0 && cfg_of(dev)->rx_irq == 0)
 		return -1;
 
 	((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
@@ -313,10 +347,105 @@ static int i2s_stm32_play_stop(const struct device *dev)
 	return 0;
 }
 
+/* ---------------- capture (I2Sxext slave RX) ----------------------- */
+
+/** Register block base for RX DMA stream N (DT value, DMA1_StreamN). */
+static inline uintptr_t rx_dma_base(const struct device *dev)
+{
+	return DMA1_BASE + 0x10u + 0x18u * cfg_of(dev)->rx_stream;
+}
+
+static int i2s_stm32_capture_start(const struct device *dev, void *buf0, void *buf1, size_t frames,
+				   i2s_drain_fn drain)
+{
+	const struct i2s_stm32_config *cfg = cfg_of(dev);
+	uintptr_t ext = cfg->ext_base;
+	uintptr_t dma = rx_dma_base(dev);
+	int16_t *b0 = buf0;
+	int16_t *b1 = buf1;
+
+	if (cfg->rx_stream == 0)
+		return -ENOSYS;
+	if (buf0 == NULL || buf1 == NULL || frames == 0)
+		return -EINVAL;
+	if (g_capturing)
+		return -EBUSY;
+
+	/* Register the DMA completion interrupt. */
+	if (drain == NULL)
+		return -EINVAL;
+	g_drain = drain;
+	eas_irq_connect(cfg->rx_irq, 2, i2s_dma_rx_irq_entry, NULL);
+
+	/* Companion I2Sxext block: slave RX, Philips, 16-bit.  It
+	 * rides on the master block's BCLK/LRCK, so playback (or any
+	 * other master TX) must be running for data to move. */
+	sys_write32(ext + REG_I2SCFGR, I2SCFGR_I2SMOD | I2SCFGR_I2SCFG_SRX);
+	sys_write32(ext + REG_I2SCFGR, sys_read32(ext + REG_I2SCFGR) | I2SCFGR_I2SE);
+	sys_write32(ext + REG_CR2, CR2_RXDMAEN);
+
+	/* RX DMA stream: circular double-buffer, 16-bit mem/periph,
+	 * memory increment, peripheral->memory, completion IRQ. */
+	uintptr_t cr = dma + DMA_SxCR;
+
+	sys_write32(cr, 0); /* disable while configuring */
+	sys_write32(dma + DMA_SxPAR, ext + REG_DR);
+	sys_write32(dma + DMA_SxM0AR, (uintptr_t)b0);
+	sys_write32(dma + DMA_SxM1AR, (uintptr_t)b1);
+	sys_write32(dma + DMA_SxNDTR, (uint32_t)(frames * 2u)); /* 16-bit units */
+
+	uint32_t dmacr = DMA_CR_DBM | DMA_CR_CIRC | DMA_CR_DIR_P2M | DMA_CR_MINC | DMA_CR_PSIZE_16 |
+			 DMA_CR_MSIZE_16 | DMA_CR_TCIE | ((uint32_t)cfg->rx_channel << 25);
+
+	/* Channel selection first, then arm with double-buffering. */
+	sys_write32(cr, dmacr);
+	sys_write32(cr, dmacr | DMA_CR_EN);
+
+	g_capturing = true;
+	return 0;
+}
+
+static int i2s_stm32_capture_stop(const struct device *dev)
+{
+	const struct i2s_stm32_config *cfg = cfg_of(dev);
+
+	if (cfg->rx_stream == 0)
+		return -ENOSYS;
+
+	uintptr_t ext = cfg->ext_base;
+	uintptr_t dma = rx_dma_base(dev);
+	unsigned int t;
+
+	/* Mask the completion line first: after EN drops no new flag
+	 * can arrive, and a masked line cannot tail-chain even if a
+	 * transfer was mid-flight. */
+	eas_irq_disconnect(cfg->rx_irq);
+
+	/* Stop taking new data: RM0090 requires EN=0 and the stream
+	 * finishing its current transfer before any other CR access.
+	 * EN self-clears at the end of the in-flight item. */
+	sys_write32(dma + DMA_SxCR, sys_read32(dma + DMA_SxCR) & ~DMA_CR_EN);
+	for (t = 0; t < 100000u; t++) {
+		if ((sys_read32(dma + DMA_SxCR) & DMA_CR_EN) == 0)
+			break;
+	}
+
+	/* Sweep every stream3 flag: nothing may survive to re-pend. */
+	sys_write32(DMA1_LIFCR, DMA_LIFCR_STREAM3_ALL);
+
+	sys_write32(ext + REG_CR2, sys_read32(ext + REG_CR2) & ~CR2_RXDMAEN);
+	sys_write32(ext + REG_I2SCFGR, sys_read32(ext + REG_I2SCFGR) & ~I2SCFGR_I2SE);
+	g_capturing = false;
+	g_drain = NULL;
+	return 0;
+}
+
 /* ---------------- ops table --------------------------------------- */
 
 const struct i2s_driver_ops i2s_stm32_driver_ops = {
 	.sample_rate_set = i2s_stm32_sample_rate_set,
 	.play_start = i2s_stm32_play_start,
 	.play_stop = i2s_stm32_play_stop,
+	.capture_start = i2s_stm32_capture_start,
+	.capture_stop = i2s_stm32_capture_stop,
 };

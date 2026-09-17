@@ -4,6 +4,7 @@
  #
  # STM32 I2S DT configuration template.
  # required: reg, interrupts, tx-stream, tx-channel
+ # optional: rx-ext-reg, rx-stream, rx-channel (capture via I2Sxext)
  #}
 {% set compatible = ["st,stm32-i2s"] %}
 {% set required = ["reg", "interrupts", "tx-stream", "tx-channel"] %}
@@ -14,10 +15,14 @@
 
 {% for n in nodes -%}
 I2S_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
-    .base       = {{ n.reg[0].addr | hex }},
+    .base     = {{ n.reg[0].addr | hex }},
     .tx_irq     = {{ n.interrupts[0] }},
     .tx_stream  = {{ n.props["tx-stream"] }},
     .tx_channel = {{ n.props["tx-channel"] }},
+    .ext_base  = {{ n.props.get("rx-ext-reg", "0") }},
+    .rx_irq    = {{ n.props.get("rx-irq", "0") }},
+    .rx_stream  = {{ n.props.get("rx-stream", "0") }},
+    .rx_channel = {{ n.props.get("rx-channel", "0") }},
 );
 
 {% endfor %}
