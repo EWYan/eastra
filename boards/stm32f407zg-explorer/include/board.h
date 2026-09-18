@@ -27,4 +27,17 @@ extern char __heap_end__[];
 #define BOARD_LED_0_PIN    9u
 #define BOARD_LED_1_PIN    10u
 
+#ifdef CONFIG_ETH_STM32
+/*
+ * Ethernet PHY (YT8512C) hard-reset line on PD3, active low.
+ * eas_board_init() only configures the pin and HOLDS the PHY in
+ * reset; board_eth_phy_release() must be called from thread
+ * context (main_entry) to run the release timing through the
+ * kernel tick -- eas_board_init() runs before the scheduler, where
+ * eas_thread_sleep() is unavailable.
+ */
+void board_eth_phy_hold_reset(void);
+void board_eth_phy_release(void);
+#endif
+
 #endif /* EAS_BOARD_STM32F407ZG_EXPLORER_BOARD_H */

@@ -28,6 +28,7 @@
 #include <eas/drivers/uart.h>
 #include <eas/arch.h>
 #include <eas/sys/printk.h>
+#include <eas/thread.h>
 #include <sys_io.h>
 
 /* ---- STM32F4 RCC / Flash (reset tree; see RM0090) ----------------- */
@@ -211,17 +212,25 @@ static void board_eth_pins_init(void)
 
 /* YT8512C reset: PD3, active low (external 4.7K pull-up + 100 nF).
  * The PHY comes out of the board power ramp in a wedged state more
- * often than not, so give it a clean hard reset and settle time
- * before the first MDIO access. */
-static void board_eth_phy_reset(void)
+ * often than not, so it gets a clean hard reset before the first
+ * MDIO access.  The reset line is configured and ASSERTED here;
+ * the release timing runs in board_eth_phy_release() from thread
+ * context -- eas_board_init() predates the kernel tick, where the
+ * only delay primitive would be an uncalibrated busy-wait loop. */
+void board_eth_phy_hold_reset(void)
 {
 	gpio_config(DT_GPIOD, 3u, GPIO_DIR_OUTPUT, GPIO_PULL_NONE);
 	gpio_set(DT_GPIOD, 3u, false);
-	for (volatile uint32_t i = 0; i < 2000000u; i++)
-		; /* ~20 ms at 168 MHz */
+}
+
+void board_eth_phy_release(void)
+{
+	/* YT8512C needs the reset pulse held long enough (the RC on
+	 * the line stretches it anyway) and then ~100 ms to come
+	 * alive before the first MDIO access. */
+	eas_thread_sleep(20);
 	gpio_set(DT_GPIOD, 3u, true);
-	for (volatile uint32_t i = 0; i < 10000000u; i++)
-		; /* ~100 ms for the PHY to come alive */
+	eas_thread_sleep(100);
 }
 
 #endif /* CONFIG_ETH_STM32 */
@@ -327,7 +336,7 @@ void eas_board_init(void)
 	board_rcc_init();
 
 #ifdef CONFIG_ETH_STM32
-	board_eth_phy_reset();
+	board_eth_phy_hold_reset();
 	board_eth_pins_init();
 #endif
 

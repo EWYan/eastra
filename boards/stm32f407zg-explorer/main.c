@@ -15,6 +15,7 @@
 #include "eas/shell.h"
 #include <eas/sys/printk.h>
 
+#include "board.h"
 #include <eas/thread.h>
 #include <eas/clock.h>
 #include <eas/arch.h>
@@ -49,6 +50,12 @@ static void main_entry(void *arg)
 	static struct net_if eth_if;
 
 	net_init();
+
+	/* The PHY has been held in hard reset since eas_board_init();
+	 * release it here, in thread context, so the settle delays run
+	 * on the kernel tick instead of an uncalibrated busy-wait. */
+	board_eth_phy_release();
+
 	net_if_add(&eth_if, DT_ETH0, net_eth_dev_init, NULL, NET_MAKE_IP(192, 168, 1, 10),
 		   NET_MAKE_IP(255, 255, 255, 0), NET_MAKE_IP(192, 168, 1, 1));
 
