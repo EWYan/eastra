@@ -66,8 +66,17 @@
 #define RCC_APB1ENR_SPI2 (1u << 14)
 
 /* External SRAM: the FSMC hangs on AHB3, not AHB1. */
+#define RCC_AHB1ENR_PWR  (1u << 28)
 #define RCC_AHB3ENR      (RCC_BASE + 0x38u)
 #define RCC_AHB3ENR_FSMC (1u << 0)
+
+/* PWR clock control: VOS (RM0090 5.4.1) selects the main regulator
+ * output.  Scale 1 (VOS=1, the F407 reset default) is required for
+ * HCLK 168 MHz -- set it explicitly rather than trusting the
+ * clone's reset value. */
+#define PWR_BASE   0x40007000u
+#define PWR_CR     (PWR_BASE + 0x00u)
+#define PWR_CR_VOS (1u << 14)
 
 /* SYSCFG memory remap / PMC block: the RMII selection lives in
  * SYSCFG_PMC at +0x04 (bit 23).  Must be programmed before the
@@ -90,16 +99,25 @@
 	(8u /* M */ | (336u << 6) /* N */ | (0u << 16) /* P: /2 */ \
 	 | (1u << 22) /* source: HSE */ | (7u << 24) /* Q: 48 MHz */)
 
-/* ---- Flash latency (RM0090, ACR) ---------------------------------- */
+/* ---- Flash latency + caches (RM0090, ACR) -------------------------- */
 
 #define FLASH_ACR             (0x40023C00u + 0x00u)
 #define FLASH_ACR_LATENCY_5WS 5u
+#define FLASH_ACR_PRFTEN      (1u << 8)  /* prefetch buffer            */
+#define FLASH_ACR_ICEN        (1u << 9)  /* instruction cache          */
+#define FLASH_ACR_DCEN        (1u << 10) /* data cache                */
 
 /* ---- GPIO / USART pinout (RM0090) --------------------------------- */
 
 static void clock_init(void)
 {
 	uint32_t cfgr;
+
+	/* Regulator Scale 1 before the PLL rise (RM0090 5.4.1): the
+	 * VOS=1 setting that 168 MHz requires.  The PWR block needs
+	 * its AHB1 gate open first. */
+	sys_set_bits(RCC_AHB1ENR, RCC_AHB1ENR_PWR);
+	sys_set_bits(PWR_CR, PWR_CR_VOS);
 
 	/* Start the external crystal and wait for it to stabilise.
 	 * The 8 MHz crystal is soldered on the board, so an
@@ -108,8 +126,12 @@ static void clock_init(void)
 	while ((sys_read32(RCC_CR) & RCC_CR_HSERDY) == 0)
 		;
 
-	/* Flash: 5 wait states before the bus clock rises. */
-	sys_write32(FLASH_ACR, FLASH_ACR_LATENCY_5WS);
+	/* Flash: 5 wait states for the 168 MHz rise, and the prefetch
+	 * buffer + I/D caches on (RM0090 3.7.1) -- code runs from
+	 * flash, so without the caches every fetch eats the wait
+	 * states.  One write sets all four fields. */
+	sys_write32(FLASH_ACR,
+		    FLASH_ACR_LATENCY_5WS | FLASH_ACR_PRFTEN | FLASH_ACR_ICEN | FLASH_ACR_DCEN);
 
 	/* Bus prescalers, then the main PLL. */
 	cfgr = sys_read32(RCC_CFGR);
