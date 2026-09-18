@@ -28,7 +28,6 @@
 #include <eas/drivers/uart.h>
 #include <eas/arch.h>
 #include <eas/sys/printk.h>
-#include <eas/thread.h>
 #include <sys_io.h>
 
 /* ---- STM32F4 RCC / Flash (reset tree; see RM0090) ----------------- */
@@ -150,22 +149,60 @@ static void clock_init(void)
 	sys_write32(RCC_CFGR, cfgr);
 	while ((sys_read32(RCC_CFGR) & 0xCu) != RCC_CFGR_SWS_PLL)
 		;
-}
 
-static void board_rcc_init(void)
-{
-	/* Peripheral clocks first: every later pin/peripheral write
-	 * needs its RCC gate open -- writes to an unclocked block are
-	 * silently dropped on the bus.  GPIOA carries the console
-	 * pins, GPIOB the bit-bang I2C pins, GPIOC/GPIOG the
-	 * Ethernet RMII pins, GPIOF the user LEDs, USART1 the
-	 * console stream. */
+	/* Peripheral clock gates for everything the board uses:
+	 * every later pin/peripheral write needs its gate open --
+	 * writes to an unclocked block are silently dropped on the
+	 * bus.  GPIOA carries the console pins, GPIOB the bit-bang
+	 * I2C pins, GPIOC/GPIOG the Ethernet RMII pins, GPIOF the
+	 * user LEDs, USART1 the console stream. */
 	sys_set_bits(RCC_AHB1ENR, RCC_AHB1ENR_GPIOA | RCC_AHB1ENR_GPIOB | RCC_AHB1ENR_GPIOC |
 					  RCC_AHB1ENR_GPIOD | RCC_AHB1ENR_GPIOE |
 					  RCC_AHB1ENR_GPIOF | RCC_AHB1ENR_GPIOG);
 	sys_set_bits(RCC_APB2ENR, RCC_APB2ENR_USART1 | RCC_APB2ENR_SYSCFG);
+}
+
+/* ---- Per-driver bring-up -------------------------------------------
+ *
+ * One function per peripheral, each owning everything its hardware
+ * needs before the driver's DT instance init runs: RCC gates, the
+ * SYSCFG selections and the pin muxing.  eas_board_init() then
+ * reads as a plain checklist.
+ */
+
+static void board_console_init(void)
+{
+	/* USART1 on PA9/PA10 (AF7), routed to the onboard CH340
+	 * USB-serial bridge through the P6 jumpers.  The GPIO driver
+	 * leaves the RCC gates to the board, like the USART driver. */
+	gpio_config(DT_GPIOA, 9u, GPIO_ALT(7), GPIO_PULL_NONE);
+	gpio_config(DT_GPIOA, 10u, GPIO_ALT(7), GPIO_PULL_NONE);
+
+	DT_USART1_INIT();
+	uart_console_set(DT_CONSOLE);
+	printk("\n[eastra] stm32f407zg-explorer boot\n");
+	console_init(DT_CONSOLE);
+}
 
 #ifdef CONFIG_ETH_STM32
+
+/** All pre-scheduler Ethernet hardware bring-up.
+ *
+ * RMII pin muxing -- the Explorer board maps the TX signals to
+ * GPIOG (not the PB11/12/13 generic ST RMII map), AF11:
+ *   PA1 REF_CLK  PA2 MDIO  PA7 CRS_DV
+ *   PC1 MDC      PC4 RXD0  PC5 RXD1
+ *   PG11 TX_EN   PG13 TXD0 PG14 TXD1
+ *
+ * The PHY reset line (YT8512C on PD3, active low, external 4.7K
+ * pull-up + 100 nF) is configured and ASSERTED here: the PHY comes
+ * out of the board power ramp in a wedged state more often than
+ * not, so it is held cleanly in reset until main.c releases it
+ * from thread context -- eas_board_init() predates the kernel
+ * tick, where the only delay primitive would be an uncalibrated
+ * busy-wait loop. */
+static void board_eth_init(void)
+{
 	/* Select RMII before the MAC clocks go live (RM0090 8.5.5).
 	 * Give the freshly gated SYSCFG clock a beat to spin up
 	 * before the selection write, and write it twice -- on the
@@ -176,29 +213,8 @@ static void board_rcc_init(void)
 	sys_set_bits(SYSCFG_PMC, SYSCFG_PMC_RMII);
 	sys_set_bits(SYSCFG_PMC, SYSCFG_PMC_RMII);
 	sys_set_bits(RCC_AHB1ENR, RCC_AHB1ENR_ETHMAC | RCC_AHB1ENR_ENTX | RCC_AHB1ENR_ENRX);
-#endif
-}
 
-static void board_console_pins_init(void)
-{
-	/* USART1 on PA9/PA10 (AF7), routed to the onboard CH340
-	 * USB-serial bridge through the P6 jumpers.  The GPIO driver
-	 * leaves the RCC gates to the board, like the USART driver. */
-	gpio_config(DT_GPIOA, 9u, GPIO_ALT(7), GPIO_PULL_NONE);
-	gpio_config(DT_GPIOA, 10u, GPIO_ALT(7), GPIO_PULL_NONE);
-}
-
-#ifdef CONFIG_ETH_STM32
-
-/*
- * RMII pin muxing -- the Explorer board maps the TX signals to
- * GPIOG (not the PB11/12/13 generic ST RMII map), AF11:
- *   PA1 REF_CLK  PA2 MDIO  PA7 CRS_DV
- *   PC1 MDC      PC4 RXD0  PC5 RXD1
- *   PG11 TX_EN   PG13 TXD0 PG14 TXD1
- */
-static void board_eth_pins_init(void)
-{
+	/* RMII pins (AF11). */
 	gpio_config(DT_GPIOA, 1u, GPIO_ALT(11), GPIO_PULL_NONE);
 	gpio_config(DT_GPIOA, 2u, GPIO_ALT(11), GPIO_PULL_NONE);
 	gpio_config(DT_GPIOA, 7u, GPIO_ALT(11), GPIO_PULL_NONE);
@@ -208,45 +224,36 @@ static void board_eth_pins_init(void)
 	gpio_config(DT_GPIOC, 1u, GPIO_ALT(11), GPIO_PULL_NONE);
 	gpio_config(DT_GPIOC, 4u, GPIO_ALT(11), GPIO_PULL_NONE);
 	gpio_config(DT_GPIOC, 5u, GPIO_ALT(11), GPIO_PULL_NONE);
-}
 
-/* YT8512C reset: PD3, active low (external 4.7K pull-up + 100 nF).
- * The PHY comes out of the board power ramp in a wedged state more
- * often than not, so it gets a clean hard reset before the first
- * MDIO access.  The reset line is configured and ASSERTED here;
- * the release timing runs in board_eth_phy_release() from thread
- * context -- eas_board_init() predates the kernel tick, where the
- * only delay primitive would be an uncalibrated busy-wait loop. */
-void board_eth_phy_hold_reset(void)
-{
+	/* Assert the PHY hard reset. */
 	gpio_config(DT_GPIOD, 3u, GPIO_DIR_OUTPUT, GPIO_PULL_NONE);
 	gpio_set(DT_GPIOD, 3u, false);
-}
-
-void board_eth_phy_release(void)
-{
-	/* YT8512C needs the reset pulse held long enough (the RC on
-	 * the line stretches it anyway) and then ~100 ms to come
-	 * alive before the first MDIO access. */
-	eas_thread_sleep(20);
-	gpio_set(DT_GPIOD, 3u, true);
-	eas_thread_sleep(100);
 }
 
 #endif /* CONFIG_ETH_STM32 */
 
 #ifdef CONFIG_I2S_STM32
 
-/* I2S2 audio pins to the ES8388 codec (ALIENTEK Explorer mapping):
+/** All audio bring-up: DMA1/SPI2 gates, pins, and the DT instance
+ *  for the I2S2 controller.
+ *
+ * I2S2 audio pins to the ES8388 codec (ALIENTEK Explorer mapping):
  * LRCK PB12, SCLK PB13, SD PC3, MCLK PC6 -- all AF5; PC2 (AF6) is
  * the I2S2ext data pin (codec ADC -> MCU, used for recording). */
-static void board_i2s_pins_init(void)
+static void board_i2s_init(void)
 {
+	/* DMA1 (AHB1) carries the I2S streams, SPI2 (APB1) hosts
+	 * the I2S2 block. */
+	sys_set_bits(RCC_AHB1ENR, RCC_AHB1ENR_DMA1);
+	sys_set_bits(RCC_APB1ENR, RCC_APB1ENR_SPI2);
+
 	gpio_config(DT_GPIOB, 12u, GPIO_ALT(5), GPIO_PULL_NONE);
 	gpio_config(DT_GPIOB, 13u, GPIO_ALT(5), GPIO_PULL_NONE);
 	gpio_config(DT_GPIOC, 3u, GPIO_ALT(5), GPIO_PULL_NONE);
 	gpio_config(DT_GPIOC, 6u, GPIO_ALT(5), GPIO_PULL_NONE);
 	gpio_config(DT_GPIOC, 2u, GPIO_ALT(6), GPIO_PULL_NONE);
+
+	DT_I2S2_INIT();
 }
 
 #endif /* CONFIG_I2S_STM32 */
@@ -266,65 +273,70 @@ static void board_i2s_pins_init(void)
  *   D0..D3    PD14, PD15, PD0, PD1
  *   D4..D12   PE7..PE15
  *   D13..D15  PD8..PD10 */
-static void board_fsmc_pins_init(void)
+static const struct {
+	const struct device *port;
+	unsigned int pin;
+} fsmc_pins[] = {
+	/* control lines */
+	{DT_GPIOG, 10u},
+	{DT_GPIOD, 4u},
+	{DT_GPIOD, 5u},
+	/* A0..A5 */
+	{DT_GPIOF, 0u},
+	{DT_GPIOF, 1u},
+	{DT_GPIOF, 2u},
+	{DT_GPIOF, 3u},
+	{DT_GPIOF, 4u},
+	{DT_GPIOF, 5u},
+	/* A6..A9 */
+	{DT_GPIOF, 12u},
+	{DT_GPIOF, 13u},
+	{DT_GPIOF, 14u},
+	{DT_GPIOF, 15u},
+	/* A10..A15 */
+	{DT_GPIOG, 0u},
+	{DT_GPIOG, 1u},
+	{DT_GPIOG, 2u},
+	{DT_GPIOG, 3u},
+	{DT_GPIOG, 4u},
+	{DT_GPIOG, 5u},
+	/* A16..A18 */
+	{DT_GPIOD, 11u},
+	{DT_GPIOD, 12u},
+	{DT_GPIOD, 13u},
+	/* NBL0/NBL1 */
+	{DT_GPIOE, 0u},
+	{DT_GPIOE, 1u},
+	/* D0..D3 */
+	{DT_GPIOD, 14u},
+	{DT_GPIOD, 15u},
+	{DT_GPIOD, 0u},
+	{DT_GPIOD, 1u},
+	/* D4..D12 */
+	{DT_GPIOE, 7u},
+	{DT_GPIOE, 8u},
+	{DT_GPIOE, 9u},
+	{DT_GPIOE, 10u},
+	{DT_GPIOE, 11u},
+	{DT_GPIOE, 12u},
+	{DT_GPIOE, 13u},
+	{DT_GPIOE, 14u},
+	{DT_GPIOE, 15u},
+	/* D13..D15 */
+	{DT_GPIOD, 8u},
+	{DT_GPIOD, 9u},
+	{DT_GPIOD, 10u},
+};
+
+/** All pre-scheduler SRAM bring-up: FSMC gate, pins, DT init. */
+static void board_sram_init(void)
 {
-	static const struct {
-		const struct device *port;
-		unsigned int pin;
-	} fsmc_pins[] = {
-		/* control lines */
-		{DT_GPIOG, 10u},
-		{DT_GPIOD, 4u},
-		{DT_GPIOD, 5u},
-		/* A0..A5 */
-		{DT_GPIOF, 0u},
-		{DT_GPIOF, 1u},
-		{DT_GPIOF, 2u},
-		{DT_GPIOF, 3u},
-		{DT_GPIOF, 4u},
-		{DT_GPIOF, 5u},
-		/* A6..A9 */
-		{DT_GPIOF, 12u},
-		{DT_GPIOF, 13u},
-		{DT_GPIOF, 14u},
-		{DT_GPIOF, 15u},
-		/* A10..A15 */
-		{DT_GPIOG, 0u},
-		{DT_GPIOG, 1u},
-		{DT_GPIOG, 2u},
-		{DT_GPIOG, 3u},
-		{DT_GPIOG, 4u},
-		{DT_GPIOG, 5u},
-		/* A16..A18 */
-		{DT_GPIOD, 11u},
-		{DT_GPIOD, 12u},
-		{DT_GPIOD, 13u},
-		/* NBL0/NBL1 */
-		{DT_GPIOE, 0u},
-		{DT_GPIOE, 1u},
-		/* D0..D3 */
-		{DT_GPIOD, 14u},
-		{DT_GPIOD, 15u},
-		{DT_GPIOD, 0u},
-		{DT_GPIOD, 1u},
-		/* D4..D12 */
-		{DT_GPIOE, 7u},
-		{DT_GPIOE, 8u},
-		{DT_GPIOE, 9u},
-		{DT_GPIOE, 10u},
-		{DT_GPIOE, 11u},
-		{DT_GPIOE, 12u},
-		{DT_GPIOE, 13u},
-		{DT_GPIOE, 14u},
-		{DT_GPIOE, 15u},
-		/* D13..D15 */
-		{DT_GPIOD, 8u},
-		{DT_GPIOD, 9u},
-		{DT_GPIOD, 10u},
-	};
+	sys_set_bits(RCC_AHB3ENR, RCC_AHB3ENR_FSMC);
 
 	for (unsigned int i = 0; i < sizeof(fsmc_pins) / sizeof(fsmc_pins[0]); i++)
 		gpio_config(fsmc_pins[i].port, fsmc_pins[i].pin, GPIO_ALT(12), GPIO_PULL_UP);
+
+	DT_SRAM1_INIT();
 }
 
 #endif /* CONFIG_FSMC_SRAM_STM32 */
@@ -333,41 +345,30 @@ void eas_board_init(void)
 {
 	clock_init();
 
-	board_rcc_init();
+	board_console_init();
 
 #ifdef CONFIG_ETH_STM32
-	board_eth_phy_hold_reset();
-	board_eth_pins_init();
+	board_eth_init();
 #endif
 
-#ifdef CONFIG_I2S_STM32
-	sys_set_bits(RCC_AHB1ENR, RCC_AHB1ENR_DMA1);
-	sys_set_bits(RCC_APB1ENR, RCC_APB1ENR_SPI2);
-	board_i2s_pins_init();
-#endif
-
-#ifdef CONFIG_FSMC_SRAM_STM32
-	sys_set_bits(RCC_AHB3ENR, RCC_AHB3ENR_FSMC);
-	board_fsmc_pins_init();
-#endif
-
-	board_console_pins_init();
-
-	DT_USART1_INIT();
+/* Soft-I2C1 bus (PB8/PB9): carries the codec control port, the
+ * EEPROM and the sensors.  Independent of the I2S audio path --
+ * guarding it there instead would break the link when the codec
+ * bus is enabled without I2S and skip the bus entirely the other
+ * way round. */
 #ifdef CONFIG_I2C_STM32_SOFT
 	DT_I2C1_INIT();
 #endif
+
 #ifdef CONFIG_I2S_STM32
-	DT_I2S2_INIT();
+	board_i2s_init();
 #endif
+
 #ifdef CONFIG_ES8388
 	DT_ES8388_INIT();
 #endif
-#ifdef CONFIG_FSMC_SRAM_STM32
-	DT_SRAM1_INIT();
-#endif
-	uart_console_set(DT_CONSOLE);
-	printk("\n[eastra] stm32f407zg-explorer boot\n");
 
-	console_init(DT_CONSOLE);
+#ifdef CONFIG_FSMC_SRAM_STM32
+	board_sram_init();
+#endif
 }
