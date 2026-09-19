@@ -33,7 +33,6 @@
 
 #include <eas/clock.h>
 #include <eas/drivers/dma.h>
-#include <eas/drivers/sram.h>
 #include <eas/drivers/uart.h>
 #include <eas/shell.h>
 #include <eas/sys/printk.h>
@@ -53,28 +52,16 @@
 #define M2M_LEN       4096u
 #define SEND_BUF_SIZE 4096u
 
+/* Working buffers in the external FSMC SRAM, placed there by the
+ * linker (.ext_ram; the board's bring-up configures the
+ * controller before anything runs).  Internal RAM's leftover is
+ * precious and the heap now lives in the CCM -- 8 KB of demo
+ * buffers belong in the megabyte window. */
+static uint8_t m2m_src[M2M_LEN] __attribute__((section(".ext_ram")));
+static uint8_t m2m_dst[M2M_LEN] __attribute__((section(".ext_ram")));
+static char sendbuf[SEND_BUF_SIZE] __attribute__((section(".ext_ram")));
+
 static volatile bool m2m_done;
-
-/** Borrow the external SRAM window for this command's buffers:
- *  [m2m_src][m2m_dst][sendbuf], placed past the audio sample's
- *  window ([0, 72 KB): recording store + ring buffers).  Returns
- *  0 and sets the pointers, or a negative errno. */
-#define SRAM_AUDIO_WINDOW (72u * 1024u)
-
-static int sram_buffers(uint8_t **src, uint8_t **dst, char **send)
-{
-	const struct device *sram = DT_SRAM1;
-	uint8_t *win;
-
-	if (sram_enable(sram) != 0)
-		return -EIO;
-	win = (uint8_t *)sram_mem_base(sram) + SRAM_AUDIO_WINDOW;
-
-	*src = win;
-	*dst = win + M2M_LEN;
-	*send = (char *)(win + 2u * M2M_LEN);
-	return 0;
-}
 
 static void m2m_cb(const struct device *dev, uint8_t stream, int status, void *user_data)
 {
@@ -111,8 +98,6 @@ static void fill_sendbuf(char *sendbuf)
 
 static void dma_m2m_cmd(void)
 {
-	uint8_t *m2m_src, *m2m_dst;
-	char *sendbuf;
 	struct dma_config cfg = {
 		.callback = m2m_cb,
 		.direction = DMA_MEM_TO_MEM,
@@ -123,11 +108,6 @@ static void dma_m2m_cmd(void)
 		.mem_width = DMA_WIDTH_BYTE,
 		.dev_width = DMA_WIDTH_BYTE,
 	};
-
-	if (sram_buffers(&m2m_src, &m2m_dst, &sendbuf) != 0) {
-		printk("dma: ext sram unavailable\n");
-		return;
-	}
 
 	for (unsigned i = 0; i < M2M_LEN; i++)
 		m2m_src[i] = (uint8_t)(i * 7u + 3u);
@@ -171,14 +151,8 @@ static void dma_m2m_cmd(void)
 
 static void dma_uart_cmd(void)
 {
-	uint8_t *m2m_src, *m2m_dst;
-	char *sendbuf;
 	static bool filled;
 
-	if (sram_buffers(&m2m_src, &m2m_dst, &sendbuf) != 0) {
-		printk("dma: ext sram unavailable\n");
-		return;
-	}
 	if (!filled) {
 		fill_sendbuf(sendbuf);
 		filled = true;
