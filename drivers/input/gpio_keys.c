@@ -35,19 +35,6 @@ static inline const struct gpio_keys_config *cfg_of(const struct device *dev)
 	return (const struct gpio_keys_config *)dev->config;
 }
 
-/** Runtime state: one self-rearming timer for the instance and
- *  per-button debounce state. */
-struct gpio_keys_data {
-	struct eas_timer timer;
-	/** Confirmed (debounced, normalized) level: 0 or 1. */
-	int8_t level[CONFIG_GPIO_KEYS_MAX_BUTTONS];
-	/** Raw level sampled at the previous poll: 0/1, or -1 when
-	 *  the previous sample agreed with @c level (no pending
-	 *  change).  A sample differing from @c level parks its
-	 *  value here; the NEXT poll confirms or rejects it. */
-	int8_t pending[CONFIG_GPIO_KEYS_MAX_BUTTONS];
-};
-
 /** Sample one button and normalize for polarity.  @return 0/1, or
  *  -1 on a read error. */
 static int gpio_keys_sample(const struct gpio_keys_button *b)

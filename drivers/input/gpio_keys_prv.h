@@ -35,6 +35,21 @@ struct gpio_keys_config {
 	uint8_t num_buttons;                    /**< Table length     */
 };
 
+/** Runtime state: one self-rearming timer for the instance and
+ *  per-button debounce state.  The DEVICE_DEFINE macro instantiates
+ *  this struct, so every field the driver accesses through
+ *  dev->data must live here. */
+struct gpio_keys_data {
+	struct eas_timer timer;
+	/** Confirmed (debounced, normalized) level: 0 or 1. */
+	int8_t level[CONFIG_GPIO_KEYS_MAX_BUTTONS];
+	/** Raw level sampled at the previous poll: 0/1, or -1 when
+	 *  the previous sample agreed with @c level (no pending
+	 *  change).  A sample differing from @c level parks its
+	 *  value here; the NEXT poll confirms or rejects it. */
+	int8_t pending[CONFIG_GPIO_KEYS_MAX_BUTTONS];
+};
+
 /** Driver ops table; instances reference it from device.api. */
 extern const struct input_driver_ops gpio_keys_driver_ops;
 
@@ -47,10 +62,7 @@ int gpio_keys_device_init(const struct device *dev);
  */
 #define GPIO_KEYS_DEVICE_DEFINE(node, dev_name, ...)                     \
 	static const struct gpio_keys_config node##_cfg = {__VA_ARGS__}; \
-	static struct {                                                  \
-		struct eas_timer timer;                                  \
-		int8_t level[CONFIG_GPIO_KEYS_MAX_BUTTONS];              \
-	} node##_data;                                                   \
+	static struct gpio_keys_data node##_data;                        \
 	struct device node = {                                           \
 		.name = (dev_name),                                      \
 		.api = &gpio_keys_driver_ops,                            \
