@@ -3,13 +3,14 @@
 #
 # Target-side TCP/IP stack tests.
 #
-# Three standalone shell commands, one library:
+# Standalone shell commands, one library:
 #
 #   test_net  -- unit tests (nbuf, routing, byte order)
 #   test_udp  -- on-wire UDP echo round-trip
-#   test_icmp -- on-wire ICMP ping
 #   test_tcp  -- TCP handshake/data unit tests + on-wire runs
 #   netstress -- on-wire UDP stress (tx / rx / echo, vs. the PC helper)
+#
+# (The ICMP ping command lives in samples/ping.)
 #
 # WHOLE_ARCHIVE: the shell commands are registered via a linker
 # section with no symbol reference pointing at these objects, so
@@ -19,7 +20,6 @@ eas_library(eas_test_net
     SOURCES
         test_net.c
         test_udp.c
-        test_icmp.c
         test_tcp.c
         netstress.c
     CONFIG TEST

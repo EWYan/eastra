@@ -1,0 +1,17 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+menu "Button sample"
+
+config SAMPLE_BUTTON
+	bool "GPIO buttons input demo"
+	depends on GPIO_KEYS
+	help
+	  Register the 'button' shell command: it registers an input
+	  listener, starts the board's gpio-keys device, then prints
+	  every KEY0/KEY1/KEY2/WK_UP press/release for 10 s -- serial-
+	  port proof of the whole chain (pin sampling, debounce,
+	  input event bus).
+
+endmenu

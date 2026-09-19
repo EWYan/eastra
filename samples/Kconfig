@@ -9,4 +9,7 @@
 config BOARD_HAS_LEDS
 	bool
 
+source "samples/audio/Kconfig"
 source "samples/blink/Kconfig"
+source "samples/button/Kconfig"
+source "samples/ping/Kconfig"

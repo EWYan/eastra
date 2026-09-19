@@ -1,0 +1,16 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+menu "Ping sample"
+
+config SAMPLE_PING
+	bool "ICMP echo (ping) demo"
+	depends on NET
+	help
+	  Register the 'ping' shell command: four ICMP echo requests,
+	  one line per reply with the round-trip time, then a summary.
+	  The destination defaults to the QEMU user-network gateway
+	  (10.0.2.2); pass a dotted address to target another host.
+
+endmenu

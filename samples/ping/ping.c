@@ -4,7 +4,7 @@
 
 /**
  * @file
- * @brief "ping" shell command -- ICMP echo round-trip
+ * @brief ICMP echo (ping) sample
  *
  * Sends four echo requests and waits for each reply, printing the
  * round-trip time.  The destination defaults to the QEMU user-network
@@ -28,15 +28,11 @@
 #include <eas/net/net.h>
 #include <eas/net/net_if.h>
 
-#include "test_assert.h"
-
-EAS_TEST_DEFINE_COUNTER();
-
 #define PING_COUNT   4u
 #define PING_TIMEOUT 1000u   /* ms per request */
 #define PING_ID      0x4252u /* "BR" */
 
-static void test_ping_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
+static void ping_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 {
 	(void)self;
 
@@ -51,8 +47,6 @@ static void test_ping_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[
 		printk("ping: no network device\n");
 		return;
 	}
-
-	EAS_TEST_RESET();
 
 	printk("\n[ping] %u.%u.%u.%u, %u packets\n", NET_IP4_OCTET0(dest_ip),
 	       NET_IP4_OCTET1(dest_ip), NET_IP4_OCTET2(dest_ip), NET_IP4_OCTET3(dest_ip),
@@ -93,12 +87,10 @@ static void test_ping_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[
 		}
 	}
 
-	TEST_CHECK(got > 0, "no replies (is the host reachable?)");
-
 	if (got > 0)
 		printk("\n[ping] %u/%u replies, avg %ums\n", got, PING_COUNT, total_ms / got);
 	else
-		printk("\n[ping] %d FAILURE(S)\n", EAS_TEST_FAILURES());
+		printk("\n[ping] 0/%u replies\n", PING_COUNT);
 }
 
-EAS_SHELL_CMD_ADD(ping, test_ping_cmd, "ping a host [a.b.c.d]");
+EAS_SHELL_CMD_ADD(ping, ping_cmd, "ping a host [a.b.c.d]");
