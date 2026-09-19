@@ -57,5 +57,9 @@ CONFIG_GPIO_KEYS=y
 CONFIG_ADC=y
 CONFIG_ADC_STM32=y
 
+# dma: both controllers (audio already uses DMA1 streams directly)
+CONFIG_DMA=y
+CONFIG_DMA_STM32=y
+
 # idle stack guard margin: the idle TCB sits next to driver bss
 CONFIG_IDLE_STACK_SIZE=2048

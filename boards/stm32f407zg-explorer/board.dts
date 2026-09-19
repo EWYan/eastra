@@ -163,12 +163,17 @@
 			 * the F1-era USART register layout (SR/DR at
 			 * 0x00/0x04, CR1 at 0x0C) instead of the F4 one;
 			 * the driver selects the generation by this
-			 * compatible. */
+			 * compatible.  The dma wiring carries the
+			 * transmitter for uart_tx_dma_start() (stream 7
+			 * channel 4 = USART1_TX). */
 			compatible = "st,stm32-usart-f1", "st,stm32f407";
 			reg = <0x40011000 0x400>;
 			interrupts = <37>;
 			clock-frequency = <84000000>;
 			current-speed = <115200>;
+			dma = "dma2";
+			tx-stream = <7>;
+			tx-channel = <4>;
 			status = "okay";
 		};
 
@@ -219,6 +224,23 @@
 				bank = "A";
 				pin = <5>;
 			};
+		};
+
+		/* DMA controllers: eight streams each, one NVIC line per
+		 * stream in stream order.  Memory-to-memory needs dma2;
+		 * dma1 carries the peripheral streams (I2S audio today). */
+		dma1: dma@40026000 {
+			compatible = "st,stm32-dma";
+			reg = <0x40026000 0x400>;
+			interrupts = <11 12 13 14 15 16 17 18>;
+			status = "okay";
+		};
+
+		dma2: dma@40026400 {
+			compatible = "st,stm32-dma";
+			reg = <0x40026400 0x400>;
+			interrupts = <56 57 58 59 60 68 69 70>;
+			status = "okay";
 		};
 
 		/* External SRAM behind FSMC: the ALIENTEK Explorer maps

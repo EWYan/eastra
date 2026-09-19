@@ -64,6 +64,7 @@
 
 /* Audio: DMA1 (AHB1) for the I2S stream, SPI2 (APB1) for I2S2. */
 #define RCC_AHB1ENR_DMA1 (1u << 21)
+#define RCC_AHB1ENR_DMA2 (1u << 22)
 #define RCC_APB1ENR_SPI2 (1u << 14)
 
 /* External SRAM: the FSMC hangs on AHB3, not AHB1. */
@@ -356,6 +357,22 @@ static void board_adc_init(void)
 
 #endif /* CONFIG_ADC_STM32 */
 
+#ifdef CONFIG_DMA_STM32
+
+/** DMA controllers: AHB1 gates plus the DT instances (the audio
+ *  path gates DMA1 again under CONFIG_I2S_STM32 -- set_bits is
+ *  idempotent).  Stream IRQs are attached by the driver. */
+static void board_dma_init(void)
+{
+	sys_set_bits(RCC_AHB1ENR, RCC_AHB1ENR_DMA1);
+	sys_set_bits(RCC_AHB1ENR, RCC_AHB1ENR_DMA2);
+
+	DT_DMA1_INIT();
+	DT_DMA2_INIT();
+}
+
+#endif /* CONFIG_DMA_STM32 */
+
 void eas_board_init(void)
 {
 	clock_init();
@@ -389,5 +406,9 @@ void eas_board_init(void)
 
 #ifdef CONFIG_ADC_STM32
 	board_adc_init();
+#endif
+
+#ifdef CONFIG_DMA_STM32
+	board_dma_init();
 #endif
 }
