@@ -82,11 +82,17 @@ uint16_t net_ephemeral_port(void)
 
 static struct eas_msgq net_mbox;
 static struct net_event net_mbox_storage[NET_MBOX_SIZE];
-static struct eas_thread *net_thread;
+
+/* The net thread is a permanent fixture: static TCB and stack, so
+ * its 4 KB+ footprint never comes out of the kernel heap (which
+ * internal RAM only has a few KB of after .bss -- and the net
+ * stack itself is heap-resident). */
+static struct eas_thread net_thread_cb;
+static char net_thread_stack[CONFIG_NET_THREAD_STACK_SIZE];
 
 bool net_is_net_thread(void)
 {
-	return eas_thread_current() == net_thread;
+	return eas_thread_current() == &net_thread_cb;
 }
 
 /* Periodic timers polled by the net thread. */
@@ -115,8 +121,6 @@ static eas_tick_t net_process_timers(void)
 static void net_thread_main(void *arg)
 {
 	(void)arg;
-
-	net_thread = eas_thread_current();
 
 	printk("eas_net: thread started\n");
 
@@ -189,13 +193,8 @@ int net_init(void)
 	udp_init();
 	tcp_init();
 
-	struct eas_thread *t =
-		eas_thread_create(NULL, "eas_net", CONFIG_NET_THREAD_PRIORITY, NULL,
-				  CONFIG_NET_THREAD_STACK_SIZE, net_thread_main, NULL);
-	if (t == NULL) {
-		printk("eas_net: thread creation failed\n");
-		return -ENOMEM;
-	}
+	eas_thread_create(&net_thread_cb, "eas_net", CONFIG_NET_THREAD_PRIORITY, net_thread_stack,
+			  sizeof(net_thread_stack), net_thread_main, NULL);
 
 	printk("eas_net: initialized\n");
 	return 0;
