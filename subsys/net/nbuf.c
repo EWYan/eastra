@@ -32,7 +32,7 @@
 #include <generated/dt_devices.h>
 
 #include "memp.h"
-#include "nbuf_pools.h"
+#include "nbuf.h"
 
 /* The eas,nbuf-pools instance (extern in dt_devices.h) exists only
  * when board.dts describes one; boards without it run every nbuf on
@@ -41,9 +41,9 @@
 
 void nbuf_init(void)
 {
-#ifdef DT_HAS_NBUF_POOLS
-	for (unsigned int i = 0; i < dt_nbuf_pools_0.count; i++)
-		memp_init(dt_nbuf_pools_0.pools[i]);
+#ifdef DT_HAS_NBUF
+	for (unsigned int i = 0; i < dt_nbuf_0.count; i++)
+		memp_init(dt_nbuf_0.pools[i]);
 #endif
 }
 
@@ -81,13 +81,13 @@ struct nbuf *nbuf_alloc(uint16_t headroom, uint16_t size)
 {
 	uint32_t need = (uint32_t)headroom + size;
 
-#ifdef DT_HAS_NBUF_POOLS
+#ifdef DT_HAS_NBUF
 	/* First fit over the capacity-ascending table: the smallest class
 	 * that fits serves the request, a full class falls through to the
 	 * next larger one, and the heap is the last resort.  Capacity is
 	 * the block size minus the nbuf header overhead. */
-	for (unsigned int i = 0; i < dt_nbuf_pools_0.count; i++) {
-		const struct memp_des *des = dt_nbuf_pools_0.pools[i];
+	for (unsigned int i = 0; i < dt_nbuf_0.count; i++) {
+		const struct memp_des *des = dt_nbuf_0.pools[i];
 		uint32_t capacity = (uint32_t)des->size - NBUF_POOL_OVERHEAD;
 
 		if (need > capacity)
@@ -117,11 +117,11 @@ void nbuf_free(struct nbuf *nb)
 		return;
 	nb->ref--;
 	if (nb->ref <= 0) {
-#ifdef DT_HAS_NBUF_POOLS
+#ifdef DT_HAS_NBUF
 		uint8_t *block = (uint8_t *)nb;
 
-		for (unsigned int i = 0; i < dt_nbuf_pools_0.count; i++) {
-			const struct memp_des *des = dt_nbuf_pools_0.pools[i];
+		for (unsigned int i = 0; i < dt_nbuf_0.count; i++) {
+			const struct memp_des *des = dt_nbuf_0.pools[i];
 			uint8_t *end = des->mem + (uint32_t)des->num * des->size;
 
 			if (block >= des->mem && block < end) {

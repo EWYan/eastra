@@ -8,7 +8,7 @@
  *
  * The eas,nbuf-pools devicetree node declares a set of static nbuf
  * pools (one child per pool: payload budget and block count); the
- * nbuf_pools.dt.jinja2 template renders the blocks and this table
+ * nbuf.dt.jinja2 template renders the blocks and this table
  * shape from it.  Everything about a pool -- its free list, block
  * range (mem + num * size) and capacity (size minus the nbuf header
  * overhead) -- lives in struct memp_des, so the table is plain
@@ -16,8 +16,8 @@
  * capacity-ascending set.
  */
 
-#ifndef NBUF_POOLS_INTERNAL_H
-#define NBUF_POOLS_INTERNAL_H
+#ifndef NET_NBUF_POOLS_INTERNAL_H
+#define NET_NBUF_POOLS_INTERNAL_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -48,4 +48,4 @@ struct nbuf_pools {
 	unsigned int count;
 };
 
-#endif /* NBUF_POOLS_INTERNAL_H */
+#endif /* NET_NBUF_POOLS_INTERNAL_H */

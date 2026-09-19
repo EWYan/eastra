@@ -8,10 +8,10 @@
  #   blocks  = <number of blocks>                (int)
  # The children are rendered sorted by payload, so the table nbuf.c
  # walks is ascending by capacity and a first fit is a best fit.
+ # Instances are struct nbuf_pools (see "nbuf.h" in this directory).
  #}
 {% set compatible = ["eas,nbuf-pools"] %}
 {% set declares = "struct nbuf_pools" %}
-{% set output = "nbuf_pools_dt.c" %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
 #include <stdint.h>
@@ -19,7 +19,7 @@
 #include <eas/net/nbuf.h>
 
 #include "memp.h"
-#include "nbuf_pools.h"
+#include "nbuf.h"
 
 {% for n in nodes %}
 {% set pools = n.children | sort(attribute='props.payload') %}
