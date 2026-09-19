@@ -31,7 +31,7 @@ MEMPOOL_DECLARE_ALIGN({{ prefix }}_{{ n.unit }}_p{{ loop.index0 }}, {{ blocks }}
 {% endfor %}
 static const struct memp_des *const {{ prefix }}_{{ n.unit }}_table[] = {
 {% for c in pools %}
-		MEMPOOL_DESC({{ prefix }}_{{ n.unit }}_p{{ loop.index0 }}),
+	MEMPOOL_DESC({{ prefix }}_{{ n.unit }}_p{{ loop.index0 }}),
 {% endfor %}
 };
 struct nbuf_pools {{ prefix }}_{{ n.unit }} = {
