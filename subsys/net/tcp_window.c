@@ -27,13 +27,18 @@
 #include "tcp.h"
 #include "debug.h"
 
-/* Advertised receive window for @p sock, host byte order.  With no
- * receive buffering yet (payload goes straight to the recv callback)
- * there is nothing that shrinks it, so the window stays fully open. */
+/* Advertised receive window for @p sock, host byte order.  In-order
+ * payload streams straight to the recv callback (nothing buffers),
+ * but future segments park in the out-of-order queue --
+ * CONFIG_TCP_OOO_QUEUE entries of up to one MSS each.  Advertising
+ * more invites a reorder burst the queue could only drop, so the
+ * window is bounded by that capacity. */
 uint16_t tcp_window_advertise(const struct tcp_sock *sock)
 {
 	(void)sock;
-	return 0xFFFFu;
+	uint32_t wnd = (uint32_t)CONFIG_TCP_OOO_QUEUE * (uint32_t)CONFIG_TCP_MSS;
+
+	return (wnd >= 0xFFFFu) ? 0xFFFFu : (uint16_t)wnd;
 }
 
 /* Open the send window at @p isn: the sequence-space edges every
