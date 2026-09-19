@@ -44,3 +44,10 @@ CONFIG_ES8388=y
 # external SRAM on FSMC NE3 (record/playback buffer)
 CONFIG_FSMC=y
 CONFIG_FSMC_SRAM_STM32=y
+
+# input: gpio buttons on the input event bus
+CONFIG_INPUT=y
+CONFIG_GPIO_KEYS=y
+
+# idle stack guard margin: the idle TCB sits next to driver bss
+CONFIG_IDLE_STACK_SIZE=2048
