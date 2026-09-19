@@ -49,11 +49,71 @@
 		};
 	};
 
+	/* GPIO push buttons (ALIENTEK Explorer mapping):
+	 * KEY0 PE4, KEY1 PE3, KEY2 PE2 -- all to GND, so the bank's
+	 * pull-ups hold them high and active-low is the pressed
+	 * level.  WK_UP PA0 reads high when pressed (pull-down).
+	 * pins = "<bank-name> <pin> <active-low>". */
+	buttons: buttons {
+		compatible = "gpio-keys";
+		label = "buttons";
+		status = "okay";
+		key0 {
+			pins = "e 4 1";
+		};
+		key1 {
+			pins = "e 3 1";
+		};
+		key2 {
+			pins = "e 2 1";
+		};
+		wakeup {
+			pins = "a 0 0";
+		};
+	};
+
+	/* I2C bus on PB8 (SCL) / PB9 (SDA): the Explorer board wires
+	 * the 24C02 EEPROM (and, per the board manual, a 3-axis
+	 * magnetometer and an audio codec) to these GPIOs, driven
+	 * bit-banged -- the hardware I2C1 of the F407-compatible clone
+	 * stalls transfers.  delay-loops is the half-bit busy-loop
+	 * count (~5 us @ 168 MHz = 100 kHz).  The driver configures
+	 * its own pins. */
+	i2c1: i2c-soft {
+		compatible = "st,stm32-i2c-soft";
+		bank = "B";
+		scl-pin = <8>;
+		sda-pin = <9>;
+		delay-loops = <250>;
+		status = "okay";
+	};
+
+	/* ES8388 audio codec control port (write-only) on the soft
+	 * I2C bus (addr is the 7-bit address).  Audio data flows
+	 * through i2s2. */
+	es8388: codec {
+		compatible = "everest,es8388";
+		bus = "i2c1";
+		addr = <0x10>;
+		status = "okay";
+	};
+
 	soc {
 		#address-cells = <1>;
 		#size-cells = <1>;
 		compatible = "simple-bus";
 		ranges;
+		interrupt-parent = <&nvic>;
+
+		/* Cortex-M4 NVIC: the interrupt controller every
+		 * interrupts = <n> property below refers to (0-based
+		 * external line numbers). */
+		nvic: interrupt-controller@e000e100 {
+			compatible = "arm,v7m-nvic";
+			reg = <0xe000e100 0xc00>;
+			interrupt-controller;
+			#interrupt-cells = <1>;
+		};
 
 		gpioa: gpio@40020000 {
 			compatible = "st,stm32-gpio";
@@ -124,22 +184,6 @@
 			status = "okay";
 		};
 
-		/* I2C bus on PB8 (SCL) / PB9 (SDA): the Explorer board
-		 * wires the 24C02 EEPROM (and, per the board manual, a
-		 * 3-axis magnetometer and an audio codec) to these
-		 * GPIOs, driven bit-banged -- the hardware I2C1 of the
-		 * F407-compatible clone stalls transfers.  delay-loops
-		 * is the half-bit busy-loop count (~5 us @ 168 MHz =
-		 * 100 kHz).  The driver configures its own pins. */
-		i2c1: i2c-soft {
-			compatible = "st,stm32-i2c-soft";
-			bank = "B";
-			scl-pin = <8>;
-			sda-pin = <9>;
-			delay-loops = <250>;
-			status = "okay";
-		};
-
 		/* I2S2 (in SPI2) as audio master TX to the ES8388 codec:
 		 * LRCK PB12, SCLK PB13, SD PC3, MCLK PC6 (AF5).  DMA1
 		 * Stream4/channel 0 carries playback; the TX DMA
@@ -171,38 +215,6 @@
 			bank = <3>;
 			addset = <2>;
 			datast = <8>;
-			status = "okay";
-		};
-
-		/* GPIO push buttons (ALIENTEK Explorer mapping):
-		 * KEY0 PE4, KEY1 PE3, KEY2 PE2 -- all to GND, so the
-		 * bank's pull-ups hold them high and active-low is the
-		 * pressed level.  WK_UP PA0 reads high when pressed
-		 * (pull-down). */
-		buttons: buttons {
-			compatible = "gpio-keys";
-			label = "buttons";
-			status = "okay";
-			key0 {
-				gpios = "e 4 1";
-			};
-			key1 {
-				gpios = "e 3 1";
-			};
-			key2 {
-				gpios = "e 2 1";
-			};
-			wakeup {
-				gpios = "a 0 0";
-			};
-		};
-
-		/* ES8388 audio codec control port (write-only) on the
-		 * soft I2C bus.  Audio data flows through i2s2. */
-		es8388: codec@10 {
-			compatible = "everest,es8388";
-			bus = "i2c1";
-			addr = <0x10>;
 			status = "okay";
 		};
 	};
