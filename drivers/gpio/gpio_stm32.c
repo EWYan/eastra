@@ -60,6 +60,7 @@
 #define MODER_INPUT  0u
 #define MODER_OUTPUT 1u
 #define MODER_AF     2u
+#define MODER_ANALOG 3u
 
 /* ---------------- accessors --------------------------------------- */
 
@@ -112,6 +113,8 @@ static int gpio_stm32_config(const struct device *dev, unsigned pin, enum gpio_m
 	} else if (mode == GPIO_DIR_OUTPUT) {
 		moder_val = MODER_OUTPUT;
 		wr(dev, REG_OTYPER, rd(dev, REG_OTYPER) & ~(1u << pin));
+	} else if (mode == GPIO_DIR_ANALOG) {
+		moder_val = MODER_ANALOG;
 	} else if ((unsigned)mode >= GPIO_ALT_MODE_BASE &&
 		   (unsigned)mode < GPIO_ALT_MODE_BASE + 16u) {
 		moder_val = MODER_AF;

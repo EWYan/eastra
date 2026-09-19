@@ -41,14 +41,19 @@ extern "C" {
 
 /** Pin direction / function-select values. */
 enum gpio_mode {
-	GPIO_DIR_INPUT = 0,  /**< High-impedance input.              */
-	GPIO_DIR_OUTPUT = 1, /**< Push-pull output.                  */
-	GPIO_ALT0 = 4,       /**< Alternate function 0 (peripheral). */
-	GPIO_ALT1 = 5,       /**< Alternate function 1.              */
-	GPIO_ALT2 = 6,       /**< Alternate function 2.              */
-	GPIO_ALT3 = 7,       /**< Alternate function 3.              */
-	GPIO_ALT4 = 3,       /**< Alternate function 4.              */
-	GPIO_ALT5 = 2,       /**< Alternate function 5.              */
+	GPIO_DIR_INPUT = 0,   /**< High-impedance input.              */
+	GPIO_DIR_OUTPUT = 1,  /**< Push-pull output.                  */
+	GPIO_ALT0 = 4,        /**< Alternate function 0 (peripheral). */
+	GPIO_ALT1 = 5,        /**< Alternate function 1.              */
+	GPIO_ALT2 = 6,        /**< Alternate function 2.              */
+	GPIO_ALT3 = 7,        /**< Alternate function 3.              */
+	GPIO_ALT4 = 3,        /**< Alternate function 4.              */
+	GPIO_ALT5 = 2,        /**< Alternate function 5.              */
+	GPIO_DIR_ANALOG = 24, /**< Analog (ADC/DAC) input: drivers
+			       *   with an analog mode disconnect the
+			       *   digital input/output entirely
+			       *   (STM32 MODER = 11); controllers
+			       *   without the concept reject the mode. */
 };
 
 /**
@@ -62,7 +67,8 @@ enum gpio_mode {
  *    @c GPIO_ALT(n).
  *
  * The ALT base keeps the encodings disjoint: GPIO_ALT(n) evaluates
- * to 8..23, which never collides with the raw GPFSEL values 0..7.
+ * to 8..23, which never collides with the raw GPFSEL values 0..7,
+ * and @ref GPIO_DIR_ANALOG (24) sits past the whole ALT range.
  */
 #define GPIO_ALT_MODE_BASE 8
 
