@@ -1,0 +1,30 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# DMA driver configuration
+#
+
+menu "DMA"
+
+config DMA
+	bool "DMA driver support"
+	default n
+	help
+	  Per-stream DMA API (include/eas/drivers/dma.h): dma_config()
+	  once per stream, dma_start() per transfer, then poll
+	  dma_get_status() or wait for the configured completion
+	  callback.
+
+config DMA_STM32
+	bool "STM32 DMA controllers"
+	depends on DMA
+	default n
+	help
+	  Register-level driver for the F4 DMA blocks: one devicetree
+	  instance per controller (base + the eight per-stream NVIC
+	  lines), shared IRQ dispatch to per-stream callbacks, ring
+	  mode for cyclic transfers.  Memory-to-memory needs DMA2 and
+	  is rejected on DMA1 instances.  The RCC AHB1 gates live in
+	  the board's clock bring-up.
+
+endmenu

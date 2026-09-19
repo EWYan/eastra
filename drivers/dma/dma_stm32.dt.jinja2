@@ -1,0 +1,26 @@
+{#
+ # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ #
+ # STM32 DMA controller DT configuration template.
+ # required: reg; interrupts = <stream0..stream7 NVIC lines> (8
+ # entries, stream order; a 0 entry leaves that stream's line
+ # unregistered).
+ #}
+{% set compatible = ["st,stm32-dma"] %}
+{% set required = ["reg", "interrupts"] %}
+{% set init = true %}
+/* Generated from board.dts by gen_dt.py -- do not edit. */
+
+#include "dma_stm32_prv.h"
+
+{% for n in nodes -%}
+DMA_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
+    .base = {{ n.reg[0].addr | hex }},
+    .irqs = {
+{% for i in n.interrupts %}
+		{{ i }},
+{% endfor %}
+    },
+);
+
+{% endfor %}
