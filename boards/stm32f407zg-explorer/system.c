@@ -54,6 +54,7 @@
 #define RCC_AHB1ENR_GPIOG  (1u << 6)
 #define RCC_APB1ENR_I2C1   (1u << 21)
 #define RCC_APB2ENR_USART1 (1u << 4)
+#define RCC_APB2ENR_ADC1   (1u << 8)
 
 /* Ethernet MAC + DMA (AHB1) and SYSCFG (APB2). */
 #define RCC_AHB1ENR_ETHMAC (1u << 25)
@@ -341,6 +342,20 @@ static void board_sram_init(void)
 
 #endif /* CONFIG_FSMC_SRAM_STM32 */
 
+#ifdef CONFIG_ADC_STM32
+
+/** ADC1: the board owes the block only its APB2 gate -- the analog
+ *  pin (the RP1 potentiometer on PA5) and the converter are
+ *  configured by the driver from the devicetree. */
+static void board_adc_init(void)
+{
+	sys_set_bits(RCC_APB2ENR, RCC_APB2ENR_ADC1);
+
+	DT_ADC1_INIT();
+}
+
+#endif /* CONFIG_ADC_STM32 */
+
 void eas_board_init(void)
 {
 	clock_init();
@@ -370,5 +385,9 @@ void eas_board_init(void)
 
 #ifdef CONFIG_FSMC_SRAM_STM32
 	board_sram_init();
+#endif
+
+#ifdef CONFIG_ADC_STM32
+	board_adc_init();
 #endif
 }

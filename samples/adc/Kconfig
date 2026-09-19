@@ -1,0 +1,24 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+menu "ADC sample"
+
+config SAMPLE_ADC
+	bool "ADC potentiometer sample"
+	depends on ADC
+	help
+	  Register the 'adc' shell command: average a burst of
+	  conversions on the board potentiometer and print the raw
+	  value alongside the millivolt reading.
+
+config SAMPLE_ADC_TIMES
+	int "Conversions averaged per adc command"
+	default 10
+	depends on SAMPLE_ADC
+	help
+	  How many conversions the 'adc' command averages per run.
+	  The official demo settles for the same trick (256x
+	  hardware oversampling in its DMA variant).
+
+endmenu

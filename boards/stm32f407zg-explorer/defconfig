@@ -25,6 +25,7 @@ CONFIG_SAMPLE_BLINK=y
 CONFIG_SAMPLE_AUDIO=y
 CONFIG_SAMPLE_BUTTON=y
 CONFIG_SAMPLE_PING=y
+CONFIG_SAMPLE_ADC=y
 
 # Ethernet + net stack (YT8512C RMII PHY on board; the PHY
 # generates the RMII 50 MHz reference from its own 25 MHz
@@ -51,6 +52,10 @@ CONFIG_FSMC_SRAM_STM32=y
 # input: gpio buttons on the input event bus
 CONFIG_INPUT=y
 CONFIG_GPIO_KEYS=y
+
+# adc: the board potentiometer RP1 on ADC1_IN5 (PA5)
+CONFIG_ADC=y
+CONFIG_ADC_STM32=y
 
 # idle stack guard margin: the idle TCB sits next to driver bss
 CONFIG_IDLE_STACK_SIZE=2048

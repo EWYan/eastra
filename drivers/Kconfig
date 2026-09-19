@@ -26,6 +26,9 @@ source "drivers/sram/Kconfig"
 
 source "drivers/input/Kconfig"
 
+source "drivers/adc/Kconfig"
+
 source "drivers/ethernet/Kconfig"
 
 endmenu
+

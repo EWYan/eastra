@@ -1,0 +1,29 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# ADC driver configuration
+#
+
+menu "ADC"
+
+config ADC
+	bool "ADC driver support"
+	default n
+	help
+	  Synchronous single-sample ADC API (include/eas/drivers/adc.h):
+	  adc_read() for a raw conversion, adc_read_avg() for a software
+	  average, adc_read_mv() scaled against the instance's devicetree
+	  reference voltage.
+
+config ADC_STM32
+	bool "STM32 ADC (polling, single-shot)"
+	depends on ADC
+	default n
+	help
+	  Register-level driver for the STM32F4 ADC blocks: 12-bit
+	  right-aligned, software-triggered single conversions, polled
+	  to end-of-conversion.  Channels and their analog pins come
+	  from the devicetree; the RCC APB2 gate lives in the board's
+	  clock bring-up.
+
+endmenu

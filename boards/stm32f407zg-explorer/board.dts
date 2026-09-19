@@ -204,6 +204,25 @@
 			status = "okay";
 		};
 
+		/* ADC1: the board potentiometer RP1 hangs off PA5
+		 * (ADC1_IN5).  The converter clock is PCLK2 divided by
+		 * adc-clock-div; vref-mv scales read_mv.  One child per
+		 * wired channel: channel = ADC channel, bank/pin = the
+		 * analog pin it arrives on. */
+		adc1: adc@40012000 {
+			compatible = "st,stm32-adc";
+			reg = <0x40012000 0x100>;
+			adc-clock-div = <4>;
+			vref-mv = <3300>;
+			status = "okay";
+
+			pot {
+				channel = <5>;
+				bank = "A";
+				pin = <5>;
+			};
+		};
+
 		/* External SRAM behind FSMC: the ALIENTEK Explorer maps
 		 * the 1 MB 16-bit IS62WV51216 on NE3 (CS PG10), address
 		 * window 0x68000000, ADDSET=2/DATAST=8 HCLK like the
