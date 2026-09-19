@@ -178,9 +178,13 @@ bool tcp_window_update(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack
 /* Slide the send window on an ACK: retire fully-acknowledged segments
  * from the unacked list and advance snd_una.  ACKs outside
  * [snd_una, snd_nxt] are ignored; duplicate acks drive fast
- * retransmit.  Returns true when the ack was accepted (snd_una
- * advanced). */
-bool tcp_unacked_ack(struct tcp_sock *sock, uint32_t ack_no);
+ * retransmit.  @p seg_plen/@p seg_flags describe the segment that
+ * carried the ack and @p prev_wnd is the window recorded before that
+ * segment was applied -- together they decide whether it counts as a
+ * bare duplicate ack (the fast-retransmit trigger).  Returns true
+ * when the ack was accepted (snd_una advanced). */
+bool tcp_unacked_ack(struct tcp_sock *sock, uint32_t ack_no, uint16_t seg_plen, uint8_t seg_flags,
+		     uint32_t prev_wnd);
 
 void tcp_unacked_append(struct tcp_sock *sock, struct tcp_seg *seg, bool is_syn);
 

@@ -164,10 +164,6 @@ net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t se
 	return ret;
 }
 
-/* Send @p data on an established connection.  Splits it into
- * MSS-sized segments, transmits each and tracks it for
- * retransmission.  Flow control is not implemented yet: segments go
- * out regardless of the peer's advertised window. */
 /* Split the tail off an unsent segment so the head fits the peer's
  * remaining window: @p keep bytes stay in @p seg, the rest moves to
  * a fresh segment which the caller queues right after it.  Returns

@@ -96,7 +96,8 @@ bool tcp_window_update(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack
  * its deadline.  Returns true when the ack was accepted and slid
  * snd_una (the caller may then flush queued data through the newly
  * opened space). */
-bool tcp_unacked_ack(struct tcp_sock *sock, uint32_t ack_no)
+bool tcp_unacked_ack(struct tcp_sock *sock, uint32_t ack_no, uint16_t seg_plen, uint8_t seg_flags,
+		     uint32_t prev_wnd)
 {
 	if (TCP_SEQ_LT(ack_no, sock->snd_una) || TCP_SEQ_LT(sock->snd_nxt, ack_no))
 		return false;
@@ -104,11 +105,16 @@ bool tcp_unacked_ack(struct tcp_sock *sock, uint32_t ack_no)
 	/* A duplicate ack acknowledges nothing new: leave snd_una and
 	 * the retransmit timer alone (re-arming here would point the
 	 * timer at an already-expired deadline and fire spurious
-	 * retransmissions).  Count the run instead: the third dup ack in
-	 * a row means the head segment was likely lost -- fast
-	 * retransmit it without waiting for its deadline. */
+	 * retransmissions).  Only a BARE duplicate counts toward fast
+	 * retransmit (RFC 9293): no payload, no SYN/FIN, and the window
+	 * unchanged from the recorded one -- window updates and
+	 * zero-window probe replies are not loss evidence, and counting
+	 * them would fire spurious retransmissions.  The third bare
+	 * duplicate in a row means the head segment was likely lost. */
 	if (ack_no == sock->snd_una) {
-		if (!dlist_is_empty(&sock->unacked) && ++sock->dup_acks >= 3) {
+		if (seg_plen == 0u && (seg_flags & (TCP_SYN | TCP_FIN)) == 0u &&
+		    prev_wnd == sock->snd_wnd && !dlist_is_empty(&sock->unacked) &&
+		    ++sock->dup_acks >= 3) {
 			struct tcp_seg *head =
 				dlist_entry(sock->unacked.head.next, struct tcp_seg, node);
 			NET_DBG("fast rtx :%u seq=%u after %u dup acks\n", sock->local_port,

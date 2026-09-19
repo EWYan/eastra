@@ -242,7 +242,7 @@ static void tcp_active_open_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_
 	sock->state = TCP_ESTABLISHED;
 	NET_DBG("active open complete: local :%u <-> peer %08x:%u rcv_nxt=%u\n", sock->local_port,
 		net_ntohl(sock->remote_ip), sock->remote_port, sock->rcv_nxt);
-	tcp_unacked_ack(sock, seg_ack);
+	tcp_unacked_ack(sock, seg_ack, 0, 0, 0);
 
 	tcp_send_untracked_ctl(sock->local_ip, sock->local_port, sock->remote_ip, sock->remote_port,
 			       TCP_ACK, sock->snd_nxt, sock->rcv_nxt, tcp_window_advertise(sock),
@@ -397,7 +397,7 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 				sock->state = TCP_ESTABLISHED;
 				NET_DBG("passive open complete :%u <-> %08x:%u\n", sock->local_port,
 					net_ntohl(sock->remote_ip), sock->remote_port);
-				tcp_unacked_ack(sock, seg_ack);
+				tcp_unacked_ack(sock, seg_ack, 0, 0, 0);
 
 				/* Handshake complete: hand the child to its listener's
 				 * accept callback.  Detach first so the connection stops
@@ -464,9 +464,11 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 			 * the unsent queue.  Payload handling (in-order delivery,
 			 * out-of-order queueing, re-acks) consumes nb in every
 			 * case. */
+			uint32_t prev_wnd = sock->snd_wnd;
 			bool flush = tcp_window_update(sock, seg_seq, seg_ack, seg_wnd);
+
 			if (flags & TCP_ACK)
-				flush |= tcp_unacked_ack(sock, seg_ack);
+				flush |= tcp_unacked_ack(sock, seg_ack, nb->len, flags, prev_wnd);
 			if (flush)
 				tcp_send_flush_unsent(sock);
 
@@ -503,19 +505,30 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 			/* Process the peer's ack of our FIN first: when
 			 * everything through snd_nxt is acknowledged the
 			 * active close advances (FIN_WAIT_1 -> FIN_WAIT_2). */
+			uint32_t prev_wnd = sock->snd_wnd;
 			bool flush = tcp_window_update(sock, seg_seq, seg_ack, seg_wnd);
+
 			if (flags & TCP_ACK)
-				flush |= tcp_unacked_ack(sock, seg_ack);
+				flush |= tcp_unacked_ack(sock, seg_ack, nb->len, flags, prev_wnd);
 			if (flush)
 				tcp_send_flush_unsent(sock);
 
 			if (sock->state == TCP_FIN_WAIT_1 && sock->snd_una == sock->snd_nxt)
 				sock->state = TCP_FIN_WAIT_2;
 
+			/* Our FIN is out, but the peer may keep streaming
+			 * until its own FIN (half-close): deliver payload
+			 * exactly like ESTABLISHED -- in-order to the recv
+			 * callback, out-of-order to the queue, duplicates
+			 * re-acked.  Dropping it here would leave the peer
+			 * retransmitting into a wall until it gives up. */
+			uint16_t plen = nb->len;
+
+			tcp_input_data(sock, seg_seq, nb);
+
 			/* Simultaneous close (FIN_WAIT_1) or the peer's FIN
 			 * finally arriving (FIN_WAIT_2): in order, it lands
 			 * exactly on the receive edge. */
-			uint16_t plen = nb->len;
 			if ((flags & TCP_FIN) && seg_seq + plen == sock->rcv_nxt) {
 				sock->rcv_nxt = seg_seq + plen + 1u;
 				NET_DBG("%s :%u fin from peer -> %s\n",
@@ -534,14 +547,17 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 						eas_tick_get() + TCP_TIME_WAIT_TICKS;
 				}
 			}
-			break;
+			/* tcp_input_data() consumed nb on every path. */
+			return true;
 		}
 
 		case TCP_CLOSING:
 			/* Simultaneous close: waiting for the ack of our FIN. */
 			if (flags & TCP_ACK) {
+				uint32_t prev_wnd = sock->snd_wnd;
+
 				tcp_window_update(sock, seg_seq, seg_ack, seg_wnd);
-				if (tcp_unacked_ack(sock, seg_ack) &&
+				if (tcp_unacked_ack(sock, seg_ack, nb->len, flags, prev_wnd) &&
 				    sock->snd_una == sock->snd_nxt) {
 					sock->state = TCP_TIME_WAIT;
 					sock->persist_deadline =
