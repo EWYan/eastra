@@ -198,9 +198,25 @@ void udp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
 	uint16_t src_port = net_ntohs(udp->src_port);
 	uint16_t udp_len = net_ntohs(udp->len);
 
-	/* Truncate to UDP length. */
-	if (udp_len <= nb->len && udp_len >= UDP_HDR_LEN)
-		nb->len = udp_len;
+	/* Length sanity: the header claims at least itself and no more
+	 * than the datagram actually received.  A shorter claim trims
+	 * Ethernet padding; a longer one means a truncated datagram --
+	 * undeliverable, drop it. */
+	if (udp_len < UDP_HDR_LEN || udp_len > nb->len) {
+		nbuf_free(nb);
+		return;
+	}
+	nb->len = udp_len;
+
+	/* Checksum: optional on IPv4/UDP (field 0 = none), but verified
+	 * whenever the sender computed one -- a corrupted datagram must
+	 * not reach the socket.  Fold test via net_chksum_udp_verify():
+	 * comparing a TX-style computed value against the field cannot
+	 * work, the sum then includes the field itself. */
+	if (udp->chksum != 0 && !net_chksum_udp_verify(nb, src_ip, dst_ip, udp_len)) {
+		nbuf_free(nb);
+		return;
+	}
 
 	/* Strip the UDP header. */
 	nbuf_pull(nb, UDP_HDR_LEN);
