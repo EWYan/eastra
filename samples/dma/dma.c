@@ -56,8 +56,11 @@
 static volatile bool m2m_done;
 
 /** Borrow the external SRAM window for this command's buffers:
- *  [m2m_src][m2m_dst][sendbuf].  Returns 0 and sets the pointers,
- *  or a negative errno. */
+ *  [m2m_src][m2m_dst][sendbuf], placed past the audio sample's
+ *  window ([0, 72 KB): recording store + ring buffers).  Returns
+ *  0 and sets the pointers, or a negative errno. */
+#define SRAM_AUDIO_WINDOW (72u * 1024u)
+
 static int sram_buffers(uint8_t **src, uint8_t **dst, char **send)
 {
 	const struct device *sram = DT_SRAM1;
@@ -65,7 +68,7 @@ static int sram_buffers(uint8_t **src, uint8_t **dst, char **send)
 
 	if (sram_enable(sram) != 0)
 		return -EIO;
-	win = (uint8_t *)sram_mem_base(sram);
+	win = (uint8_t *)sram_mem_base(sram) + SRAM_AUDIO_WINDOW;
 
 	*src = win;
 	*dst = win + M2M_LEN;
