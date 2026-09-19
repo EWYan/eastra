@@ -34,6 +34,26 @@ int input_listener_register(input_listener_fn fn, void *user_data)
 	return -ENOSPC;
 }
 
+int input_listener_unregister(input_listener_fn fn, void *user_data)
+{
+	if (fn == NULL)
+		return -EINVAL;
+
+	for (unsigned int i = 0; i < CONFIG_INPUT_MAX_LISTENERS; i++) {
+		if (g_listeners[i].fn != fn || g_listeners[i].user_data != user_data)
+			continue;
+
+		/* Concurrent input_report() walks the table unlocked:
+		 * clear user_data first and publish fn = NULL last, so
+		 * a report either calls the listener with a valid fn
+		 * or skips the slot entirely. */
+		g_listeners[i].user_data = NULL;
+		g_listeners[i].fn = NULL;
+		return 0;
+	}
+	return -ENOENT;
+}
+
 int input_report(const struct device *dev, uint8_t type, uint16_t code, int8_t value)
 {
 	struct input_event evt = {

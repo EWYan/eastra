@@ -65,11 +65,13 @@ static void button_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 
 	if (DT_BUTTONS_INIT() != 0) {
 		printk("button: device init failed\n");
+		input_listener_unregister(button_listener, NULL);
 		return;
 	}
 
 	if (input_enable(DT_BUTTONS) != 0) {
 		printk("button: enable failed\n");
+		input_listener_unregister(button_listener, NULL);
 		return;
 	}
 
@@ -90,6 +92,11 @@ static void button_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 		}
 	}
 	printk("button: %u events in 10 s\n", button_events);
+
+	/* One listener per run: without the unregister every rerun
+	 * would stack another copy and report each event twice, three
+	 * times, ... (the registry has no dedup). */
+	input_listener_unregister(button_listener, NULL);
 }
 
 EAS_SHELL_CMD_ADD(button, button_cmd, "button: listen for KEY0/1/2 + WK_UP for 10 s");

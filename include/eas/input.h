@@ -96,6 +96,15 @@ int input_report(const struct device *dev, uint8_t type, uint16_t code, int8_t v
  */
 int input_listener_register(input_listener_fn fn, void *user_data);
 
+/**
+ * @brief Remove a previously registered listener.
+ *
+ * Drops the first slot matching both @p fn and @p user_data.
+ *
+ * @return 0, or -ENOENT when no matching listener is registered.
+ */
+int input_listener_unregister(input_listener_fn fn, void *user_data);
+
 /** @brief Start an input device's scan/debounce timer. */
 static inline int input_enable(const struct device *dev)
 {
