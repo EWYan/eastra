@@ -210,7 +210,7 @@ net_err_t ipv4_output(struct nbuf *nb, uint32_t src, uint32_t dst, uint8_t proto
 	ip->tos = tos;
 	ip->tot_len = net_htons((uint16_t)(nb->len));
 	ip->id = 0;
-	ip->frag_off = 0;
+	ip->frag_off = net_htons(IPv4_FLAG_DF);
 	ip->ttl = ttl;
 	ip->proto = proto;
 	ip->chksum = 0;

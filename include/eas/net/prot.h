@@ -68,6 +68,11 @@ struct etharp_hdr {
 #define IPv4_PROTO_TCP  6u
 #define IPv4_PROTO_UDP  17u
 
+/** Don't-Fragment flag in ipv4_hdr.frag_off.  Always set on output:
+ * this stack has no reassembly, so a fragment would be lost -- better
+ * to force an ICMP frag-needed error from the path MTU bottleneck. */
+#define IPv4_FLAG_DF 0x4000u
+
 struct ipv4_hdr {
 	uint8_t ver_ihl;   /**< Version (4) + IHL (header len / 4).   */
 	uint8_t tos;       /**< Type of service.                       */
