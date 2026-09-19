@@ -26,11 +26,19 @@
 #include <stdint.h>
 
 #include <eas/arch.h>
+#include <errno.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
 #include <eas/config.h>
 #include <eas/device.h>
+#include <eas/drivers/dma.h>
 #include <eas/drivers/uart.h>
 #include <eas/irq.h>
 #include <sys_io.h>
+
+#include <generated/dt_devices.h>
 
 #include "uart_stm32_prv.h"
 
@@ -282,6 +290,76 @@ static int uart_stm32_irq_callback_set(const struct device *dev, uart_irq_callba
 	return 0;
 }
 
+/* ---------------- DMA TX (optional wiring) ------------------------- */
+
+#define CR3_DMAT (1u << 7) /* DMA transmitter enable (CR3, both gens) */
+
+/** Resolve the DMA controller device from the DT "dma" name. */
+static const struct device *uart_dma_dev(const struct uart_stm32_config *cfg)
+{
+	if (cfg->dma == NULL || cfg->dma[0] == '\0')
+		return NULL;
+#ifdef DT_DMA1
+	if (strcmp(cfg->dma, "dma1") == 0)
+		return DT_DMA1;
+#endif
+#ifdef DT_DMA2
+	if (strcmp(cfg->dma, "dma2") == 0)
+		return DT_DMA2;
+#endif
+	return NULL;
+}
+
+static int uart_stm32_tx_dma_start(const struct device *dev, const void *buf, size_t len)
+{
+	const struct uart_stm32_config *cfg = cfg_of(dev);
+	const struct device *dma = uart_dma_dev(cfg);
+	const struct uart_stm32_layout *lay = layout_of(dev);
+	struct dma_config dc = {
+		.direction = DMA_MEM_TO_DEV,
+		.channel = cfg->tx_channel,
+		.priority = 1,
+		.mem_inc = true,
+		.dev_inc = false,
+		.mem_width = DMA_WIDTH_BYTE,
+		.dev_width = DMA_WIDTH_BYTE,
+	};
+
+	if (dma == NULL)
+		return -ENOSYS;
+
+	int rc = dma_config(dma, cfg->tx_stream, &dc);
+
+	if (rc != 0)
+		return rc;
+
+	/* Hand the transmitter to DMA (RM0090 30.6.1: DMAT makes the
+	 * UART issue TX DMA requests whenever the data register can
+	 * take a byte), then arm the stream. */
+	wr(dev, lay->cr3, rd(dev, lay->cr3) | CR3_DMAT);
+
+	rc = dma_start(dma, cfg->tx_stream, (uintptr_t)buf, cfg->base + lay->tdr, (uint32_t)len);
+	if (rc != 0) {
+		wr(dev, lay->cr3, rd(dev, lay->cr3) & ~CR3_DMAT);
+		return rc;
+	}
+	return 0;
+}
+
+static int uart_stm32_tx_dma_stop(const struct device *dev)
+{
+	const struct uart_stm32_config *cfg = cfg_of(dev);
+	const struct uart_stm32_layout *lay = layout_of(dev);
+	const struct device *dma = uart_dma_dev(cfg);
+
+	if (dma == NULL)
+		return -ENOSYS;
+
+	dma_stop(dma, cfg->tx_stream);
+	wr(dev, lay->cr3, rd(dev, lay->cr3) & ~CR3_DMAT);
+	return 0;
+}
+
 /* ---------------- ops table --------------------------------------- */
 
 const struct uart_driver_ops uart_stm32_driver_ops = {
@@ -295,6 +373,8 @@ const struct uart_driver_ops uart_stm32_driver_ops = {
 	.irq_rx_ready = uart_stm32_irq_rx_ready,
 	.irq_update = uart_stm32_irq_update,
 	.irq_callback_set = uart_stm32_irq_callback_set,
+	.tx_dma_start = uart_stm32_tx_dma_start,
+	.tx_dma_stop = uart_stm32_tx_dma_stop,
 };
 
 /* ---------------- IRQ entry --------------------------------------- */

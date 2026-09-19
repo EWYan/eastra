@@ -18,6 +18,9 @@ UART_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
     .clk_hz   = {{ n.props["clock-frequency"] }},
     .baudrate = {{ n.props["current-speed"] | default(115200) }},
     .legacy   = {{ 1 if n.compatible == "st,stm32-usart-f1" else 0 }},
+    .dma      = "{{ n.props.get("dma", "") }}",
+    .tx_stream  = {{ n.props.get("tx-stream", "0") }},
+    .tx_channel = {{ n.props.get("tx-channel", "0") }},
 );
 
 {% endfor %}

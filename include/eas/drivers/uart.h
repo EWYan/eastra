@@ -65,6 +65,25 @@ struct uart_driver_ops {
 	void (*irq_update)(const struct device *dev);
 
 	int (*irq_callback_set)(const struct device *dev, uart_irq_callback_t cb, void *user_data);
+
+	/* ---- DMA-driven TX (optional) ---- */
+
+	/**
+	 * @brief Stream a buffer out through the DMA controller and
+	 *        stream the instance's devicetree node declares.
+	 *
+	 * Arms the stream and returns immediately; completion is
+	 * asynchronous (poll the DMA driver's dma_get_status() on the
+	 * wired stream, or wire a completion callback from there).
+	 * While active the transmitter belongs to DMA -- polling or
+	 * IRQ TX on the same instance must wait for
+	 * @ref uart_tx_dma_stop.
+	 */
+	int (*tx_dma_start)(const struct device *dev, const void *buf, size_t len);
+
+	/** @brief Stop the DMA TX stream and hand the transmitter
+	 *         back to polling mode. */
+	int (*tx_dma_stop)(const struct device *dev);
 };
 
 /**
@@ -198,6 +217,29 @@ static inline int uart_irq_callback_set(const struct device *dev, uart_irq_callb
 	if (ops == NULL || ops->irq_callback_set == NULL)
 		return -ENOSYS;
 	return ops->irq_callback_set(dev, cb, user_data);
+}
+
+/**
+ * @brief Stream a buffer out via DMA (see @ref uart_driver_ops).
+ * @return 0 on success, -ENOSYS when the instance has no DMA wiring.
+ */
+static inline int uart_tx_dma_start(const struct device *dev, const void *buf, size_t len)
+{
+	const struct uart_driver_ops *ops = uart_ops(dev);
+
+	if (ops == NULL || ops->tx_dma_start == NULL)
+		return -ENOSYS;
+	return ops->tx_dma_start(dev, buf, len);
+}
+
+/** @brief Stop the DMA TX stream (see @ref uart_driver_ops). */
+static inline int uart_tx_dma_stop(const struct device *dev)
+{
+	const struct uart_driver_ops *ops = uart_ops(dev);
+
+	if (ops == NULL || ops->tx_dma_stop == NULL)
+		return -ENOSYS;
+	return ops->tx_dma_stop(dev);
 }
 
 /* ------------------------------------------------------------------ *
