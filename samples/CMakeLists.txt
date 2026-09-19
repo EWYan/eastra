@@ -3,6 +3,7 @@
 #
 
 add_subdirectory(adc)
+add_subdirectory(dma)
 add_subdirectory(audio)
 add_subdirectory(blink)
 add_subdirectory(button)

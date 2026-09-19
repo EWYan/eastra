@@ -26,6 +26,7 @@ CONFIG_SAMPLE_AUDIO=y
 CONFIG_SAMPLE_BUTTON=y
 CONFIG_SAMPLE_PING=y
 CONFIG_SAMPLE_ADC=y
+CONFIG_SAMPLE_DMA=y
 
 # Ethernet + net stack (YT8512C RMII PHY on board; the PHY
 # generates the RMII 50 MHz reference from its own 25 MHz

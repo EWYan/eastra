@@ -1,0 +1,20 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+menu "DMA sample"
+
+config SAMPLE_DMA
+	bool "DMA copy and UART marquee sample"
+	depends on DMA && FSMC
+	help
+	  Register the 'dma' shell command: 'dma' runs a memory-to-
+	  memory copy on DMA2 verified by memcmp with an IRQ completion
+	  callback; 'dma uart' streams a 4 KB ASCII marquee out of
+	  USART1 through the DT-wired DMA stream while polling the
+	  remaining-transfer counter -- the ALIENTEK DMA experiment on
+	  a serial console.  The working buffers live in the board's
+	  external SRAM (they would starve the kernel heap in internal
+	  RAM), hence the FSMC dependency.
+
+endmenu
