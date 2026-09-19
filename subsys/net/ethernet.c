@@ -86,6 +86,12 @@ net_err_t net_ethernet_out(struct net_if *iface, const uint8_t *dst_mac, struct 
 	if (iface == NULL || dst_mac == NULL || nb == NULL)
 		return NET_ERR_ARG;
 
+	/* Nothing in this stack fragments: a frame beyond the device's
+	 * MTU cannot go out and would corrupt the DMA (TCP sends are
+	 * MSS-clamped; this catches the UDP path, which has no clamp). */
+	if (iface->mtu != 0 && nb->len > (uint32_t)iface->mtu + ETH_HDR_LEN)
+		return NET_ERR_VAL;
+
 	struct eth_hdr *eth = nbuf_push(nb, ETH_HDR_LEN);
 	if (eth == NULL)
 		return NET_ERR_BUF;
