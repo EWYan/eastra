@@ -1,51 +1,130 @@
 # eastra
 
-A small, preemptive real-time kernel for bare-metal 32/64-bit RISC-V
-(RISC-V M-mode), built for learning how an RTOS works from the CLINT
-timer up to a shell.  It boots on QEMU's `virt` machine today; the
-arch/board split is meant to make porting to real silicon straightforward.
+A small, teachable, preemptive real-time OS for bare-metal 32/64-bit
+machines -- from context switch to shell to a TCP/IP stack.  It boots
+on QEMU (`virt` machines) and on real hardware (ALIENTEK STM32F407ZG
+Explorer), with an arch/board split meant to make porting
+straightforward.
 
-## What's here
+## Layout
 
-| Directory  | Contents                                                   |
-| ---------- | --------------------------------------------------------- |
-| `arch/`    | RISC-V port: trap entry, context switch, CLINT/PLIC, CSR  |
-| `kernel/`  | Scheduler, threads, mutex/sem/event, timers, heap, IRQ    |
-| `drivers/` | Serial (UART 16550)                                       |
-| `subsys/`  | Console, shell                                            |
-| `lib/`     | Minimal libc, utils (printk), heap implementation         |
-| `boards/`  | Board support: `qemu/riscv32`, `qemu/riscv64`             |
-| `soc/`     | SoC support: `qemu_virt_riscv`                             |
-| `cmake/`   | Build helpers: eas_library(), Kconfig, flags, targets     |
-| `scripts/` | Kconfig driver, style checkers                            |
-| `test/`    | `host/` unit tests; `target/` on-device kernel tests      |
+| Directory   | Contents                                                       |
+| ----------- | -------------------------------------------------------------- |
+| `arch/`     | Architecture ports: `riscv` (M-mode, CLINT/PLIC), `arm` (Armv7-M: SysTick/NVIC/PendSV), `arm64` (GIC) |
+| `kernel/`   | Scheduler, threads, semaphores, mutexes, events, message queues, tick timers, heap, IRQ dispatch |
+| `drivers/`  | Driver framework + drivers (see below)                          |
+| `subsys/`   | Console, shell, network stack (`net/`), input event bus (`input/`) |
+| `samples/`  | Runnable examples: `blink`, `audio`, `button`, `ping`           |
+| `lib/`      | Minimal libc, printk, utils                                     |
+| `boards/`   | Board support (defconfig + devicetree + bring-up)               |
+| `soc/`      | SoC glue (QEMU `virt`)                                          |
+| `cmake/`    | Build helpers: `eas_library()`, Kconfig integration, toolchains |
+| `scripts/`  | Devicetree generator, Kconfig driver, style checkers, PC-side test helpers |
+| `test/`     | `host/` unit tests (CTest); `target/` on-device test suites     |
 
-## Features
+## Kernel
 
-- Priority-preemptive scheduler with `eas_sched_lock()`/`unlock()`
-- Threads, semaphores, mutexes (with priority inheritance), event groups
-- Software timers driven by the kernel tick
-- Kconfig-based configuration (`menuconfig`, defconfigs per board)
-- Architecture abstraction via `<eas/arch.h>` porting interface, with arch/boards/soc split
-- Compiler abstraction via `cmake/toolchains/` per-compiler/arch flag layers (GCC and Clang)
-- Driver abstraction via `<eas/device.h>` api/config/data triple, with shared `struct device` layout
-- Shell with linker-collected command table
-- Host-side unit tests plus target-side tests (run on QEMU via `test_kernel`)
+- Priority-preemptive round-robin scheduler; on Cortex-M the deferred
+  context switch runs at lowest exception priority (tail-chaining
+  aware) and survives spurious PendSV wakes.
+- Threads with static or heap stacks, naming, and sleep/yield.
+- IPC: counting semaphores, recursive mutexes with priority
+  inheritance, event groups, message queues.
+- One-shot tick timers (`eas_timer`) with IRQ-safe ordered insert,
+  start/stop from any context; monotonic clock with wrap-safe
+  expiry comparisons (`CLOCK_EXPIRED`).
+- Runtime IRQ registration (`eas_irq_connect`) over a fixed vector
+  table, per-arch nesting policy.
+- Bounded heap (`eas_malloc`/`calloc`/`free`) with alignment.
 
-## Prerequisites
+## Architecture ports and boards
 
-On Ubuntu 24.04:
+The porting surface is `<eas/arch.h>`: context switch, IRQ
+lock/restore, timer tick, CPU idle.  Three ports are in tree:
 
-```
-sudo apt install cmake ninja-build gcc-riscv64-unknown-elf qemu-system-misc \
-                 python3 python3-pip clang-format
-pip install kconfiglib
-```
+| Arch     | Core machinery                                             | Boards                                            |
+| -------- | ---------------------------------------------------------- | ------------------------------------------------- |
+| `riscv`  | M-mode trap vector, CLINT timer, PLIC interrupts           | `qemu/riscv64`, `qemu/riscv32` (QEMU `virt`)      |
+| `arm`    | Armv7-M: vector table, PendSV switch, SysTick, NVIC         | `stm32f407zg-explorer` (real HW), `qemu/b-l475`   |
+| `arm64`  | EL1 exceptions, GIC interrupts, generic timer               | `qemu/arm64` (QEMU `virt`)                        |
 
-For the CMake style checker (optional): `pip install cmakelint`
+A Raspberry Pi 4B port (`raspi4b`, BCM2711) is in tree with its
+GPIO/I2C/SPI/PL011 drivers.
 
-Use `clang/lld` instead of GCC if you prefer (see `-DEAS_TOOLCHAIN`
-below).
+The actively developed hardware target is **boards/stm32f407zg-explorer**
+(ALIENTEK Explorer, STM32F407ZGT6 clone @ 168 MHz): all on-board
+peripherals are brought up and exercised on target -- see the driver
+table below.
+
+## Devicetree and the driver framework
+
+Drivers hang off a shared `struct device` (name / api / config / data /
+init triple) declared per instance from the devicetree.  Boards carry
+a `board.dts`; `scripts/dt/gen_dt.py` renders per-driver Jinja2
+templates into `generated/dt_devices.h`, giving each instance a
+`DT_<label>` device pointer and `DT_<label>_INIT()` hook.  Nodes may
+group per-entry tuples as child nodes (used by `gpio-keys`).  Drivers
+register via `eas_library()` with `WHOLE_ARCHIVE` and are gated by
+Kconfig so an image composes to exactly what the board enables.
+
+| Subsystem | Drivers                                                              |
+| --------- | -------------------------------------------------------------------- |
+| Serial    | `uart_16550` (RISC-V `virt`), `uart_pl011` (ARM), `uart_stm32` (USART) |
+| GPIO      | `gpio_stm32`, `bcm2711_gpio`                                          |
+| I2C       | `i2c_stm32` (hardware), `i2c_soft_stm32` (bit-bang), `bcm2711_i2c`     |
+| SPI       | `bcm2711_spi`                                                          |
+| I2S       | `i2s_stm32` -- double-buffered DMA playback + I2Sxext slave capture    |
+| Audio     | ES8388 codec behind a generic codec class (routes, DAI, gain/ALC, volume) |
+| SRAM      | `fsmc_sram_stm32` -- external SRAM on the FSMC bus (1 MB @ 0x68000000) |
+| Ethernet  | `e1000` (QEMU virt NIC), `eth_stm32` (MAC + DMA, YT8512C RMII PHY)     |
+| Input     | `gpio-keys` polling buttons with two-sample debounce over the input event bus |
+
+## TCP/IP stack
+
+`subsys/net` is a single-threaded lwIP-style stack: drivers post
+received frames to a mailbox from ISR context; a net thread owns all
+protocol state under one recursive core lock; periodic timers (ARP
+aging, TCP retransmit) run from the same thread.
+
+- **Buffers**: flat contiguous `nbuf`s with headroom push/pull and
+  refcounts; standard frame sizes come from a static pool (no
+  per-packet heap work, no heap lock in the RX interrupt), larger
+  allocations fall back to the heap.  Fixed `memp` pools back TCP
+  segments and bookkeeping structures.
+- **Ethernet / ARP**: framing, broadcast tagging; ARP cache with
+  pending queues (packets park until resolution) and aging.
+- **IPv4**: routing/next-hop selection, header checksums, DF set on
+  output (no fragment reassembly).
+- **ICMP**: answers echo requests in place, mirroring the requester's
+  payload; minimal ping client (the `ping` sample) with a 32-byte
+  Windows-style payload.
+- **UDP**: sockets with recv callbacks; RX checksum verification and
+  length sanity.
+- **TCP**: three-way handshake (active and passive, listener backlog
+  with accept callbacks, simultaneous open), RFC 6298 RTT estimation
+  with RTO backoff, fast retransmit on bare duplicate ACKs,
+  out-of-order receive queue with in-order delivery, peer-window flow
+  control with segment splitting and zero-window persist probes,
+  graceful close through FIN_WAIT/TIME_WAIT (including half-close
+  reception), and a receive window bounded by the out-of-order
+  capacity.
+
+Throughput on the Explorer board over 100 Mbit Ethernet: ~60 Mbit/s
+UDP TX, ~40 Mbit/s UDP RX (flood), zero-corruption delivery.
+
+## Samples and tests
+
+- `samples/`: `blink` (LED), `audio` (codec + I2S tone / mic record /
+  SRAM self-test), `button` (gpio-keys via the input event bus),
+  `ping` (ICMP echo).
+- `test/host/`: kernel data-structure unit tests under CTest, no
+  toolchain or QEMU needed.
+- `test/target/`: on-device suites -- `test_kernel` (scheduler/IPC),
+  `test_net` (nbuf/routing unit tests + `test_udp`/`test_tcp`
+  on-wire runs + `netstress` UDP tx/rx/echo) and `test_periph`
+  (gpio/i2c/spi).  PC-side peers live in `scripts/`:
+  `test_udp_helper.py`, `test_tcp_helper.py` (`--board-ip` for real
+  hardware), `netstress_helper.py`.
 
 ## Getting started
 
@@ -69,20 +148,32 @@ $
 Type `help` to list shell commands, or `test_kernel` to run the
 on-target kernel test suite.
 
-### 2. Edit the configuration
+### 2. Build and flash the STM32F407ZG Explorer
+
+```
+cmake -B build/stm32f407zg-explorer -DBOARD=stm32f407zg-explorer -GNinja
+cmake --build build/stm32f407zg-explorer
+cmake --build build/stm32f407zg-explorer --target flash   # OpenOCD + ST-Link
+```
+
+The `flash` target programs the ELF, verifies it, and resumes at the
+reset vector.  On the shell try `blink on`, `audio play`, `button`,
+`ping <pc-ip>` (PC-side peers: `python scripts/test_tcp_helper.py
+--board-ip <board-ip>`, `python scripts/test_udp_helper.py
+--bind-ip <pc-eth-ip>`, ...).
+
+### 3. Edit the configuration
 
 ```
 cmake --build build/qemu_riscv64 --target menuconfig
 cmake --build build/qemu_riscv64
 ```
 
-Common knobs: `CONFIG_TICKS_PER_SEC`, `CONFIG_NR_IRQS`,
-`CONFIG_THREAD_NAME_SIZE`, `CONFIG_MAIN_STACK_SIZE`, ...
+Common knobs: `CONFIG_TICKS_PER_SEC`, `CONFIG_MAIN_STACK_SIZE`,
+`CONFIG_NET_*` (mailbox, thread, nbuf pool), `CONFIG_TCP_*` (MSS,
+RTOs, segment pool, ooo queue), `CONFIG_ARP_*`, ...
 
-### 3. Run host-side unit tests
-
-The host tests compile parts of the kernel against a native compiler
-and run under CTest -- no cross toolchain or QEMU needed:
+### 4. Run host-side unit tests
 
 ```
 cmake -B build_host -S test/host -GNinja
@@ -90,7 +181,7 @@ cmake --build build_host
 ctest --test-dir build_host --output-on-failure
 ```
 
-### 4. Use clang/lld instead of GCC
+### 5. Use clang/lld instead of GCC
 
 ```
 cmake -B build/qemu_riscv64-clang -DBOARD=qemu/riscv64 -DEAS_TOOLCHAIN=clang -GNinja
@@ -98,7 +189,7 @@ cmake --build build/qemu_riscv64-clang
 cmake --build build/qemu_riscv64-clang --target qemu
 ```
 
-### 5. Check code style
+### 6. Check code style
 
 ```
 python scripts/check_style.py           # C + CMake, report only
