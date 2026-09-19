@@ -50,15 +50,32 @@ void eas_timer_start(struct eas_timer *timer, eas_tick_t duration)
 	if (mlist_node_in_list(&timer->node))
 		mlist_remove(&timer->node);
 
+	/* Ordered insert: walk to the first entry that expires at or
+	 * after this one.  Defensive skip: if the walk ever lands on
+	 * this timer's own node (a corrupted/duplicated link must
+	 * never self-insert -- insert_before(self) ties the node into
+	 * a self-loop and wedges every later walk). */
 	struct mlist_node *pos;
 
 	mlist_for_each(&g_timer_list, pos) {
+		if (pos == &timer->node)
+			continue;
 		struct eas_timer *t = mlist_entry(pos, struct eas_timer, node);
 		if (CLOCK_EXPIRED(timer->expire_ticks, t->expire_ticks)) {
 			break;
 		}
 	}
 	mlist_insert_before(&g_timer_list, pos, &timer->node);
+
+	arch_irq_restore(flag);
+}
+
+void eas_timer_stop(struct eas_timer *timer)
+{
+	unsigned int flag = arch_irq_lock();
+
+	if (mlist_node_in_list(&timer->node))
+		mlist_remove(&timer->node);
 
 	arch_irq_restore(flag);
 }
