@@ -35,11 +35,14 @@ set(EAS_DT_DIR ${CMAKE_BINARY_DIR}/dt)
 set(EAS_DT_INCLUDE_DIR ${EAS_GENERATED_DIR})
 set(EAS_DT_DTB ${CMAKE_BINARY_DIR}/board.dtb)
 
-# Boards' DT description is compiled and rendered through driver-
-# side, self-declaring templates (*.dt.jinja2); the in-template
-# {% set %} declarations carry compatible / output / prefix (see
-# gen_dt.py).
-file(GLOB_RECURSE EAS_DT_TEMPLATES ${EAS_ROOT}/drivers/*/*.dt.jinja2)
+# Boards' DT description is compiled and rendered through
+# self-declaring templates (*.dt.jinja2) under drivers/ and subsys/;
+# the in-template {% set %} declarations carry compatible / output /
+# prefix / declares (see gen_dt.py).
+file(GLOB_RECURSE EAS_DT_TEMPLATES
+     ${EAS_ROOT}/drivers/*/*.dt.jinja2
+     ${EAS_ROOT}/subsys/*/*.dt.jinja2)
+set(EAS_DT_TEMPLATE_ROOTS ${EAS_ROOT}/drivers ${EAS_ROOT}/subsys)
 
 set(EAS_DT_GENERATED_SOURCES "")  # filled below when generation runs
 
@@ -85,9 +88,9 @@ if(EAS_DTC_PROGRAM AND EXISTS ${EAS_BOARD_DTS} AND EAS_DT_TEMPLATES)
         if(_dt_pp_rc EQUAL 0 AND _dt_dtc_rc EQUAL 0)
             execute_process(
                 COMMAND ${Python3_EXECUTABLE} ${EAS_DT_SCRIPT}
-                        ${EAS_ROOT}/drivers ${EAS_DT_DTB}
-                        ${EAS_DT_DIR} ${EAS_DT_INCLUDE_DIR} ${EAS_BOARD_DTS}
-                        ${EAS_DT_FILES_CMAKE}
+                        ${EAS_DT_DTB} ${EAS_DT_DIR} ${EAS_DT_INCLUDE_DIR}
+                        ${EAS_BOARD_DTS} ${EAS_DT_FILES_CMAKE}
+                        ${EAS_DT_TEMPLATE_ROOTS}
                 RESULT_VARIABLE _dt_gen_rc
             )
         endif()
@@ -106,9 +109,9 @@ if(EAS_DTC_PROGRAM AND EXISTS ${EAS_BOARD_DTS} AND EAS_DT_TEMPLATES)
         COMMAND ${EAS_DTC_PROGRAM} -I dts -O dtb -@
                 -o ${EAS_DT_DTB} ${EAS_DT_DTS_PP}
         COMMAND ${Python3_EXECUTABLE} ${EAS_DT_SCRIPT}
-                ${EAS_ROOT}/drivers ${EAS_DT_DTB}
-                ${EAS_DT_DIR} ${EAS_DT_INCLUDE_DIR} ${EAS_BOARD_DTS}
-                ${EAS_DT_FILES_CMAKE}
+                ${EAS_DT_DTB} ${EAS_DT_DIR} ${EAS_DT_INCLUDE_DIR}
+                ${EAS_BOARD_DTS} ${EAS_DT_FILES_CMAKE}
+                ${EAS_DT_TEMPLATE_ROOTS}
         COMMAND ${CMAKE_COMMAND} -E touch ${EAS_DT_STAMP}
         DEPENDS ${EAS_BOARD_DTS} ${EAS_DT_TEMPLATES} ${EAS_DT_SCRIPT}
         COMMENT "DT: generating driver configuration from board.dts"

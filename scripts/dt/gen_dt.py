@@ -398,8 +398,8 @@ def resolve_interrupts(node, root):
 
 # Template declarations --------------------------------------------------------
 
-def find_templates(drivers_root):
-    """Scan driver directories for *.dt.jinja2 templates.
+def find_templates(roots):
+    """Scan the template roots for *.dt.jinja2 templates.
 
     A template is self-declaring: top-level {% set %} assignments and
     a {% macro %} carry everything gen_dt.py needs (compatible /
@@ -407,11 +407,12 @@ def find_templates(drivers_root):
     declaration file is required.
     """
     tmpl_paths = []
-    for dirpath, dirnames, filenames in os.walk(drivers_root):
-        dirnames[:] = [d for d in dirnames if not d.startswith(".")]
-        for fn in filenames:
-            if fn.endswith(".dt.jinja2"):
-                tmpl_paths.append(os.path.join(dirpath, fn))
+    for root in roots:
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+            for fn in filenames:
+                if fn.endswith(".dt.jinja2"):
+                    tmpl_paths.append(os.path.join(dirpath, fn))
     return sorted(tmpl_paths)
 
 
@@ -436,7 +437,11 @@ def load_template_declarations(env, source, tmpl_path, default_prefix):
     module namespace.  A template-set prefix/output overrides the
     default and is what the later render sees.
 
-    Returns (compatible list, required list, prefix, output, init).
+    Returns (compatible list, required list, prefix, output, init,
+    declares).  'declares' is the C type of one instance -- almost
+    always "struct device", but a template whose instances are some
+    other type (e.g. a pool set) overrides it so the dt_devices.h
+    extern matches the symbol the template emits.
     """
     try:
         tmpl = env.from_string(source)
@@ -458,7 +463,8 @@ def load_template_declarations(env, source, tmpl_path, default_prefix):
     prefix = getattr(module, "prefix", None) or default_prefix
     output = getattr(module, "output", None) or default_output_name(tmpl_path)
     init = bool(getattr(module, "init", False))
-    return compatible, required, prefix, output, init
+    declares = getattr(module, "declares", None) or "struct device"
+    return compatible, required, prefix, output, init, declares
 
 
 # Required-property lookup -----------------------------------------------------
@@ -490,13 +496,13 @@ def find_prop(node, name):
 # Main ------------------------------------------------------------------------
 
 def main():
-    if len(sys.argv) != 7:
+    if len(sys.argv) < 7:
         sys.exit(
-            "usage: gen_dt.py <drivers-root> <dtb> <out-dir> "
-            "<out-include-dir> <dts> <files-cmake>"
+            "usage: gen_dt.py <dtb> <out-dir> <out-include-dir> "
+            "<dts> <files-cmake> <template-root> [<template-root> ...]"
         )
-    (drivers_root, dtb_path, out_dir, out_inc, dts_path,
-     files_cmake) = sys.argv[1:7]
+    (dtb_path, out_dir, out_inc, dts_path, files_cmake) = sys.argv[1:6]
+    template_roots = sys.argv[6:]
 
     global _phandle_map
     root = parse_dtb(dtb_path)
@@ -527,11 +533,11 @@ def main():
     instances = []   # (stem, prefix, out_name, init, ctx_nodes)
 
     headers = []
-    for tmpl_path in find_templates(drivers_root):
+    for tmpl_path in find_templates(template_roots):
         with open(tmpl_path) as f:
             tmpl_src = f.read()
 
-        compatibles, required, prefix, out_name, init = load_template_declarations(
+        compatibles, required, prefix, out_name, init, declares = load_template_declarations(
             env, tmpl_src, tmpl_path, default_prefix(tmpl_path)
         )
 
@@ -610,11 +616,12 @@ def main():
         file_decls.append((out_name, os.path.dirname(tmpl_path)))
 
         # One extern per instance in dt_devices.h: instances are
-        # named <prefix>_<unit> by convention.
+        # named <prefix>_<unit> by convention, typed by the
+        # template's 'declares' (struct device by default).
         for ctx in ctx_nodes:
-            externs.append(f"extern struct device {prefix}_{ctx['unit']}")
+            externs.append(f"extern {declares} {prefix}_{ctx['unit']}")
         stem = os.path.basename(tmpl_path)[: -len(".dt.jinja2")]
-        instances.append((stem, prefix, out_name, init, ctx_nodes))
+        instances.append((stem, prefix, out_name, init, declares, ctx_nodes))
         print(f"gen_dt.py: {out_path} ({len(nodes)} instance(s))")
 
     # Aggregate header: extern declarations plus the stable
@@ -628,8 +635,13 @@ def main():
         macros.append((mac, value, comment))
 
     init_calls = []  # dev->init() expressions of every init-bearing instance
+    seen_stems = set()  # one DT_HAS_* macro per template with instances
 
-    for stem, prefix, out_name, init, ctx_nodes in instances:
+    for stem, prefix, out_name, init, declares, ctx_nodes in instances:
+        if stem not in seen_stems:
+            seen_stems.add(stem)
+            emit(f"DT_HAS_{stem.upper()}", "1",
+                 f"board uses a {out_name} instance")
         for ctx in ctx_nodes:
             sym = f"{prefix}_{ctx['unit']}"
             ptr = f"(&{sym})"
@@ -670,7 +682,7 @@ def main():
 
     stdout_alias = chosen_stdout_alias(root)
     if stdout_alias is not None:
-        for stem, prefix, out_name, init, ctx_nodes in instances:
+        for stem, prefix, out_name, init, declares, ctx_nodes in instances:
             for ctx in ctx_nodes:
                 if ctx["alias"] == stdout_alias:
                     emit(
