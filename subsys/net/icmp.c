@@ -6,11 +6,13 @@
  * @file
  * @brief ICMP layer implementation
  *
- * Answers echo requests (the receiving half of ping) and emits
- * destination-unreachable errors for datagrams carrying protocols the
- * stack does not serve.  Outbound echo requests plus a one-slot latch
- * for the matching reply back a minimal ping client (the "ping" shell
- * command).
+ * Answers echo requests (the receiving half of ping) -- in place,
+ * mirroring the requester's payload the way every standard stack
+ * replies -- and emits destination-unreachable errors for datagrams
+ * carrying protocols the stack does not serve.  Outbound echo
+ * requests (with the same 32-byte payload a PC ping sends) plus a
+ * one-slot latch for the matching reply back a minimal ping client
+ * (the "ping" shell command).
  */
 
 #include <stddef.h>
@@ -34,7 +36,10 @@
 /** Quoted datagram in an error message: IP header + 8 payload bytes. */
 #define ICMP_QUOTE_LEN (IPv4_HDR_LEN + 8u)
 
-static net_err_t icmp_echo_send(uint32_t dst_ip, uint8_t type, uint16_t id, uint16_t seq);
+/** Echo request payload: the 32-byte filler Windows ping sends
+ *  ("a".."w" repeating), so the board's probes read like a PC's on
+ *  the wire (ping statistics show bytes=32 both ways). */
+#define ICMP_ECHO_PAYLOAD_LEN 32u
 
 /** Latched echo reply (single outstanding ping). */
 static uint16_t g_reply_id;
@@ -77,11 +82,23 @@ void icmp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t
 			return;
 		}
 
-		struct icmp_echo_hdr *req = nbuf_data(nb, 0);
-		net_err_t err = icmp_echo_send(src_ip, ICMP_TYPE_ECHO_REPLY, net_ntohs(req->id),
-					       net_ntohs(req->seq));
-		(void)err;
-		nbuf_free(nb);
+		/* Answer in place: an echo reply is the request's
+		 * exact byte image with the type flipped (RFC 792),
+		 * so re-checksum the received buffer and send it
+		 * back as-is -- the requester's payload rides along,
+		 * the way every standard stack replies.  The reply
+		 * leaves through the interface the request arrived
+		 * on; ipv4_output reuses the headroom the RX path
+		 * pulled the IP header into. */
+		icmp->type = ICMP_TYPE_ECHO_REPLY;
+		icmp->chksum = 0;
+		icmp->chksum = net_chksum(icmp, nb->len);
+
+		/* ipv4_output consumes nb only on success. */
+		net_err_t err =
+			ipv4_output(nb, iface->ip_addr, src_ip, IPv4_PROTO_ICMP, 0, 0, iface);
+		if (err != NET_ERR_OK)
+			nbuf_free(nb);
 		return;
 	}
 
@@ -135,41 +152,40 @@ void icmp_dest_unreach(struct net_if *iface, uint32_t dst_ip, const uint8_t *ori
 		nbuf_free(nb);
 }
 
-/** Build and send one echo message (request or reply) of the given
- * type.  Payload is a bare 8-byte echo header -- no data bytes. */
-static net_err_t icmp_echo_send(uint32_t dst_ip, uint8_t type, uint16_t id, uint16_t seq)
+net_err_t icmp_echo_request(uint32_t dst_ip, uint16_t id, uint16_t seq)
 {
 	struct net_if *iface = ipv4_route(dst_ip);
 	if (iface == NULL)
 		return NET_ERR_RTE;
 
-	struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, ICMP_ECHO_HDR_LEN);
+	struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, ICMP_ECHO_HDR_LEN + ICMP_ECHO_PAYLOAD_LEN);
 	if (nb == NULL)
 		return NET_ERR_MEM;
 
-	struct icmp_echo_hdr *echo = nbuf_put(nb, ICMP_ECHO_HDR_LEN);
+	struct icmp_echo_hdr *echo = nbuf_put(nb, ICMP_ECHO_HDR_LEN + ICMP_ECHO_PAYLOAD_LEN);
 	if (echo == NULL) {
 		nbuf_free(nb);
 		return NET_ERR_BUF;
 	}
 
-	echo->type = type;
+	echo->type = ICMP_TYPE_ECHO;
 	echo->code = 0;
 	echo->chksum = 0;
 	echo->id = net_htons(id);
 	echo->seq = net_htons(seq);
-	echo->chksum = net_chksum(echo, ICMP_ECHO_HDR_LEN);
+
+	uint8_t *payload = (uint8_t *)(echo + 1);
+
+	for (unsigned int i = 0; i < ICMP_ECHO_PAYLOAD_LEN; i++)
+		payload[i] = (uint8_t)('a' + (i % 23u));
+
+	echo->chksum = net_chksum(echo, nb->len);
 
 	/* ipv4_output consumes nb only on success. */
 	net_err_t err = ipv4_output(nb, iface->ip_addr, dst_ip, IPv4_PROTO_ICMP, 0, 0, iface);
 	if (err != NET_ERR_OK)
 		nbuf_free(nb);
 	return err;
-}
-
-net_err_t icmp_echo_request(uint32_t dst_ip, uint16_t id, uint16_t seq)
-{
-	return icmp_echo_send(dst_ip, ICMP_TYPE_ECHO, id, seq);
 }
 
 bool icmp_echo_reply_take(uint16_t id, uint16_t seq, uint32_t *src_ip)
