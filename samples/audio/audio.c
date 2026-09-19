@@ -58,29 +58,11 @@ static const int16_t sine_tab[SINE_TAB_LEN] = {
 };
 
 /* The two DMA buffers: interleaved L/R 16-bit frames.  They live
- * in the external SRAM (kernel-heap relief: 8 KB of demo buffers
- * in .bss starve the net thread, which is heap-resident) -- the
- * audio window is [0, 72 KB): recording store at the base, the
- * ring buffers at +64 KB.  Bound lazily by sram_window(). */
-static int16_t (*bufs)[BUF_FRAMES * 2];
-static int16_t (*rec_bufs)[BUF_FRAMES * 2];
-static int16_t *rec_store;
-
-/** Map the audio window in the external SRAM; 0 on success. */
-static int sram_window(void)
-{
-	const struct device *sram = DT_SRAM1;
-	uint8_t *win;
-
-	if (sram_enable(sram) != 0)
-		return -1;
-	win = (uint8_t *)sram_mem_base(sram);
-
-	rec_store = (int16_t *)win;
-	bufs = (int16_t(*)[BUF_FRAMES * 2])(win + 64u * 1024u);
-	rec_bufs = (int16_t(*)[BUF_FRAMES * 2])(win + 68u * 1024u);
-	return 0;
-}
+ * in the external FSMC SRAM (.ext_ram section, placed by the
+ * linker; the board bring-up configures the controller before
+ * anything runs) -- internal RAM's leftover is precious and the
+ * heap now lives in the CCM. */
+static int16_t bufs[2][BUF_FRAMES * 2] __attribute__((section(".ext_ram")));
 
 static unsigned cur; /* buffer index the ISR just finished */
 
@@ -127,10 +109,6 @@ static void play_cmd(void)
 		printk("audio: codec init failed\n");
 		return;
 	}
-	if (sram_window() != 0) {
-		printk("audio: ext sram unavailable\n");
-		return;
-	}
 
 	codec_power_cfg(DT_ES8388, true, false);                 /* DAC on, ADC off  */
 	codec_output_route(DT_ES8388, true, true);               /* headphone + spk  */
@@ -167,16 +145,19 @@ static void play_cmd(void)
 
 /* Capture DMA buffers: interleaved L/R 16-bit frames, dropped L/R
  * duplication -- the recording is stored mono (L only).  Lives in
- * the external-SRAM audio window (see sram_window()). */
+ * the external FSMC SRAM (.ext_ram), like the playback rings. */
 #define REC_SECONDS 2u
 #define REC_HZ      16000u /* capture rate; 2 s mono fits the ext SRAM */
+
+static int16_t rec_bufs[2][BUF_FRAMES * 2] __attribute__((section(".ext_ram")));
 
 static volatile unsigned rec_count;  /* drain ISR invocations        */
 static volatile unsigned rec_latest; /* buffer just completed (ISR)  */
 static volatile int rec_peak;        /* max |sample| since start     */
 
-/* Recording destination: the external-SRAM audio window base,
- * mono 16-bit.  Bound by sram_window() from the commands. */
+/* Recording destination: the external FSMC SRAM (.ext_ram), mono
+ * 16-bit. */
+static int16_t rec_store[REC_SECONDS * REC_HZ] __attribute__((section(".ext_ram")));
 static volatile unsigned rec_frames; /* frames stored so far         */
 static unsigned rec_pos;             /* playback position (frames)   */
 static unsigned rec_len;             /* recording length (frames)    */
@@ -228,19 +209,12 @@ static void rec_drain(const struct device *dev)
 
 static void rec_cmd(void)
 {
-	const struct device *sram = DT_SRAM1;
-	uint32_t need = REC_SECONDS * REC_HZ * sizeof(int16_t);
-
 	printk("audio: codec init...\n");
 	if (codec_init(DT_ES8388) != 0) {
 		printk("audio: codec init failed\n");
 		return;
 	}
 
-	if (sram_window() != 0 || sram_mem_size(sram) < need) {
-		printk("audio: ext sram unavailable (%u bytes needed)\n", need);
-		return;
-	}
 	rec_len = REC_SECONDS * REC_HZ;
 	rec_pos = 0;
 
