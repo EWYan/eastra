@@ -44,8 +44,9 @@ void eas_boot(void)
 	eas_board_init();
 
 #ifdef CONFIG_MALLOC_DEFAULT_HEAP
-	/* Kernel heap over the RAM region reserved by the linker
-	 * script. */
+	/* Kernel heap over the region reserved by the linker script
+	 * (which decides where that is -- internal RAM on most boards,
+	 * CCM where the SoC has one). */
 	eas_malloc_init(__heap_start__, (size_t)(__heap_end__ - __heap_start__));
 #endif
 

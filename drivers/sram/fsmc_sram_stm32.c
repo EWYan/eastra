@@ -96,6 +96,15 @@ int fsmc_sram_device_init(const struct device *dev)
 	if (cfg_of(dev)->bank == 0 || cfg_of(dev)->bank > 4u)
 		return -1;
 
+	/* Program the bank timing right here: after DT_x_INIT() the
+	 * controller is fully usable -- memory-mapped .ext_ram
+	 * buffers need no runtime enable from anyone.  The .enable
+	 * op re-runs the same programming for callers that want it. */
+	int rc = fsmc_sram_enable(dev);
+
+	if (rc != 0)
+		return rc;
+
 	((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
 	return 0;
 }

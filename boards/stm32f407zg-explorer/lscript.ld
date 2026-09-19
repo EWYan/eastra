@@ -8,8 +8,9 @@
  *
  * Cortex-M memory layout: the vector table heads the flash (aliased
  * at 0x0 for the reset fetch), .data carries a load image in flash
- * that head.S copies into SRAM, and the ISR stack + heap fill the
- * rest of RAM.
+ * that head.S copies into SRAM, the ISR stack tops the internal
+ * RAM, the kernel heap lives in the CCM, and large DMA buffers can
+ * be placed in the external FSMC SRAM through the .ext_ram section.
  *
  * Run through the C preprocessor (gcc -E -P) at build time; CONFIG_*
  * macros are injected via -imacros autoconf.h.
@@ -26,9 +27,19 @@ MEMORY
      * from flash, which is how the reset vector fetch finds the
      * table at the flash base. */
     FLASH (rx)  : ORIGIN = 0x08000000, LENGTH = 1M
-    /* 112 KiB SRAM1 + 16 KiB SRAM2, contiguous.  The 64 KiB CCM
-     * at 0x10000000 (no generic DMA access) stays unused. */
+    /* 112 KiB SRAM1 + 16 KiB SRAM2, contiguous. */
     RAM   (rwx) : ORIGIN = CONFIG_RAM_BASE, LENGTH = CONFIG_RAM_SIZE
+    /* 64 KiB CCM: core-only (the DMA controllers cannot reach
+     * it), so it hosts CPU-only data -- the kernel heap lives
+     * here entirely, freeing the internal-RAM leftover for
+     * static data. */
+    CCM   (rwx) : ORIGIN = 0x10000000, LENGTH = 64K
+    /* 1 MiB external SRAM behind FSMC NE3.  NOLOAD sections
+     * only: the controller is configured by board bring-up, long
+     * after .data/.bss initialization, so nothing here may need
+     * boot-time initialization.  Buffers land via
+     * __attribute__((section(".ext_ram"))). */
+    EXT_SRAM (rw) : ORIGIN = 0x68000000, LENGTH = 1M
 }
 
 PHDRS
@@ -75,18 +86,31 @@ SECTIONS
         __bss_end__ = .;
     } > RAM :data
 
-    /* Boot / ISR stack (handlers run on the MSP), then the heap
-     * fills the rest of RAM. */
+    /* Boot / ISR stack (handlers run on the MSP).  The RAM below
+     * the stack top stays free for static data (.bss growth). */
     . = ALIGN(8);
     __isr_stack_bottom__ = .;
     . += CONFIG_ISR_STACK_SIZE;
     __isr_stack_top__ = .;
 
-    . = ALIGN(8);
-    __heap_start__ = .;
-    __heap_end__   = ORIGIN(RAM) + LENGTH(RAM);
-
     PROVIDE(end = .);
+
+    /* The kernel heap lives in the CCM: core-only (no DMA reach
+     * -- nothing in the heap is ever DMA'd; buffers come from the
+     * static nbuf pools or .ext_ram), which frees the whole
+     * internal-RAM leftover for static data.  The kernel only
+     * ever sees __heap_start__/__heap_end__. */
+    __heap_start__ = ORIGIN(CCM);
+    __heap_end__   = ORIGIN(CCM) + LENGTH(CCM);
+
+    /* External SRAM: buffers placed via section(".ext_ram").
+     * Reserved, never initialized (NOLOAD). */
+    .ext_ram (NOLOAD) : ALIGN(4) {
+        __ext_ram_start__ = .;
+        KEEP(*(.ext_ram))
+        . = ALIGN(4);
+        __ext_ram_end__ = .;
+    } > EXT_SRAM
 
     /DISCARD/ : { *(.note.GNU-stack) }
 }
