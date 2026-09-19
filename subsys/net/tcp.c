@@ -28,6 +28,8 @@
 #include <eas/mm.h>
 
 #include <eas/net/err.h>
+#include <eas/net/arp.h>
+#include <eas/net/ethernet.h>
 #include <eas/net/net.h>
 #include <eas/net/nbuf.h>
 #include <eas/net/net_if.h>
@@ -144,7 +146,21 @@ void tcp_seg_retransmit(struct tcp_sock *sock, struct tcp_seg *seg, eas_tick_t n
 	NET_DBG("rtx :%u seq=%u attempt %u\n", sock->local_port, net_ntohl(seg->tcp->seq),
 		seg->rtx_retries);
 
-	if (seg->nb != NULL && seg->iface != NULL && seg->iface->dev_output != NULL)
+	/* Only resend frames that actually reached the wire -- and only
+	 * the ARP/Ethernet egress needs the test: there, a segment still
+	 * parked in an ARP pending queue has no Ethernet header yet
+	 * (payload sits IPv4_HDR_LEN below the TCP header, not
+	 * IPv4_HDR_LEN + ETH_HDR_LEN; ipv4_output always builds the
+	 * minimal 20-byte IP header), and resending it would emit a
+	 * headerless IP packet.  Through a raw-IP output (the unit-test
+	 * fake, a future PPP link) the frame is complete the moment
+	 * ipv4_output succeeds. */
+	bool wire_ready = true;
+	if (seg->iface->output == arp_output)
+		wire_ready = seg->nb->payload == (uint8_t *)seg->tcp - (IPv4_HDR_LEN + ETH_HDR_LEN);
+
+	if (seg->nb != NULL && seg->tcp != NULL && seg->iface != NULL &&
+	    seg->iface->dev_output != NULL && wire_ready)
 		seg->iface->dev_output(seg->iface->dev, seg->nb->payload, seg->nb->len);
 
 	/* The new deadline may no longer be the earliest: re-sort. */
