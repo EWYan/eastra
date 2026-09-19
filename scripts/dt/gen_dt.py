@@ -59,7 +59,13 @@ Template context (what the template sees):
     interrupts  list of interrupt numbers (parent cells resolved)
     props       dict of all other properties, values already typed:
                 int, str, or list of ints
-  prefix     variable-name prefix (from the template or the default)
+    children    list of child nodes (status="okay" only), each with
+                the same shape (name/label/props/...), recursively.
+                Lets a driver node group per-entry tuples as child
+                nodes (e.g. one gpio-keys node with one child per
+                button), instead of flattening them into parallel
+                property arrays.
+    prefix     variable-name prefix (from the template or the default)
 
 The required list is validated before rendering so missing node
 properties surface at build time with the node name.
@@ -544,19 +550,41 @@ def main():
         # Build the render context: plain dicts/lists for the template.
         ctx_nodes = []
         parent_of = {id(c): p for p in walk(root) for c in p.children}
+
+        def ctx_of(node, unit):
+            return {
+                "name": node.name,
+                "label": symbol_map.get(id(node)),
+                "alias": alias_of.get(id(node)),
+                "compatible": node.props["compatible"].str
+                if "compatible" in node.props
+                else None,
+                "unit": unit,
+                "reg": resolve_reg(node, parent_of.get(id(node), root)),
+                "interrupts": resolve_interrupts(node, root),
+                "props": {k: p.value for k, p in node.props.items()},
+                "children": [],
+            }
+
+        def ctx_children(node):
+            """Render context for a node's status="okay" children,
+            in DT order.  Children without a compatible still get a
+            context (they are plain grouping/tuple nodes); unit
+            numbering is local to the parent."""
+            out = []
+            for i, child in enumerate(node.children):
+                status = child.props.get("status")
+                if status is not None and status.str != "okay":
+                    continue
+                ctx = ctx_of(child, i)
+                ctx["children"] = ctx_children(child)
+                out.append(ctx)
+            return out
+
         for unit, node in enumerate(nodes):
-            ctx_nodes.append(
-                {
-                    "name": node.name,
-                    "label": symbol_map.get(id(node)),
-                    "alias": alias_of.get(id(node)),
-                    "compatible": node.props["compatible"].str,
-                    "unit": unit,
-                    "reg": resolve_reg(node, parent_of.get(id(node), root)),
-                    "interrupts": resolve_interrupts(node, root),
-                    "props": {k: p.value for k, p in node.props.items()},
-                }
-            )
+            ctx = ctx_of(node, unit)
+            ctx["children"] = ctx_children(node)
+            ctx_nodes.append(ctx)
 
         required = [str(r) for r in required]
         for node, ctx in zip(nodes, ctx_nodes):
