@@ -5,15 +5,22 @@ test_tcp_helper.py - Host-side peers for the "test_tcp" shell command.
 Starts two TCP peers:
 
   1. TCP server on :8888            (eastra connects as client)
-  2. TCP client -> localhost:9999   (connects to eastra as server,
-     via QEMU hostfwd tcp::9999-:9999)
+  2. TCP client -> board :9999      (connects to eastra as server;
+     QEMU: via hostfwd tcp::9999-:9999 on localhost, hardware: straight
+     to the board IP)
 
 Usage:
 
-  python3 scripts/test_tcp_helper.py &
-  cmake --build build/qemu_riscv64 --target qemu
-  $ test_tcp
+  QEMU (default, client via localhost hostfwd):
+    python3 scripts/test_tcp_helper.py &
+    cmake --build build/qemu_riscv64 --target qemu
+    $ test_tcp
+
+  Real hardware (direct cable, board 192.168.1.10, PC 192.168.1.5):
+    python3 scripts/test_tcp_helper.py --board-ip 192.168.1.10
+    $ test_tcp 192.168.1.5
 """
+import argparse
 import socket
 import threading
 import time
@@ -22,6 +29,8 @@ import signal
 
 SRV_PORT = 8888   # host-side server (eastra is client)
 CLI_PORT = 9999   # guest-side server (eastra is server, via hostfwd)
+
+BOARD_IP = "127.0.0.1"
 
 
 def log(msg):
@@ -80,17 +89,18 @@ def tcp_server():
 
 
 def tcp_client():
-    """Connect to eastra's :9999 via QEMU hostfwd.
+    """Connect to eastra's :9999 (hostfwd on localhost, or the board
+    IP directly on real hardware).
 
     The guest only listens once the test_tcp server test runs, and a
     premature connect is answered with a RST (closed port), so retry
     the whole exchange until the guest is ready."""
-    log(f"TCP client: waiting to connect to localhost:{CLI_PORT}")
+    log(f"TCP client: waiting to connect to {BOARD_IP}:{CLI_PORT}")
     for attempt in range(1, 31):
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         s.settimeout(2)
         try:
-            s.connect(("127.0.0.1", CLI_PORT))
+            s.connect((BOARD_IP, CLI_PORT))
             s.sendall(b"ping-from-host")
             expected = b"pong-from-guest"
             data = recv_exact(s, expected)
@@ -104,11 +114,22 @@ def tcp_client():
             log(f"  :{CLI_PORT} attempt {attempt} failed: {e}")
         s.close()
         time.sleep(1)
-    log(f"  gave up connecting to localhost:{CLI_PORT} after 30 attempts")
+    log(f"  gave up connecting to {BOARD_IP}:{CLI_PORT} after 30 attempts")
 
 
 def main():
+    global BOARD_IP
+
     signal.signal(signal.SIGINT, lambda *_: sys.exit(0))
+
+    p = argparse.ArgumentParser(description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--board-ip", default=BOARD_IP,
+                   help="board address for the client peer (default: %(default)s, "
+                        "i.e. QEMU hostfwd on localhost; on a direct cable pass "
+                        "the board IP, e.g. 192.168.1.10)")
+    args = p.parse_args()
+    BOARD_IP = args.board_ip
 
     threads = [
         threading.Thread(target=tcp_server, daemon=True),
@@ -118,8 +139,11 @@ def main():
         t.start()
 
     log("All peers started.  Now run:")
-    log("  cmake --build build/qemu_riscv64 --target qemu")
-    log("  (then type 'test_tcp' at the $ prompt)")
+    if BOARD_IP == "127.0.0.1":
+        log("  cmake --build build/qemu_riscv64 --target qemu")
+        log("  (then type 'test_tcp' at the $ prompt)")
+    else:
+        log(f"  (on the board:) test_tcp <this-pc-ip>")
     log("Press Ctrl-C to stop.\n")
 
     try:

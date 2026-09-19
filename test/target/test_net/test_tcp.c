@@ -15,17 +15,24 @@
  *     ESTABLISHED), the accept callback and the data path (tcp_send,
  *     ACK-driven sliding, recv delivery) without hardware.
  *
- *   - Two on-wire TCP runs against host-side peers (requires
- *     CONFIG_E1000 and scripts/test_tcp_helper.py on the host):
- *       1. eastra as client: tcp_connect() to 10.0.2.2:8888,
+ *   - Two on-wire TCP runs against host-side peers (requires a NIC
+ *     and scripts/test_tcp_helper.py on the host):
+ *       1. eastra as client: tcp_connect() to <peer-ip>:8888,
  *          then tcp_send()/recv data with the host server.
  *       2. eastra as server: tcp_listen() on :9999; a host TCP
- *          client connects via QEMU hostfwd; the accepted child
- *          receives and replies with data.
+ *          client connects (QEMU: via hostfwd to localhost; real
+ *          hardware: straight to the board IP) and the accepted
+ *          child receives and replies with data.
  *
- *   python3 scripts/test_tcp_helper.py &
- *   cmake --build build/qemu_riscv64 --target qemu
- *   $ test_tcp
+ *   The peer defaults to the QEMU user-network gateway; on real
+ *   hardware pass the PC's address, and tell the helper where the
+ *   board lives:
+ *
+ *   QEMU:  python3 scripts/test_tcp_helper.py &
+ *          cmake --build build/qemu_riscv64 --target qemu
+ *          $ test_tcp
+ *   cable: python3 scripts/test_tcp_helper.py --board-ip <board-ip>
+ *          $ test_tcp <pc-ip>
  */
 
 #include <stddef.h>
@@ -644,7 +651,7 @@ static void test_tcp_active_close(void)
 #define TCP_CLI_PORT 9999u
 #define TCP_CLI_WAIT 5000u
 
-static void test_tcp_client_handshake(void)
+static void test_tcp_client_handshake(uint32_t peer_ip)
 {
 	struct net_if *iface = net_if_default;
 	if (iface == NULL) {
@@ -670,14 +677,14 @@ static void test_tcp_client_handshake(void)
 			sock = tcp_new();
 			if (sock != NULL) {
 				tcp_bind(sock, 0, 0);
-				tcp_connect(sock, NET_MAKE_IP(10, 0, 2, 2), TCP_SRV_PORT);
+				tcp_connect(sock, peer_ip, TCP_SRV_PORT);
 			}
 		}
 		eas_thread_sleep(100);
 	}
 	TEST_ASSERT_NOT_NULL(sock, "client socket lost");
 	TEST_ASSERT_EQ(sock->state, (long)TCP_ESTABLISHED,
-		       "client handshake did not complete (host server on 10.0.2.2:8888?)");
+		       "client handshake did not complete (peer server up?)");
 
 	/* Data both ways: we send, the host server echoes a reply. */
 	tcp_recv(sock, test_tcp_recv_cb, NULL);
@@ -699,7 +706,9 @@ static void test_tcp_client_handshake(void)
 	TEST_ASSERT_EQ(sock->state, (long)TCP_CLOSED, "close did not complete");
 
 	tcp_remove(sock);
-	printk("  tcp client handshake + send/recv/close OK (host 10.0.2.2:%u)\n", TCP_SRV_PORT);
+	printk("  tcp client handshake + send/recv/close OK (peer %u.%u.%u.%u:%u)\n",
+	       NET_IP4_OCTET0(peer_ip), NET_IP4_OCTET1(peer_ip), NET_IP4_OCTET2(peer_ip),
+	       NET_IP4_OCTET3(peer_ip), TCP_SRV_PORT);
 }
 
 static void test_tcp_server_handshake(void)
@@ -762,8 +771,15 @@ static void test_tcp_server_handshake(void)
 static void test_tcp_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 {
 	(void)self;
-	(void)argc;
-	(void)argv;
+
+	/* On-wire peer: the QEMU user-network gateway by default, the
+	 * PC's address on a direct cable. */
+	uint32_t peer_ip = NET_MAKE_IP(10, 0, 2, 2);
+
+	if (argc > 2 || (argc == 2 && !ipv4_parse(argv[1], &peer_ip))) {
+		printk("usage: test_tcp [a.b.c.d]\n");
+		return;
+	}
 
 	EAS_TEST_RESET();
 
@@ -780,7 +796,7 @@ static void test_tcp_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[]
 
 	test_tcp_passive_close();
 	test_tcp_active_close();
-	test_tcp_client_handshake();
+	test_tcp_client_handshake(peer_ip);
 	test_tcp_server_handshake();
 
 	if (EAS_TEST_FAILURES() == 0)
@@ -789,4 +805,4 @@ static void test_tcp_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[]
 		printk("\n[test_tcp] %d FAILURE(S)\n", EAS_TEST_FAILURES());
 }
 
-EAS_SHELL_CMD_ADD(test_tcp, test_tcp_cmd, "run TCP handshake/data tests");
+EAS_SHELL_CMD_ADD(test_tcp, test_tcp_cmd, "run TCP handshake/data tests [a.b.c.d]");
