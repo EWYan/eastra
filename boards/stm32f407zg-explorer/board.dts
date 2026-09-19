@@ -44,8 +44,11 @@
 		};
 
 		frame {
+			/* 6 blocks: the flood/TCP workload peaks well
+			 * below this; internal RAM is budgeted tight
+			 * and every block here costs 1.7 KB of it. */
 			payload = <1600>;
-			blocks = <8>;
+			blocks = <6>;
 		};
 	};
 
