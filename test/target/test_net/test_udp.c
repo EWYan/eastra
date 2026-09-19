@@ -64,6 +64,15 @@ static void test_udp_echo(uint32_t dest_ip)
 
 	static const uint8_t payload[] = "eastra udp echo test";
 
+	/* Reset the exchange state: g_echo_got stays set from a previous
+	 * run, which would end the wait loop before this run's reply
+	 * arrives -- and the assert would then read a stale/NULL
+	 * g_echo_nb (through NULL, the vector table at 0x0 is readable
+	 * on Cortex-M, so it fails with a bogus payload mismatch
+	 * instead of faulting). */
+	g_echo_got = false;
+	g_echo_nb = NULL;
+
 	struct udp_sock *sock = udp_new();
 	TEST_ASSERT_NOT_NULL(sock, "udp_new failed");
 	TEST_ASSERT_EQ(udp_bind(sock, 0, ECHO_PORT), NET_ERR_OK, "udp_bind failed");
