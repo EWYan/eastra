@@ -1,0 +1,25 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# Input driver configuration
+#
+
+config GPIO_KEYS
+	bool "GPIO buttons driver (polling)"
+	depends on INPUT
+	default n
+	help
+	  Polling gpio-keys driver over the input event bus: samples
+	  every device-tree button every INPUT_POLL_MS, debounces and
+	  reports press/release events (include/eas/input.h).  The
+	  buttons come from the device tree (gpio-keys node).
+
+config GPIO_KEYS_MAX_BUTTONS
+	int "Maximum buttons per gpio-keys instance"
+	default 8
+	depends on GPIO_KEYS
+	help
+	  Static upper bound for one instance's button table and
+	  level state.  Each button costs one level byte plus one
+	  table entry (pointer + pin + polarity).
+

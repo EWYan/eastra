@@ -1,0 +1,30 @@
+{#
+ # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ # SPDX-License-Identifier: Apache-2.0
+ #
+ # GPIO keys DT configuration template.
+ # required: label; one child node per button carrying:
+ #   gpios  = <bank-name pin active-low>   (e.g. "e" 4 1)
+ # Children are matched as plain tuple nodes (no compatible).
+ #}
+{% set compatible = ["gpio-keys"] %}
+{% set required = ["label"] %}
+{% set init = true %}
+/* Generated from board.dts by gen_dt.py -- do not edit. */
+
+#include "gpio_keys_prv.h"
+#include <generated/dt_devices.h>
+
+{% for n in nodes -%}
+GPIO_KEYS_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
+    .buttons = (const struct gpio_keys_button[]){
+{% for c in n.children %}
+{% set g = c.props["gpios"].split(" ") %}
+        { .port = DT_GPIO{{ g[0] | upper }}, .pin = {{ g[1] }},
+          .active_low = {{ g[2] }} },
+{% endfor %}
+    },
+    .num_buttons = {{ n.children | length }},
+);
+
+{% endfor %}
