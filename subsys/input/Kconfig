@@ -1,0 +1,34 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# Input subsystem configuration
+#
+
+menu "Input"
+
+config INPUT
+	bool "Input event subsystem"
+	default n
+	help
+	  Event bus for human-input devices: drivers report
+	  (device, code, value) state changes and consumers listen via
+	  input_listener_register().  See include/eas/input.h.
+
+config INPUT_MAX_LISTENERS
+	int "Maximum registered event listeners"
+	default 4
+	depends on INPUT
+	help
+	  Number of listener slots in the registry.  Each slot is
+	  one function pointer plus one user-data pointer.
+
+config INPUT_POLL_MS
+	int "Button poll interval (ms)"
+	default 20
+	depends on INPUT
+	help
+	  How often gpio-keys style devices sample their pins.  Every
+	  sample goes through the debounce counter, so effective
+	  latency for a state change is one to two polls.
+
+endmenu

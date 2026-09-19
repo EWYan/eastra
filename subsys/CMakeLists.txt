@@ -5,3 +5,4 @@
 add_subdirectory(console)
 add_subdirectory(shell)
 add_subdirectory(net)
+add_subdirectory(input)
