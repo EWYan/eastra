@@ -1,0 +1,41 @@
+{#
+ # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ # SPDX-License-Identifier: Apache-2.0
+ #
+ # nbuf pool set: one "eas,nbuf-pools" node with one child per pool.
+ # Each child carries:
+ #   payload = <usable payload bytes per block>  (int)
+ #   blocks  = <number of blocks>                (int)
+ # The children are rendered sorted by payload, so the table nbuf.c
+ # walks is ascending by capacity and a first fit is a best fit.
+ #}
+{% set compatible = ["eas,nbuf-pools"] %}
+{% set declares = "struct nbuf_pools" %}
+{% set output = "nbuf_pools_dt.c" %}
+/* Generated from board.dts by gen_dt.py -- do not edit. */
+
+#include <stdint.h>
+
+#include <eas/net/nbuf.h>
+
+#include "memp.h"
+#include "nbuf_pools.h"
+
+{% for n in nodes %}
+{% set pools = n.children | sort(attribute='props.payload') %}
+{% for c in pools %}
+{% set payload = c.props["payload"] %}
+{% set blocks = c.props["blocks"] %}
+MEMPOOL_DECLARE_ALIGN({{ prefix }}_{{ n.unit }}_p{{ loop.index0 }}, {{ blocks }},
+		NBUF_POOL_BLOCK({{ payload }}), MEMP_DEFAULT_ALIGN);
+{% endfor %}
+static const struct memp_des *const {{ prefix }}_{{ n.unit }}_table[] = {
+{% for c in pools %}
+		MEMPOOL_DESC({{ prefix }}_{{ n.unit }}_p{{ loop.index0 }}),
+{% endfor %}
+};
+struct nbuf_pools {{ prefix }}_{{ n.unit }} = {
+	.pools = {{ prefix }}_{{ n.unit }}_table,
+	.count = {{ pools | length }},
+};
+{% endfor %}

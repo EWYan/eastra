@@ -187,17 +187,4 @@ config NET_NBUF_ALIGN
 	  burst alignment.  Each nbuf allocation grows by up to
 	  (NET_NBUF_ALIGN - 1) bytes.
 
-config NET_NBUF_POOL_SIZE
-	int "Static nbuf pool size (blocks)"
-	default 8
-	depends on NET
-	help
-	  Number of standard-size nbuf blocks served without the heap
-	  (frame-sized RX copies and MSS-sized TCP/UDP sends, roughly
-	  NET_NBUF_HEADROOM + NET_NBUF_PAYLOAD_SIZE bytes each).  The
-	  pool removes the per-packet malloc/free pair and the heap
-	  lock from the RX interrupt path; requests beyond the pool
-	  capacity or size budget fall back to the heap.  0 disables
-	  the pool (all nbufs on the heap).
-
 endmenu

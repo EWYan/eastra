@@ -31,6 +31,24 @@
 		gpio0 = &gpiof;
 	};
 
+	/* Net-stack buffer pools: one child per size class --
+	 * payload = usable bytes per block (protocol headroom rides on
+	 * top), blocks = block count.  Served smallest-fit first, heap
+	 * as the overflow. */
+	nbuf_pools: nbuf-pools {
+		compatible = "eas,nbuf-pools";
+
+		small {
+			payload = <128>;
+			blocks = <8>;
+		};
+
+		frame {
+			payload = <1600>;
+			blocks = <8>;
+		};
+	};
+
 	soc {
 		#address-cells = <1>;
 		#size-cells = <1>;

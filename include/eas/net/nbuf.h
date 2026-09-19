@@ -81,17 +81,15 @@ struct nbuf {
 #define NBUF_FLAG_BROADCAST 0x01u
 /** This nbuf carries a multicast Ethernet frame (RX). */
 #define NBUF_FLAG_MULTICAST 0x02u
-/** Served from the static standard-size pool (see nbuf_init());
- * nbuf_free() returns it there instead of the heap. */
-#define NBUF_FLAG_POOLED 0x04u
 
 /**
  * @brief Allocate an nbuf with custom headroom and payload size.
  *
- * Standard-size allocations (headroom <= NET_NBUF_HEADROOM and size
- * <= NET_NBUF_PAYLOAD_SIZE) are served from a static pool when
- * CONFIG_NET_NBUF_POOL_SIZE > 0; oversized or odd-sized requests, and
- * everything while the pool is exhausted, fall back to the heap.
+ * Served from the devicetree-described static pool set
+ * (eas,nbuf-pools) when a pool's block budget fits -- the smallest
+ * fitting class wins, a full class falls through to the next larger
+ * one.  Boards without an nbuf-pools node, and requests beyond every
+ * class's budget or with every pool exhausted, go to the heap.
  *
  * @param headroom  Bytes to reserve before the data area.
  * @param size   Maximum payload capacity needed.
@@ -100,10 +98,10 @@ struct nbuf {
 struct nbuf *nbuf_alloc(uint16_t headroom, uint16_t size);
 
 /**
- * @brief Build the static standard-size nbuf pool's free list.
+ * @brief Build every DT-described pool's free list.
  *
- * Called once from net_init(); without it every allocation falls
- * back to the heap (the pool's free pointer starts NULL).
+ * Called once from net_init(); without it the pool free lists start
+ * empty and every allocation runs on the heap.
  */
 void nbuf_init(void);
 

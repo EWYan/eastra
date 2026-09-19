@@ -87,10 +87,11 @@ protocol state under one recursive core lock; periodic timers (ARP
 aging, TCP retransmit) run from the same thread.
 
 - **Buffers**: flat contiguous `nbuf`s with headroom push/pull and
-  refcounts; standard frame sizes come from a static pool (no
-  per-packet heap work, no heap lock in the RX interrupt), larger
-  allocations fall back to the heap.  Fixed `memp` pools back TCP
-  segments and bookkeeping structures.
+  refcounts; the buffer pool set is described in the devicetree
+  (`eas,nbuf-pools`: block classes from small control packets to full
+  frames), served smallest-fit first without the heap or its lock in
+  the RX interrupt, with the heap as overflow.  Fixed `memp` pools
+  back TCP segments and bookkeeping structures.
 - **Ethernet / ARP**: framing, broadcast tagging; ARP cache with
   pending queues (packets park until resolution) and aging.
 - **IPv4**: routing/next-hop selection, header checksums, DF set on

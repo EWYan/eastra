@@ -7,15 +7,19 @@
  * @brief Network buffer (nbuf) implementation
  *
  * Flat contiguous buffer with headroom, reference counting, and
- * push/pull/append operations.  Each nbuf is a single heap allocation:
+ * push/pull/append operations.  Each nbuf is a single allocation:
  *
  *   [struct nbuf] [headroom] [payload ...]
  *
  * The struct is placed at the start of the allocation so a single
  * eas_malloc / eas_free pair manages the entire object.
+ *
+ * Allocations prefer the devicetree-described static pool set
+ * (eas,nbuf-pools: blocks, no heap lock from the RX interrupt) --
+ * first fit over the capacity-ascending table, a full pool falling
+ * through to the next class -- and fall back to the heap.
  */
 
-#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -25,66 +29,86 @@
 
 #include <eas/net/nbuf.h>
 
+#include <generated/dt_devices.h>
+
 #include "memp.h"
+#include "nbuf_pools.h"
 
-#if CONFIG_NET_NBUF_ALIGN
-#define NBUF_ALIGN CONFIG_NET_NBUF_ALIGN
-#else
-#define NBUF_ALIGN (2U * sizeof(void *))
-#endif
-
-/* Standard-size packets (frame-sized RX copies, MSS-sized TCP and UDP
- * sends) come from a static pool instead of the heap: no per-packet
- * malloc/free, no fragmentation, and none of the jitter of taking the
- * heap lock from the RX interrupt.  Larger or odd-sized requests fall
- * back to the heap, so the pool is a pure fast path. */
-#if CONFIG_NET_NBUF_POOL_SIZE > 0
-#define NBUF_POOL MEMPOOL_DESC(net_nbuf_pool)
-MEMPOOL_DECLARE(net_nbuf_pool, CONFIG_NET_NBUF_POOL_SIZE,
-		sizeof(struct nbuf) + eas_align_mask(NBUF_ALIGN) + NET_NBUF_HEADROOM +
-			NET_NBUF_PAYLOAD_SIZE);
-#endif
+/* The eas,nbuf-pools instance (extern in dt_devices.h) exists only
+ * when board.dts describes one; boards without it run every nbuf on
+ * the heap.  Referenced by its template-guaranteed symbol, not the
+ * DT_<label> macro, so an unlabeled node still works. */
 
 void nbuf_init(void)
 {
-#if CONFIG_NET_NBUF_POOL_SIZE > 0
-	memp_init(NBUF_POOL);
+#ifdef DT_HAS_NBUF_POOLS
+	for (unsigned int i = 0; i < dt_nbuf_pools_0.count; i++)
+		memp_init(dt_nbuf_pools_0.pools[i]);
 #endif
 }
 
-struct nbuf *nbuf_alloc(uint16_t headroom, uint16_t size)
+/* Serve one pool block, or NULL.  Pool state is shared with the RX
+ * interrupt, so the alloc/free critical sections must lock
+ * interrupts, not the net mutex. */
+static struct nbuf *pool_alloc(const struct memp_des *pool)
 {
-	struct nbuf *nb = NULL;
-	bool pooled = false;
+	unsigned int flag = arch_irq_lock();
+	struct nbuf *nb = memp_alloc(pool);
 
-	/* The pool blocks fit headroom + payload up to the standard
-	 * frame budget; anything else goes to the heap.  Pool state is
-	 * shared with the RX interrupt, so the alloc/free critical
-	 * sections must lock interrupts, not the net mutex. */
-#if CONFIG_NET_NBUF_POOL_SIZE > 0
-	if (headroom <= NET_NBUF_HEADROOM && size <= NET_NBUF_PAYLOAD_SIZE) {
-		unsigned int flag = arch_irq_lock();
+	arch_irq_restore(flag);
+	return nb;
+}
 
-		nb = memp_alloc(NBUF_POOL);
-		arch_irq_restore(flag);
-		pooled = (nb != NULL);
-	}
-#endif
-	if (!pooled) {
-		size_t total = sizeof(struct nbuf) + eas_align_mask(NBUF_ALIGN) + headroom + size;
+static void pool_free(const struct memp_des *pool, struct nbuf *nb)
+{
+	unsigned int flag = arch_irq_lock();
 
-		nb = eas_malloc(total);
-		if (nb == NULL)
-			return NULL;
-	}
+	memp_free(pool, nb);
+	arch_irq_restore(flag);
+}
 
+static inline void nbuf_fill(struct nbuf *nb, uint16_t headroom, uint16_t size)
+{
 	nb->head = (uint8_t *)eas_align_up_ptr(nb + 1, NBUF_ALIGN);
 	nb->payload = nb->head + headroom;
 	nb->size = headroom + size;
 	nb->len = 0;
 	nb->ref = 1;
-	nb->flags = pooled ? NBUF_FLAG_POOLED : 0;
-	return nb;
+	nb->flags = 0;
+}
+
+struct nbuf *nbuf_alloc(uint16_t headroom, uint16_t size)
+{
+	uint32_t need = (uint32_t)headroom + size;
+
+#ifdef DT_HAS_NBUF_POOLS
+	/* First fit over the capacity-ascending table: the smallest class
+	 * that fits serves the request, a full class falls through to the
+	 * next larger one, and the heap is the last resort.  Capacity is
+	 * the block size minus the nbuf header overhead. */
+	for (unsigned int i = 0; i < dt_nbuf_pools_0.count; i++) {
+		const struct memp_des *des = dt_nbuf_pools_0.pools[i];
+		uint32_t capacity = (uint32_t)des->size - NBUF_POOL_OVERHEAD;
+
+		if (need > capacity)
+			continue;
+		struct nbuf *nb = pool_alloc(des);
+
+		if (nb != NULL) {
+			nbuf_fill(nb, headroom, size);
+			return nb;
+		}
+	}
+#endif
+	{
+		size_t total = NBUF_POOL_OVERHEAD + headroom + size;
+		struct nbuf *nb = eas_malloc(total);
+
+		if (nb == NULL)
+			return NULL;
+		nbuf_fill(nb, headroom, size);
+		return nb;
+	}
 }
 
 void nbuf_free(struct nbuf *nb)
@@ -93,13 +117,17 @@ void nbuf_free(struct nbuf *nb)
 		return;
 	nb->ref--;
 	if (nb->ref <= 0) {
-#if CONFIG_NET_NBUF_POOL_SIZE > 0
-		if (nb->flags & NBUF_FLAG_POOLED) {
-			unsigned int flag = arch_irq_lock();
+#ifdef DT_HAS_NBUF_POOLS
+		uint8_t *block = (uint8_t *)nb;
 
-			memp_free(NBUF_POOL, nb);
-			arch_irq_restore(flag);
-			return;
+		for (unsigned int i = 0; i < dt_nbuf_pools_0.count; i++) {
+			const struct memp_des *des = dt_nbuf_pools_0.pools[i];
+			uint8_t *end = des->mem + (uint32_t)des->num * des->size;
+
+			if (block >= des->mem && block < end) {
+				pool_free(des, nb);
+				return;
+			}
 		}
 #endif
 		eas_free(nb);
