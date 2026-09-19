@@ -320,10 +320,16 @@ PendSV_Handler:
     msr msp, r0
 
 3:
-    /* g_current_thread = g_switch_target; g_switch_target = NULL.
-     * PendSV only ever runs with a target pending. */
+    /* Consume the switch request.  A PendSV can also fire with
+     * g_switch_target == NULL: ICSR PENDSVSET is level-latched
+     * between the write in armv7m_exit_tail and the actual entry,
+     * so a second request can already be pending again after the
+     * first one consumed the target (e.g. back-to-back SysTicks).
+     * Running the switch with a NULL target would dereference it
+     * and corrupt the boot stack -- so just return. */
     ldr r3, =g_switch_target
     ldr r2, [r3]
+    cbz r2, 4f
     movs r1, #0
     str r1, [r3]
     ldr r1, =g_current_thread
@@ -336,6 +342,11 @@ PendSV_Handler:
 
     /* Always resume thread mode on the PSP with a basic frame. */
     ldr lr, =ARMV7M_EXC_RETURN_THREAD_PSP
+    bx lr
+
+4:
+    /* Spurious wake: nothing to switch to.  Return to whatever
+     * context PendSV interrupted. */
     bx lr
     .size PendSV_Handler, . - PendSV_Handler
 

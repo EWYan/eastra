@@ -30,6 +30,17 @@ void arch_timer_init(void)
 	if (reload > 0x1000000u) /* 24-bit counter */
 		reload = 0x1000000u;
 
+	/* System exception priorities (RM0090 B3.4): the reset default
+	 * is 0 -- the HIGHEST level -- for everything, which lets
+	 * PendSV preempt/coalesce arbitrarily against the other
+	 * system handlers during tail-chaining.  Give SysTick the same
+	 * priority as the peripheral IRQs and drop PendSV to the
+	 * lowest level: the deferred context switch must only run
+	 * once every other exception has fully unwound (the standard
+	 * Cortex-M scheduling design). */
+	sys_write32(ARMV7M_SCB_SHPR3, (0xFFu << 16) |         /* PendSV  (exception 14) */
+					      (0x10u << 24)); /* SysTick (exception 15) */
+
 	sys_write32(ARMV7M_SYST_RVR, reload - 1u);
 	sys_write32(ARMV7M_SYST_CVR, 0);
 	sys_write32(ARMV7M_SYST_CSR,
