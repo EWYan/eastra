@@ -15,17 +15,49 @@
 #include <eas/net/net.h>
 
 /**
+ * Fold two big-endian 16-bit checksum words out of one 32-bit load.
+ * Each 32-bit read covers two of the big-endian words the sum runs
+ * over; how they sit in the register depends on the host byte order.
+ */
+static inline uint32_t chksum_be32(uint32_t v)
+{
+#if defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
+	return (v >> 16) + (v & 0xFFFFu);
+#else
+	uint32_t t = ((v & 0x00FF00FFu) << 8) | ((v >> 8) & 0x00FF00FFu);
+
+	return (t & 0xFFFFu) + (t >> 16);
+#endif
+}
+
+/**
  * Compute the one's-complement sum over a contiguous region and return
  * it folded into 16 bits (NOT inverted).  The caller inverts for the
  * final checksum field.
  *
  * Words are assembled in network byte order (big-endian), matching the
- * on-wire layout the checksum is defined over.
+ * on-wire layout the checksum is defined over.  The main loop reads
+ * eight bytes per pass: the memcpy loads compile to plain (unaligned)
+ * 32-bit loads on every target this stack runs on, and chksum_be32
+ * extracts both big-endian words from each in a couple of shifts and
+ * masks -- roughly a third of the per-byte work of a byte-pair walk,
+ * and this loop covers every payload byte twice (RX verify + TX
+ * compute), so it is the stack's hottest path.
  */
 static uint32_t chksum_partial(const void *data, uint16_t len, uint32_t sum)
 {
 	const uint8_t *p = data;
 
+	while (len >= 8u) {
+		uint32_t v0, v1;
+
+		memcpy(&v0, p, 4u);
+		memcpy(&v1, p + 4u, 4u);
+		sum += chksum_be32(v0);
+		sum += chksum_be32(v1);
+		p += 8u;
+		len -= 8u;
+	}
 	while (len > 1) {
 		uint16_t word = (uint16_t)((uint16_t)p[0] << 8 | p[1]);
 		sum += word;
@@ -102,4 +134,22 @@ uint16_t net_chksum_udp(const struct nbuf *nb, uint32_t src_ip, uint32_t dst_ip,
 	if (result == 0)
 		result = net_htons(0xFFFF);
 	return result;
+}
+
+bool net_chksum_udp_verify(const struct nbuf *nb, uint32_t src_ip, uint32_t dst_ip,
+			   uint16_t udp_len)
+{
+	uint32_t sum = chksum_pseudo(src_ip, dst_ip, 17, udp_len, 0);
+
+	sum = chksum_nbuf(nb, udp_len, sum);
+
+	/* Fold test: the one's-complement sum over the pseudo-header and
+	 * the whole datagram -- checksum field INCLUDED -- must fold to
+	 * 0xFFFF for a valid message.  (The TX helper cannot be reused
+	 * here: net_chksum_udp computes the field value for a header
+	 * whose checksum is still zero, and its RFC 768 0 -> 0xFFFF
+	 * remap would report 0xFFFF for every valid datagram.) */
+	while (sum >> 16)
+		sum = (sum & 0xFFFFu) + (sum >> 16);
+	return (uint16_t)sum == 0xFFFFu;
 }

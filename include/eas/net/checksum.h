@@ -21,6 +21,7 @@
 #ifndef NET_CHECKSUM_H
 #define NET_CHECKSUM_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include <eas/net/nbuf.h>
@@ -72,6 +73,23 @@ uint16_t net_chksum_tcp(const struct nbuf *nb, uint32_t src_ip, uint32_t dst_ip,
  *         (per RFC 768, a 0x0000 checksum is transmitted as 0xFFFF).
  */
 uint16_t net_chksum_udp(const struct nbuf *nb, uint32_t src_ip, uint32_t dst_ip, uint16_t udp_len);
+
+/**
+ * @brief Verify a received UDP checksum (fold-to-zero test).
+ *
+ * Sums the pseudo-header and the whole datagram -- checksum field
+ * included -- and checks the fold: 0xFFFF means valid.  Distinct from
+ * @c net_chksum_udp, which computes a field value for transmission
+ * (checksum still zero) and applies the RFC 768 0 -> 0xFFFF remap.
+ *
+ * @param nb        nbuf whose data starts at the UDP header.
+ * @param src_ip    Source IPv4 address in network byte order.
+ * @param dst_ip    Destination IPv4 address in network byte order.
+ * @param udp_len   Total UDP segment length (header + data).
+ * @return true when the datagram's checksum is valid.
+ */
+bool net_chksum_udp_verify(const struct nbuf *nb, uint32_t src_ip, uint32_t dst_ip,
+			   uint16_t udp_len);
 
 #ifdef __cplusplus
 }
