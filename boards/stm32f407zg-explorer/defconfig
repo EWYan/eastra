@@ -22,6 +22,9 @@ CONFIG_SHELL_STACK_SIZE=4096
 
 # Samples
 CONFIG_SAMPLE_BLINK=y
+CONFIG_SAMPLE_AUDIO=y
+CONFIG_SAMPLE_BUTTON=y
+CONFIG_SAMPLE_PING=y
 
 # Ethernet + net stack (YT8512C RMII PHY on board; the PHY
 # generates the RMII 50 MHz reference from its own 25 MHz
