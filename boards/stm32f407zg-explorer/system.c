@@ -339,6 +339,8 @@ static void board_sram_init(void)
 		gpio_config(fsmc_pins[i].port, fsmc_pins[i].pin, GPIO_ALT(12), GPIO_PULL_UP);
 
 	DT_SRAM1_INIT();
+	/* The driver's init programs the FSMC bank timing, so the
+	 * whole window is memory-mapped from here on (.ext_ram). */
 }
 
 #endif /* CONFIG_FSMC_SRAM_STM32 */
