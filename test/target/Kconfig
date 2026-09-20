@@ -15,4 +15,14 @@ if TEST
 
 comment "Target tests enabled (shell commands test_*)"
 
+config TEST_I2C_TMP105
+	bool "Exercise the QEMU TMP105 sensor in the i2c command"
+	depends on I2C
+	default y if BOARD_QEMU_RASPI4B || BOARD_RASPI4B
+	help
+	  The TMP105 at 0x48 only exists on the raspi4b boards'
+	  QEMU runs (the launch target wires -device tmp105 to
+	  BSC1).  Keep it off elsewhere so the i2c command does
+	  not chase phantom ACKs on real hardware.
+
 endif

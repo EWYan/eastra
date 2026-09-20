@@ -15,6 +15,8 @@
  *     Explorer board, I2C1).
  *   - 0x48: TMP105 temperature sensor (QEMU raspi4b attaches it to
  *     BSC1) -- select the temperature register and print milli-degC.
+ *     Built only with CONFIG_TEST_I2C_TMP105 (default on the
+ *     raspi4b boards); other boards have nothing at 0x48.
  */
 
 #include <eas/config.h>
@@ -31,9 +33,12 @@
 #include <string.h>
 
 #define EEPROM_ADDR  0x50u /* AT24C02 EEPROM            */
-#define TMP105_ADDR  0x48u /* QEMU raspi4b demo sensor  */
 #define SENSOR3_ADDR 0x12u /* 3-axis sensor (manual: ST480MC; ALIENTEK demo driver: QMA6100P) */
 #define ES8388_ADDR  0x10u /* ES8388 audio codec (write-only control port) */
+
+#if CONFIG_TEST_I2C_TMP105
+#define TMP105_ADDR 0x48u /* QEMU raspi4b demo sensor  */
+#endif
 
 static void scan(const struct device *dev)
 {
@@ -114,6 +119,7 @@ static void es8388_demo(const struct device *dev)
 }
 
 /** TMP105: temperature register read (12-bit, 0.0625 degC/LSB). */
+#if CONFIG_TEST_I2C_TMP105
 static void tmp105_demo(const struct device *dev)
 {
 	uint8_t reg = 0x00; /* temperature register */
@@ -134,6 +140,7 @@ static void tmp105_demo(const struct device *dev)
 	printk("tmp105 0x48: %d.%04d degC\n", milli_c / 1000,
 	       (milli_c < 0 ? -milli_c : milli_c) % 1000);
 }
+#endif
 
 static void i2c_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 {
@@ -151,8 +158,10 @@ static void i2c_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 		st480mc_demo(dev);
 	if (i2c_probe(dev, ES8388_ADDR) == 0)
 		es8388_demo(dev);
+#if CONFIG_TEST_I2C_TMP105
 	if (i2c_probe(dev, TMP105_ADDR) == 0)
 		tmp105_demo(dev);
+#endif
 }
 
 EAS_SHELL_CMD_ADD(i2c, i2c_cmd, "I2C: bus scan + device demo");
