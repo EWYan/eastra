@@ -33,8 +33,6 @@
 #include <eas/drivers/gpio.h>
 #include <sys_io.h>
 
-#include <generated/dt_devices.h>
-
 #include "adc_stm32_prv.h"
 
 /* ---------------- register map (RM0090, byte offsets) ------------- */
@@ -100,43 +98,6 @@ static inline void set_smp(uintptr_t base, uint8_t channel, uint32_t smp)
 	v &= ~(0x7u << shift);
 	v |= smp << shift;
 	wr(base, reg, v);
-}
-
-/* ---------------- GPIO bank lookup (see i2c_soft_stm32) ----------- */
-
-static const struct device *bank_dev(const char *letter)
-{
-	if (letter == NULL || letter[0] == '\0')
-		return NULL;
-#ifdef DT_GPIOA
-	if (letter[0] == 'A')
-		return DT_GPIOA;
-#endif
-#ifdef DT_GPIOB
-	if (letter[0] == 'B')
-		return DT_GPIOB;
-#endif
-#ifdef DT_GPIOC
-	if (letter[0] == 'C')
-		return DT_GPIOC;
-#endif
-#ifdef DT_GPIOD
-	if (letter[0] == 'D')
-		return DT_GPIOD;
-#endif
-#ifdef DT_GPIOE
-	if (letter[0] == 'E')
-		return DT_GPIOE;
-#endif
-#ifdef DT_GPIOF
-	if (letter[0] == 'F')
-		return DT_GPIOF;
-#endif
-#ifdef DT_GPIOG
-	if (letter[0] == 'G')
-		return DT_GPIOG;
-#endif
-	return NULL;
 }
 
 /* ---------------- ops --------------------------------------------- */
@@ -254,15 +215,15 @@ int adc_stm32_device_init(struct device *dev)
 	wr(base, REG_CR2, CR2_ADON);
 
 	/* Channel pins: analog, no pull, through the generic GPIO
-	 * driver (the bank devices are DT_GPIO* instances). */
+	 * driver (the bank device pointer is wired at generation
+	 * time). */
 	for (unsigned i = 0; i < cfg->num_channels; i++) {
 		const struct adc_stm32_channel *c = &cfg->channels[i];
-		const struct device *bank = bank_dev(c->bank);
 
-		if (bank == NULL || c->channel > ADC_MAX_CHANNEL)
+		if (c->bank == NULL || c->channel > ADC_MAX_CHANNEL)
 			return -EINVAL;
 
-		int rc = gpio_config(bank, c->pin, GPIO_DIR_ANALOG, GPIO_PULL_NONE);
+		int rc = gpio_config(c->bank, c->pin, GPIO_DIR_ANALOG, GPIO_PULL_NONE);
 
 		if (rc != 0)
 			return rc;

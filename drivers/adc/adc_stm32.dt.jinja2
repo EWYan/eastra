@@ -4,20 +4,24 @@
  # STM32 ADC DT configuration template.
  # required: reg, vref-mv; optional: adc-clock-div (PCLK2 divider,
  # one of 2/4/6/8, default 4).  One child node per wired channel:
- #   channel = <ADC channel number>   bank = <GPIO letter>
+ #   channel = <ADC channel number>   bank = <&gpioX> (phandle)
  #   pin = <GPIO pin number>
+ # bank is resolved to the bank's DT_GPIO* device-pointer macro at
+ # generation time.
  #}
 {% set compatible = ["st,stm32-adc"] %}
 {% set required = ["reg", "vref-mv"] %}
+{% set phandle_props = ["bank"] %}
 {% set init = true %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
 #include "adc_stm32_prv.h"
+#include <generated/dt_devices.h>
 
 {% for n in nodes -%}
 static const struct adc_stm32_channel {{ prefix }}_{{ n.unit }}_channels[] = {
 {% for c in n.children %}
-	{ .bank = "{{ c.props["bank"] }}", .pin = {{ c.props["pin"] }}, .channel = {{ c.props["channel"] }} },
+	{ .bank = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }}, .channel = {{ c.props["channel"] }} },
 {% endfor %}
 };
 

@@ -213,8 +213,9 @@
 		/* ADC1: the board potentiometer RP1 hangs off PA5
 		 * (ADC1_IN5).  The converter clock is PCLK2 divided by
 		 * adc-clock-div; vref-mv scales read_mv.  One child per
-		 * wired channel: channel = ADC channel, bank/pin = the
-		 * analog pin it arrives on. */
+		 * wired channel: channel = ADC channel, bank = the GPIO
+		 * bank the pin arrives on (phandle; generation resolves
+		 * it to the bank's device pointer), pin = pin number. */
 		adc1: adc@40012000 {
 			compatible = "st,stm32-adc";
 			reg = <0x40012000 0x100>;
@@ -224,7 +225,7 @@
 
 			pot {
 				channel = <5>;
-				bank = "A";
+				bank = <&gpioa>;
 				pin = <5>;
 			};
 		};
