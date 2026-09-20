@@ -93,11 +93,11 @@
 	};
 
 	/* ES8388 audio codec control port (write-only) on the soft
-	 * I2C bus (addr is the 7-bit address).  Audio data flows
-	 * through i2s2. */
+	 * I2C bus (bus = the bus device, phandle; addr is the 7-bit
+	 * address).  Audio data flows through i2s2. */
 	es8388: codec {
 		compatible = "everest,es8388";
-		bus = "i2c1";
+		bus = <&i2c1>;
 		addr = <0x10>;
 		status = "okay";
 	};

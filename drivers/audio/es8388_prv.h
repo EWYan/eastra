@@ -23,11 +23,12 @@ extern "C" {
 
 /** Immutable descriptor for one ES8388 instance. */
 struct es8388_config {
-	const char *bus; /**< I2C bus label ("i2c1" -> DT_I2C1) */
-	uint8_t addr;    /**< 7-bit control address (0x10)      */
+	const struct device *bus; /**< I2C bus device (generation time:
+				   *   the bus's label macro)          */
+	uint8_t addr;             /**< 7-bit control address (0x10)      */
 };
 
-/** Runtime state (bus device resolved from the label at init). */
+/** Runtime state (bus copied from the config at init). */
 struct es8388_data {
 	const struct device *bus;
 };

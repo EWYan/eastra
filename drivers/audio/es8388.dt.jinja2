@@ -3,18 +3,22 @@
  # SPDX-License-Identifier: Apache-2.0
  #
  # ES8388 codec DT configuration template.
- # required: bus (I2C bus label), addr (7-bit control address)
+ # required: bus (I2C bus node, phandle), addr (7-bit control
+ # address).  bus is resolved to the bus's device-pointer macro at
+ # generation time.
  #}
 {% set compatible = ["everest,es8388"] %}
 {% set required = ["bus", "addr"] %}
+{% set phandle_props = ["bus"] %}
 {% set init = true %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
 #include "es8388_prv.h"
+#include <generated/dt_devices.h>
 
 {% for n in nodes -%}
 ES8388_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
-    .bus  = "{{ n.props["bus"] }}",
+    .bus  = {{ n.props["bus"] }},
     .addr = {{ n.props["addr"] }},
 );
 

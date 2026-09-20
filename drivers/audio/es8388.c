@@ -25,14 +25,11 @@
 #include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <string.h>
 
 #include <eas/device.h>
 #include <eas/drivers/codec.h>
 #include <eas/drivers/i2c.h>
 #include <eas/thread.h>
-
-#include <generated/dt_devices.h>
 
 #include "es8388_prv.h"
 
@@ -67,20 +64,6 @@
 #define ES8388_REG_ROUT1_VOL 0x2Fu /* headphone R volume                       */
 #define ES8388_REG_LOUT2_VOL 0x30u /* speaker L volume                         */
 #define ES8388_REG_ROUT2_VOL 0x31u /* speaker R volume                         */
-
-/** Resolve the I2C bus device from the DT "bus" property. */
-static const struct device *bus_dev(const char *bus)
-{
-#ifdef DT_I2C1
-	if (strcmp(bus, "i2c1") == 0)
-		return DT_I2C1;
-#endif
-#ifdef DT_I2C2
-	if (strcmp(bus, "i2c2") == 0)
-		return DT_I2C2;
-#endif
-	return NULL;
-}
 
 static inline const struct es8388_config *cfg_of(const struct device *dev)
 {
@@ -130,15 +113,10 @@ static const struct es8388_reg_write es8388_init_seq[] = {
 
 int es8388_device_init(struct device *dev)
 {
-	if (dev == NULL || cfg_of(dev) == NULL)
+	if (dev == NULL || cfg_of(dev) == NULL || cfg_of(dev)->bus == NULL)
 		return -1;
 
-	const struct device *bus = bus_dev(cfg_of(dev)->bus);
-
-	if (bus == NULL)
-		return -1;
-
-	((struct es8388_data *)dev->data)->bus = bus;
+	((struct es8388_data *)dev->data)->bus = cfg_of(dev)->bus;
 
 	dev->state = EAS_DEVICE_STATE_READY;
 	return 0;
