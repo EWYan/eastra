@@ -16,14 +16,15 @@
 #include <generated/dt_devices.h>
 
 {% for n in nodes -%}
-GPIO_KEYS_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
-    .buttons = (const struct gpio_keys_button[]){
+static const struct gpio_keys_button {{ prefix }}_{{ n.unit }}_buttons[] = {
 {% for c in n.children %}
 {% set g = c.props["pins"].split(" ") %}
-        { .port = DT_GPIO{{ g[0] | upper }}, .pin = {{ g[1] }},
-          .active_low = {{ g[2] }} },
+	{ .port = DT_GPIO{{ g[0] | upper }}, .pin = {{ g[1] }}, .active_low = {{ g[2] }} },
 {% endfor %}
-    },
+};
+
+GPIO_KEYS_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
+    .buttons = {{ prefix }}_{{ n.unit }}_buttons,
     .num_buttons = {{ n.children | length }},
 );
 
