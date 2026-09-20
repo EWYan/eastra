@@ -32,11 +32,11 @@ struct uart_stm32_config {
 	uint32_t baudrate; /**< Target line rate                      */
 	uint8_t legacy;    /**< 1: F1-era register layout (SR/DR)     */
 
-	/* DMA TX wiring (all three or none): the controller DT name
+	/* DMA TX wiring (all three or none): the controller device
 	 * and the stream/channel carrying the transmitter. */
-	const char *dma;    /**< DMA controller DT name ("" = no DMA TX) */
-	uint8_t tx_stream;  /**< DMA stream index                       */
-	uint8_t tx_channel; /**< DMA channel select (CHSEL)            */
+	const struct device *dma; /**< DMA controller (NULL = no DMA TX) */
+	uint8_t tx_stream;        /**< DMA stream index                  */
+	uint8_t tx_channel;       /**< DMA channel select (CHSEL)        */
 };
 
 /** Runtime state for a USART instance. */

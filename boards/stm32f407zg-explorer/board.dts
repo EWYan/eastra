@@ -175,7 +175,7 @@
 			interrupts = <37>;
 			clock-frequency = <84000000>;
 			current-speed = <115200>;
-			dma = "dma2";
+			dma = <&dma2>;
 			tx-stream = <7>;
 			tx-channel = <4>;
 			status = "okay";

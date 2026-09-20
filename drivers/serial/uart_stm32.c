@@ -29,7 +29,6 @@
 #include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <string.h>
 
 #include <eas/config.h>
 #include <eas/device.h>
@@ -37,8 +36,6 @@
 #include <eas/drivers/uart.h>
 #include <eas/irq.h>
 #include <sys_io.h>
-
-#include <generated/dt_devices.h>
 
 #include "uart_stm32_prv.h"
 
@@ -294,26 +291,10 @@ static int uart_stm32_irq_callback_set(const struct device *dev, uart_irq_callba
 
 #define CR3_DMAT (1u << 7) /* DMA transmitter enable (CR3, both gens) */
 
-/** Resolve the DMA controller device from the DT "dma" name. */
-static const struct device *uart_dma_dev(const struct uart_stm32_config *cfg)
-{
-	if (cfg->dma == NULL || cfg->dma[0] == '\0')
-		return NULL;
-#ifdef DT_DMA1
-	if (strcmp(cfg->dma, "dma1") == 0)
-		return DT_DMA1;
-#endif
-#ifdef DT_DMA2
-	if (strcmp(cfg->dma, "dma2") == 0)
-		return DT_DMA2;
-#endif
-	return NULL;
-}
-
 static int uart_stm32_tx_dma_start(const struct device *dev, const void *buf, size_t len)
 {
 	const struct uart_stm32_config *cfg = cfg_of(dev);
-	const struct device *dma = uart_dma_dev(cfg);
+	const struct device *dma = cfg->dma;
 	const struct uart_stm32_layout *lay = layout_of(dev);
 	struct dma_config dc = {
 		.direction = DMA_MEM_TO_DEV,
@@ -349,8 +330,8 @@ static int uart_stm32_tx_dma_start(const struct device *dev, const void *buf, si
 static int uart_stm32_tx_dma_stop(const struct device *dev)
 {
 	const struct uart_stm32_config *cfg = cfg_of(dev);
+	const struct device *dma = cfg->dma;
 	const struct uart_stm32_layout *lay = layout_of(dev);
-	const struct device *dma = uart_dma_dev(cfg);
 
 	if (dma == NULL)
 		return -ENOSYS;

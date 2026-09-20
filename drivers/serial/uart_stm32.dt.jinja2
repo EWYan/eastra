@@ -2,13 +2,18 @@
  # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
  #
  # STM32 USART DT configuration template.
+ # optional: dma (DMA controller, phandle), tx-stream, tx-channel.
+ # dma is resolved to the controller's device-pointer macro at
+ # generation time; absent means no DMA TX wiring.
  #}
 {% set compatible = ["st,stm32-usart-f1", "st,stm32-usart"] %}
 {% set required = ["reg", "interrupts", "clock-frequency"] %}
+{% set phandle_props = ["dma"] %}
 {% set init = true %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
 #include "uart_stm32_prv.h"
+#include <generated/dt_devices.h>
 
 {% for n in nodes -%}
 UART_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
@@ -18,7 +23,11 @@ UART_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
     .clk_hz   = {{ n.props["clock-frequency"] }},
     .baudrate = {{ n.props["current-speed"] | default(115200) }},
     .legacy   = {{ 1 if n.compatible == "st,stm32-usart-f1" else 0 }},
-    .dma      = "{{ n.props.get("dma", "") }}",
+{% if "dma" in n.props %}
+    .dma      = {{ n.props["dma"] }},
+{% else %}
+    .dma      = NULL,
+{% endif %}
     .tx_stream  = {{ n.props.get("tx-stream", "0") }},
     .tx_channel = {{ n.props.get("tx-channel", "0") }},
 );
