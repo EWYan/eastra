@@ -21,13 +21,13 @@ extern "C" {
 
 /** Immutable hardware descriptor for one I2S instance. */
 struct i2s_stm32_config {
-	uintptr_t base;          /**< SPI/I2S register block (SPI2 = 0x40003800) */
-	uintptr_t ext_base;      /**< companion I2Sxext block (RX; 0 if none)    */
-	const char *dma;         /**< DMA controller DT name ("dma1")            */
-	unsigned int tx_stream;  /**< DMA stream used for TX (stream index 0..7) */
-	unsigned int tx_channel; /**< DMA channel select (0..7)                  */
-	unsigned int rx_stream;  /**< DMA stream for capture (0 = no capture)    */
-	unsigned int rx_channel; /**< DMA capture channel select (0..7)         */
+	uintptr_t base;           /**< SPI/I2S register block (SPI2 = 0x40003800) */
+	uintptr_t ext_base;       /**< companion I2Sxext block (RX; 0 if none)    */
+	const struct device *dma; /**< DMA controller device (generation time)   */
+	unsigned int tx_stream;   /**< DMA stream used for TX (stream index 0..7) */
+	unsigned int tx_channel;  /**< DMA channel select (0..7)                  */
+	unsigned int rx_stream;   /**< DMA stream for capture (0 = no capture)    */
+	unsigned int rx_channel;  /**< DMA capture channel select (0..7)         */
 };
 
 /** Driver ops table; instances reference it from device.api. */

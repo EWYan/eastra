@@ -3,20 +3,24 @@
  # SPDX-License-Identifier: Apache-2.0
  #
  # STM32 I2S DT configuration template.
- # required: reg, dma, tx-stream, tx-channel
+ # required: reg, dma (controller, phandle), tx-stream, tx-channel
  # optional: rx-ext-reg, rx-stream, rx-channel (capture via I2Sxext)
+ # dma is resolved to the controller's device-pointer macro at
+ # generation time.
  #}
 {% set compatible = ["st,stm32-i2s"] %}
 {% set required = ["reg", "dma", "tx-stream", "tx-channel"] %}
+{% set phandle_props = ["dma"] %}
 {% set init = true %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
 #include "i2s_stm32_prv.h"
+#include <generated/dt_devices.h>
 
 {% for n in nodes -%}
 I2S_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
     .base     = {{ n.reg[0].addr | hex }},
-    .dma      = "{{ n.props["dma"] }}",
+    .dma      = {{ n.props["dma"] }},
     .tx_stream  = {{ n.props["tx-stream"] }},
     .tx_channel = {{ n.props["tx-channel"] }},
     .ext_base  = {{ n.props.get("rx-ext-reg", "0") }},

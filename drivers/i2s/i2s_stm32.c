@@ -42,7 +42,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
-#include <string.h>
 
 #include <eas/config.h>
 #include <eas/device.h>
@@ -50,8 +49,6 @@
 #include <eas/drivers/i2s.h>
 #include <eas/irq.h>
 #include <sys_io.h>
-
-#include <generated/dt_devices.h>
 
 #include "i2s_stm32_prv.h"
 
@@ -121,24 +118,6 @@ static inline uint32_t rd(const struct device *dev, unsigned reg)
 static inline void wr(const struct device *dev, unsigned reg, uint32_t v)
 {
 	sys_write32(cfg_of(dev)->base + reg, v);
-}
-
-/** Resolve the DMA controller device from the DT "dma" name. */
-static const struct device *dma_dev(const struct device *i2s_dev)
-{
-	const char *name = cfg_of(i2s_dev)->dma;
-
-	if (name == NULL || name[0] == '\0')
-		return NULL;
-#ifdef DT_DMA1
-	if (strcmp(name, "dma1") == 0)
-		return DT_DMA1;
-#endif
-#ifdef DT_DMA2
-	if (strcmp(name, "dma2") == 0)
-		return DT_DMA2;
-#endif
-	return NULL;
 }
 
 /* ---------------- runtime state ----------------------------------- */
@@ -231,7 +210,7 @@ static int i2s_stm32_play_start(const struct device *dev, void *buf0, void *buf1
 				i2s_refill_fn refill)
 {
 	const struct i2s_stm32_config *cfg = cfg_of(dev);
-	const struct device *dma = dma_dev(dev);
+	const struct device *dma = cfg_of(dev)->dma;
 
 	if (buf0 == NULL || buf1 == NULL || frames == 0)
 		return -EINVAL;
@@ -292,7 +271,7 @@ static int i2s_stm32_play_stop(const struct device *dev)
 	 * stream flag; with the callback registered the TC source
 	 * fires harmlessly into i2s_tx_dma_cb until the flags are
 	 * swept. */
-	dma_stop(dma_dev(dev), (uint8_t)cfg_of(dev)->tx_stream);
+	dma_stop(cfg_of(dev)->dma, (uint8_t)cfg_of(dev)->tx_stream);
 
 	wr(dev, REG_CR2, rd(dev, REG_CR2) & ~CR2_TXDMAEN);
 	wr(dev, REG_I2SCFGR, rd(dev, REG_I2SCFGR) & ~I2SCFGR_I2SE);
@@ -307,7 +286,7 @@ static int i2s_stm32_capture_start(const struct device *dev, void *buf0, void *b
 				   i2s_drain_fn drain)
 {
 	const struct i2s_stm32_config *cfg = cfg_of(dev);
-	const struct device *dma = dma_dev(dev);
+	const struct device *dma = cfg_of(dev)->dma;
 	uintptr_t ext = cfg->ext_base;
 
 	if (cfg->rx_stream == 0)
@@ -371,7 +350,7 @@ static int i2s_stm32_capture_stop(const struct device *dev)
 
 	uintptr_t ext = cfg->ext_base;
 
-	dma_stop(dma_dev(dev), (uint8_t)cfg->rx_stream);
+	dma_stop(cfg_of(dev)->dma, (uint8_t)cfg->rx_stream);
 
 	sys_write32(ext + REG_CR2, sys_read32(ext + REG_CR2) & ~CR2_RXDMAEN);
 	sys_write32(ext + REG_I2SCFGR, sys_read32(ext + REG_I2SCFGR) & ~I2SCFGR_I2SE);
