@@ -26,8 +26,7 @@
 {% for c in pools %}
 {% set payload = c.props["payload"] %}
 {% set blocks = c.props["blocks"] %}
-MEMPOOL_DECLARE_ALIGN({{ prefix }}_{{ n.unit }}_p{{ loop.index0 }}, {{ blocks }},
-		NBUF_POOL_BLOCK({{ payload }}), MEMP_DEFAULT_ALIGN);
+MEMPOOL_DECLARE_ALIGN({{ prefix }}_{{ n.unit }}_p{{ loop.index0 }}, {{ blocks }}, NBUF_POOL_BLOCK({{ payload }}), MEMP_DEFAULT_ALIGN);
 {% endfor %}
 static const struct memp_des *const {{ prefix }}_{{ n.unit }}_table[] = {
 {% for c in pools %}
