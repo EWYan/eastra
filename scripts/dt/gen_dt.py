@@ -30,10 +30,15 @@ Driver authors provide, inside their driver directory:
                   {% set output = "uart_16550_dt.c" %}      {# optional #}
                   {% set prefix = "dt_uart_16550" %}        {# optional #}
                   {% set init = true %}                    {# optional #}
+                  {% set phandle_props = ["bank"] %}       {# optional #}
 
                 compatible is mandatory; output and prefix default to
                 <stem>_dt.c and dt_<stem> from the template file name
                 (a template-set prefix also applies to the rendering).
+                Property names in phandle_props are resolved from
+                phandle cells to the target's label macro ("gpioa" ->
+                "DT_GPIOA") before rendering, so a template can wire
+                device pointers at generation time.
 
 Init: a template that sets {% set init = true %} marks its instances
 as bring-up-able.  dt_devices.h then provides macros named after the
@@ -438,10 +443,12 @@ def load_template_declarations(env, source, tmpl_path, default_prefix):
     default and is what the later render sees.
 
     Returns (compatible list, required list, prefix, output, init,
-    declares).  'declares' is the C type of one instance -- almost
-    always "struct device", but a template whose instances are some
-    other type (e.g. a pool set) overrides it so the dt_devices.h
-    extern matches the symbol the template emits.
+    declares, phandle_props).  'declares' is the C type of one
+    instance -- almost always "struct device", but a template whose
+    instances are some other type (e.g. a pool set) overrides it so
+    the dt_devices.h extern matches the symbol the template emits.
+    'phandle_props' names the properties to resolve from phandle
+    cells to label macros before rendering.
     """
     try:
         tmpl = env.from_string(source)
@@ -460,11 +467,52 @@ def load_template_declarations(env, source, tmpl_path, default_prefix):
     required = getattr(module, "required", None) or []
     if isinstance(required, str):
         required = [required]
+    phandle_props = getattr(module, "phandle_props", None) or []
+    if isinstance(phandle_props, str):
+        phandle_props = [phandle_props]
     prefix = getattr(module, "prefix", None) or default_prefix
     output = getattr(module, "output", None) or default_output_name(tmpl_path)
     init = bool(getattr(module, "init", False))
     declares = getattr(module, "declares", None) or "struct device"
-    return compatible, required, prefix, output, init, declares
+    return compatible, required, prefix, output, init, declares, phandle_props
+
+
+# Phandle-property resolution --------------------------------------------------
+
+def resolve_phandle_props(ctx, names, symbol_map, root):
+    """Rewrite declared properties from phandle cells to label macros.
+
+    A template opts in per property name ({% set phandle_props =
+    ["bank"] %}): each single-cell integer value is looked up in the
+    phandle map and replaced by the target node's label-derived
+    macro ("gpioa" -> "DT_GPIOA").  Only the declared names are
+    touched -- a plain integer property could legitimately equal
+    some phandle id.  An unresolvable value is a hard error: the
+    DTS wrote the wrong kind of value there.
+    """
+
+    def rec(c):
+        for name in names:
+            p = c["props"].get(name)
+            if p is None:
+                continue
+            if not isinstance(p, int):
+                sys.exit(
+                    f"gen_dt.py: property '{name}' of node '{c['name']}' "
+                    f"is not a phandle (write <&label>)"
+                )
+            target = find_by_phandle(root, p)
+            label = symbol_map.get(id(target)) if target is not None else None
+            if not label:
+                sys.exit(
+                    f"gen_dt.py: property '{name}' of node '{c['name']}' "
+                    f"does not reference a labeled node"
+                )
+            c["props"][name] = f"DT_{label.upper()}"
+        for ch in c["children"]:
+            rec(ch)
+
+    rec(ctx)
 
 
 # Required-property lookup -----------------------------------------------------
@@ -537,8 +585,8 @@ def main():
         with open(tmpl_path) as f:
             tmpl_src = f.read()
 
-        compatibles, required, prefix, out_name, init, declares = load_template_declarations(
-            env, tmpl_src, tmpl_path, default_prefix(tmpl_path)
+        compatibles, required, prefix, out_name, init, declares, phandle_props = (
+            load_template_declarations(env, tmpl_src, tmpl_path, default_prefix(tmpl_path))
         )
 
         # First matching compatible claims the nodes; a node is never
@@ -590,6 +638,7 @@ def main():
         for unit, node in enumerate(nodes):
             ctx = ctx_of(node, unit)
             ctx["children"] = ctx_children(node)
+            resolve_phandle_props(ctx, phandle_props, symbol_map, root)
             ctx_nodes.append(ctx)
 
         required = [str(r) for r in required]
