@@ -56,22 +56,31 @@
 	 * KEY0 PE4, KEY1 PE3, KEY2 PE2 -- all to GND, so the bank's
 	 * pull-ups hold them high and active-low is the pressed
 	 * level.  WK_UP PA0 reads high when pressed (pull-down).
-	 * pins = "<bank-name> <pin> <active-low>". */
+	 * One child per button: bank = the GPIO bank (phandle),
+	 * pin = the pin number, active-low = pressed level. */
 	buttons: buttons {
 		compatible = "gpio-keys";
 		label = "buttons";
 		status = "okay";
 		key0 {
-			pins = "e 4 1";
+			bank = <&gpioe>;
+			pin = <4>;
+			active-low = <1>;
 		};
 		key1 {
-			pins = "e 3 1";
+			bank = <&gpioe>;
+			pin = <3>;
+			active-low = <1>;
 		};
 		key2 {
-			pins = "e 2 1";
+			bank = <&gpioe>;
+			pin = <2>;
+			active-low = <1>;
 		};
 		wakeup {
-			pins = "a 0 0";
+			bank = <&gpioa>;
+			pin = <0>;
+			active-low = <0>;
 		};
 	};
 
