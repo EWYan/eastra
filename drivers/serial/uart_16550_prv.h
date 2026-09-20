@@ -43,7 +43,7 @@ extern const struct uart_driver_ops uart_16550_driver_ops;
 
 /** Uniform device.init hook: programs the controller, marks it READY,
  * and registers the ISR if the instance has an interrupt line. */
-int uart_16550_device_init(const struct device *dev);
+int uart_16550_device_init(struct device *dev);
 
 /**
  * @brief Declare one NS16550 UART instance.

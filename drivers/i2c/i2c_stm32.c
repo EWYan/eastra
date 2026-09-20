@@ -143,7 +143,7 @@ static void swreset(const struct device *dev)
 
 /* ---------------- init -------------------------------------------- */
 
-int i2c_stm32_device_init(const struct device *dev)
+int i2c_stm32_device_init(struct device *dev)
 {
 	if (dev == NULL || cfg_of(dev) == NULL || cfg_of(dev)->base == 0)
 		return -1;
@@ -181,7 +181,7 @@ int i2c_stm32_device_init(const struct device *dev)
 
 	wr(dev, REG_CR1, CR1_PE | CR1_ACK);
 
-	((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
+	dev->state = EAS_DEVICE_STATE_READY;
 	return 0;
 }
 

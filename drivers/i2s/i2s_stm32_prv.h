@@ -35,7 +35,7 @@ extern const struct i2s_driver_ops i2s_stm32_driver_ops;
 
 /** Uniform device.init hook: validates config, leaves the peripheral
  *  disabled.  Clocks/pins are board bring-up. */
-int i2s_stm32_device_init(const struct device *dev);
+int i2s_stm32_device_init(struct device *dev);
 
 /**
  * @brief Declare one I2S instance.

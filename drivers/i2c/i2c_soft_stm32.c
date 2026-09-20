@@ -184,7 +184,7 @@ static uint8_t i2c_read_byte(const struct device *dev, bool ack)
 
 /* ---------------- init -------------------------------------------- */
 
-int i2c_soft_stm32_device_init(const struct device *dev)
+int i2c_soft_stm32_device_init(struct device *dev)
 {
 	if (dev == NULL || cfg_of(dev) == NULL)
 		return -1;
@@ -208,7 +208,7 @@ int i2c_soft_stm32_device_init(const struct device *dev)
 	delay_half(dev);
 	i2c_stop(dev);
 
-	((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
+	dev->state = EAS_DEVICE_STATE_READY;
 	return 0;
 }
 

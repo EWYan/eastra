@@ -95,7 +95,7 @@ static inline void wr(const struct device *dev, unsigned reg, uint8_t v)
 
 static void uart_16550_irq_entry(int irq, void *arg);
 
-int uart_16550_device_init(const struct device *dev)
+int uart_16550_device_init(struct device *dev)
 {
 	const struct uart_16550_config *cfg = cfg_of(dev);
 	uint32_t divisor;
@@ -125,13 +125,13 @@ int uart_16550_device_init(const struct device *dev)
 	/* Assert DTR + RTS, and enable OUT2 so INTR reaches the PLIC. */
 	wr(dev, REG_MCR, MCR_DTR_RTS | MCR_OUT2);
 
-	((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
+	dev->state = EAS_DEVICE_STATE_READY;
 
 	/* Register the ISR with the kernel IRQ table if the instance
 	 * has an interrupt line.  The handler receives the device
 	 * pointer. */
 	if (cfg->irq != 0)
-		eas_irq_connect(cfg->irq, 1, uart_16550_irq_entry, (void *)dev);
+		eas_irq_connect(cfg->irq, 1, uart_16550_irq_entry, dev);
 
 	return 0;
 }

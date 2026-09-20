@@ -43,7 +43,7 @@ extern const struct uart_driver_ops uart_pl011_driver_ops;
 
 /** Uniform device.init hook: programs the controller, marks it READY,
  * and registers the ISR if the instance has an interrupt line. */
-int uart_pl011_device_init(const struct device *dev);
+int uart_pl011_device_init(struct device *dev);
 
 /**
  * @brief Declare one PL011 UART instance.

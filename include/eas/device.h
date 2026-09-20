@@ -41,27 +41,30 @@ extern "C" {
 #define EAS_DEVICE_STATE_READY (1u << 0)
 
 struct device {
-	const char *name;                      /**< Human-readable identifier, e.g. "uart0". */
-	const void *config;                    /**< Driver-private immutable hw descriptor.  */
-	const void *api;                       /**< Driver-private ops table (subsystem-typed). */
-	void *data;                            /**< Driver-private mutable runtime state.    */
-	int (*init)(const struct device *dev); /**< Uniform bring-up hook. */
-	uint8_t state;                         /**< EAS_DEVICE_STATE_* bits.                 */
+	const char *name;                /**< Human-readable identifier, e.g. "uart0". */
+	const void *config;              /**< Driver-private immutable hw descriptor.  */
+	const void *api;                 /**< Driver-private ops table (subsystem-typed). */
+	void *data;                      /**< Driver-private mutable runtime state.    */
+	int (*init)(struct device *dev); /**< Uniform bring-up hook. */
+	uint8_t state;                   /**< EAS_DEVICE_STATE_* bits.                 */
 };
 
 /**
  * Uniform device bring-up hook.
  *
  * Programs the hardware from @c device.config and marks the device
- * READY on success.  Drivers install it statically at declaration
- * time; the generated init sequence invokes it without knowing the
- * driver type.
+ * READY on success.  Init is the one phase that mutates the device
+ * handle itself (state bits, IRQ wiring), so it takes a plain
+ * @c struct device * -- every other entry point keeps the device
+ * const.  Drivers install the hook statically at declaration time;
+ * the generated init sequence invokes it without knowing the driver
+ * type.
  *
  * @param dev Device to bring up.
  * @retval 0       Success.
  * @retval -Errno  Negative errno on failure.
  */
-typedef int (*device_init_fn_t)(const struct device *dev);
+typedef int (*device_init_fn_t)(struct device *dev);
 
 #ifdef __cplusplus
 }

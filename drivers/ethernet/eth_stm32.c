@@ -716,7 +716,7 @@ const struct ethernet_driver_ops eth_stm32_driver_ops = {
 
 /* ---------------- public entry points ---------------------------------- */
 
-int eth_stm32_device_init(const struct device *dev)
+int eth_stm32_device_init(struct device *dev)
 {
 	struct eth_stm32_data *d = data_of(dev);
 
@@ -728,12 +728,12 @@ int eth_stm32_device_init(const struct device *dev)
 	if (ethernet_start(dev) != NET_ERR_OK)
 		return -1;
 
-	((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
+	dev->state = EAS_DEVICE_STATE_READY;
 
 	/* Register the ISR with the kernel IRQ table.  The handler
 	 * receives the device pointer and looks up the bound net_if
 	 * at runtime via net_if_get_by_dev(). */
-	eas_irq_connect(cfg_of(dev)->irq, 1, eth_stm32_irq_entry, (void *)dev);
+	eas_irq_connect(cfg_of(dev)->irq, 1, eth_stm32_irq_entry, dev);
 
 	/* Unmask RX interrupts now that the handler is in place. */
 	set_bits(d, ETH_DMAIER, ETH_IER_RIE | ETH_IER_NISE);

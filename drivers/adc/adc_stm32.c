@@ -214,7 +214,7 @@ const struct adc_driver_ops adc_stm32_driver_ops = {
 
 /* ---------------- init --------------------------------------------- */
 
-int adc_stm32_device_init(const struct device *dev)
+int adc_stm32_device_init(struct device *dev)
 {
 	uintptr_t base = base_of(dev);
 	const struct adc_stm32_config *cfg = (const struct adc_stm32_config *)dev->config;
@@ -222,7 +222,7 @@ int adc_stm32_device_init(const struct device *dev)
 	if (dev == NULL || cfg == NULL || cfg->num_channels == 0)
 		return -EINVAL;
 
-	if (((struct device *)dev)->state == EAS_DEVICE_STATE_READY)
+	if (dev->state == EAS_DEVICE_STATE_READY)
 		return 0;
 
 	/* ADC clock prescaler, common across the ADC pair. */
@@ -268,6 +268,6 @@ int adc_stm32_device_init(const struct device *dev)
 			return rc;
 	}
 
-	((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
+	dev->state = EAS_DEVICE_STATE_READY;
 	return 0;
 }

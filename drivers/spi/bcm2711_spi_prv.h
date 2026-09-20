@@ -40,7 +40,7 @@ extern const struct spi_driver_ops bcm2711_spi_driver_ops;
 
 /** Uniform device.init hook: parks the controller (TA=0) and clears
  * both FIFOs. */
-int bcm2711_spi_device_init(const struct device *dev);
+int bcm2711_spi_device_init(struct device *dev);
 
 /**
  * @brief Declare the SPI0 instance.

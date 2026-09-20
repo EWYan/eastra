@@ -45,7 +45,7 @@ extern const struct adc_driver_ops adc_stm32_driver_ops;
 /** Uniform device.init hook: gate-independent bring-up -- pin
  *  configuration and ADC power-on (the RCC gate lives in the board's
  *  clock bring-up). */
-int adc_stm32_device_init(const struct device *dev);
+int adc_stm32_device_init(struct device *dev);
 
 /**
  * @brief Declare one STM32 ADC instance.

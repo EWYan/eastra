@@ -36,7 +36,7 @@ extern const struct sram_driver_ops fsmc_sram_driver_ops;
 
 /** Uniform device.init hook: validates config.  RCC gates and pin
  *  muxing are board bring-up. */
-int fsmc_sram_device_init(const struct device *dev);
+int fsmc_sram_device_init(struct device *dev);
 
 /**
  * @brief Declare one FSMC NORSRAM instance.

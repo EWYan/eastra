@@ -83,7 +83,7 @@ extern const struct ethernet_driver_ops eth_stm32_driver_ops;
 /** Uniform device.init hook: resets the MAC, waits for the PHY link,
  * sets up both DMA rings and wires the ISR.  Requires net_init() and
  * the board's clock/pin bring-up to have run. */
-int eth_stm32_device_init(const struct device *dev);
+int eth_stm32_device_init(struct device *dev);
 
 /**
  * @brief Declare one ETH instance.

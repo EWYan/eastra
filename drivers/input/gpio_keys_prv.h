@@ -55,7 +55,7 @@ extern const struct input_driver_ops gpio_keys_driver_ops;
 
 /** Uniform device.init hook: configures the pins, latches the
  *  initial levels, arms the scan timer. */
-int gpio_keys_device_init(const struct device *dev);
+int gpio_keys_device_init(struct device *dev);
 
 /**
  * @brief Declare one gpio-keys instance.

@@ -42,7 +42,7 @@ struct dma_stm32_data {
 extern const struct dma_driver_ops dma_stm32_driver_ops;
 
 /** Uniform device.init hook: attach the per-stream IRQ handlers. */
-int dma_stm32_device_init(const struct device *dev);
+int dma_stm32_device_init(struct device *dev);
 
 /**
  * @brief Declare one STM32 DMA controller instance.

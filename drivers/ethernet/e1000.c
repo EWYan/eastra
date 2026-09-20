@@ -354,7 +354,7 @@ const struct ethernet_driver_ops e1000_driver_ops = {
 
 /* ---------------- public entry points ---------------------------------- */
 
-int e1000_device_init(const struct device *dev)
+int e1000_device_init(struct device *dev)
 {
 	struct e1000_data *d = data_of(dev);
 
@@ -366,13 +366,13 @@ int e1000_device_init(const struct device *dev)
 	if (ethernet_start(dev) != NET_ERR_OK)
 		return -1;
 
-	((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
+	dev->state = EAS_DEVICE_STATE_READY;
 	printk("e1000: net device up (mmio %p)\n", d->regs);
 
 	/* Register the ISR with the kernel IRQ table.  The handler
 	 * receives the device pointer and looks up the bound net_if
 	 * at runtime via net_if_get_by_dev(). */
-	eas_irq_connect(cfg_of(dev)->irq, 1, e1000_irq_entry, (void *)dev);
+	eas_irq_connect(cfg_of(dev)->irq, 1, e1000_irq_entry, dev);
 
 	/* Unmask RX interrupts now that the handler is in place. */
 	e1000_wr(d, E1000_IMS, E1000_IRQ_RXDW);

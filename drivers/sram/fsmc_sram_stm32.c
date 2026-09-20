@@ -89,7 +89,7 @@ static int fsmc_sram_enable(const struct device *dev)
 
 /* ---------------- init -------------------------------------------- */
 
-int fsmc_sram_device_init(const struct device *dev)
+int fsmc_sram_device_init(struct device *dev)
 {
 	if (dev == NULL || cfg_of(dev) == NULL || cfg_of(dev)->base == 0 || cfg_of(dev)->size == 0)
 		return -1;
@@ -105,7 +105,7 @@ int fsmc_sram_device_init(const struct device *dev)
 	if (rc != 0)
 		return rc;
 
-	((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
+	dev->state = EAS_DEVICE_STATE_READY;
 	return 0;
 }
 

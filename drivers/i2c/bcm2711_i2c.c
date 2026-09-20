@@ -123,7 +123,7 @@ static int wait_for(const struct device *dev, unsigned reg, uint32_t mask, uint3
 
 /* ---------------- init -------------------------------------------- */
 
-int bcm2711_i2c_device_init(const struct device *dev)
+int bcm2711_i2c_device_init(struct device *dev)
 {
 	if (dev == NULL || cfg_of(dev) == NULL || cfg_of(dev)->base == 0)
 		return -1;
@@ -137,7 +137,7 @@ int bcm2711_i2c_device_init(const struct device *dev)
 	/* Clear latched DONE/ERR/CLKT. */
 	wr(dev, REG_S, S_W1C);
 
-	((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
+	dev->state = EAS_DEVICE_STATE_READY;
 	return 0;
 }
 

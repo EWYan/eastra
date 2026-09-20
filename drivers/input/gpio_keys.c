@@ -97,7 +97,7 @@ static int gpio_keys_enable(const struct device *dev)
 	return 0;
 }
 
-int gpio_keys_device_init(const struct device *dev)
+int gpio_keys_device_init(struct device *dev)
 {
 	const struct gpio_keys_config *cfg = cfg_of(dev);
 	struct gpio_keys_data *data = dev->data;
@@ -106,7 +106,7 @@ int gpio_keys_device_init(const struct device *dev)
 	    cfg->num_buttons > CONFIG_GPIO_KEYS_MAX_BUTTONS)
 		return -1;
 
-	if (((struct device *)dev)->state == EAS_DEVICE_STATE_READY)
+	if (dev->state == EAS_DEVICE_STATE_READY)
 		return 0;
 
 	for (unsigned int i = 0; i < cfg->num_buttons; i++) {
@@ -125,8 +125,8 @@ int gpio_keys_device_init(const struct device *dev)
 		data->pending[i] = -1;
 	}
 
-	eas_timer_init(&data->timer, gpio_keys_scan, (void *)dev);
-	((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
+	eas_timer_init(&data->timer, gpio_keys_scan, dev);
+	dev->state = EAS_DEVICE_STATE_READY;
 	return 0;
 }
 

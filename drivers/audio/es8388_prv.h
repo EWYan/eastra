@@ -42,7 +42,7 @@ struct es8388_reg_write {
 extern const struct codec_driver_ops es8388_codec_ops;
 
 /** Uniform device.init hook: validates the bus binding. */
-int es8388_device_init(const struct device *dev);
+int es8388_device_init(struct device *dev);
 
 /**
  * @brief Declare one ES8388 instance.

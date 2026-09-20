@@ -337,23 +337,23 @@ static void dma_stm32_irq(int irq, void *arg)
 	(void)irq;
 }
 
-int dma_stm32_device_init(const struct device *dev)
+int dma_stm32_device_init(struct device *dev)
 {
 	const struct dma_stm32_config *cfg = (const struct dma_stm32_config *)dev->config;
 
 	if (dev == NULL || cfg == NULL)
 		return -EINVAL;
 
-	if (((struct device *)dev)->state == EAS_DEVICE_STATE_READY)
+	if (dev->state == EAS_DEVICE_STATE_READY)
 		return 0;
 
 	/* One handler for every stream line; the flags in LISR/HISR
 	 * decide which stream (if any) raised it. */
 	for (unsigned i = 0; i < DMA_STM32_STREAMS; i++) {
 		if (cfg->irqs[i] != 0u)
-			eas_irq_connect(cfg->irqs[i], 1, dma_stm32_irq, (void *)dev);
+			eas_irq_connect(cfg->irqs[i], 1, dma_stm32_irq, dev);
 	}
 
-	((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
+	dev->state = EAS_DEVICE_STATE_READY;
 	return 0;
 }

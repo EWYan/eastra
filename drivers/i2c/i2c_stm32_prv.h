@@ -32,7 +32,7 @@ struct i2c_stm32_config {
 extern const struct i2c_driver_ops i2c_stm32_driver_ops;
 
 /** Uniform device.init hook: resets and enables the controller. */
-int i2c_stm32_device_init(const struct device *dev);
+int i2c_stm32_device_init(struct device *dev);
 
 /**
  * @brief Declare one I2C instance.

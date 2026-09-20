@@ -176,7 +176,7 @@ static void i2s_rx_dma_cb(const struct device *dma, uint8_t stream, int status, 
 
 /* ---------------- init -------------------------------------------- */
 
-int i2s_stm32_device_init(const struct device *dev)
+int i2s_stm32_device_init(struct device *dev)
 {
 	if (dev == NULL || cfg_of(dev) == NULL || cfg_of(dev)->base == 0)
 		return -1;
@@ -192,7 +192,7 @@ int i2s_stm32_device_init(const struct device *dev)
 	if (cfg_of(dev)->rx_stream > 7u || cfg_of(dev)->rx_channel > 7u)
 		return -1;
 
-	((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
+	dev->state = EAS_DEVICE_STATE_READY;
 	return 0;
 }
 

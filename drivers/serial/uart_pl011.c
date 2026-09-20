@@ -84,7 +84,7 @@ static inline void wr(const struct device *dev, unsigned reg, uint32_t v)
 
 static void uart_pl011_irq_entry(int irq, void *arg);
 
-int uart_pl011_device_init(const struct device *dev)
+int uart_pl011_device_init(struct device *dev)
 {
 	const struct uart_pl011_config *cfg = cfg_of(dev);
 	uint32_t divisor;
@@ -116,13 +116,13 @@ int uart_pl011_device_init(const struct device *dev)
 	/* Enable the UART, TX and RX. */
 	wr(dev, REG_CR, CR_UARTEN | CR_TXE | CR_RXE);
 
-	((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
+	dev->state = EAS_DEVICE_STATE_READY;
 
 	/* Register the ISR with the kernel IRQ table if the instance
 	 * has an interrupt line.  The handler receives the device
 	 * pointer. */
 	if (cfg->irq != 0)
-		eas_irq_connect(cfg->irq, 1, uart_pl011_irq_entry, (void *)dev);
+		eas_irq_connect(cfg->irq, 1, uart_pl011_irq_entry, dev);
 
 	return 0;
 }

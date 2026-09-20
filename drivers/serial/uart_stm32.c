@@ -158,7 +158,7 @@ static inline void wr(const struct device *dev, unsigned reg, uint32_t v)
 
 static void uart_stm32_irq_entry(int irq, void *arg);
 
-int uart_stm32_device_init(const struct device *dev)
+int uart_stm32_device_init(struct device *dev)
 {
 	const struct uart_stm32_config *cfg = cfg_of(dev);
 	const struct uart_stm32_layout *lay = layout_of(dev);
@@ -191,13 +191,13 @@ int uart_stm32_device_init(const struct device *dev)
 	/* Enable the USART, TX and RX. */
 	wr(dev, lay->cr1, lay->ue | CR1_TE | CR1_RE);
 
-	((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
+	dev->state = EAS_DEVICE_STATE_READY;
 
 	/* Register the ISR with the kernel IRQ table if the instance
 	 * has an interrupt line.  The handler receives the device
 	 * pointer. */
 	if (cfg->irq != 0)
-		eas_irq_connect(cfg->irq, 1, uart_stm32_irq_entry, (void *)dev);
+		eas_irq_connect(cfg->irq, 1, uart_stm32_irq_entry, dev);
 
 	return 0;
 }

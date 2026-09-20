@@ -29,7 +29,7 @@ struct i2c_soft_stm32_config {
 extern const struct i2c_driver_ops i2c_soft_stm32_driver_ops;
 
 /** Uniform device.init hook: configures the pins and releases the bus. */
-int i2c_soft_stm32_device_init(const struct device *dev);
+int i2c_soft_stm32_device_init(struct device *dev);
 
 /**
  * @brief Declare one bit-bang I2C instance.

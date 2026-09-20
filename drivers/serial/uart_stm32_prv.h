@@ -54,7 +54,7 @@ extern const struct uart_driver_ops uart_stm32_driver_ops;
  * READY and registers the ISR if the instance has an interrupt
  * line.
  */
-int uart_stm32_device_init(const struct device *dev);
+int uart_stm32_device_init(struct device *dev);
 
 /**
  * @brief Declare one STM32 USART instance.

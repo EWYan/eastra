@@ -84,7 +84,7 @@ extern const struct ethernet_driver_ops e1000_driver_ops;
 /** Uniform device.init hook: probes PCI, resets the device,
  * registers a net_dev, and wires the ISR.  Requires net_init() and
  * plic_init() to have run. */
-int e1000_device_init(const struct device *dev);
+int e1000_device_init(struct device *dev);
 
 /**
  * @brief Declare one e1000 instance.

@@ -34,7 +34,7 @@ extern const struct i2c_driver_ops bcm2711_i2c_driver_ops;
 
 /** Uniform device.init hook: disables the controller, clears status,
  * marks the device READY. */
-int bcm2711_i2c_device_init(const struct device *dev);
+int bcm2711_i2c_device_init(struct device *dev);
 
 /**
  * @brief Declare one BSC I2C controller instance.

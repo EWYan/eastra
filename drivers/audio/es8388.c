@@ -128,7 +128,7 @@ static const struct es8388_reg_write es8388_init_seq[] = {
 	{ES8388_REG_ROUT_MIX, 0xB8}, /* R out volume                      */
 };
 
-int es8388_device_init(const struct device *dev)
+int es8388_device_init(struct device *dev)
 {
 	if (dev == NULL || cfg_of(dev) == NULL)
 		return -1;
@@ -140,7 +140,7 @@ int es8388_device_init(const struct device *dev)
 
 	((struct es8388_data *)dev->data)->bus = bus;
 
-	((struct device *)dev)->state = EAS_DEVICE_STATE_READY;
+	dev->state = EAS_DEVICE_STATE_READY;
 	return 0;
 }
 
