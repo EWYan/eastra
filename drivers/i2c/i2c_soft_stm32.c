@@ -34,14 +34,11 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
-#include <string.h>
 
 #include <eas/config.h>
 #include <eas/device.h>
 #include <eas/drivers/gpio.h>
 #include <eas/drivers/i2c.h>
-
-#include <generated/dt_devices.h>
 
 #include "i2c_soft_stm32_prv.h"
 
@@ -50,42 +47,6 @@
 static inline const struct i2c_soft_stm32_config *cfg_of(const struct device *dev)
 {
 	return (const struct i2c_soft_stm32_config *)dev->config;
-}
-
-/** Resolve the GPIO bank device from the DT "bank" letter. */
-static const struct device *bank_dev(const char *letter)
-{
-	if (letter == NULL || letter[0] == '\0')
-		return NULL;
-#ifdef DT_GPIOA
-	if (letter[0] == 'A')
-		return DT_GPIOA;
-#endif
-#ifdef DT_GPIOB
-	if (letter[0] == 'B')
-		return DT_GPIOB;
-#endif
-#ifdef DT_GPIOC
-	if (letter[0] == 'C')
-		return DT_GPIOC;
-#endif
-#ifdef DT_GPIOD
-	if (letter[0] == 'D')
-		return DT_GPIOD;
-#endif
-#ifdef DT_GPIOE
-	if (letter[0] == 'E')
-		return DT_GPIOE;
-#endif
-#ifdef DT_GPIOF
-	if (letter[0] == 'F')
-		return DT_GPIOF;
-#endif
-#ifdef DT_GPIOG
-	if (letter[0] == 'G')
-		return DT_GPIOG;
-#endif
-	return NULL;
 }
 
 static void delay_half(const struct device *dev)
@@ -98,17 +59,17 @@ static void delay_half(const struct device *dev)
 
 static void scl(const struct device *dev, bool v)
 {
-	gpio_set(bank_dev(cfg_of(dev)->bank), cfg_of(dev)->scl, v);
+	gpio_set(cfg_of(dev)->bank, cfg_of(dev)->scl, v);
 }
 
 static void sda(const struct device *dev, bool v)
 {
-	gpio_set(bank_dev(cfg_of(dev)->bank), cfg_of(dev)->sda, v);
+	gpio_set(cfg_of(dev)->bank, cfg_of(dev)->sda, v);
 }
 
 static bool sda_read(const struct device *dev)
 {
-	return gpio_get(bank_dev(cfg_of(dev)->bank), cfg_of(dev)->sda) != 0;
+	return gpio_get(cfg_of(dev)->bank, cfg_of(dev)->sda) != 0;
 }
 
 /* ---------------- bus primitives (ALIENTEK sequence) --------------- */
@@ -190,17 +151,16 @@ int i2c_soft_stm32_device_init(struct device *dev)
 		return -1;
 
 	const struct i2c_soft_stm32_config *cfg = cfg_of(dev);
-	const struct device *bank = bank_dev(cfg->bank);
 
-	if (bank == NULL || cfg->scl >= 16u || cfg->sda >= 16u || cfg->scl == cfg->sda)
+	if (cfg->bank == NULL || cfg->scl >= 16u || cfg->sda >= 16u || cfg->scl == cfg->sda)
 		return -1;
 
 	/* SCL: push-pull output (single master, we always drive it).
 	 * SDA: open-drain output -- drive low, or release high and
 	 * read the line (ACK detection). */
-	gpio_config(bank, cfg->scl, GPIO_DIR_OUTPUT, GPIO_PULL_UP);
-	gpio_config(bank, cfg->sda, GPIO_DIR_OUTPUT, GPIO_PULL_UP);
-	gpio_set_open_drain(bank, cfg->sda, true);
+	gpio_config(cfg->bank, cfg->scl, GPIO_DIR_OUTPUT, GPIO_PULL_UP);
+	gpio_config(cfg->bank, cfg->sda, GPIO_DIR_OUTPUT, GPIO_PULL_UP);
+	gpio_set_open_drain(cfg->bank, cfg->sda, true);
 
 	/* Bus idle, then release any slave wedged by earlier traffic. */
 	sda(dev, true);
