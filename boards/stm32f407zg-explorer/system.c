@@ -53,6 +53,9 @@
 #define RCC_AHB1ENR_GPIOF  (1u << 5)
 #define RCC_AHB1ENR_GPIOG  (1u << 6)
 #define RCC_APB1ENR_I2C1   (1u << 21)
+#define RCC_APB1ENR_TIM2   (1u << 0)
+#define RCC_APB1ENR_TIM3   (1u << 1)
+#define RCC_APB1ENR_TIM14  (1u << 8)
 #define RCC_APB2ENR_USART1 (1u << 4)
 #define RCC_APB2ENR_ADC1   (1u << 8)
 #define RCC_APB1ENR_DAC    (1u << 29)
@@ -374,6 +377,23 @@ static void board_dac_init(void)
 
 #endif /* CONFIG_DAC_STM32 */
 
+#ifdef CONFIG_TIMER_STM32
+
+/** TIM2/TIM3/TIM14: the board owes the blocks only their APB1
+ *  gates -- the PWM pin (PF9/LED0, TIM14_CH1), the WK_UP capture
+ *  pin (PA0, TIM2_CH1) and the update interrupts are configured by
+ *  the driver from the devicetree. */
+static void board_timer_init(void)
+{
+	sys_set_bits(RCC_APB1ENR, RCC_APB1ENR_TIM2 | RCC_APB1ENR_TIM3 | RCC_APB1ENR_TIM14);
+
+	DT_TIM2_INIT();
+	DT_TIM3_INIT();
+	DT_TIM14_INIT();
+}
+
+#endif /* CONFIG_TIMER_STM32 */
+
 #ifdef CONFIG_DMA_STM32
 
 /** DMA controllers: AHB1 gates plus the DT instances (the audio
@@ -427,6 +447,10 @@ void eas_board_init(void)
 
 #ifdef CONFIG_DAC_STM32
 	board_dac_init();
+#endif
+
+#ifdef CONFIG_TIMER_STM32
+	board_timer_init();
 #endif
 
 #ifdef CONFIG_DMA_STM32

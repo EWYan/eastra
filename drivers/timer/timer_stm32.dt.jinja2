@@ -1,0 +1,38 @@
+{#
+ # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ #
+ # STM32 general-purpose timer DT configuration template.
+ # required: reg, interrupts, clock-frequency.  Optional:
+ #   counter-width = <16|32> (TIM2/TIM5 carry a 32-bit counter;
+ #   default 16).  One child node per wired channel:
+ #   channel = <compare channel (1..4)>   bank = <&gpioX> (phandle)
+ #   pin = <GPIO pin number>              af = <alternate function>
+ # bank is resolved to the bank's DT_GPIO* device-pointer macro at
+ # generation time.
+ #}
+{% set compatible = ["st,stm32-timer"] %}
+{% set required = ["reg", "interrupts", "clock-frequency"] %}
+{% set phandle_props = ["bank"] %}
+{% set init = true %}
+/* Generated from board.dts by gen_dt.py -- do not edit. */
+
+#include "timer_stm32_prv.h"
+#include <generated/dt_devices.h>
+
+{% for n in nodes -%}
+static const struct timer_stm32_channel {{ prefix }}_{{ n.unit }}_channels[] = {
+{% for c in n.children %}
+	{ .bank = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }}, .af = {{ c.props["af"] }}, .channel = {{ c.props["channel"] }} },
+{% endfor %}
+};
+
+TIMER_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
+    .base = {{ n.reg[0].addr | hex }},
+    .irq = {{ n.interrupts[0] }},
+    .clock_hz = {{ n.props["clock-frequency"] }},
+    .counter_bits = {{ n.props["counter-width"] | default(16) }},
+    .channels = {{ prefix }}_{{ n.unit }}_channels,
+    .num_channels = {{ n.children | length }},
+);
+
+{% endfor %}

@@ -259,6 +259,73 @@
 			};
 		};
 
+		/* TIM2: general-purpose timer on APB1 (timer clock =
+		 * PCLK1 times 2 = 84 MHz).  32-bit counter (TIM2/TIM5
+		 * are the only ones on this family -- counter-width
+		 * tells the driver; default is 16).  CH1 lands on PA0
+		 * (AF1), the WK_UP button line: the capture group
+		 * measures button pulses the way the official 实验9-3
+		 * does (pull-down input, high while pressed), the
+		 * counting group counts them like 实验9-4. */
+		tim2: timer@40000000 {
+			compatible = "st,stm32-timer";
+			reg = <0x40000000 0x40>;
+			interrupts = <28>;
+			clock-frequency = <84000000>;
+			counter-width = <32>;
+			status = "okay";
+
+			ch1 {
+				channel = <1>;
+				bank = <&gpioa>;
+				pin = <0>;
+				af = <1>;
+			};
+		};
+
+		/* TIM3: general-purpose timer on APB1 (timer clock =
+		 * PCLK1 times 2 = 84 MHz).  CH1 on PA6 (AF2) drives
+		 * the board header for PWM output; the counter's
+		 * update interrupt doubles as a periodic tick.  The
+		 * APB1 gate lives in system.c like every other
+		 * peripheral clock. */
+		tim3: timer@40000400 {
+			compatible = "st,stm32-timer";
+			reg = <0x40000400 0x40>;
+			interrupts = <29>;
+			clock-frequency = <84000000>;
+			status = "okay";
+
+			ch1 {
+				channel = <1>;
+				bank = <&gpioa>;
+				pin = <6>;
+				af = <2>;
+			};
+		};
+
+		/* TIM14: one-channel general-purpose timer on APB1
+		 * (timer clock = PCLK1 times 2 = 84 MHz).  CH1 lands
+		 * on PF9 (AF9) -- LED0, so PWM duty shows directly as
+		 * LED0 brightness (the official 实验9-2 breathing
+		 * setup; that demo picks this exact timer/pin).
+		 * 'blink' drives the same pin as plain GPIO: run one
+		 * or the other, not both. */
+		tim14: timer@40002000 {
+			compatible = "st,stm32-timer";
+			reg = <0x40002000 0x40>;
+			interrupts = <45>;
+			clock-frequency = <84000000>;
+			status = "okay";
+
+			ch1 {
+				channel = <1>;
+				bank = <&gpiof>;
+				pin = <9>;
+				af = <9>;
+			};
+		};
+
 		/* DMA controllers: eight streams each, one NVIC line per
 		 * stream in stream order.  Memory-to-memory needs dma2;
 		 * dma1 carries the peripheral streams (I2S audio today). */

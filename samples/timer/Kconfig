@@ -1,0 +1,15 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+menu "Timer sample"
+
+config SAMPLE_TIMER
+	bool "Timer periodic-interrupt sample"
+	depends on TIMER
+	help
+	  Register the 'timer' shell command: arm a 1 s update
+	  period, count the callbacks for a few seconds, and print
+	  the measured count against the expectation.
+
+endmenu

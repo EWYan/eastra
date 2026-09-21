@@ -11,6 +11,8 @@ config BOARD_HAS_LEDS
 
 source "samples/adc/Kconfig"
 source "samples/dac/Kconfig"
+source "samples/timer/Kconfig"
+source "samples/pwm/Kconfig"
 source "samples/dma/Kconfig"
 source "samples/audio/Kconfig"
 source "samples/blink/Kconfig"

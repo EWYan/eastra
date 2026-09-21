@@ -30,6 +30,8 @@ source "drivers/adc/Kconfig"
 
 source "drivers/dac/Kconfig"
 
+source "drivers/timer/Kconfig"
+
 source "drivers/dma/Kconfig"
 
 source "drivers/ethernet/Kconfig"

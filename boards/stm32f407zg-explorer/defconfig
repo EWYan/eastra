@@ -27,6 +27,8 @@ CONFIG_SAMPLE_BUTTON=y
 CONFIG_SAMPLE_PING=y
 CONFIG_SAMPLE_ADC=y
 CONFIG_SAMPLE_DAC=y
+CONFIG_SAMPLE_TIMER=y
+CONFIG_SAMPLE_PWM=y
 CONFIG_SAMPLE_DMA=y
 
 # Ethernet + net stack (YT8512C RMII PHY on board; the PHY
@@ -62,6 +64,10 @@ CONFIG_ADC_STM32=y
 # dac: the board header DAC1_OUT1 (PA4); OUT2/PA5 is the pot
 CONFIG_DAC=y
 CONFIG_DAC_STM32=y
+
+# timer: TIM3 on APB1 -- periodic interrupts + PWM out on PA6
+CONFIG_TIMER=y
+CONFIG_TIMER_STM32=y
 
 # dma: both controllers (audio already uses DMA1 streams directly)
 CONFIG_DMA=y

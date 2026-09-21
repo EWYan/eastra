@@ -1,0 +1,17 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+menu "PWM sample"
+
+config SAMPLE_PWM
+	bool "PWM output sample"
+	depends on TIMER
+	help
+	  Register the 'pwm' shell command: drive the wired timer
+	  channel with a square wave at a duty percentage and
+	  frequency.  Jumper the output pin to an ADC input and
+	  'adc watch' shows the average voltage follow the duty
+	  cycle.
+
+endmenu

@@ -4,6 +4,8 @@
 
 add_subdirectory(adc)
 add_subdirectory(dac)
+add_subdirectory(timer)
+add_subdirectory(pwm)
 add_subdirectory(dma)
 add_subdirectory(audio)
 add_subdirectory(blink)
