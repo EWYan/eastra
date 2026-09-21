@@ -26,6 +26,7 @@ CONFIG_SAMPLE_AUDIO=y
 CONFIG_SAMPLE_BUTTON=y
 CONFIG_SAMPLE_PING=y
 CONFIG_SAMPLE_ADC=y
+CONFIG_SAMPLE_DAC=y
 CONFIG_SAMPLE_DMA=y
 
 # Ethernet + net stack (YT8512C RMII PHY on board; the PHY
@@ -57,6 +58,10 @@ CONFIG_GPIO_KEYS=y
 # adc: the board potentiometer RP1 on ADC1_IN5 (PA5)
 CONFIG_ADC=y
 CONFIG_ADC_STM32=y
+
+# dac: the board header DAC1_OUT1 (PA4); OUT2/PA5 is the pot
+CONFIG_DAC=y
+CONFIG_DAC_STM32=y
 
 # dma: both controllers (audio already uses DMA1 streams directly)
 CONFIG_DMA=y

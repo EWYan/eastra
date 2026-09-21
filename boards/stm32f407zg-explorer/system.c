@@ -55,6 +55,7 @@
 #define RCC_APB1ENR_I2C1   (1u << 21)
 #define RCC_APB2ENR_USART1 (1u << 4)
 #define RCC_APB2ENR_ADC1   (1u << 8)
+#define RCC_APB1ENR_DAC    (1u << 29)
 
 /* Ethernet MAC + DMA (AHB1) and SYSCFG (APB2). */
 #define RCC_AHB1ENR_ETHMAC (1u << 25)
@@ -359,6 +360,20 @@ static void board_adc_init(void)
 
 #endif /* CONFIG_ADC_STM32 */
 
+#ifdef CONFIG_DAC_STM32
+
+/** DAC1: the board owes the block only its APB1 gate -- the output
+ *  pin (the header's DAC1_OUT1 on PA4) and the channel are
+ *  configured by the driver from the devicetree. */
+static void board_dac_init(void)
+{
+	sys_set_bits(RCC_APB1ENR, RCC_APB1ENR_DAC);
+
+	DT_DAC1_INIT();
+}
+
+#endif /* CONFIG_DAC_STM32 */
+
 #ifdef CONFIG_DMA_STM32
 
 /** DMA controllers: AHB1 gates plus the DT instances (the audio
@@ -408,6 +423,10 @@ void eas_board_init(void)
 
 #ifdef CONFIG_ADC_STM32
 	board_adc_init();
+#endif
+
+#ifdef CONFIG_DAC_STM32
+	board_dac_init();
 #endif
 
 #ifdef CONFIG_DMA_STM32

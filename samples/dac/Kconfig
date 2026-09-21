@@ -1,0 +1,18 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+menu "DAC sample"
+
+config SAMPLE_DAC
+	bool "DAC output sample"
+	depends on DAC && ADC
+	help
+	  Register the 'dac' shell command: without arguments sweep
+	  the wired channel in a staircase from 0 to the reference
+	  voltage; with an argument park the output at that
+	  millivolt value; 'dac watch <mv>' parks the output and
+	  prints the ADC's live readback of it (the board demo's
+	  loopback measurement), until any key stops it.
+
+endmenu

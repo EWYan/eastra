@@ -1,0 +1,29 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# DAC driver configuration
+#
+
+menu "DAC"
+
+config DAC
+	bool "DAC driver support"
+	default n
+	help
+	  Synchronous DAC API (include/eas/drivers/dac.h): dac_setup()
+	  to select a channel's resolution and enable it, dac_write()
+	  for a raw right-aligned write, dac_write_mv() scaled against
+	  the instance's devicetree reference voltage.
+
+config DAC_STM32
+	bool "STM32 DAC (polled, software-triggered)"
+	depends on DAC
+	default n
+	help
+	  Register-level driver for the STM32F4 DAC blocks: no trigger
+	  (writes land in DHR and flow to the output after the 3 us
+	  settling time), output buffer disabled per the board BSP.
+	  Channels and their analog pins come from the devicetree; the
+	  RCC APB1 gate lives in the board's clock bring-up.
+
+endmenu

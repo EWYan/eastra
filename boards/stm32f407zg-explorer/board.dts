@@ -240,6 +240,25 @@
 			};
 		};
 
+		/* DAC1: OUT1 on PA4 wired to the board header.  OUT2
+		 * (PA5) shares its pin with the RP1 potentiometer
+		 * (ADC1_IN5 above), so only channel 1 is wired.  The
+		 * block sits on APB1; vref-mv scales write_mv.  One
+		 * child per wired channel: channel = DAC channel
+		 * (1..2), bank/pin = the output pin. */
+		dac1: dac@40007400 {
+			compatible = "st,stm32-dac";
+			reg = <0x40007400 0x40>;
+			vref-mv = <3300>;
+			status = "okay";
+
+			out1 {
+				channel = <1>;
+				bank = <&gpioa>;
+				pin = <4>;
+			};
+		};
+
 		/* DMA controllers: eight streams each, one NVIC line per
 		 * stream in stream order.  Memory-to-memory needs dma2;
 		 * dma1 carries the peripheral streams (I2S audio today). */
