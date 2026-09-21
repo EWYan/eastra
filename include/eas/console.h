@@ -18,6 +18,10 @@ int console_init(const struct device *uart_dev);
 
 ssize_t console_read(void *buf, size_t size);
 
+/** @brief Non-blocking read: take whatever is buffered right now.
+ *         @return bytes taken (0 = nothing available). */
+ssize_t console_poll(void *buf, size_t size);
+
 ssize_t console_write(void *buf, size_t size);
 
 #ifdef __cplusplus

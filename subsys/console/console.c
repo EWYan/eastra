@@ -17,6 +17,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <eas/arch.h>
 #include <eas/config.h>
 #include <eas/console.h>
 #include <eas/device.h>
@@ -50,6 +51,22 @@ int console_init(const struct device *uart_dev)
 ssize_t console_read(void *buf, size_t size)
 {
 	return stream_read(&console_stream, buf, size);
+}
+
+ssize_t console_poll(void *buf, size_t size)
+{
+	if (buf == NULL || size == 0)
+		return 0;
+	if (console_stream.rx_ringbuf.buffer == NULL)
+		return -EINVAL;
+
+	/* Same critical section as the ISR: peek the RX ring without
+	 * waiting on the semaphore. */
+	unsigned int key = arch_irq_lock();
+	size_t got = ringbuf_get_data(&console_stream.rx_ringbuf, 0, buf, size, false);
+	arch_irq_restore(key);
+
+	return (ssize_t)got;
 }
 
 ssize_t console_write(void *buf, size_t size)
