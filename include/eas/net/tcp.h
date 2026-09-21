@@ -57,9 +57,7 @@ enum tcp_state {
 
 /** TCP socket flags. */
 #define TCP_FLAGS_CONNECTED 0x01u
-#define TCP_FLAGS_CLOSING                            \
-	0x02u /**< close() issued; FIN queued behind \
-		   unsent data, not yet on the wire */
+#define TCP_FLAGS_CLOSING   0x02u /* close() issued; FIN not on wire yet */
 
 #include <eas/clock.h>
 
@@ -101,15 +99,11 @@ struct tcp_sock {
 	 * recv on connections), and children inherit the listener's
 	 * recv/arg at fork time.  The accept callback may overwrite
 	 * newsock->arg when taking ownership of a connection. */
-	tcp_accept_fn accept; /**< Child-established callback
-				   (listeners only; fires on the
-				   SYN_RCVD -> ESTABLISHED edge).   */
-	tcp_recv_fn recv;     /**< Receive callback.                */
-	void *arg;            /**< Callback argument.               */
+	tcp_accept_fn accept; /**< Child-established callback (listeners) */
+	tcp_recv_fn recv;     /**< Receive callback.                      */
+	void *arg;            /**< Callback argument.                     */
 
-	struct tcp_sock *parent; /**< Listener this child was forked from
-				       (NULL once established /
-				       detached).                       */
+	struct tcp_sock *parent; /**< Listener this child was forked from */
 
 	/* Segment queues (each a dlist). */
 	struct dlist unsent;  /**< Segments queued for sending.         */
@@ -148,13 +142,11 @@ struct tcp_sock {
 	eas_tick_t rto;    /**< Current data retransmit timeout.     */
 
 	/* Small scalars. */
-	uint16_t snd_mss; /**< Peer's receive MSS (our per-segment
-				send limit).                     */
-	uint8_t state;    /**< enum tcp_state.                      */
-	uint8_t flags;    /**< TCP_FLAGS_*.                         */
-	uint8_t dup_acks; /**< Consecutive duplicate acks (fast
-				retransmit).                     */
-	bool rtt_valid;   /**< srtt/rttvar initialized?             */
+	uint16_t snd_mss; /**< Peer's receive MSS (per-segment limit). */
+	uint8_t state;    /**< enum tcp_state.                         */
+	uint8_t flags;    /**< TCP_FLAGS_*.                            */
+	uint8_t dup_acks; /**< Consecutive duplicate acks.             */
+	bool rtt_valid;   /**< srtt/rttvar initialized?                */
 };
 
 /**

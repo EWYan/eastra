@@ -23,11 +23,10 @@ extern "C" {
 
 /** One wired-up channel: the PWM output pin it leaves the chip on. */
 struct timer_stm32_channel {
-	const struct device *bank; /**< GPIO bank device (generation
-				    *   time: a DT_GPIO* label macro) */
-	uint8_t pin;               /**< Pin number within the bank   */
-	uint8_t af;                /**< Alternate function number    */
-	uint8_t channel;           /**< Compare channel (1..4)       */
+	const struct device *bank; /**< GPIO bank device (a DT_GPIO* macro) */
+	uint8_t pin;               /**< Pin number within the bank          */
+	uint8_t af;                /**< Alternate function number           */
+	uint8_t channel;           /**< Compare channel (1..4)              */
 };
 
 /** Immutable per-instance descriptor. */
@@ -35,38 +34,27 @@ struct timer_stm32_config {
 	uintptr_t base;       /**< TIM block base (TIM3: 0x40000400) */
 	unsigned int irq;     /**< Update/overflow IRQ (0 = none)    */
 	uint32_t clock_hz;    /**< Timer input clock (APBx times 2)  */
-	uint8_t counter_bits; /**< Counter width (16 or 32; TIM2/
-			       *   TIM5 carry 32-bit counters)   */
+	uint8_t counter_bits; /**< Counter width in bits (16 or 32)  */
 	const struct timer_stm32_channel *channels;
 	uint8_t num_channels;
 };
 
 /** Runtime state. */
 struct timer_stm32_data {
-	timer_callback_t cb; /**< Update-interval callback   */
-	void *user;          /**< Callback user pointer      */
-	uint16_t psc;        /**< Live prescaler (shared by the
-			      *   counter and every channel) */
+	timer_callback_t cb; /**< Update-interval callback          */
+	void *user;          /**< Callback user pointer             */
+	uint16_t psc;        /**< Live prescaler, shared by all     */
 
-	timer_capture_cb_t cap_cb;  /**< Capture-measurement
-				     *   callback         */
-	void *cap_user;             /**< Capture user pointer */
-	volatile bool cap_active;   /**< Capture group owns the
-				     *   counter            */
-	volatile uint8_t cap_phase; /**< Edge-pair state: 0 arm,
-				     *   1 fall-wait, 2 rise-wait */
-	volatile bool cap_got_fall; /**< High level measured for
-				     *   the open cycle     */
-	volatile bool cap_saw_edge; /**< An edge arrived since
-				     *   the last overflow  */
-	volatile uint32_t cap_ovf;  /**< Counter overflows since
-				     *   arming             */
-	uint64_t cap_rise;          /**< Last rising edge, in
-				     *   input-clock ticks  */
-	uint32_t cap_high;          /**< Last high level, in
-				     *   input-clock ticks  */
-	volatile bool cnt_active;   /**< Pulse-counting group
-				     *   owns the counter    */
+	timer_capture_cb_t cap_cb;  /**< Capture-measurement callback      */
+	void *cap_user;             /**< Capture callback user pointer     */
+	volatile bool cap_active;   /**< Capture group owns the counter    */
+	volatile uint8_t cap_phase; /**< Edge state: 0 arm, 1 fall, 2 rise */
+	volatile bool cap_got_fall; /**< High level measured this cycle    */
+	volatile bool cap_saw_edge; /**< An edge since the last overflow   */
+	volatile uint32_t cap_ovf;  /**< Counter overflows since arming    */
+	uint64_t cap_rise;          /**< Last rising edge, in ticks        */
+	uint32_t cap_high;          /**< Last high level, in ticks         */
+	volatile bool cnt_active;   /**< Counting group owns the counter   */
 };
 
 /** Driver ops table; instances reference it from device.api. */

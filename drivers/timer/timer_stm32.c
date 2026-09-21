@@ -72,13 +72,11 @@
 #define CR1_CEN (1u << 0) /* counter enable                        */
 
 /* DIER / SR bits */
-#define DIER_UIE   (1u << 0) /* update interrupt enable               */
-#define DIER_CC1IE (1u << 1) /* capture/compare 1 interrupt enable    */
-#define SR_UIF                                                  \
-	(1u << 0)          /* update interrupt flag (W1C... see \
-			    *   RM0090: rc_w0; write 0 to clear)     */
-#define SR_CC1IF (1u << 1) /* capture/compare 1 flag              */
-#define EGR_UG   (1u << 0) /* update generation                      */
+#define DIER_UIE   (1u << 0) /* update interrupt enable            */
+#define DIER_CC1IE (1u << 1) /* capture/compare 1 interrupt enable */
+#define SR_UIF     (1u << 0) /* update interrupt flag (write 0 to clear) */
+#define SR_CC1IF   (1u << 1) /* capture/compare 1 flag             */
+#define EGR_UG     (1u << 0) /* update generation                  */
 
 /* CCMR input-capture select fields (capture group): CC1S = 01 maps
  * IC1 onto TI1 -- the one channel-1 pin is the capture input. */

@@ -41,19 +41,19 @@ extern "C" {
 
 /** Pin direction / function-select values. */
 enum gpio_mode {
-	GPIO_DIR_INPUT = 0,   /**< High-impedance input.              */
-	GPIO_DIR_OUTPUT = 1,  /**< Push-pull output.                  */
-	GPIO_ALT0 = 4,        /**< Alternate function 0 (peripheral). */
-	GPIO_ALT1 = 5,        /**< Alternate function 1.              */
-	GPIO_ALT2 = 6,        /**< Alternate function 2.              */
-	GPIO_ALT3 = 7,        /**< Alternate function 3.              */
-	GPIO_ALT4 = 3,        /**< Alternate function 4.              */
-	GPIO_ALT5 = 2,        /**< Alternate function 5.              */
-	GPIO_DIR_ANALOG = 24, /**< Analog (ADC/DAC) input: drivers
-			       *   with an analog mode disconnect the
-			       *   digital input/output entirely
-			       *   (STM32 MODER = 11); controllers
-			       *   without the concept reject the mode. */
+	GPIO_DIR_INPUT = 0,  /**< High-impedance input.              */
+	GPIO_DIR_OUTPUT = 1, /**< Push-pull output.                  */
+	GPIO_ALT0 = 4,       /**< Alternate function 0 (peripheral). */
+	GPIO_ALT1 = 5,       /**< Alternate function 1.              */
+	GPIO_ALT2 = 6,       /**< Alternate function 2.              */
+	GPIO_ALT3 = 7,       /**< Alternate function 3.              */
+	GPIO_ALT4 = 3,       /**< Alternate function 4.              */
+	GPIO_ALT5 = 2,       /**< Alternate function 5.              */
+	/** Analog (ADC/DAC) input: drivers with an analog mode
+	 *  disconnect the digital input/output entirely (STM32
+	 *  MODER = 11); controllers without the concept reject the
+	 *  mode. */
+	GPIO_DIR_ANALOG = 24,
 };
 
 /**

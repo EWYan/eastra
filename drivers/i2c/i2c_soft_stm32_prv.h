@@ -19,11 +19,10 @@ extern "C" {
 
 /** Immutable descriptor for one bit-bang I2C instance. */
 struct i2c_soft_stm32_config {
-	const struct device *bank; /**< GPIO bank device (generation
-				    *   time: a DT_GPIO* label macro) */
-	unsigned int scl;          /**< SCL pin number (push-pull output)    */
-	unsigned int sda;          /**< SDA pin number (open-drain output)   */
-	unsigned int delay;        /**< Half-bit busy-loop iterations        */
+	const struct device *bank; /**< GPIO bank device (a DT_GPIO* macro) */
+	unsigned int scl;          /**< SCL pin number (push-pull output)   */
+	unsigned int sda;          /**< SDA pin number (open-drain output)  */
+	unsigned int delay;        /**< Half-bit busy-loop iterations       */
 };
 
 /** Driver ops table; instances reference it from device.api. */

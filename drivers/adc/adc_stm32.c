@@ -51,10 +51,8 @@
 
 #define CR1_RES_12B (0u << 24) /* 12-bit resolution             */
 
-#define CR2_ADON (1u << 0) /* ADC enable / power-up          */
-#define CR2_SWSTART                                    \
-	(1u << 30) /* start conversion of the channels \
-		    *   in the regular sequence        */
+#define CR2_ADON    (1u << 0)  /* ADC enable / power-up          */
+#define CR2_SWSTART (1u << 30) /* start conversion (regular seq.) */
 
 #define SQR1_L_ONE (0u << 20) /* regular sequence length = 1    */
 

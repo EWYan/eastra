@@ -24,18 +24,16 @@ extern "C" {
 /** One wired-up channel: the ADC channel number and the pin it
  *  arrives on (configured to analog at init). */
 struct adc_stm32_channel {
-	const struct device *bank; /**< GPIO bank device (generation
-				    *   time: a DT_GPIO* label macro) */
-	uint8_t pin;               /**< Pin number within the bank   */
-	uint8_t channel;           /**< ADC channel number (0..18)   */
+	const struct device *bank; /**< GPIO bank device (a DT_GPIO* macro) */
+	uint8_t pin;               /**< Pin number within the bank          */
+	uint8_t channel;           /**< ADC channel number (0..18)          */
 };
 
 /** Immutable per-instance descriptor. */
 struct adc_stm32_config {
 	uintptr_t base;    /**< ADC block base (ADC1: 0x40012000) */
 	uint16_t vref_mv;  /**< Analog reference for read_mv      */
-	uint8_t clock_div; /**< ADC clock = PCLK2 / clock_div
-			    *   (2, 4, 6 or 8)                   */
+	uint8_t clock_div; /**< ADC clock = PCLK2 / clock_div     */
 	const struct adc_stm32_channel *channels;
 	uint8_t num_channels;
 };

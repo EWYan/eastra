@@ -32,14 +32,11 @@ struct tcp_seg {
 	struct net_if *iface;
 	struct tcp_hdr *tcp;
 	struct nbuf *nb;
-	uint32_t len;            /**< Sequence-space length: payload bytes,
-				       plus one for SYN and FIN.           */
+	uint32_t len;            /**< Sequence-space length (incl. SYN/FIN).  */
 	eas_tick_t rtx_deadline; /**< Tick at which the next retransmit fires. */
 	uint8_t rtx_retries;     /**< Retransmit attempts so far.             */
-	eas_tick_t first_tx;     /**< Tick of the first transmission (RTT
-					samples; Karn ignores later ones). */
-	uint8_t flags;           /**< Segment TCP flags (ACK/PSH/FIN): what
-					goes on the wire when flushed.    */
+	eas_tick_t first_tx;     /**< First-transmission tick (Karn's rule).  */
+	uint8_t flags;           /**< Segment TCP flags (ACK/PSH/FIN).        */
 };
 
 /* One buffered out-of-order receive entry: payload ahead of rcv_nxt,

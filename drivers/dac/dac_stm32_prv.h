@@ -24,10 +24,9 @@ extern "C" {
 /** One wired-up output: the DAC channel number and the pin it
  *  leaves the chip on (configured to analog at init). */
 struct dac_stm32_channel {
-	const struct device *bank; /**< GPIO bank device (generation
-				    *   time: a DT_GPIO* label macro) */
-	uint8_t pin;               /**< Pin number within the bank   */
-	uint8_t channel;           /**< DAC channel number (1 or 2)  */
+	const struct device *bank; /**< GPIO bank device (a DT_GPIO* macro) */
+	uint8_t pin;               /**< Pin number within the bank          */
+	uint8_t channel;           /**< DAC channel number (1 or 2)         */
 };
 
 /** Immutable per-instance descriptor. */
