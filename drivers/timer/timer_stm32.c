@@ -4,7 +4,7 @@
 
 /**
  * @file
- * @brief STM32 general-purpose timer driver (TIM2..5)
+ * @brief STM32 general-purpose timer driver (TIM2..5, TIM9)
  *
  * Register-level driver for the F4 general-purpose timers,
  * following the ALIENTEK general-timer experiments (BSP/TIMER/
@@ -36,8 +36,8 @@
  * while one of them is active the other groups return -EBUSY.
  * The update interrupt only fires when a callback is registered.
  *
- * The RCC APB1 gate lives in the board's clock bring-up, like
- * every other peripheral clock.
+ * The RCC gate (APB1 for TIM2..5, APB2 for TIM9) lives in the
+ * board's clock bring-up, like every other peripheral clock.
  */
 
 #include <errno.h>

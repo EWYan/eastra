@@ -18,13 +18,15 @@ config TIMER
 	  (capture is optional per driver).
 
 config TIMER_STM32
-	bool "STM32 general-purpose timer (TIM2..5)"
+	bool "STM32 general-purpose timer (TIM2..5, TIM9)"
 	depends on TIMER
 	default n
 	help
 	  Register-level driver for the STM32F4 general-purpose
-	  timers: update interrupts (实验8/9-1), PWM output (实验9-2)
-	  on devicetree-wired channels.  The RCC APB1 gate lives in
+	  timers (the TIM2..5 block plus the 2-channel TIM9 -- the
+	  same register map, DT describes whatever instance a board
+	  wires): update interrupts (实验8/9-1), PWM output (实验9-2)
+	  on devicetree-wired channels.  The RCC gate lives in
 	  the board's clock bring-up.
 
 endmenu

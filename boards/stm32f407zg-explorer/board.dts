@@ -329,6 +329,27 @@
 			};
 		};
 
+		/* TIM9: general-purpose timer on APB2 (timer clock =
+		 * PCLK2 times 2 = 168 MHz).  CH2 lands on PA3 (AF3) --
+		 * the board's PWM DAC pin (the official 实验23 drives
+		 * this exact pin).  The PA3 net also rides the P4
+		 * RS232/RS485 selection: leave P4 unjumped so the
+		 * transceivers do not drive the pin. */
+		tim9: timer@40014000 {
+			compatible = "st,stm32-timer";
+			reg = <0x40014000 0x40>;
+			interrupts = <24>;
+			clock-frequency = <168000000>;
+			status = "okay";
+
+			ch2 {
+				channel = <2>;
+				bank = <&gpioa>;
+				pin = <3>;
+				af = <3>;
+			};
+		};
+
 		/* DMA controllers: eight streams each, one NVIC line per
 		 * stream in stream order.  Memory-to-memory needs dma2;
 		 * dma1 carries the peripheral streams (I2S audio today). */

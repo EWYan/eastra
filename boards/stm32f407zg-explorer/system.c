@@ -58,6 +58,7 @@
 #define RCC_APB1ENR_TIM14  (1u << 8)
 #define RCC_APB2ENR_USART1 (1u << 4)
 #define RCC_APB2ENR_ADC1   (1u << 8)
+#define RCC_APB2ENR_TIM9   (1u << 16)
 #define RCC_APB1ENR_DAC    (1u << 29)
 
 /* Ethernet MAC + DMA (AHB1) and SYSCFG (APB2). */
@@ -382,14 +383,17 @@ static void board_dac_init(void)
 /** TIM2/TIM3/TIM14: the board owes the blocks only their APB1
  *  gates -- the PWM pin (PF9/LED0, TIM14_CH1), the WK_UP capture
  *  pin (PA0, TIM2_CH1) and the update interrupts are configured by
- *  the driver from the devicetree. */
+ *  the driver from the devicetree.  TIM9 (APB2) is the PWM DAC
+ *  pin (PA3, TIM9_CH2). */
 static void board_timer_init(void)
 {
+	sys_set_bits(RCC_APB2ENR, RCC_APB2ENR_TIM9);
 	sys_set_bits(RCC_APB1ENR, RCC_APB1ENR_TIM2 | RCC_APB1ENR_TIM3 | RCC_APB1ENR_TIM14);
 
 	DT_TIM2_INIT();
 	DT_TIM3_INIT();
 	DT_TIM14_INIT();
+	DT_TIM9_INIT();
 }
 
 #endif /* CONFIG_TIMER_STM32 */
