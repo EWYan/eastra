@@ -1,0 +1,18 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+menu "PWM DAC sample"
+
+config SAMPLE_PWMDAC
+	bool "PWM DAC sample"
+	depends on TIMER && ADC
+	help
+	  Register the 'pwmdac' shell command: the official demo's
+	  PWM DAC experiment (实验23).  TIM9_CH2 (PA3) drives a
+	  fixed-period PWM whose duty cycle is the DAC code, and
+	  ADC1_IN5 (PA5) reads the pin back.  Wire P4's PA3(RX) to
+	  P11's STM_ADC with a dupont wire, and leave P4's PA3 row
+	  unjumped, before running it.
+
+endmenu
