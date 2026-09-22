@@ -15,7 +15,7 @@
 
 #include <eas/config.h>
 #include <eas/device.h>
-#include <eas/drivers/timer.h>
+#include <eas/drivers/hwtimer.h>
 
 #ifdef __cplusplus
 extern "C" {

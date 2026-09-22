@@ -47,7 +47,7 @@
 #include <eas/config.h>
 #include <eas/device.h>
 #include <eas/drivers/gpio.h>
-#include <eas/drivers/timer.h>
+#include <eas/drivers/hwtimer.h>
 #include <eas/irq.h>
 #include <sys_io.h>
 

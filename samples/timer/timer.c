@@ -36,7 +36,7 @@
 
 #include <string.h>
 
-#include <eas/drivers/timer.h>
+#include <eas/drivers/hwtimer.h>
 #include <eas/shell.h>
 #include <eas/sys/printk.h>
 #include <eas/thread.h>

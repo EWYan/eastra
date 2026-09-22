@@ -19,16 +19,19 @@
  *                     header jumper from PF9 to PA0 'timer cap'
  *                     measures the waveform with TIM2
  *
- * The period and pulse are raw counter ticks at the full input
- * clock (the PWM group runs the prescaler at zero), so on the
- * 16-bit TIM14 the reachable frequencies span roughly 1.3 kHz to
- * tens of kHz with sensible duty resolution.
+ * The command drives the channel through timer_pwm_set_hz(): the
+ * wrapper does the tick math from timer_freq_get(), so the caller
+ * names hertz and duty.  The PWM group runs the shared prescaler
+ * at zero, so on the 16-bit TIM14 the period must fit the reload
+ * -- reachable frequencies span roughly 1.3 kHz to tens of kHz
+ * with sensible duty resolution; out-of-range requests fail in
+ * the driver with -EINVAL.
  *
  * Note: 'blink' drives PF9 as plain GPIO -- run one or the other,
  * not both.
  */
 
-#include <eas/drivers/timer.h>
+#include <eas/drivers/hwtimer.h>
 #include <eas/shell.h>
 #include <eas/sys/printk.h>
 
@@ -38,8 +41,6 @@
 #define PWM_CHANNEL 1u
 #define DEFAULT_PCT 50u
 #define DEFAULT_HZ  2000u
-#define MIN_HZ      1300u  /* period must fit the 16-bit reload  */
-#define MAX_HZ      40000u /* 2 ticks high + 2 low, sensibly     */
 
 /* The kernel libc has no stdlib: parse decimal by hand. */
 static unsigned parse_dec(const char *s)
@@ -63,33 +64,17 @@ static void pwm_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 		if (pct > 100u)
 			pct = 100u;
 	}
-	if (argc >= 3u) {
+	if (argc >= 3u)
 		hz = parse_dec(argv[2]);
-		if (hz < MIN_HZ)
-			hz = MIN_HZ;
-		if (hz > MAX_HZ)
-			hz = MAX_HZ;
-	}
 
-	uint32_t clock_hz = timer_freq_get(PWM_DEVICE);
-
-	if (clock_hz == 0u) {
-		printk("pwm: timer reports no input clock\n");
-		return;
-	}
-
-	uint32_t period = clock_hz / hz;
-	uint32_t pulse = (uint32_t)((uint64_t)period * pct / 100u);
-
-	int rc = timer_pwm_set(PWM_DEVICE, PWM_CHANNEL, period, pulse);
+	int rc = timer_pwm_set_hz(PWM_DEVICE, PWM_CHANNEL, hz, (uint8_t)pct);
 
 	if (rc != 0) {
 		printk("pwm: set failed (%d)\n", rc);
 		return;
 	}
 
-	printk("pwm: ch%u %u Hz, %u%% duty (period %u, pulse %u ticks)\n", PWM_CHANNEL, hz, pct,
-	       period, pulse);
+	printk("pwm: ch%u %u Hz, %u%% duty\n", PWM_CHANNEL, hz, pct);
 }
 
 EAS_SHELL_CMD_ADD(pwm, pwm_cmd,

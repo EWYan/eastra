@@ -9,14 +9,16 @@
  * @brief Hardware timer driver API
  *
  * One device class for a general-purpose hardware timer, with the
- * three capability groups the STM32 families teach (the ALIENTEK
+ * capability groups the STM32 families teach (the ALIENTEK
  * basic / general / advanced timer experiments, one each):
  *
  *   - counting: run the counter free-running and get an interrupt
  *     every @p period_us microseconds (the basic-timer heartbeat,
  *     实验8/9-1).  The driver picks the prescaler and reload value.
- *   - PWM output: drive a wired channel with a given period and
- *     pulse width, in raw counter ticks (实验9-2).
+ *   - PWM output: drive a wired channel at a raw tick period and
+ *     pulse width (实验9-2); @ref timer_pwm_set_hz does the math
+ *     from a frequency and a duty percentage.  Requires the
+ *     channel in the devicetree.
  *   - input capture: measure external pulses -- the high level
  *     and the period per cycle, single-channel with ISR-side
  *     polarity flip (实验9-3), on the wired channel-1 pin.
@@ -25,20 +27,23 @@
  *     (external clock mode) and read the running count (实验9-4).
  *     Requires channel 1 in the devicetree.
  *
- * The groups share the counter: one prescaler, one reload register,
- * one update interrupt.  The prescaler is common, so arming a
- * period re-times any PWM output as well.  Capture and counting
- * own the whole counter exclusively (the wrappers return @c -EBUSY
- * while one of them is active).  Callbacks run in interrupt
- * context -- keep them short.
+ * The groups share the counter: one prescaler, one reload
+ * register, one update interrupt.  The prescaler is common, so
+ * arming a period re-times any PWM output as well (the PWM group
+ * runs the prescaler at zero, so its ticks are input-clock
+ * ticks).  Capture and counting own the whole counter exclusively
+ * (the wrappers return @c -EBUSY while one of them is active).
+ * Callbacks run in interrupt context -- keep them short.
  *
  * (Zephyr splits this hardware into counter and pwm device classes;
  * this kernel's device model exposes a single api table per device,
- * so the groups live in one ops table with optional hooks.)
+ * so the groups live in one ops table with optional hooks.  The
+ * standalone PWM class contract for non-timer PWM sources lives in
+ * <eas/drivers/pwm.h>.)
  */
 
-#ifndef EAS_DRIVERS_TIMER_H
-#define EAS_DRIVERS_TIMER_H
+#ifndef EAS_DRIVERS_HWTIMER_H
+#define EAS_DRIVERS_HWTIMER_H
 
 #include <errno.h>
 #include <stdint.h>
@@ -103,7 +108,8 @@ struct timer_driver_ops {
 
 	/** @brief Drive @p channel with a square wave: @p pulse
 	 *         active ticks of every @p period ticks (both in
-	 *         prescaled counter ticks; period applies to the
+	 *         input-clock ticks; the PWM group runs the shared
+	 *         prescaler at zero, and period applies to the
 	 *         whole timer). */
 	int (*pwm_set)(const struct device *dev, uint8_t channel, uint32_t period, uint32_t pulse);
 
@@ -204,7 +210,7 @@ static inline int timer_count_reset(const struct device *dev)
 }
 
 /** @brief Drive @p channel with a square wave of @p period ticks,
- *         @p pulse of them active. */
+ *         @p pulse of them active (both input-clock ticks). */
 static inline int timer_pwm_set(const struct device *dev, uint8_t channel, uint32_t period,
 				uint32_t pulse)
 {
@@ -213,6 +219,24 @@ static inline int timer_pwm_set(const struct device *dev, uint8_t channel, uint3
 	if (ops == NULL || ops->pwm_set == NULL)
 		return -ENOSYS;
 	return ops->pwm_set(dev, channel, period, pulse);
+}
+
+/** @brief Drive @p channel at @p freq_hz with @p duty_pct percent
+ *         duty: @ref timer_pwm_set with the period and pulse
+ *         computed from @ref timer_freq_get.  A frequency whose
+ *         period cannot fit the counter reload (or exceeds the
+ *         input clock) fails in the driver with -EINVAL. */
+static inline int timer_pwm_set_hz(const struct device *dev, uint8_t channel, uint32_t freq_hz,
+				   uint8_t duty_pct)
+{
+	uint32_t clock = timer_freq_get(dev);
+
+	if (clock == 0u || freq_hz == 0u || duty_pct > 100u)
+		return -EINVAL;
+
+	uint32_t period = clock / freq_hz;
+
+	return timer_pwm_set(dev, channel, period, (uint32_t)((uint64_t)period * duty_pct / 100u));
 }
 
 /** @brief Start measuring external pulses. */
@@ -239,4 +263,4 @@ static inline int timer_capture_stop(const struct device *dev)
 }
 #endif
 
-#endif /* EAS_DRIVERS_TIMER_H */
+#endif /* EAS_DRIVERS_HWTIMER_H */

@@ -10,10 +10,12 @@ config TIMER
 	bool "Hardware timer driver support"
 	default n
 	help
-	  Hardware timer API (include/eas/drivers/timer.h): periodic
+	  Hardware timer API (include/eas/drivers/hwtimer.h): periodic
 	  interrupts with a microsecond period (the driver picks the
-	  prescaler and reload), PWM output in raw ticks, and input
-	  capture of external pulses (capture is optional per driver).
+	  prescaler and reload), PWM output in raw ticks
+	  (timer_pwm_set_hz() does the math from a frequency and a
+	  duty percentage), and input capture of external pulses
+	  (capture is optional per driver).
 
 config TIMER_STM32
 	bool "STM32 general-purpose timer (TIM2..5)"
