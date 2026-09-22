@@ -22,7 +22,7 @@
 {% for n in nodes -%}
 static const struct timer_stm32_channel {{ prefix }}_{{ n.unit }}_channels[] = {
 {% for c in n.children %}
-	{ .bank = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }}, .af = {{ c.props["af"] }}, .channel = {{ c.props["channel"] }} },
+	{ .bank = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }}, .af = {{ c.props["af"] }}, .channel = {{ c.props["channel"] }}, .polarity_low = {{ c.props["polarity-low"] | default(0) }} },
 {% endfor %}
 };
 

@@ -13,7 +13,9 @@
  *
  *   pwm [pct] [hz]    drive the channel at <hz> with <pct> percent
  *                     duty (defaults 50 %, 2 kHz); the duty shows
- *                     directly as LED0 brightness, and with a
+ *                     directly as LED0 brightness (the channel is
+ *                     polarity-low for the active-low LED, so a
+ *                     larger pct really is brighter), and with a
  *                     header jumper from PF9 to PA0 'timer cap'
  *                     measures the waveform with TIM2
  *

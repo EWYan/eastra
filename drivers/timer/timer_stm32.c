@@ -349,15 +349,27 @@ static int timer_stm32_pwm_set(const struct device *dev, uint8_t channel, uint32
 {
 	const struct timer_stm32_config *cfg = cfg_of(dev);
 	struct timer_stm32_data *data = data_of(dev);
+	const struct timer_stm32_channel *wired_ch =
+		(channel >= 1u && channel <= TIM_MAX_CHANNEL) ? wired(cfg, channel) : NULL;
 
-	if (channel == 0u || channel > TIM_MAX_CHANNEL)
-		return -EINVAL;
-	if (wired(cfg, channel) == NULL)
+	if (wired_ch == NULL)
 		return -EINVAL;
 	if (period < 2u || period > max_reload(cfg) || pulse > period)
 		return -EINVAL;
 	if (data->cap_active || data->cnt_active)
 		return -EBUSY; /* capture/counting owns the counter */
+
+	/* Re-assert the AF mux on every wired channel pin: something
+	 * else may have re-muxed one since boot (on the Explorer,
+	 * 'blink' claims PF9/LED0 as GPIO) -- the compare then drives
+	 * nothing and the pin floats.  Last command wins the pin. */
+	for (unsigned i = 0; i < cfg->num_channels; i++) {
+		const struct timer_stm32_channel *c = &cfg->channels[i];
+		int rc = gpio_config(c->bank, c->pin, GPIO_ALT(c->af), GPIO_PULL_NONE);
+
+		if (rc != 0)
+			return rc;
+	}
 
 	/* Compare-mode registers come in pairs: ch1/2 in CCMR1,
 	 * ch3/4 in CCMR2, each channel owning one 8-bit half.  The
@@ -366,7 +378,10 @@ static int timer_stm32_pwm_set(const struct device *dev, uint8_t channel, uint32
 	 * select a capture session left behind. */
 	unsigned pair = (channel <= 2u) ? 0u : 1u;
 	unsigned half = (channel - 1u) % 2u;
-	uint32_t ccxe = CCER_CC1E << (4u * (channel - 1u));
+	/* Active level per the devicetree: an active-low sink (LED0)
+	 * sets polarity-low, so a larger pct means brighter. */
+	uint32_t ccp = wired_ch->polarity_low ? CCER_CC1P : 0u;
+	uint32_t ccxe = (CCER_CC1E | ccp) << (4u * (channel - 1u));
 	uint32_t half_mask = 0xFFu << (8u * half);
 	/* CCxS = output, OCxPE = preload, OCxM = PWM1.  Getting the
 	 * low bits wrong silently re-maps the channel to an input

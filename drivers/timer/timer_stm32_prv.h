@@ -23,10 +23,12 @@ extern "C" {
 
 /** One wired-up channel: the PWM output pin it leaves the chip on. */
 struct timer_stm32_channel {
-	const struct device *bank; /**< GPIO bank device (a DT_GPIO* macro) */
-	uint8_t pin;               /**< Pin number within the bank          */
-	uint8_t af;                /**< Alternate function number           */
-	uint8_t channel;           /**< Compare channel (1..4)              */
+	const struct device *bank; /**< GPIO bank device (a DT_GPIO* macro)  */
+	uint8_t pin;               /**< Pin number within the bank           */
+	uint8_t af;                /**< Alternate function number            */
+	uint8_t channel;           /**< Compare channel (1..4)               */
+	uint8_t polarity_low;      /**< PWM active level (1 = low, e.g. an
+				    *   active-low LED; default active-high) */
 };
 
 /** Immutable per-instance descriptor. */
