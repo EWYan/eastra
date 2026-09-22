@@ -8,11 +8,13 @@ build_host/
 *.sym
 *.elf
 *.sh
-*.svd
 
-# Editor / tooling
+# Editor / tooling (the Cortex-Debug launch config is tracked; the
+# SVD it references -- peripheral register names for debug views --
+# is tracked too, so the setup works on a fresh clone)
 .cache/
-.vscode
+.vscode/*
+!.vscode/launch.json
 compile_commands.json
 
 # Python bytecode
