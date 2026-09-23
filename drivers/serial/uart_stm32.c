@@ -260,7 +260,28 @@ static void uart_stm32_irq_rx_enable(const struct device *dev, bool enable)
 {
 	const struct uart_stm32_layout *lay = layout_of(dev);
 	uint32_t cr1 = rd(dev, lay->cr1);
-	cr1 = enable ? (cr1 | CR1_RXNEIE) : (cr1 & ~CR1_RXNEIE);
+
+	if (enable) {
+		/* Drain before arming.  A stray byte (USB-serial
+		 * bridges dump line noise at power-up) can leave RXNE
+		 * -- and with it the interrupt request -- already
+		 * asserted when RXNEIE turns on.  Genuine ST parts
+		 * latch the level into the NVIC anyway; the
+		 * F407-compatible clone on the Explorer board
+		 * doesn't, and the request never rises again (every
+		 * following byte overruns unread) -- the receive
+		 * interrupt dies for the whole boot.  Reading the
+		 * status + data registers clears RXNE first, so the
+		 * armed request starts low and the next byte's edge
+		 * is guaranteed to reach the NVIC. */
+		if (lay->icr != 0)
+			wr(dev, lay->icr, ISR_PE | ISR_FE | ISR_ORE);
+		(void)rd(dev, lay->status);
+		(void)rd(dev, lay->rdr);
+		cr1 |= CR1_RXNEIE;
+	} else {
+		cr1 &= ~CR1_RXNEIE;
+	}
 	wr(dev, lay->cr1, cr1);
 }
 
@@ -341,6 +362,86 @@ static int uart_stm32_tx_dma_stop(const struct device *dev)
 	return 0;
 }
 
+/* ---------------- DMA RX (circular capture, polled drain) ---------- */
+
+#define CR3_DMAR (1u << 6) /* DMA receiver enable (CR3, both gens)  */
+
+/** Arm the circular RX stream.  Lazy: called on the first poll so
+ *  the DMA controller's board bring-up (clock gate, IRQ wiring)
+ *  has run by then -- the console initializes before it. */
+static int uart_stm32_rx_dma_arm(const struct device *dev)
+{
+	const struct uart_stm32_config *cfg = cfg_of(dev);
+	const struct uart_stm32_layout *lay = layout_of(dev);
+	struct uart_stm32_data *d = data_of(dev);
+	struct dma_config dc = {
+		.direction = DMA_DEV_TO_MEM,
+		.channel = cfg->rx_channel,
+		.priority = 1,
+		.mem_inc = true,
+		.dev_inc = false,
+		.mem_width = DMA_WIDTH_BYTE,
+		.dev_width = DMA_WIDTH_BYTE,
+		.circular = true,
+	};
+	int rc = dma_config(cfg->dma, cfg->rx_stream, &dc);
+
+	if (rc != 0)
+		return rc;
+
+	/* Hand the receiver to DMA (DMAR makes the UART issue RX DMA
+	 * requests whenever a byte lands in the data register) and
+	 * let the circular stream wrap over the capture buffer
+	 * forever -- hardware paces every byte, so nothing is lost
+	 * regardless of when software drains. */
+	wr(dev, lay->cr3, rd(dev, lay->cr3) | CR3_DMAR);
+
+	rc = dma_start(cfg->dma, cfg->rx_stream, cfg->base + lay->rdr, (uintptr_t)d->rx_dma_buf,
+		       UART_STM32_RX_DMA_BUFSIZE);
+	if (rc != 0) {
+		wr(dev, lay->cr3, rd(dev, lay->cr3) & ~CR3_DMAR);
+		return rc;
+	}
+
+	d->rx_dma_head = 0u;
+	d->rx_dma_started = true;
+	return 0;
+}
+
+/** Drain whatever the circular stream has captured since the last
+ *  call into @p buf.  @return the byte count, or a negative errno. */
+static int uart_stm32_rx_dma_poll(const struct device *dev, uint8_t *buf, int size)
+{
+	const struct uart_stm32_config *cfg = cfg_of(dev);
+	struct uart_stm32_data *d = data_of(dev);
+
+	if (cfg->dma == NULL || cfg->rx_stream == 0u || buf == NULL || size <= 0)
+		return -ENOSYS;
+
+	if (!d->rx_dma_started) {
+		int rc = uart_stm32_rx_dma_arm(dev);
+
+		if (rc != 0)
+			return rc;
+	}
+
+	/* The stream's remaining count walks down and reloads on each
+	 * wrap; the hardware write position follows from it. */
+	struct dma_status st;
+
+	if (dma_get_status(cfg->dma, cfg->rx_stream, &st) != 0)
+		return -EIO;
+
+	uint32_t write = UART_STM32_RX_DMA_BUFSIZE - st.pending_length;
+	int got = 0;
+
+	while (d->rx_dma_head != write && got < size) {
+		buf[got++] = d->rx_dma_buf[d->rx_dma_head];
+		d->rx_dma_head = (d->rx_dma_head + 1u) % UART_STM32_RX_DMA_BUFSIZE;
+	}
+	return got;
+}
+
 /* ---------------- ops table --------------------------------------- */
 
 const struct uart_driver_ops uart_stm32_driver_ops = {
@@ -356,6 +457,7 @@ const struct uart_driver_ops uart_stm32_driver_ops = {
 	.irq_callback_set = uart_stm32_irq_callback_set,
 	.tx_dma_start = uart_stm32_tx_dma_start,
 	.tx_dma_stop = uart_stm32_tx_dma_stop,
+	.rx_dma_poll = uart_stm32_rx_dma_poll,
 };
 
 /* ---------------- IRQ entry --------------------------------------- */

@@ -84,6 +84,18 @@ struct uart_driver_ops {
 	/** @brief Stop the DMA TX stream and hand the transmitter
 	 *         back to polling mode. */
 	int (*tx_dma_stop)(const struct device *dev);
+
+	/**
+	 * @brief Drain bytes captured by the circular RX DMA stream
+	 *        (optional; instances without RX DMA wiring return
+	 *        @c -ENOSYS).
+	 *
+	 * @param buf Destination for the newly captured bytes.
+	 * @param size Buffer capacity.
+	 * @return The byte count drained (0 when nothing new), or a
+	 *         negative errno.
+	 */
+	int (*rx_dma_poll)(const struct device *dev, uint8_t *buf, int size);
 };
 
 /**
@@ -240,6 +252,18 @@ static inline int uart_tx_dma_stop(const struct device *dev)
 	if (ops == NULL || ops->tx_dma_stop == NULL)
 		return -ENOSYS;
 	return ops->tx_dma_stop(dev);
+}
+
+/** @brief Drain the circular RX DMA capture buffer (see @ref
+ *         uart_driver_ops).  @return the byte count (0 = nothing
+ *         new) or a negative errno. */
+static inline int uart_rx_dma_poll(const struct device *dev, uint8_t *buf, int size)
+{
+	const struct uart_driver_ops *ops = uart_ops(dev);
+
+	if (ops == NULL || ops->rx_dma_poll == NULL)
+		return -ENOSYS;
+	return ops->rx_dma_poll(dev, buf, size);
 }
 
 /* ------------------------------------------------------------------ *

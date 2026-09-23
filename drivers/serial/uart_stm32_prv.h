@@ -37,12 +37,26 @@ struct uart_stm32_config {
 	const struct device *dma; /**< DMA controller (NULL = no DMA TX) */
 	uint8_t tx_stream;        /**< DMA stream index                  */
 	uint8_t tx_channel;       /**< DMA channel select (CHSEL)        */
+
+	/* DMA RX wiring (stream 0 = not wired): a circular stream
+	 * capturing the receiver into a driver-side buffer, drained
+	 * by polling (uart_rx_dma_poll).  For parts whose USART RX
+	 * interrupt path is unreliable. */
+	uint8_t rx_stream;
+	uint8_t rx_channel;
 };
+
+/** Circularity-captured RX buffer: the DMA wraps around it in
+ *  hardware; software drains by watching the remaining count. */
+#define UART_STM32_RX_DMA_BUFSIZE 128u
 
 /** Runtime state for a USART instance. */
 struct uart_stm32_data {
 	uart_irq_callback_t cb;
 	void *user_data;
+	uint8_t rx_dma_buf[UART_STM32_RX_DMA_BUFSIZE];
+	uint32_t rx_dma_head; /**< Next unconsumed byte (software)      */
+	bool rx_dma_started;
 };
 
 /** Driver ops table; instances reference it from device.api. */
