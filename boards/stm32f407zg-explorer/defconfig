@@ -13,6 +13,11 @@ CONFIG_ARM_SYSTICK_HZ=168000000
 
 CONFIG_SERIAL=y
 
+# console: polled RX -- this board's clone part stops asserting its
+# USART RX interrupt after overrun-heavy sessions (flag/data
+# registers fine, request line dead); polling sidesteps it
+CONFIG_CONSOLE_RX_POLL=y
+
 CONFIG_GPIO=y
 
 # 16 kernel-reserved slots + 82 STM32F4 NVIC lines.
@@ -30,6 +35,7 @@ CONFIG_SAMPLE_DAC=y
 CONFIG_SAMPLE_TIMER=y
 CONFIG_SAMPLE_PWM=y
 CONFIG_SAMPLE_PWMDAC=y
+CONFIG_SAMPLE_SD=y
 CONFIG_SAMPLE_DMA=y
 
 # Ethernet + net stack (YT8512C RMII PHY on board; the PHY
@@ -69,6 +75,12 @@ CONFIG_DAC_STM32=y
 # timer: TIM3 on APB1 -- periodic interrupts + PWM out on PA6
 CONFIG_TIMER=y
 CONFIG_TIMER_STM32=y
+
+# sdio: SD memory card slot (block layer, FATFS groundwork) --
+# SPI mode: this board's clone part never delivers SDIO R2
+# (136-bit) responses, and SPI answers only short R1s
+CONFIG_SDIO=y
+CONFIG_SDIO_SPI=y
 
 # dma: both controllers (audio already uses DMA1 streams directly)
 CONFIG_DMA=y

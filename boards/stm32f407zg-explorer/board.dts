@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
  */
 
@@ -187,6 +187,8 @@
 			dma = <&dma2>;
 			tx-stream = <7>;
 			tx-channel = <4>;
+			rx-stream = <5>;
+			rx-channel = <4>;
 			status = "okay";
 		};
 
@@ -264,9 +266,9 @@
 		 * are the only ones on this family -- counter-width
 		 * tells the driver; default is 16).  CH1 lands on PA0
 		 * (AF1), the WK_UP button line: the capture group
-		 * measures button pulses the way the official 实验9-3
+		 * measures button pulses the way the official å®žéªŒ9-3
 		 * does (pull-down input, high while pressed), the
-		 * counting group counts them like 实验9-4. */
+		 * counting group counts them like å®žéªŒ9-4. */
 		tim2: timer@40000000 {
 			compatible = "st,stm32-timer";
 			reg = <0x40000000 0x40>;
@@ -307,7 +309,7 @@
 		/* TIM14: one-channel general-purpose timer on APB1
 		 * (timer clock = PCLK1 times 2 = 84 MHz).  CH1 lands
 		 * on PF9 (AF9) -- LED0, so PWM duty shows directly as
-		 * LED0 brightness (the official 实验9-2 breathing
+		 * LED0 brightness (the official å®žéªŒ9-2 breathing
 		 * setup; that demo picks this exact timer/pin).
 		 * polarity-low: LED0 is an active-low sink, so the
 		 * compare drives the pin low while active and a larger
@@ -331,7 +333,7 @@
 
 		/* TIM9: general-purpose timer on APB2 (timer clock =
 		 * PCLK2 times 2 = 168 MHz).  CH2 lands on PA3 (AF3) --
-		 * the board's PWM DAC pin (the official 实验23 drives
+		 * the board's PWM DAC pin (the official å®žéªŒ23 drives
 		 * this exact pin).  The PA3 net also rides the P4
 		 * RS232/RS485 selection: leave P4 unjumped so the
 		 * transceivers do not drive the pin. */
@@ -378,6 +380,30 @@
 			bank = <3>;
 			addset = <2>;
 			datast = <8>;
+			status = "okay";
+		};
+
+		/* SD card slot wired for SPI mode: SCK PC12, MOSI
+		 * (CMD) PD2, MISO (DAT0) PC8, CS (DAT3) PC11 -- the
+		 * same pins the native SDIO controller would use,
+		 * bit-banged as plain GPIO.  This board's clone part
+		 * never delivers R2 (136-bit) responses on its SDIO
+		 * command path, which the SD identification sequence
+		 * cannot avoid -- SPI mode answers only short R1
+		 * responses.  DAT3's 47K pull-up keeps the card in
+		 * SD-native mode at power up; the driver drives CS
+		 * low and issues CMD0 (CRC 0x95) to switch it into
+		 * SPI mode.  DAT1/DAT2 (PC9/PC10) are unused here. */
+		sdc: sd-spi {
+			compatible = "st,stm32-sd-spi";
+			clk-bank = <&gpioc>;
+			clk-pin = <12>;
+			mosi-bank = <&gpiod>;
+			mosi-pin = <2>;
+			miso-bank = <&gpioc>;
+			miso-pin = <8>;
+			cs-bank = <&gpioc>;
+			cs-pin = <11>;
 			status = "okay";
 		};
 	};

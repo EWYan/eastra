@@ -66,14 +66,19 @@ SECTIONS
         *(.rodata .rodata.*)
     } > FLASH :text
 
-    /* Shell command table must not be collected away. */
+    /* Shell command table must not be collected away.  The
+     * section ends 8-aligned: .bss's first input can carry an
+     * 8-byte alignment, and any slack between the two output
+     * sections would fall outside every section -- ld then
+     * considers .bss non-contiguous with the :data segment and
+     * drops it from the program header (with a load warning). */
     .data : ALIGN(4) {
         _sdata = .;
         __eas_shell_cmd_start__ = .;
         KEEP(*(SORT(.eas.shell.cmd.*)))
         __eas_shell_cmd_end__ = .;
         *(.data .data.*)
-        . = ALIGN(4);
+        . = ALIGN(8);
         _edata = .;
     } > RAM AT > FLASH :data
     _sidata = LOADADDR(.data);

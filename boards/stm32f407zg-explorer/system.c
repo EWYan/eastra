@@ -398,6 +398,18 @@ static void board_timer_init(void)
 
 #endif /* CONFIG_TIMER_STM32 */
 
+#ifdef CONFIG_SDIO_SPI
+
+/** SD card slot (SPI mode): GPIO-only -- no controller gate to
+ *  open; the bus signals are bit-banged on the slot pins by the
+ *  driver. */
+static void board_sdio_init(void)
+{
+	DT_SDC_INIT();
+}
+
+#endif /* CONFIG_SDIO_SPI */
+
 #ifdef CONFIG_DMA_STM32
 
 /** DMA controllers: AHB1 gates plus the DT instances (the audio
@@ -455,6 +467,10 @@ void eas_board_init(void)
 
 #ifdef CONFIG_TIMER_STM32
 	board_timer_init();
+#endif
+
+#ifdef CONFIG_SDIO_SPI
+	board_sdio_init();
 #endif
 
 #ifdef CONFIG_DMA_STM32
