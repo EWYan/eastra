@@ -1,0 +1,17 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+menu "SD sample"
+
+config SAMPLE_SD
+	bool "SD card sample"
+	depends on SDIO
+	help
+	  Register the 'sd' shell command: bring the SD card up,
+	  print its identification and capacity, hexdump sectors and
+	  write a test pattern.  The official demo's SD card
+	  experiment (实验38); a FATFS port would call the same
+	  sdio device class ops from its disk layer.
+
+endmenu

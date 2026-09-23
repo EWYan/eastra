@@ -19,4 +19,5 @@ source "samples/audio/Kconfig"
 source "samples/blink/Kconfig"
 source "samples/button/Kconfig"
 source "samples/ping/Kconfig"
+source "samples/sd/Kconfig"
 

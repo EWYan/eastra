@@ -24,6 +24,8 @@ source "drivers/audio/Kconfig"
 
 source "drivers/sram/Kconfig"
 
+source "drivers/sdio/Kconfig"
+
 source "drivers/input/Kconfig"
 
 source "drivers/adc/Kconfig"

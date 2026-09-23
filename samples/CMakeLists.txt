@@ -12,4 +12,5 @@ add_subdirectory(audio)
 add_subdirectory(blink)
 add_subdirectory(button)
 add_subdirectory(ping)
+add_subdirectory(sd)
 

@@ -1,0 +1,12 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+config SD_CARD
+	bool
+	help
+	  SD memory card protocol layer (subsys/sd/sd_card.c): the
+	  host-controller independent card bring-up and block I/O
+	  engine, driven through the host contract declared in
+	  include/eas/drivers/sdio.h.  Selected by the host drivers
+	  that instantiate it.

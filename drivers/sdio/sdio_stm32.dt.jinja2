@@ -1,0 +1,35 @@
+{#
+ # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ #
+ # STM32 SDIO DT configuration template.  required: reg,
+ # clock-frequency (the SDIOCLK the card clock divider runs on --
+ # the 48 MHz PLLQ output on this family).  One child node per bus
+ # signal: bank = <&gpioX> (phandle), pin = <pin number>,
+ # af = <alternate function> -- bank is resolved to the bank's
+ # DT_GPIO* device-pointer macro at generation time.  Interrupts
+ # are not required: the driver is polling-only today.
+ #}
+{% set compatible = ["st,stm32-sdio"] %}
+{% set required = ["reg", "clock-frequency"] %}
+{% set phandle_props = ["bank"] %}
+{% set init = true %}
+/* Generated from board.dts by gen_dt.py -- do not edit. */
+
+#include "sdio_stm32_prv.h"
+#include <generated/dt_devices.h>
+
+{% for n in nodes -%}
+static const struct sdio_stm32_pin {{ prefix }}_{{ n.unit }}_pins[] = {
+{% for c in n.children %}
+	{ .bank = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }}, .af = {{ c.props["af"] }} },
+{% endfor %}
+};
+
+SDIO_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
+    .base = {{ n.reg[0].addr | hex }},
+    .clock_hz = {{ n.props["clock-frequency"] }},
+    .pins = {{ prefix }}_{{ n.unit }}_pins,
+    .num_pins = {{ n.children | length }},
+);
+
+{% endfor %}

@@ -1,0 +1,30 @@
+{#
+ # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ #
+ # STM32 SD-over-SPI (bit-bang) host DT configuration template.
+ # required: the four bus signals, each as a bank (phandle,
+ # resolved to the bank's DT_GPIO* macro) + pin pair:
+ #   clk-bank/clk-pin      the card clock
+ #   mosi-bank/mosi-pin    the card CMD line
+ #   miso-bank/miso-pin    the card DAT0 line
+ #   cs-bank/cs-pin        the card DAT3 line (active-low CS)
+ #}
+{% set compatible = ["st,stm32-sd-spi"] %}
+{% set required = ["clk-bank", "clk-pin", "mosi-bank", "mosi-pin",
+                   "miso-bank", "miso-pin", "cs-bank", "cs-pin"] %}
+{% set phandle_props = ["clk-bank", "mosi-bank", "miso-bank", "cs-bank"] %}
+{% set init = true %}
+/* Generated from board.dts by gen_dt.py -- do not edit. */
+
+#include "sdio_spi_prv.h"
+#include <generated/dt_devices.h>
+
+{% for n in nodes -%}
+SDIO_SPI_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
+    .clk_bank = {{ n.props["clk-bank"] }}, .clk_pin = {{ n.props["clk-pin"] }},
+    .mosi_bank = {{ n.props["mosi-bank"] }}, .mosi_pin = {{ n.props["mosi-pin"] }},
+    .miso_bank = {{ n.props["miso-bank"] }}, .miso_pin = {{ n.props["miso-pin"] }},
+    .cs_bank = {{ n.props["cs-bank"] }}, .cs_pin = {{ n.props["cs-pin"] }},
+);
+
+{% endfor %}
