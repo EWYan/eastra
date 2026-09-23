@@ -214,19 +214,22 @@ static int dma_stm32_start(const struct device *dev, uint8_t stream, uintptr_t s
 		return -EBUSY;
 
 	/* PAR is the peripheral side; M0AR the memory side.  For
-	 * memory-to-memory PAR is the destination, M0AR the source. */
+	 * memory-to-memory PAR is the destination, M0AR the source.
+	 * The switch is on the HARDWARE DIR encoding (00: P2M, 01:
+	 * M2P, 10: M2M) -- not the API enum, whose values collide
+	 * (DMA_DEV_TO_MEM = 2 reads back from CR as 0). */
 	switch ((cr >> SxCR_DIR_SHIFT) & 3u) {
-		case DMA_MEM_TO_DEV:
+		case 1u: /* memory-to-peripheral */
 			wr(base, STREAM_BASE(stream) + REG_SxPAR, (uint32_t)dst);
 			wr(base, STREAM_BASE(stream) + REG_SxM0AR, (uint32_t)src);
 			break;
-		case DMA_DEV_TO_MEM:
+		case 2u: /* memory-to-memory */
+			wr(base, STREAM_BASE(stream) + REG_SxPAR, (uint32_t)dst);
+			wr(base, STREAM_BASE(stream) + REG_SxM0AR, (uint32_t)src);
+			break;
+		default: /* 0: peripheral-to-memory */
 			wr(base, STREAM_BASE(stream) + REG_SxPAR, (uint32_t)src);
 			wr(base, STREAM_BASE(stream) + REG_SxM0AR, (uint32_t)dst);
-			break;
-		default: /* DMA_MEM_TO_MEM */
-			wr(base, STREAM_BASE(stream) + REG_SxPAR, (uint32_t)dst);
-			wr(base, STREAM_BASE(stream) + REG_SxM0AR, (uint32_t)src);
 			break;
 	}
 	wr(base, STREAM_BASE(stream) + REG_SxNDTR, len);
