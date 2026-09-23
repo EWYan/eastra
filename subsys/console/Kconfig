@@ -23,4 +23,18 @@ config CONSOLE_TX_BUFSIZE
 	default 128
 	depends on CONSOLE
 
+config CONSOLE_RX_POLL
+	bool "Poll the console UART for reception"
+	default n
+	depends on CONSOLE
+	help
+	  Receive by polling the UART instead of its RX interrupt: the
+	  reader thread samples the receiver every millisecond.  For
+	  host controllers whose UART RX interrupt path is unreliable
+	  (the F407-compatible clone on the ALIENTEK Explorer
+	  silently stops asserting its USART RX interrupt after
+	  overrun-heavy sessions -- the flag and data registers work,
+	  the request line does not).  Input latency grows to the
+	  1 ms poll period; a shell console does not notice.
+
 endmenu

@@ -29,11 +29,13 @@
 #include <string.h>
 
 #include <eas/arch.h>
+#include <eas/config.h>
 #include <eas/device.h>
 #include <eas/drivers/uart.h>
 #include <eas/semaphore.h>
 #include <eas/stream.h>
 #include <eas/sys/ringbuf.h>
+#include <eas/thread.h>
 
 /* Semaphores act as edge-triggered "wake" events.  A large limit lets
  * multiple give()s from the ISR coalesce without hitting the limit. */
@@ -130,7 +132,9 @@ int stream_init(struct uart_stream *stream, const struct device *uart_dev)
 	if (ret != 0 && ret != -ENOSYS)
 		return ret;
 
+#ifndef CONFIG_CONSOLE_RX_POLL
 	uart_irq_rx_enable(uart_dev, true);
+#endif
 	return 0;
 }
 
@@ -213,9 +217,43 @@ ssize_t stream_read(struct uart_stream *stream, void *buf, size_t size)
 			break;
 		}
 
+#ifdef CONFIG_CONSOLE_RX_POLL
+		/* Polled reception (CONFIG_CONSOLE_RX_POLL): there is
+		 * no RX interrupt to fill the ring, so the reader
+		 * drains the receiver itself.  A circular RX DMA
+		 * stream (when wired) has already captured every byte
+		 * in hardware -- draining has no deadline; otherwise
+		 * the receiver register is sampled directly, which
+		 * only keeps up with isolated keystrokes (back-to-back
+		 * bytes overrun in one byte time). */
+		uint8_t chunk[STREAM_ISR_CHUNK];
+		int drained = uart_rx_dma_poll(stream->uart_dev, chunk, (int)sizeof(chunk));
+
+		if (drained > 0) {
+			key = arch_irq_lock();
+			(void)ringbuf_add_data(&stream->rx_ringbuf, 0, chunk, (size_t)drained);
+			arch_irq_restore(key);
+			continue;
+		}
+		if (drained != -ENOSYS) {
+			eas_thread_sleep(1);
+			continue;
+		}
+
+		uint8_t c;
+
+		if (uart_poll_recv(stream->uart_dev, &c) == 0) {
+			key = arch_irq_lock();
+			(void)ringbuf_add_data(&stream->rx_ringbuf, 0, &c, 1);
+			arch_irq_restore(key);
+			continue;
+		}
+		eas_thread_sleep(1);
+#else
 		int ret = eas_sem_take(&stream->rx_sem, EAS_SEM_WAIT_FOREVER);
 		if (ret != 0)
 			return -EIO;
+#endif
 	}
 
 	return (ssize_t)got_total;
