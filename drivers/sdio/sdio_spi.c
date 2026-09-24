@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
  */
 
@@ -41,6 +41,8 @@
 
 #include <eas/device.h>
 #include <eas/drivers/gpio.h>
+#include <eas/drivers/sdio.h>
+#include <eas/sd.h>
 #include <sys_io.h>
 
 #include "sdio_spi_prv.h"
@@ -132,7 +134,7 @@ static uint8_t spi_crc7(unsigned opcode, uint32_t arg)
 
 /* ---------------- host ops ---------------------------------------- */
 
-static int sdio_spi_request(const struct device *dev, struct sdio_host_req *req)
+static int sdio_spi_request(const struct device *dev, struct sd_host_req *req)
 {
 	uint8_t r1 = 0xFFu;
 	unsigned t;
@@ -182,7 +184,7 @@ static int sdio_spi_request(const struct device *dev, struct sdio_host_req *req)
 
 	/* R3/R7 carry their 4-byte payload (OCR / echo + voltage)
 	 * right behind the R1, big-endian. */
-	if (rc == 0 && (req->resp == SDIO_RESP_R3 || req->resp == SDIO_RESP_R7)) {
+	if (rc == 0 && (req->resp == SD_RESP_R3 || req->resp == SD_RESP_R7)) {
 		uint32_t v = 0u;
 
 		v = (uint32_t)spi_byte(dev, 0xFFu) << 24;
@@ -195,7 +197,7 @@ static int sdio_spi_request(const struct device *dev, struct sdio_host_req *req)
 	/* The data phase, when the request carries one. */
 	if (rc == 0 && req->buf != NULL) {
 		if (req->read) {
-			for (uint32_t done = 0u; done < req->bytes; done += SDIO_BLOCK_SIZE) {
+			for (uint32_t done = 0u; done < req->bytes; done += SD_BLOCK_SIZE) {
 				/* Data tokens start with 0xFE. */
 				for (t = 0u; t < TOKEN_WAIT_TRIES; t++) {
 					uint8_t tok = spi_byte(dev, 0xFFu);
@@ -215,8 +217,8 @@ static int sdio_spi_request(const struct device *dev, struct sdio_host_req *req)
 				 * single 16-byte block). */
 				uint32_t len = req->bytes - done;
 
-				if (len > SDIO_BLOCK_SIZE)
-					len = SDIO_BLOCK_SIZE;
+				if (len > SD_BLOCK_SIZE)
+					len = SD_BLOCK_SIZE;
 				for (uint32_t i = 0u; i < len; i++)
 					req->buf[done + i] = spi_byte(dev, 0xFFu);
 				/* CRC16 -- discarded (CRC off). */
@@ -224,12 +226,12 @@ static int sdio_spi_request(const struct device *dev, struct sdio_host_req *req)
 				(void)spi_byte(dev, 0xFFu);
 			}
 		} else {
-			uint32_t blocks = req->bytes / SDIO_BLOCK_SIZE;
+			uint32_t blocks = req->bytes / SD_BLOCK_SIZE;
 
 			for (uint32_t b = 0u; b < blocks && rc == 0; b++) {
 				spi_byte(dev, b == 0u ? TOKEN_DATA_START : TOKEN_MULTI_WRITE);
-				for (uint32_t i = 0u; i < SDIO_BLOCK_SIZE; i++)
-					(void)spi_byte(dev, req->buf[b * SDIO_BLOCK_SIZE + i]);
+				for (uint32_t i = 0u; i < SD_BLOCK_SIZE; i++)
+					(void)spi_byte(dev, req->buf[b * SD_BLOCK_SIZE + i]);
 				(void)spi_byte(dev, 0xFFu); /* dummy CRC */
 				(void)spi_byte(dev, 0xFFu);
 
@@ -278,7 +280,7 @@ static int sdio_spi_set_bus_width(const struct device *dev, unsigned bits)
 	return 0; /* SPI mode is 1-bit by definition */
 }
 
-static const struct sdio_host_ops sdio_spi_host_ops = {
+static const struct sd_host_ops sdio_spi_host_ops = {
 	.request = sdio_spi_request,
 	.set_clock = sdio_spi_set_clock,
 	.set_bus_width = sdio_spi_set_bus_width,
@@ -293,7 +295,7 @@ static int sdio_spi_card_init(const struct device *dev)
 	return sd_card_init(&data->card);
 }
 
-static int sdio_spi_get_info(const struct device *dev, struct sdio_card_info *info)
+static int sdio_spi_get_info(const struct device *dev, struct sd_card_info *info)
 {
 	struct sdio_spi_data *data = (struct sdio_spi_data *)dev->data;
 

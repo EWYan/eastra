@@ -36,6 +36,8 @@
 #include <eas/config.h>
 #include <eas/device.h>
 #include <eas/drivers/gpio.h>
+#include <eas/drivers/sdio.h>
+#include <eas/sd.h>
 #include <sys_io.h>
 
 #include "sdio_stm32_prv.h"
@@ -161,7 +163,7 @@ static void data_config(const struct device *dev, uint32_t bytes, bool from_card
 
 /* ---------------- host ops ---------------------------------------- */
 
-static int stm32_host_request(const struct device *dev, struct sdio_host_req *req)
+static int stm32_host_request(const struct device *dev, struct sd_host_req *req)
 {
 	uint32_t wait;
 	int rc = 0;
@@ -171,10 +173,10 @@ static int stm32_host_request(const struct device *dev, struct sdio_host_req *re
 	wr(dev, REG_ARG, req->arg);
 
 	switch (req->resp) {
-		case SDIO_RESP_NONE:
+		case SD_RESP_NONE:
 			wait = CMD_WAITRESP_NONE;
 			break;
-		case SDIO_RESP_LONG:
+		case SD_RESP_LONG:
 			wait = CMD_WAITRESP_LONG;
 			break;
 		default:
@@ -204,7 +206,7 @@ static int stm32_host_request(const struct device *dev, struct sdio_host_req *re
 
 	uint32_t sta = rd(dev, REG_STA);
 
-	if (req->resp == SDIO_RESP_R3) {
+	if (req->resp == SD_RESP_R3) {
 		/* R3: accept both endings, never check CRC. */
 		if ((sta & (STA_CMDREND | STA_CCRCFAIL)) == 0u)
 			rc = -EIO;
@@ -214,12 +216,12 @@ static int stm32_host_request(const struct device *dev, struct sdio_host_req *re
 		rc = -EIO;
 	}
 
-	if (rc == 0 && req->resp != SDIO_RESP_NONE) {
+	if (rc == 0 && req->resp != SD_RESP_NONE) {
 		req->response[0] = rd(dev, REG_RESP1);
 		req->response[1] = rd(dev, REG_RESP2);
 		req->response[2] = rd(dev, REG_RESP3);
 		req->response[3] = rd(dev, REG_RESP4);
-		if (req->resp == SDIO_RESP_SHORT && !req->raw &&
+		if (req->resp == SD_RESP_SHORT && !req->raw &&
 		    (req->response[0] & R1_ERROR_MASK) != 0u)
 			rc = -EIO;
 	}
@@ -320,7 +322,7 @@ static int stm32_host_set_bus_width(const struct device *dev, unsigned bits)
 	return 0;
 }
 
-static const struct sdio_host_ops sdio_stm32_host_ops = {
+static const struct sd_host_ops sdio_stm32_host_ops = {
 	.request = stm32_host_request,
 	.set_clock = stm32_host_set_clock,
 	.set_bus_width = stm32_host_set_bus_width,
@@ -335,7 +337,7 @@ static int sdio_stm32_card_init(const struct device *dev)
 	return sd_card_init(&data->card);
 }
 
-static int sdio_stm32_get_info(const struct device *dev, struct sdio_card_info *info)
+static int sdio_stm32_get_info(const struct device *dev, struct sd_card_info *info)
 {
 	struct sdio_stm32_data *data = (struct sdio_stm32_data *)dev->data;
 

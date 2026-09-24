@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
  */
 
@@ -13,7 +13,7 @@
 #include <stdint.h>
 
 #include <eas/device.h>
-#include <eas/drivers/sdio.h>
+#include <eas/sd.h>
 
 #ifdef __cplusplus
 extern "C" {

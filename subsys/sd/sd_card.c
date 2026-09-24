@@ -35,7 +35,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include <eas/drivers/sdio.h>
+#include <eas/sd.h>
 
 /* ---------------- card commands ----------------------------------- */
 
@@ -79,10 +79,10 @@
  *  application command (ACMD*). */
 static int card_app_cmd(struct sd_card *card, uint32_t rca)
 {
-	struct sdio_host_req req = {
+	struct sd_host_req req = {
 		.opcode = CMD_APP,
 		.arg = rca << 16,
-		.resp = SDIO_RESP_SHORT,
+		.resp = SD_RESP_SHORT,
 	};
 
 	return sd_host_request(card, &req);
@@ -98,10 +98,10 @@ static int card_wait_ready(struct sd_card *card)
 		return 0;
 
 	for (unsigned t = 0u; t < 100000u; t++) {
-		struct sdio_host_req req = {
+		struct sd_host_req req = {
 			.opcode = CMD_SEND_STATUS,
 			.arg = card->rca << 16,
-			.resp = SDIO_RESP_SHORT,
+			.resp = SD_RESP_SHORT,
 			.raw = true,
 		};
 		int rc = sd_host_request(card, &req);
@@ -119,7 +119,7 @@ static int card_wait_ready(struct sd_card *card)
  *  Returns 0 with card->ready set, or a negative errno. */
 static int card_identify_once(struct sd_card *card)
 {
-	struct sdio_host_req req = {0};
+	struct sd_host_req req = {0};
 	bool v2 = false;
 	int rc;
 
@@ -131,7 +131,7 @@ static int card_identify_once(struct sd_card *card)
 	}
 
 	req.opcode = CMD_GO_IDLE;
-	req.resp = SDIO_RESP_NONE;
+	req.resp = SD_RESP_NONE;
 	rc = sd_host_request(card, &req);
 	if (rc != 0) {
 		return rc;
@@ -141,7 +141,7 @@ static int card_identify_once(struct sd_card *card)
 	 * timeout means an SDSC v1 card (or no card at all). */
 	req.opcode = CMD_SEND_IF_COND;
 	req.arg = CMD8_VOLTAGE_27_36 | CMD8_CHECK_PATTERN;
-	req.resp = card->is_spi ? SDIO_RESP_R7 : SDIO_RESP_SHORT;
+	req.resp = card->is_spi ? SD_RESP_R7 : SD_RESP_SHORT;
 	req.raw = true;
 	rc = sd_host_request(card, &req);
 	if (rc == 0 && (req.response[0] & 0xFFu) == CMD8_CHECK_PATTERN) {
@@ -162,7 +162,7 @@ static int card_identify_once(struct sd_card *card)
 	 * CRC, so a marginal CMD line can flip its payload bits: the
 	 * ready state must hold for two consecutive reads before the
 	 * card is trusted. */
-	card->type = v2 ? SDIO_CARD_SDSC_V2 : SDIO_CARD_SDSC_V1;
+	card->type = v2 ? SD_CARD_SDSC_V2 : SD_CARD_SDSC_V1;
 
 	/* Probing ACMD41 (arg 0) first: some cards never leave the
 	 * busy state when the initializing ACMD41 arrives without a
@@ -171,9 +171,9 @@ static int card_identify_once(struct sd_card *card)
 	 * power-up engine. */
 	rc = card_app_cmd(card, 0u);
 	if (rc == 0) {
-		struct sdio_host_req probe = {
+		struct sd_host_req probe = {
 			.opcode = ACMD_SEND_OP_COND,
-			.resp = card->is_spi ? SDIO_RESP_SHORT : SDIO_RESP_R3,
+			.resp = card->is_spi ? SD_RESP_SHORT : SD_RESP_R3,
 			.raw = true,
 		};
 
@@ -184,7 +184,7 @@ static int card_identify_once(struct sd_card *card)
 
 	req.opcode = ACMD_SEND_OP_COND;
 	req.arg = OCR_VOLTAGE_WINDOW | (v2 ? OCR_HCS : 0u);
-	req.resp = card->is_spi ? SDIO_RESP_SHORT : SDIO_RESP_R3;
+	req.resp = card->is_spi ? SD_RESP_SHORT : SD_RESP_R3;
 	req.raw = true;
 	unsigned ready = 0u;
 
@@ -216,7 +216,7 @@ static int card_identify_once(struct sd_card *card)
 		 * CMD58, R1 + 4 bytes. */
 		req.opcode = CMD_READ_OCR;
 		req.arg = 0u;
-		req.resp = SDIO_RESP_R3;
+		req.resp = SD_RESP_R3;
 		req.raw = true;
 		rc = sd_host_request(card, &req);
 		if (rc != 0) {
@@ -224,7 +224,7 @@ static int card_identify_once(struct sd_card *card)
 		}
 	}
 	if (v2 && (req.response[0] & OCR_CCS) != 0u)
-		card->type = SDIO_CARD_SDHC;
+		card->type = SD_CARD_SDHC;
 
 	/* CID: identification data (manufacturer, product, serial).
 	 * Native: CMD2 with a 136-bit R2 response in RESP1..4.  SPI:
@@ -234,7 +234,7 @@ static int card_identify_once(struct sd_card *card)
 
 		req.opcode = CMD_SEND_CID;
 		req.arg = 0u;
-		req.resp = SDIO_RESP_SHORT;
+		req.resp = SD_RESP_SHORT;
 		req.raw = true;
 		req.buf = cid;
 		req.bytes = sizeof(cid);
@@ -253,7 +253,7 @@ static int card_identify_once(struct sd_card *card)
 	} else {
 		req.opcode = CMD_ALL_SEND_CID;
 		req.arg = 0u;
-		req.resp = SDIO_RESP_LONG;
+		req.resp = SD_RESP_LONG;
 		req.raw = true;
 		req.buf = NULL;
 		rc = sd_host_request(card, &req);
@@ -278,7 +278,7 @@ static int card_identify_once(struct sd_card *card)
 		 * there.  (SPI mode has no RCA; CS is the selection.) */
 		req.opcode = CMD_SEND_REL_ADDR;
 		req.arg = 0u;
-		req.resp = SDIO_RESP_SHORT;
+		req.resp = SD_RESP_SHORT;
 		req.raw = true;
 		req.buf = NULL;
 		rc = sd_host_request(card, &req);
@@ -299,7 +299,7 @@ static int card_identify_once(struct sd_card *card)
 
 		req.opcode = CMD_SEND_CSD;
 		req.arg = 0u;
-		req.resp = SDIO_RESP_SHORT;
+		req.resp = SD_RESP_SHORT;
 		req.raw = true;
 		req.buf = csd;
 		req.bytes = sizeof(csd);
@@ -315,7 +315,7 @@ static int card_identify_once(struct sd_card *card)
 	} else {
 		req.opcode = CMD_SEND_CSD;
 		req.arg = card->rca << 16;
-		req.resp = SDIO_RESP_LONG;
+		req.resp = SD_RESP_LONG;
 		req.raw = true;
 		rc = sd_host_request(card, &req);
 		if (rc != 0) {
@@ -351,7 +351,7 @@ static int card_identify_once(struct sd_card *card)
 		 * 1 bit by definition. */
 		req.opcode = CMD_SEL_DESEL;
 		req.arg = card->rca << 16;
-		req.resp = SDIO_RESP_SHORT;
+		req.resp = SD_RESP_SHORT;
 		req.raw = true;
 		rc = sd_host_request(card, &req);
 		if (rc != 0) {
@@ -376,12 +376,12 @@ static int card_identify_once(struct sd_card *card)
 		}
 	}
 
-	if (card->type != SDIO_CARD_SDHC) {
+	if (card->type != SD_CARD_SDHC) {
 		/* SDSC addresses bytes natively; force the block
 		 * length the API speaks.  SDHC ignores CMD16. */
 		req.opcode = CMD_SET_BLOCKLEN;
-		req.arg = SDIO_BLOCK_SIZE;
-		req.resp = SDIO_RESP_SHORT;
+		req.arg = SD_BLOCK_SIZE;
+		req.resp = SD_RESP_SHORT;
 		req.raw = false;
 		rc = sd_host_request(card, &req);
 		if (rc != 0) {
@@ -410,7 +410,7 @@ int sd_card_init(struct sd_card *card)
 	return rc;
 }
 
-int sd_card_get_info(struct sd_card *card, struct sdio_card_info *info)
+int sd_card_get_info(struct sd_card *card, struct sd_card_info *info)
 {
 	if (info == NULL)
 		return -EINVAL;
@@ -428,7 +428,7 @@ int sd_card_get_info(struct sd_card *card, struct sdio_card_info *info)
 	info->name[5] = '\0';
 	info->serial = card->psn;
 	info->rca = card->rca;
-	info->block_size = SDIO_BLOCK_SIZE;
+	info->block_size = SD_BLOCK_SIZE;
 	info->block_count = card->block_count;
 	return 0;
 }
@@ -439,16 +439,16 @@ static int card_validate(struct sd_card *card, uint32_t start, uint32_t count)
 {
 	if (!card->ready || count == 0u)
 		return -EINVAL;
-	if (start > UINT32_MAX / SDIO_BLOCK_SIZE || start + count > card->block_count)
+	if (start > UINT32_MAX / SD_BLOCK_SIZE || start + count > card->block_count)
 		return -EINVAL;
-	if (count > (0x1FFFFFFu / SDIO_BLOCK_SIZE))
+	if (count > (0x1FFFFFFu / SD_BLOCK_SIZE))
 		return -EINVAL; /* the DLEN data counter is 25 bits */
 	return 0;
 }
 
 int sd_card_read(struct sd_card *card, uint8_t *buf, uint32_t start, uint32_t count)
 {
-	struct sdio_host_req req = {0};
+	struct sd_host_req req = {0};
 	int rc;
 
 	rc = card_validate(card, start, count);
@@ -456,17 +456,17 @@ int sd_card_read(struct sd_card *card, uint8_t *buf, uint32_t start, uint32_t co
 		return rc;
 
 	req.opcode = count > 1u ? CMD_READ_MULTI : CMD_READ_SINGLE;
-	req.arg = start * SDIO_BLOCK_SIZE;
-	req.resp = SDIO_RESP_SHORT;
+	req.arg = start * SD_BLOCK_SIZE;
+	req.resp = SD_RESP_SHORT;
 	req.buf = buf;
-	req.bytes = count * SDIO_BLOCK_SIZE;
+	req.bytes = count * SD_BLOCK_SIZE;
 	req.read = true;
 	rc = sd_host_request(card, &req);
 
 	if (count > 1u) {
-		struct sdio_host_req stop = {
+		struct sd_host_req stop = {
 			.opcode = CMD_STOP_TRANS,
-			.resp = SDIO_RESP_SHORT,
+			.resp = SD_RESP_SHORT,
 			.raw = true,
 		};
 
@@ -480,7 +480,7 @@ int sd_card_read(struct sd_card *card, uint8_t *buf, uint32_t start, uint32_t co
 
 int sd_card_write(struct sd_card *card, const uint8_t *buf, uint32_t start, uint32_t count)
 {
-	struct sdio_host_req req = {0};
+	struct sd_host_req req = {0};
 	int rc;
 
 	rc = card_validate(card, start, count);
@@ -488,17 +488,17 @@ int sd_card_write(struct sd_card *card, const uint8_t *buf, uint32_t start, uint
 		return rc;
 
 	req.opcode = count > 1u ? CMD_WRITE_MULTI : CMD_WRITE_SINGLE;
-	req.arg = start * SDIO_BLOCK_SIZE;
-	req.resp = SDIO_RESP_SHORT;
+	req.arg = start * SD_BLOCK_SIZE;
+	req.resp = SD_RESP_SHORT;
 	req.buf = (uint8_t *)(uintptr_t)buf;
-	req.bytes = count * SDIO_BLOCK_SIZE;
+	req.bytes = count * SD_BLOCK_SIZE;
 	req.read = false;
 	rc = sd_host_request(card, &req);
 
 	if (count > 1u) {
-		struct sdio_host_req stop = {
+		struct sd_host_req stop = {
 			.opcode = CMD_STOP_TRANS,
-			.resp = SDIO_RESP_SHORT,
+			.resp = SD_RESP_SHORT,
 			.raw = true,
 		};
 

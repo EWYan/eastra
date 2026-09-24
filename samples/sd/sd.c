@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
  */
 
@@ -7,7 +7,7 @@
  * @brief SD card sample
  *
  * Registers the 'sd' shell command -- the official demo's SD card
- * experiment (实验38) with printk in place of the LCD:
+ * experiment (å®žéªŒ38) with printk in place of the LCD:
  *
  *   sd                    bring the card up and print its type,
  *                         IDs, capacity and geometry
@@ -38,7 +38,7 @@
 
 /* Shell-thread stack is tight: the I/O buffer is static, and the
  * shell commands serialize on one thread anyway. */
-static uint8_t sdbuf[MAX_DUMP_BLOCKS * SDIO_BLOCK_SIZE];
+static uint8_t sdbuf[MAX_DUMP_BLOCKS * SD_BLOCK_SIZE];
 
 /* The kernel libc has no stdlib: parse decimal by hand. */
 static unsigned parse_dec(const char *s)
@@ -56,13 +56,13 @@ static bool card_up;
 
 static int card_bring_up(void)
 {
-	struct sdio_card_info info;
+	struct sd_card_info info;
 	int rc;
 
 	if (card_up)
 		return 0;
 
-	rc = sdio_card_init(SD_DEVICE);
+	rc = SD_CARD_init(SD_DEVICE);
 	if (rc != 0) {
 		printk("sd: card init failed (%d) -- insert a card?\n", rc);
 		return rc;
@@ -122,7 +122,7 @@ static void sd_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 			return;
 		}
 		printk("sd: sector %u (%u blocks):\n", sec, cnt);
-		sd_dump(sdbuf, cnt * SDIO_BLOCK_SIZE);
+		sd_dump(sdbuf, cnt * SD_BLOCK_SIZE);
 		return;
 	}
 
@@ -141,7 +141,7 @@ static void sd_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 		printk("sd: writing the i*3 pattern over %u blocks at %u -- data is lost!\n", cnt,
 		       sec);
 
-		for (uint32_t i = 0u; i < cnt * SDIO_BLOCK_SIZE; i++)
+		for (uint32_t i = 0u; i < cnt * SD_BLOCK_SIZE; i++)
 			sdbuf[i] = (uint8_t)(i * 3u);
 
 		rc = sdio_write_blocks(SD_DEVICE, sdbuf, sec, cnt);
