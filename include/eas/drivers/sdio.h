@@ -6,30 +6,27 @@
 
 /**
  * @file
- * @brief SD card host drivers (drivers/sdio) -- the driver layer
+ * @brief SD card block device API (the consumer header)
  *
- * The device-class API of the SD stack, the uart.h pattern: host
- * drivers under drivers/sdio fill in @ref sd_driver_ops, attach
- * it to their device instance and embed a card context; consumers
- * (samples, a future FATFS port's disk layer) call the wrappers
- * below -- 512-byte LBA semantics, exactly what FATFS's
- * disk_read()/disk_write() expect.
+ * THE header business code calls.  Consumers -- samples, a
+ * future FATFS port's disk layer -- include this and only this;
+ * 512-byte LBA semantics,
+ * exactly what FATFS's disk_read()/disk_write() expect.
  *
- * What a host implements underneath is the bus-agnostic host
- * contract (@ref sd_host_ops, whose types are shared through
- * <eas/sd/sd.h>, the subsystem layer): a native SDIO controller
- * and a bit-banged SPI-mode host both plug into the same card
- * protocol (subsys/sd) through it -- and any mix of them runs
- * side by side, because hosts may even share one card slot (the
- * pins are claimed per session, at each bring-up's first
- * set_clock).
+ *   - @ref sd_init() run the card bring-up (through whichever
+ *     host the board wired)
+ *   - @ref sd_get_info() card type, IDs and geometry
+ *   - @ref sd_read_blocks()/sd_write_blocks() block I/O
  *
- * Hosts under drivers/sdio:
- *
- *   - sdio_stm32.c   the native SDIO controller (F4 SDIO block,
- *                    polled FIFO transfers)
- *   - sdio_spi.c     an SPI-mode host bit-banged on plain GPIO
- *                    pins (the card slot's CLK/CMD/DAT0/DAT3)
+ * Underneath is the uart.h pattern: host drivers under
+ * drivers/sdio (a native SDIO controller, a bit-banged
+ * SPI-mode host) fill in @ref sd_driver_ops, attach it to their
+ * device instance and embed a card context, delegating each
+ * hook to the card protocol.  What a host implements is the
+ * bus-agnostic host contract in <eas/sd/sd.h> (the subsystem
+ * layer -- internals, not for business code); hosts may even
+ * share one card slot, because the pins are claimed per session
+ * at each bring-up's first set_clock.
  */
 
 #ifndef EAS_DRIVERS_SDIO_H

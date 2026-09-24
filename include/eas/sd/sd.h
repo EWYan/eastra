@@ -6,25 +6,26 @@
 
 /**
  * @file
- * @brief SD card stack interface (the subsystem layer)
+ * @brief SD card stack internals (the subsystem layer)
  *
- * The card-side vocabulary of the SD stack, the shape of
- * Linux's <linux/mmc/> core scaled to this kernel -- one card
- * type (SD memory), any mix of hosts in tree:
+ * NOT the header business code calls.  Consumers -- samples, a
+ * future FATFS port's disk layer -- use the device-class API in
+ * <eas/drivers/sdio.h> (sd_init(), sd_read_blocks(), ...).  This
+ * header is the vocabulary shared by the two implementer sides
+ * of the stack, the shape of Linux's <linux/mmc/> core:
  *
- *   the card protocol (subsys/sd/sd_card.c) drives the SD spec
- *   command sequences through the host contract only -- no
- *   controller knowledge anywhere near it.  It carries no
- *   global state: one @ref sd_card context per host instance,
- *   so any mix of hosts can run side by side.
+ *   - the card protocol (subsys/sd/sd_card.c) drives the SD
+ *     spec command sequences through the host contract below --
+ *     no controller knowledge anywhere near it, and no global
+ *     state: one @ref sd_card context per host instance, so any
+ *     mix of hosts runs side by side.
  *
- *   host drivers (drivers/sdio: a native SDIO controller, a
- *   bit-banged SPI-mode host) implement the host contract
- *   (<eas/drivers/sdio.h>) on their hardware and embed a @ref
- *   sd_card in their instance data.  The hooks they expose
- *   upward -- and the consumer block API (sd_init(),
- *   sd_read_blocks(), ...) -- live in the device-class header,
- *   <eas/drivers/sdio.h>, the uart.h pattern.
+ *   - host drivers (drivers/sdio: a native SDIO controller, a
+ *     bit-banged SPI-mode host) implement the host contract
+ *     (sd_host_ops below) on their hardware, embed a @ref
+ *     sd_card in their instance data and delegate their class
+ *     hooks (<eas/drivers/sdio.h>) to the protocol entry points
+ *     at the bottom of this file.
  *
  * The naming is bus-agnostic throughout: a host may be a native
  * SDIO controller or an SPI-mode bit-bang, so nothing here says
