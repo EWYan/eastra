@@ -210,7 +210,14 @@ static int sdio_spi_request(const struct device *dev, struct sdio_host_req *req)
 				if (rc != 0)
 					break;
 
-				for (uint32_t i = 0u; i < SDIO_BLOCK_SIZE; i++)
+				/* A lap is one block -- or the tail of
+				 * a short read (CID/CSD arrive as a
+				 * single 16-byte block). */
+				uint32_t len = req->bytes - done;
+
+				if (len > SDIO_BLOCK_SIZE)
+					len = SDIO_BLOCK_SIZE;
+				for (uint32_t i = 0u; i < len; i++)
 					req->buf[done + i] = spi_byte(dev, 0xFFu);
 				/* CRC16 -- discarded (CRC off). */
 				(void)spi_byte(dev, 0xFFu);
