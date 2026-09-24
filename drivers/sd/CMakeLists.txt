@@ -10,10 +10,10 @@ if(CONFIG_SDIO_STM32)
     )
 endif()
 
-if(CONFIG_SDIO_SPI)
-    eas_library(eas_sdio_spi
+if(CONFIG_SD_SPI)
+    eas_library(eas_sd_spi
         SOURCES
-            sdio_spi.c
-        CONFIG SDIO_SPI
+            sd_spi.c
+        CONFIG SD_SPI
     )
 endif()

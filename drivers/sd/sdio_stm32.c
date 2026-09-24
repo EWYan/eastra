@@ -36,7 +36,7 @@
 #include <eas/config.h>
 #include <eas/device.h>
 #include <eas/drivers/gpio.h>
-#include <eas/drivers/sdio.h>
+#include <eas/sd/sd.h>
 #include <eas/sd/sd.h>
 #include <sys_io.h>
 
@@ -341,53 +341,10 @@ static int stm32_host_set_bus_width(const struct device *dev, unsigned bits)
 	return 0;
 }
 
-static const struct sd_host_ops sdio_stm32_host_ops = {
+const struct sd_host_ops sdio_stm32_host_ops = {
 	.request = stm32_host_request,
 	.set_clock = stm32_host_set_clock,
 	.set_bus_width = stm32_host_set_bus_width,
-};
-
-/* ---------------- public class ops --------------------------------- */
-
-static int sdio_stm32_card_init(const struct device *dev)
-{
-	struct sdio_stm32_data *data = (struct sdio_stm32_data *)dev->data;
-
-	return sd_card_init(&data->card);
-}
-
-static int sdio_stm32_get_info(const struct device *dev, struct sd_card_info *info)
-{
-	struct sdio_stm32_data *data = (struct sdio_stm32_data *)dev->data;
-
-	return sd_card_get_info(&data->card, info);
-}
-
-static int sdio_stm32_read_blocks(const struct device *dev, uint8_t *buf, uint32_t start,
-				  uint32_t count)
-{
-	struct sdio_stm32_data *data = (struct sdio_stm32_data *)dev->data;
-
-	if (buf == NULL)
-		return -EINVAL;
-	return sd_card_read(&data->card, buf, start, count);
-}
-
-static int sdio_stm32_write_blocks(const struct device *dev, const uint8_t *buf, uint32_t start,
-				   uint32_t count)
-{
-	struct sdio_stm32_data *data = (struct sdio_stm32_data *)dev->data;
-
-	if (buf == NULL)
-		return -EINVAL;
-	return sd_card_write(&data->card, buf, start, count);
-}
-
-const struct sd_driver_ops sd_stm32_driver_ops = {
-	.card_init = sdio_stm32_card_init,
-	.get_info = sdio_stm32_get_info,
-	.read_blocks = sdio_stm32_read_blocks,
-	.write_blocks = sdio_stm32_write_blocks,
 };
 
 /* ---------------- init --------------------------------------------- */
@@ -395,7 +352,6 @@ const struct sd_driver_ops sd_stm32_driver_ops = {
 int sdio_stm32_device_init(struct device *dev)
 {
 	const struct sdio_stm32_config *cfg = (const struct sdio_stm32_config *)dev->config;
-	struct sdio_stm32_data *data = (struct sdio_stm32_data *)dev->data;
 
 	if (dev == NULL || cfg == NULL || cfg->base == 0 || cfg->clock_hz == 0)
 		return -EINVAL;
@@ -414,9 +370,6 @@ int sdio_stm32_device_init(struct device *dev)
 	/* Pin muxing lives in set_clock(): the pins are claimed per
 	 * session, so a sibling host sharing the slot can use them
 	 * in between. */
-
-	data->card.host.dev = dev;
-	data->card.host.ops = &sdio_stm32_host_ops;
 
 	dev->state = EAS_DEVICE_STATE_READY;
 	return 0;

@@ -41,11 +41,11 @@
 
 #include <eas/device.h>
 #include <eas/drivers/gpio.h>
-#include <eas/drivers/sdio.h>
+#include <eas/sd/sd.h>
 #include <eas/sd/sd.h>
 #include <sys_io.h>
 
-#include "sdio_spi_prv.h"
+#include "sd_spi_prv.h"
 
 /* Token / response bytes of the SD SPI chapter. */
 #define TOKEN_DATA_START   0xFEu /* single read / single write start  */
@@ -64,19 +64,19 @@
 
 /* ---------------- accessors --------------------------------------- */
 
-static inline const struct sdio_spi_config *cfg_of(const struct device *dev)
+static inline const struct sd_spi_config *cfg_of(const struct device *dev)
 {
-	return (const struct sdio_spi_config *)dev->config;
+	return (const struct sd_spi_config *)dev->config;
 }
 
-static inline struct sdio_spi_data *data_of(const struct device *dev)
+static inline struct sd_spi_data *data_of(const struct device *dev)
 {
-	return (struct sdio_spi_data *)dev->data;
+	return (struct sd_spi_data *)dev->data;
 }
 
 static inline void half_bit(const struct device *dev)
 {
-	struct sdio_spi_data *data = data_of(dev);
+	struct sd_spi_data *data = data_of(dev);
 
 	for (volatile unsigned j = 0u; j < data->half_delay; j++)
 		;
@@ -89,7 +89,7 @@ static inline void half_bit(const struct device *dev)
  *  standard way to clock the card's output. */
 static uint8_t spi_byte(const struct device *dev, uint8_t out)
 {
-	const struct sdio_spi_config *cfg = cfg_of(dev);
+	const struct sd_spi_config *cfg = cfg_of(dev);
 	uint8_t in = 0u;
 
 	for (int i = 7; i >= 0; i--) {
@@ -134,7 +134,7 @@ static uint8_t spi_crc7(unsigned opcode, uint32_t arg)
 
 /* ---------------- host ops ---------------------------------------- */
 
-static int sdio_spi_request(const struct device *dev, struct sd_host_req *req)
+static int sd_spi_request(const struct device *dev, struct sd_host_req *req)
 {
 	uint8_t r1 = 0xFFu;
 	unsigned t;
@@ -263,10 +263,10 @@ static int sdio_spi_request(const struct device *dev, struct sd_host_req *req)
 	return rc;
 }
 
-static int sdio_spi_set_clock(const struct device *dev, unsigned hz)
+static int sd_spi_set_clock(const struct device *dev, unsigned hz)
 {
-	const struct sdio_spi_config *cfg = cfg_of(dev);
-	struct sdio_spi_data *data = data_of(dev);
+	const struct sd_spi_config *cfg = cfg_of(dev);
+	struct sd_spi_data *data = data_of(dev);
 
 	/* (Re-)claim the bus pins: hosts may share one card slot,
 	 * and whichever host starts a session owns the pins -- the
@@ -298,70 +298,27 @@ static int sdio_spi_set_clock(const struct device *dev, unsigned hz)
 	return 0;
 }
 
-static int sdio_spi_set_bus_width(const struct device *dev, unsigned bits)
+static int sd_spi_set_bus_width(const struct device *dev, unsigned bits)
 {
 	(void)dev;
 	(void)bits;
 	return 0; /* SPI mode is 1-bit by definition */
 }
 
-static const struct sd_host_ops sdio_spi_host_ops = {
-	.request = sdio_spi_request,
-	.set_clock = sdio_spi_set_clock,
-	.set_bus_width = sdio_spi_set_bus_width,
-};
-
-/* ---------------- public class ops --------------------------------- */
-
-static int sdio_spi_card_init(const struct device *dev)
-{
-	struct sdio_spi_data *data = (struct sdio_spi_data *)dev->data;
-
-	return sd_card_init(&data->card);
-}
-
-static int sdio_spi_get_info(const struct device *dev, struct sd_card_info *info)
-{
-	struct sdio_spi_data *data = (struct sdio_spi_data *)dev->data;
-
-	return sd_card_get_info(&data->card, info);
-}
-
-static int sdio_spi_read_blocks(const struct device *dev, uint8_t *buf, uint32_t start,
-				uint32_t count)
-{
-	struct sdio_spi_data *data = (struct sdio_spi_data *)dev->data;
-
-	if (buf == NULL)
-		return -EINVAL;
-	return sd_card_read(&data->card, buf, start, count);
-}
-
-static int sdio_spi_write_blocks(const struct device *dev, const uint8_t *buf, uint32_t start,
-				 uint32_t count)
-{
-	struct sdio_spi_data *data = (struct sdio_spi_data *)dev->data;
-
-	if (buf == NULL)
-		return -EINVAL;
-	return sd_card_write(&data->card, buf, start, count);
-}
-
-const struct sd_driver_ops sd_spi_driver_ops = {
-	.card_init = sdio_spi_card_init,
-	.get_info = sdio_spi_get_info,
-	.read_blocks = sdio_spi_read_blocks,
-	.write_blocks = sdio_spi_write_blocks,
+const struct sd_host_ops sd_spi_host_ops = {
+	.request = sd_spi_request,
+	.set_clock = sd_spi_set_clock,
+	.set_bus_width = sd_spi_set_bus_width,
+	.spi_mode = true,
 };
 
 /* ---------------- init --------------------------------------------- */
 
-int sdio_spi_device_init(struct device *dev)
+int sd_spi_device_init(struct device *dev)
 {
-	const struct sdio_spi_config *cfg = (const struct sdio_spi_config *)dev->config;
-	struct sdio_spi_data *data = (struct sdio_spi_data *)dev->data;
+	struct sd_spi_data *data = (struct sd_spi_data *)dev->data;
 
-	if (dev == NULL || cfg == NULL)
+	if (dev == NULL)
 		return -EINVAL;
 
 	if (dev->state == EAS_DEVICE_STATE_READY)
@@ -372,9 +329,6 @@ int sdio_spi_device_init(struct device *dev)
 	 * in between. */
 
 	data->half_delay = 8u; /* identification rate to start */
-	data->card.is_spi = true;
-	data->card.host.dev = dev;
-	data->card.host.ops = &sdio_spi_host_ops;
 
 	dev->state = EAS_DEVICE_STATE_READY;
 	return 0;

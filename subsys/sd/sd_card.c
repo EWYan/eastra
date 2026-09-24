@@ -114,6 +114,9 @@ static int card_wait_ready(struct sd_card *card)
 
 /* ---------------- bring-up ---------------------------------------- */
 
+static int card_identify_once(struct sd_card *card);
+static int sd_card_init(struct sd_card *card);
+
 /** One identification pass: reset, voltage probe, OCR polling,
  *  CID/CSD decode, select, bus/clock setup, block length.
  *  Returns 0 with card->ready set, or a negative errno. */
@@ -393,6 +396,21 @@ static int card_identify_once(struct sd_card *card)
 	return 0;
 }
 
+int sd_init(const struct device *host_dev, struct sd_card *card)
+{
+	/* Bind the caller's card context to the host: the device's
+	 * api IS the host contract table (the only ops table in the
+	 * stack), and the SPI-mode flag rides with it. */
+	const struct sd_host_ops *ops = host_dev ? host_dev->api : NULL;
+
+	if (ops == NULL || ops->request == NULL)
+		return -ENODEV;
+
+	card->dev = host_dev;
+	card->is_spi = ops->spi_mode;
+	return sd_card_init(card);
+}
+
 int sd_card_init(struct sd_card *card)
 {
 	/* Zephyr's SD_RESTART pattern: a marginal CMD line (microSD
@@ -410,7 +428,7 @@ int sd_card_init(struct sd_card *card)
 	return rc;
 }
 
-int sd_card_get_info(struct sd_card *card, struct sd_card_info *info)
+int sd_get_info(struct sd_card *card, struct sd_card_info *info)
 {
 	if (info == NULL)
 		return -EINVAL;
@@ -446,7 +464,7 @@ static int card_validate(struct sd_card *card, uint32_t start, uint32_t count)
 	return 0;
 }
 
-int sd_card_read(struct sd_card *card, uint8_t *buf, uint32_t start, uint32_t count)
+int sd_read_blocks(struct sd_card *card, uint8_t *buf, uint32_t start, uint32_t count)
 {
 	struct sd_host_req req = {0};
 	int rc;
@@ -478,7 +496,7 @@ int sd_card_read(struct sd_card *card, uint8_t *buf, uint32_t start, uint32_t co
 	return card_wait_ready(card);
 }
 
-int sd_card_write(struct sd_card *card, const uint8_t *buf, uint32_t start, uint32_t count)
+int sd_write_blocks(struct sd_card *card, const uint8_t *buf, uint32_t start, uint32_t count)
 {
 	struct sd_host_req req = {0};
 	int rc;

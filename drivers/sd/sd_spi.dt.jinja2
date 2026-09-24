@@ -1,4 +1,4 @@
-{#
+﻿{#
  # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
  #
  # STM32 SD-over-SPI (bit-bang) host DT configuration template.
@@ -16,11 +16,11 @@
 {% set init = true %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
-#include "sdio_spi_prv.h"
+#include "sd_spi_prv.h"
 #include <generated/dt_devices.h>
 
 {% for n in nodes -%}
-SDIO_SPI_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
+SD_SPI_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
     .clk_bank = {{ n.props["clk-bank"] }}, .clk_pin = {{ n.props["clk-pin"] }},
     .mosi_bank = {{ n.props["mosi-bank"] }}, .mosi_pin = {{ n.props["mosi-pin"] }},
     .miso_bank = {{ n.props["miso-bank"] }}, .miso_pin = {{ n.props["miso-pin"] }},

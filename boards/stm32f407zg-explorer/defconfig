@@ -80,7 +80,7 @@ CONFIG_TIMER_STM32=y
 # SPI mode: this board's clone part never delivers SDIO R2
 # (136-bit) responses, and SPI answers only short R1s
 CONFIG_SDIO=y
-CONFIG_SDIO_SPI=y
+CONFIG_SD_SPI=y
 CONFIG_SDIO_STM32=y
 
 # dma: both controllers (audio already uses DMA1 streams directly)

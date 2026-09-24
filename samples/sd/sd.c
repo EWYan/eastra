@@ -28,7 +28,7 @@
 #include <stdbool.h>
 #include <string.h>
 
-#include <eas/drivers/sdio.h>
+#include <eas/sd/sd.h>
 #include <eas/shell.h>
 #include <eas/sys/printk.h>
 
@@ -38,13 +38,18 @@
 
 /* The wired cards, by board alias: any mix of hosts (a native
  * SDIO controller, a bit-banged SPI-mode host) can live here --
- * the board's aliases decide, the protocol serves them all. */
-static const struct device *const s_cards[] = {
+ * the board's aliases decide, the protocol serves them all.  The
+ * card contexts are caller-owned, one per host device. */
+static struct sd_card s_cards[] = {
 #ifdef DT_ALIAS_SDCARD0
-	DT_ALIAS_SDCARD0,
+	{
+		.dev = DT_ALIAS_SDCARD0,
+	},
 #endif
 #ifdef DT_ALIAS_SDCARD1
-	DT_ALIAS_SDCARD1,
+	{
+		.dev = DT_ALIAS_SDCARD1,
+	},
 #endif
 };
 
@@ -52,7 +57,7 @@ static const struct device *const s_cards[] = {
 
 /* Block I/O rides the first card; the bare 'sd' command brings
  * every card up so each host gets exercised. */
-#define SD_DEVICE s_cards[0]
+#define SD_CARD (&s_cards[0])
 
 /* Shell-thread stack is tight: the I/O buffer is static, and the
  * shell commands serialize on one thread anyway. */
@@ -76,7 +81,7 @@ static bool card_up[CARD_COUNT];
 static int card_bring_up(unsigned idx)
 {
 	struct sd_card_info info;
-	const struct device *dev = s_cards[idx];
+	struct sd_card *card = &s_cards[idx];
 	int rc;
 
 	if (idx >= CARD_COUNT)
@@ -84,13 +89,13 @@ static int card_bring_up(unsigned idx)
 	if (card_up[idx])
 		return 0;
 
-	rc = sd_init(dev);
+	rc = sd_init(card->dev, card);
 	if (rc != 0) {
 		printk("sd%u: card init failed (%d)\n", idx, rc);
 		return rc;
 	}
 
-	rc = sd_get_info(dev, &info);
+	rc = sd_get_info(card, &info);
 	if (rc != 0) {
 		printk("sd%u: get_info failed (%d)\n", idx, rc);
 		return rc;
@@ -137,7 +142,7 @@ static void sd_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 		if (card_bring_up(0u) != 0)
 			return;
 
-		rc = sd_read_blocks(SD_DEVICE, sdbuf, sec, cnt);
+		rc = sd_read_blocks(SD_CARD, sdbuf, sec, cnt);
 
 		if (rc != 0) {
 			printk("sd: read %u.. failed (%d)\n", sec, rc);
@@ -166,7 +171,7 @@ static void sd_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 		for (uint32_t i = 0u; i < cnt * SD_BLOCK_SIZE; i++)
 			sdbuf[i] = (uint8_t)(i * 3u);
 
-		rc = sd_write_blocks(SD_DEVICE, sdbuf, sec, cnt);
+		rc = sd_write_blocks(SD_CARD, sdbuf, sec, cnt);
 
 		if (rc != 0)
 			printk("sd: write failed (%d)\n", rc);
@@ -183,7 +188,7 @@ static void sd_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 	for (unsigned i = 0u; i < CARD_COUNT; i++)
 		(void)card_bring_up(i);
 	if (CARD_COUNT > 1u && card_up[0])
-		(void)sd_init(SD_DEVICE);
+		(void)sd_init(SD_CARD->dev, SD_CARD);
 }
 
 EAS_SHELL_CMD_ADD(sd, sd_cmd,

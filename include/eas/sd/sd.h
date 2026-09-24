@@ -1,31 +1,34 @@
 ﻿/*
  * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
- *
- * SPDX-License-Identifier: Apache-2.0
  */
 
 /**
  * @file
- * @brief SD card stack internals (the subsystem layer)
+ * @brief SD card stack interface: business API + host contract
  *
- * NOT the header business code calls.  Consumers -- samples, a
- * future FATFS port's disk layer -- use the device-class API in
- * <eas/drivers/sdio.h> (sd_init(), sd_read_blocks(), ...).  This
- * header is the vocabulary shared by the two implementer sides
- * of the stack, the shape of Linux's <linux/mmc/> core:
+ * One header, two audiences, the shape of Linux's MMC core
+ * (<linux/mmc/core.h> and <linux/mmc/host.h> under one roof):
  *
- *   - the card protocol (subsys/sd/sd_card.c) drives the SD
- *     spec command sequences through the host contract below --
- *     no controller knowledge anywhere near it, and no global
- *     state: one @ref sd_card context per host instance, so any
- *     mix of hosts runs side by side.
+ *   business code (samples, a future FATFS port's disk layer)
+ *   calls the API at the bottom and owns the card context:
  *
- *   - host drivers (drivers/sdio: a native SDIO controller, a
- *     bit-banged SPI-mode host) implement the host contract
- *     (sd_host_ops below) on their hardware, embed a @ref
- *     sd_card in their instance data and delegate their class
- *     hooks (<eas/drivers/sdio.h>) to the protocol entry points
- *     at the bottom of this file.
+ *     static struct sd_card card;
+ *
+ *     sd_init(DT_ALIAS_SDCARD0, &card);
+ *     sd_read_blocks(&card, buf, 0, 1);
+ *     sd_get_info(&card, &info);
+ *
+ *   host drivers (drivers/sd: a native SDIO controller, a
+ *   bit-banged SPI-mode host) implement the host contract below
+ *   (@ref sd_host_ops) and hang it on their device's
+ *   @c dev->api -- the one and only ops table in the stack, so
+ *   the @ref sd_init() binding is a single pointer assignment.
+ *
+ *   the card protocol (subsys/sd/sd_card.c) drives the SD spec
+ *   through that contract and carries no global state: one @ref
+ *   sd_card per host, any mix of hosts side by side (they may
+ *   even share one slot -- the pins are claimed per session, at
+ *   each bring-up's first set_clock).
  *
  * The naming is bus-agnostic throughout: a host may be a native
  * SDIO controller or an SPI-mode bit-bang, so nothing here says
@@ -44,6 +47,26 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/** Block size the API speaks; forced on the card with CMD16. */
+#define SD_BLOCK_SIZE 512u
+
+/** Card family reported in @ref sd_card_info.type. */
+#define SD_CARD_SDSC_V1 1u /* standard capacity, spec < 2.0     */
+#define SD_CARD_SDSC_V2 2u /* standard capacity, spec >= 2.0    */
+#define SD_CARD_SDHC    3u /* high capacity (SDHC/SDXC)         */
+
+/** Card identification and geometry, from CID/CSD. */
+struct sd_card_info {
+	unsigned type;           /**< SD_CARD_* family               */
+	uint8_t manufacturer_id; /**< CID MID                          */
+	uint16_t oem_id;         /**< CID OID (ASCII pair)             */
+	char name[6];            /**< CID product name, NUL-terminated */
+	uint32_t serial;         /**< CID PSN                          */
+	uint32_t rca;            /**< relative card address            */
+	uint32_t block_size;     /**< always 512                       */
+	uint32_t block_count;    /**< logical 512-byte blocks          */
+};
 
 /* ---------------- host contract ------------------------------------ */
 
@@ -74,9 +97,8 @@ struct sd_host_req {
 };
 
 /** Host controller contract -- the whole card protocol ever sees
- *  of the bus hardware (the subsystem owns its contract, the
- *  Linux <linux/mmc/host.h> model: host drivers include the
- *  card header, never the other way). */
+ *  of the bus hardware.  A host device's @c dev->api points at
+ *  its filled-in table. */
 struct sd_host_ops {
 	/** @brief Send one command (+ optional data phase). */
 	int (*request)(const struct device *dev, struct sd_host_req *req);
@@ -93,39 +115,23 @@ struct sd_host_ops {
 	 *        no concept of this and may return 0 unconditionally
 	 *        (the card protocol never asks in SPI mode). */
 	int (*set_bus_width)(const struct device *dev, unsigned bits);
-};
 
-/** Host handle: which device, through which ops. */
-struct sd_host {
-	const struct device *dev;
-	const struct sd_host_ops *ops;
-};
-
-/** Block size the API speaks; forced on the card with CMD16. */
-#define SD_BLOCK_SIZE 512u
-
-/** Card family reported in @ref sd_card_info.type. */
-#define SD_CARD_SDSC_V1 1u /* standard capacity, spec < 2.0     */
-#define SD_CARD_SDSC_V2 2u /* standard capacity, spec >= 2.0    */
-#define SD_CARD_SDHC    3u /* high capacity (SDHC/SDXC)         */
-
-/** Card identification and geometry, from CID/CSD. */
-struct sd_card_info {
-	unsigned type;           /**< SD_CARD_* family               */
-	uint8_t manufacturer_id; /**< CID MID                          */
-	uint16_t oem_id;         /**< CID OID (ASCII pair)             */
-	char name[6];            /**< CID product name, NUL-terminated */
-	uint32_t serial;         /**< CID PSN                          */
-	uint32_t rca;            /**< relative card address            */
-	uint32_t block_size;     /**< always 512                       */
-	uint32_t block_count;    /**< logical 512-byte blocks          */
+	/** SPI-mode transport: responses are R1-based, CID/CSD
+	 *  arrive as data reads, no RCA/select/bus-width -- the
+	 *  protocol trims its flow accordingly.  Set by SPI-mode
+	 *  hosts; native controllers leave it false. */
+	bool spi_mode;
 };
 
 /* ---------------- card context ------------------------------------- */
 
-/** Card context: the protocol layer's state, one per host. */
+/** Card context: the protocol layer's state, one per host.
+ *  Caller-owned -- allocate it statically (or wherever the disk
+ *  layer wants it) and hand it to @ref sd_init.  @p dev is the
+ *  host device; its @c dev->api IS the host contract table, so
+ *  there is no separate ops pointer to cache. */
 struct sd_card {
-	struct sd_host host;
+	const struct device *dev;
 	bool is_spi;          /**< SPI-mode transfer (short responses,
 			       *  token data, no RCA/select)          */
 	unsigned type;        /**< SD_CARD_* family                  */
@@ -139,30 +145,66 @@ struct sd_card {
 	bool ready;           /**< card identified and selected      */
 };
 
+/** The bound host's contract table (through dev->api). */
+static inline const struct sd_host_ops *sd_card_host(const struct sd_card *card)
+{
+	return card->dev->api;
+}
+
 /** Send one command (+ optional data phase) through the host. */
 static inline int sd_host_request(struct sd_card *card, struct sd_host_req *req)
 {
-	return card->host.ops->request(card->host.dev, req);
+	return sd_card_host(card)->request(card->dev, req);
 }
 
 /** Run the card clock at @p hz (see @ref sd_host_ops). */
 static inline int sd_host_set_clock(struct sd_card *card, unsigned hz)
 {
-	return card->host.ops->set_clock(card->host.dev, hz);
+	return sd_card_host(card)->set_clock(card->dev, hz);
 }
 
 /** Native bus width (see @ref sd_host_ops). */
 static inline int sd_host_set_bus_width(struct sd_card *card, unsigned bits)
 {
-	return card->host.ops->set_bus_width(card->host.dev, bits);
+	return sd_card_host(card)->set_bus_width(card->dev, bits);
 }
 
-/* Card protocol (subsys/sd/sd_card.c): the class-op hooks a host
- * driver fills in <eas/drivers/sdio.h> delegate here. */
-int sd_card_init(struct sd_card *card);
-int sd_card_get_info(struct sd_card *card, struct sd_card_info *info);
-int sd_card_read(struct sd_card *card, uint8_t *buf, uint32_t start, uint32_t count);
-int sd_card_write(struct sd_card *card, const uint8_t *buf, uint32_t start, uint32_t count);
+/* ---------------- business API ------------------------------------- */
+
+/**
+ * @brief Bind @p card to a host device and run the card
+ *        identification sequence.
+ *
+ * @param host_dev A host device (any driver implementing the
+ *                 host contract -- a native SDIO controller or
+ *                 a bit-banged SPI-mode host; DT alias macros
+ *                 name them).
+ * @param card Caller-owned card context, zeroed before the call.
+ * @return 0, or a negative errno (-ENODEV when no card answers,
+ *         -ETIMEDOUT when one never leaves the busy state).
+ */
+int sd_init(const struct device *host_dev, struct sd_card *card);
+
+/**
+ * @brief Fill @p info with the card's identification and
+ *        geometry (the card must be initialized).
+ * @return 0, or a negative errno.
+ */
+int sd_get_info(struct sd_card *card, struct sd_card_info *info);
+
+/**
+ * @brief Read @p count 512-byte blocks from LBA @p start into
+ *        @p buf.
+ * @return 0, or a negative errno.
+ */
+int sd_read_blocks(struct sd_card *card, uint8_t *buf, uint32_t start, uint32_t count);
+
+/**
+ * @brief Write @p count 512-byte blocks at LBA @p start from
+ *        @p buf.  Destructive: no erase guards.
+ * @return 0, or a negative errno.
+ */
+int sd_write_blocks(struct sd_card *card, const uint8_t *buf, uint32_t start, uint32_t count);
 
 #ifdef __cplusplus
 }

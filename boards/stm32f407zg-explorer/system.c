@@ -399,7 +399,7 @@ static void board_timer_init(void)
 
 #endif /* CONFIG_TIMER_STM32 */
 
-#if defined(CONFIG_SDIO_SPI) || defined(CONFIG_SDIO_STM32)
+#if defined(CONFIG_SD_SPI) || defined(CONFIG_SDIO_STM32)
 
 /** SD card slot: one slot, two hosts wired on the same pins
  *  (sdcard0 = bit-banged SPI mode, sdcard1 = the native SDIO
@@ -414,12 +414,12 @@ static void board_sdio_init(void)
 	sys_set_bits(RCC_APB2ENR, RCC_APB2ENR_SDIO);
 	DT_ALIAS_SDCARD1_INIT();
 #endif
-#ifdef CONFIG_SDIO_SPI
+#ifdef CONFIG_SD_SPI
 	DT_ALIAS_SDCARD0_INIT();
 #endif
 }
 
-#endif /* CONFIG_SDIO_SPI || CONFIG_SDIO_STM32 */
+#endif /* CONFIG_SD_SPI || CONFIG_SDIO_STM32 */
 
 #ifdef CONFIG_DMA_STM32
 
@@ -480,7 +480,7 @@ void eas_board_init(void)
 	board_timer_init();
 #endif
 
-#if defined(CONFIG_SDIO_SPI) || defined(CONFIG_SDIO_STM32)
+#if defined(CONFIG_SD_SPI) || defined(CONFIG_SDIO_STM32)
 	board_sdio_init();
 #endif
 

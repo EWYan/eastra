@@ -35,13 +35,8 @@ struct sdio_stm32_config {
 	uint8_t num_pins;
 };
 
-/** Runtime state: the card protocol context owned by sd_card.c. */
-struct sdio_stm32_data {
-	struct sd_card card;
-};
-
 /** Driver ops table; instances reference it from device.api. */
-extern const struct sd_driver_ops sd_stm32_driver_ops;
+extern const struct sd_host_ops sdio_stm32_host_ops;
 
 /** Uniform device.init hook: register defaults (card clock
  *  divided for identification, interrupts masked, interface
@@ -54,12 +49,10 @@ int sdio_stm32_device_init(struct device *dev);
  */
 #define SDIO_STM32_DEVICE_DEFINE(node, dev_name, ...)                     \
 	static const struct sdio_stm32_config node##_cfg = {__VA_ARGS__}; \
-	static struct sdio_stm32_data node##_data;                        \
 	struct device node = {                                            \
 		.name = (dev_name),                                       \
-		.api = &sd_stm32_driver_ops,                              \
+		.api = &sdio_stm32_host_ops,                              \
 		.config = &node##_cfg,                                    \
-		.data = &node##_data,                                     \
 		.init = sdio_stm32_device_init,                           \
 	}
 

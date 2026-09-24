@@ -9,6 +9,6 @@ eas_library(eas_sample_sd
     SOURCES
         sd.c
     CONFIG SAMPLE_SD
-    DEPENDS eas_shell eas_sdio_spi
+    DEPENDS eas_shell eas_sd_spi eas_sdio_stm32
     WHOLE_ARCHIVE
 )

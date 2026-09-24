@@ -30,7 +30,7 @@ config SDIO_STM32
 	  48 MHz SDIOCLK (the PLLQ output) live in the board's clock
 	  bring-up.
 
-config SDIO_SPI
+config SD_SPI
 	bool "SPI-mode SD host (bit-bang on GPIO)"
 	depends on SDIO
 	default n
