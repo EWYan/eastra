@@ -37,7 +37,7 @@
 #include <eas/device.h>
 #include <eas/drivers/gpio.h>
 #include <eas/drivers/sdio.h>
-#include <eas/sd.h>
+#include <eas/sd/sd.h>
 #include <sys_io.h>
 
 #include "sdio_stm32_prv.h"
@@ -304,7 +304,26 @@ static int stm32_host_request(const struct device *dev, struct sd_host_req *req)
 
 static int stm32_host_set_clock(const struct device *dev, unsigned hz)
 {
-	int rc = clock_set(dev, hz);
+	const struct sdio_stm32_config *cfg = (const struct sdio_stm32_config *)dev->config;
+	int rc;
+
+	/* (Re-)claim the bus pins: hosts may share one card slot,
+	 * and whichever host starts a session owns the pins -- the
+	 * SPI-mode host on this board drives them as plain GPIO,
+	 * so every session start re-asserts the alternate
+	 * function.  AF12 with pull-ups, the BSP convention. */
+	for (unsigned i = 0u; i < cfg->num_pins; i++) {
+		const struct sdio_stm32_pin *p = &cfg->pins[i];
+
+		if (p->bank == NULL || p->af > 15u)
+			return -EINVAL;
+
+		rc = gpio_config(p->bank, p->pin, GPIO_ALT(p->af), GPIO_PULL_UP);
+		if (rc != 0)
+			return rc;
+	}
+
+	rc = clock_set(dev, hz);
 
 	if (rc == 0)
 		wr(dev, REG_POWER, POWER_PWRCTRL_ON);
@@ -364,7 +383,7 @@ static int sdio_stm32_write_blocks(const struct device *dev, const uint8_t *buf,
 	return sd_card_write(&data->card, buf, start, count);
 }
 
-const struct sdio_driver_ops sdio_stm32_driver_ops = {
+const struct sd_driver_ops sd_stm32_driver_ops = {
 	.card_init = sdio_stm32_card_init,
 	.get_info = sdio_stm32_get_info,
 	.read_blocks = sdio_stm32_read_blocks,
@@ -392,19 +411,9 @@ int sdio_stm32_device_init(struct device *dev)
 	if (clock_set(dev, 400000u) != 0)
 		return -EINVAL;
 
-	/* Bus signals: alternate function, pulled up (the SD spec
-	 * wants CMD/D0-3 idling high; the BSP pulls CLK up too). */
-	for (unsigned i = 0u; i < cfg->num_pins; i++) {
-		const struct sdio_stm32_pin *p = &cfg->pins[i];
-
-		if (p->bank == NULL || p->af > 15u)
-			return -EINVAL;
-
-		int rc = gpio_config(p->bank, p->pin, GPIO_ALT(p->af), GPIO_PULL_UP);
-
-		if (rc != 0)
-			return rc;
-	}
+	/* Pin muxing lives in set_clock(): the pins are claimed per
+	 * session, so a sibling host sharing the slot can use them
+	 * in between. */
 
 	data->card.host.dev = dev;
 	data->card.host.ops = &sdio_stm32_host_ops;

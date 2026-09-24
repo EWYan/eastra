@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
  */
 
@@ -58,6 +58,7 @@
 #define RCC_APB1ENR_TIM14  (1u << 8)
 #define RCC_APB2ENR_USART1 (1u << 4)
 #define RCC_APB2ENR_ADC1   (1u << 8)
+#define RCC_APB2ENR_SDIO   (1u << 11)
 #define RCC_APB2ENR_TIM9   (1u << 16)
 #define RCC_APB1ENR_DAC    (1u << 29)
 
@@ -398,17 +399,27 @@ static void board_timer_init(void)
 
 #endif /* CONFIG_TIMER_STM32 */
 
-#ifdef CONFIG_SDIO_SPI
+#if defined(CONFIG_SDIO_SPI) || defined(CONFIG_SDIO_STM32)
 
-/** SD card slot (SPI mode): GPIO-only -- no controller gate to
- *  open; the bus signals are bit-banged on the slot pins by the
- *  driver. */
+/** SD card slot: one slot, two hosts wired on the same pins
+ *  (sdcard0 = bit-banged SPI mode, sdcard1 = the native SDIO
+ *  controller).  Both device inits are registration only -- each
+ *  host claims the bus pins per session (through its first
+ *  set_clock), so either can run at any time.  The native host
+ *  also needs its APB2 gate (SDIOCLK itself is the 48 MHz PLLQ
+ *  output the PLL bring-up produces). */
 static void board_sdio_init(void)
 {
-	DT_SDC_INIT();
+#ifdef CONFIG_SDIO_STM32
+	sys_set_bits(RCC_APB2ENR, RCC_APB2ENR_SDIO);
+	DT_ALIAS_SDCARD1_INIT();
+#endif
+#ifdef CONFIG_SDIO_SPI
+	DT_ALIAS_SDCARD0_INIT();
+#endif
 }
 
-#endif /* CONFIG_SDIO_SPI */
+#endif /* CONFIG_SDIO_SPI || CONFIG_SDIO_STM32 */
 
 #ifdef CONFIG_DMA_STM32
 
@@ -469,7 +480,7 @@ void eas_board_init(void)
 	board_timer_init();
 #endif
 
-#ifdef CONFIG_SDIO_SPI
+#if defined(CONFIG_SDIO_SPI) || defined(CONFIG_SDIO_STM32)
 	board_sdio_init();
 #endif
 

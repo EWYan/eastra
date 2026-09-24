@@ -1,4 +1,4 @@
-#
+﻿#
 # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
 #
 # ALIENTEK Explorer STM32F407ZGT6 defaults
@@ -81,6 +81,7 @@ CONFIG_TIMER_STM32=y
 # (136-bit) responses, and SPI answers only short R1s
 CONFIG_SDIO=y
 CONFIG_SDIO_SPI=y
+CONFIG_SDIO_STM32=y
 
 # dma: both controllers (audio already uses DMA1 streams directly)
 CONFIG_DMA=y

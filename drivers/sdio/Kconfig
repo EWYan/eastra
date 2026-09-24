@@ -11,7 +11,7 @@ config SDIO
 	select SD_CARD
 	default n
 	help
-	  Block-level SD memory card API (include/eas/drivers/sdio.h):
+	  Block-level SD memory card API (include/eas/sd/sd.h):
 	  card bring-up and identification, 512-byte block read/write
 	  -- the layer a filesystem port (FATFS) sits on.  Layered the
 	  way Zephyr's subsys/sd is: a card-protocol module (the SD

@@ -13,7 +13,7 @@
 #include <stdint.h>
 
 #include <eas/device.h>
-#include <eas/sd.h>
+#include <eas/sd/sd.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -41,7 +41,7 @@ struct sdio_stm32_data {
 };
 
 /** Driver ops table; instances reference it from device.api. */
-extern const struct sdio_driver_ops sdio_stm32_driver_ops;
+extern const struct sd_driver_ops sd_stm32_driver_ops;
 
 /** Uniform device.init hook: register defaults (card clock
  *  divided for identification, interrupts masked, interface
@@ -57,7 +57,7 @@ int sdio_stm32_device_init(struct device *dev);
 	static struct sdio_stm32_data node##_data;                        \
 	struct device node = {                                            \
 		.name = (dev_name),                                       \
-		.api = &sdio_stm32_driver_ops,                            \
+		.api = &sd_stm32_driver_ops,                              \
 		.config = &node##_cfg,                                    \
 		.data = &node##_data,                                     \
 		.init = sdio_stm32_device_init,                           \

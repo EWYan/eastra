@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
  *
  * SPDX-License-Identifier: Apache-2.0
@@ -6,40 +6,51 @@
 
 /**
  * @file
- * @brief SD card block device API
+ * @brief SD card host drivers (drivers/sdio) -- the driver layer
  *
- * The public consumer API of the SD stack: 512-byte block
- * semantics, exactly what a FATFS port's disk_read()/
- * disk_write() would call.
+ * The device-class API of the SD stack, the uart.h pattern: host
+ * drivers under drivers/sdio fill in @ref sd_driver_ops, attach
+ * it to their device instance and embed a card context; consumers
+ * (samples, a future FATFS port's disk layer) call the wrappers
+ * below -- 512-byte LBA semantics, exactly what FATFS's
+ * disk_read()/disk_write() expect.
  *
- *   - @ref SD_CARD_init() run the card bring-up (through
- *     whichever host the board wired)
- *   - @ref sdio_get_info() card type, IDs and geometry
- *   - @ref sdio_read_blocks()/sdio_write_blocks() block I/O
+ * What a host implements underneath is the bus-agnostic host
+ * contract (@ref sd_host_ops, whose types are shared through
+ * <eas/sd/sd.h>, the subsystem layer): a native SDIO controller
+ * and a bit-banged SPI-mode host both plug into the same card
+ * protocol (subsys/sd) through it -- and any mix of them runs
+ * side by side, because hosts may even share one card slot (the
+ * pins are claimed per session, at each bring-up's first
+ * set_clock).
  *
- * The implementation is layered (see <eas/sd.h>): a
- * controller-agnostic card protocol (subsys/sd) over a host
- * contract that host drivers (drivers/sdio: native SDIO
- * controller, bit-banged SPI mode) implement on their hardware.
- * Consumers only ever need this header.
+ * Hosts under drivers/sdio:
+ *
+ *   - sdio_stm32.c   the native SDIO controller (F4 SDIO block,
+ *                    polled FIFO transfers)
+ *   - sdio_spi.c     an SPI-mode host bit-banged on plain GPIO
+ *                    pins (the card slot's CLK/CMD/DAT0/DAT3)
  */
 
 #ifndef EAS_DRIVERS_SDIO_H
 #define EAS_DRIVERS_SDIO_H
 
 #include <errno.h>
+#include <stdbool.h>
 #include <stdint.h>
 
 #include <eas/device.h>
-#include <eas/sd.h>
+#include <eas/sd/sd.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /** Driver ops table.  Hooks may be NULL when the instance (or
- *  driver) lacks a capability; the wrappers return @c -ENOSYS. */
-struct sdio_driver_ops {
+ *  driver) lacks a capability; the wrappers return @c -ENOSYS.
+ *  Each hook typically delegates to the matching card-protocol
+ *  entry point (sd_card_init etc., <eas/sd/sd.h>). */
+struct sd_driver_ops {
 	/** @brief Run the card identification/initialization
 	 *         sequence.  @return 0 or a negative errno
 	 *         (-ENODEV when no card answers). */
@@ -59,16 +70,16 @@ struct sdio_driver_ops {
 			    uint32_t count);
 };
 
-/** Fetch the SDIO ops table attached to a device (NULL-safe). */
-static inline const struct sdio_driver_ops *sdio_ops(const struct device *dev)
+/** Fetch the SD card ops table attached to a device (NULL-safe). */
+static inline const struct sd_driver_ops *sd_ops(const struct device *dev)
 {
-	return dev ? (const struct sdio_driver_ops *)dev->api : NULL;
+	return dev ? (const struct sd_driver_ops *)dev->api : NULL;
 }
 
 /** @brief Run the card bring-up sequence. */
-static inline int SD_CARD_init(const struct device *dev)
+static inline int sd_init(const struct device *dev)
 {
-	const struct sdio_driver_ops *ops = sdio_ops(dev);
+	const struct sd_driver_ops *ops = sd_ops(dev);
 
 	if (ops == NULL || ops->card_init == NULL)
 		return -ENOSYS;
@@ -76,9 +87,9 @@ static inline int SD_CARD_init(const struct device *dev)
 }
 
 /** @brief Fill @p info with card identification and geometry. */
-static inline int sdio_get_info(const struct device *dev, struct sd_card_info *info)
+static inline int sd_get_info(const struct device *dev, struct sd_card_info *info)
 {
-	const struct sdio_driver_ops *ops = sdio_ops(dev);
+	const struct sd_driver_ops *ops = sd_ops(dev);
 
 	if (ops == NULL || ops->get_info == NULL)
 		return -ENOSYS;
@@ -86,10 +97,10 @@ static inline int sdio_get_info(const struct device *dev, struct sd_card_info *i
 }
 
 /** @brief Read @p count 512-byte blocks from LBA @p start. */
-static inline int sdio_read_blocks(const struct device *dev, uint8_t *buf, uint32_t start,
-				   uint32_t count)
+static inline int sd_read_blocks(const struct device *dev, uint8_t *buf, uint32_t start,
+				 uint32_t count)
 {
-	const struct sdio_driver_ops *ops = sdio_ops(dev);
+	const struct sd_driver_ops *ops = sd_ops(dev);
 
 	if (ops == NULL || ops->read_blocks == NULL)
 		return -ENOSYS;
@@ -97,10 +108,10 @@ static inline int sdio_read_blocks(const struct device *dev, uint8_t *buf, uint3
 }
 
 /** @brief Write @p count 512-byte blocks at LBA @p start. */
-static inline int sdio_write_blocks(const struct device *dev, const uint8_t *buf, uint32_t start,
-				    uint32_t count)
+static inline int sd_write_blocks(const struct device *dev, const uint8_t *buf, uint32_t start,
+				  uint32_t count)
 {
-	const struct sdio_driver_ops *ops = sdio_ops(dev);
+	const struct sd_driver_ops *ops = sd_ops(dev);
 
 	if (ops == NULL || ops->write_blocks == NULL)
 		return -ENOSYS;

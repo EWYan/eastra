@@ -8,7 +8,7 @@
  *
  * The SD physical layer specification's card bring-up and block
  * I/O, spoken entirely through the host request interface
- * (include/eas/drivers/sdio.h) -- the same sequence Zephyr's
+ * (include/eas/sd/sd.h) -- the same sequence Zephyr's
  * subsys/sd and NuttX's mmcsd_sdio walk:
  *
  *   CMD0 reset, CMD8 voltage echo (separates spec-2.0+ cards),
@@ -35,7 +35,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include <eas/sd.h>
+#include <eas/sd/sd.h>
 
 /* ---------------- card commands ----------------------------------- */
 

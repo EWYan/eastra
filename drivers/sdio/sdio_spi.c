@@ -42,7 +42,7 @@
 #include <eas/device.h>
 #include <eas/drivers/gpio.h>
 #include <eas/drivers/sdio.h>
-#include <eas/sd.h>
+#include <eas/sd/sd.h>
 #include <sys_io.h>
 
 #include "sdio_spi_prv.h"
@@ -265,7 +265,32 @@ static int sdio_spi_request(const struct device *dev, struct sd_host_req *req)
 
 static int sdio_spi_set_clock(const struct device *dev, unsigned hz)
 {
+	const struct sdio_spi_config *cfg = cfg_of(dev);
 	struct sdio_spi_data *data = data_of(dev);
+
+	/* (Re-)claim the bus pins: hosts may share one card slot,
+	 * and whichever host starts a session owns the pins -- the
+	 * native SDIO host on this board re-muxes them to its
+	 * alternate function, so every session start re-asserts
+	 * the GPIO mode.  Bus idle state: SCK low (SPI mode 0),
+	 * MOSI high, MISO an input pulled up, CS high (deselected
+	 * -- with the slot's 47K DAT3 pull-up the card powers up
+	 * in SD-native mode and the first CMD0 switches it into
+	 * SPI). */
+	gpio_set(cfg->cs_bank, cfg->cs_pin, true);
+	gpio_set(cfg->mosi_bank, cfg->mosi_pin, true);
+	gpio_set(cfg->clk_bank, cfg->clk_pin, false);
+
+	int rc = gpio_config(cfg->clk_bank, cfg->clk_pin, GPIO_DIR_OUTPUT, GPIO_PULL_NONE);
+
+	if (rc == 0)
+		rc = gpio_config(cfg->mosi_bank, cfg->mosi_pin, GPIO_DIR_OUTPUT, GPIO_PULL_NONE);
+	if (rc == 0)
+		rc = gpio_config(cfg->cs_bank, cfg->cs_pin, GPIO_DIR_OUTPUT, GPIO_PULL_NONE);
+	if (rc == 0)
+		rc = gpio_config(cfg->miso_bank, cfg->miso_pin, GPIO_DIR_INPUT, GPIO_PULL_UP);
+	if (rc != 0)
+		return rc;
 
 	/* Two bit rates: identification (~500 kHz with the loop
 	 * padding) and transfer (full GPIO speed, ~2-4 MHz). */
@@ -322,7 +347,7 @@ static int sdio_spi_write_blocks(const struct device *dev, const uint8_t *buf, u
 	return sd_card_write(&data->card, buf, start, count);
 }
 
-const struct sdio_driver_ops sdio_spi_driver_ops = {
+const struct sd_driver_ops sd_spi_driver_ops = {
 	.card_init = sdio_spi_card_init,
 	.get_info = sdio_spi_get_info,
 	.read_blocks = sdio_spi_read_blocks,
@@ -342,24 +367,9 @@ int sdio_spi_device_init(struct device *dev)
 	if (dev->state == EAS_DEVICE_STATE_READY)
 		return 0;
 
-	/* Bus idle state: SCK low (SPI mode 0), MOSI high, MISO an
-	 * input pulled up, CS high (deselected -- with the slot's
-	 * 47K DAT3 pull-up the card powers up in SD-native mode and
-	 * the first CMD0 switches it into SPI). */
-	gpio_set(cfg->cs_bank, cfg->cs_pin, true);
-	gpio_set(cfg->mosi_bank, cfg->mosi_pin, true);
-	gpio_set(cfg->clk_bank, cfg->clk_pin, false);
-
-	int rc = gpio_config(cfg->clk_bank, cfg->clk_pin, GPIO_DIR_OUTPUT, GPIO_PULL_NONE);
-
-	if (rc == 0)
-		rc = gpio_config(cfg->mosi_bank, cfg->mosi_pin, GPIO_DIR_OUTPUT, GPIO_PULL_NONE);
-	if (rc == 0)
-		rc = gpio_config(cfg->cs_bank, cfg->cs_pin, GPIO_DIR_OUTPUT, GPIO_PULL_NONE);
-	if (rc == 0)
-		rc = gpio_config(cfg->miso_bank, cfg->miso_pin, GPIO_DIR_INPUT, GPIO_PULL_UP);
-	if (rc != 0)
-		return rc;
+	/* Pin muxing lives in set_clock(): the pins are claimed per
+	 * session, so a sibling host sharing the slot can use them
+	 * in between. */
 
 	data->half_delay = 8u; /* identification rate to start */
 	data->card.is_spi = true;

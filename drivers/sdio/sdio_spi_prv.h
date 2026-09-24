@@ -13,7 +13,7 @@
 #include <stdint.h>
 
 #include <eas/device.h>
-#include <eas/sd.h>
+#include <eas/sd/sd.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -39,7 +39,7 @@ struct sdio_spi_data {
 };
 
 /** Driver ops table; instances reference it from device.api. */
-extern const struct sdio_driver_ops sdio_spi_driver_ops;
+extern const struct sd_driver_ops sd_spi_driver_ops;
 
 /** Uniform device.init hook: pin configuration (SCK low, MOSI/CS
  *  high, MISO input pulled up) and the bit-timing default. */
@@ -53,7 +53,7 @@ int sdio_spi_device_init(struct device *dev);
 	static struct sdio_spi_data node##_data;                        \
 	struct device node = {                                          \
 		.name = (dev_name),                                     \
-		.api = &sdio_spi_driver_ops,                            \
+		.api = &sd_spi_driver_ops,                              \
 		.config = &node##_cfg,                                  \
 		.data = &node##_data,                                   \
 		.init = sdio_spi_device_init,                           \
