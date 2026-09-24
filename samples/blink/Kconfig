@@ -8,9 +8,10 @@ config SAMPLE_BLINK
 	bool "LED blink sample"
 	depends on BOARD_HAS_LEDS
 	help
-	  Register the 'blink' shell command: 'blink on' starts a
-	  background thread alternating the board user LEDs at a fixed
-	  interval, 'blink off' stops it and leaves them dark.
+	  Register the 'blink' shell command: 'blink on' arms a
+	  kernel tick timer alternating the board user LEDs at a
+	  fixed interval, 'blink off' cancels it and leaves them
+	  dark.
 
 config SAMPLE_BLINK_PERIOD_MS
 	int "LED toggle interval in milliseconds"
@@ -18,13 +19,5 @@ config SAMPLE_BLINK_PERIOD_MS
 	depends on SAMPLE_BLINK
 	help
 	  How long each LED stays lit before the pair trades places.
-
-config SAMPLE_BLINK_STACK_SIZE
-	int "Blink thread stack size in bytes"
-	default 1024
-	depends on SAMPLE_BLINK
-	help
-	  Stack for the blink thread; a sleep loop with no locals of
-	  note, so the minimum is plenty.
 
 endmenu
