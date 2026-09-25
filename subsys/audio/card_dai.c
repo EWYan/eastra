@@ -6,12 +6,13 @@
 
 /**
  * @file
- * @brief Sound-card layer: one device binding a codec and its I2S
- *        DAI (see eas/audio/audio.h)
+ * @brief Codec + DAI card implementation (see eas/audio/audio.h)
  *
- * The generic half of the "machine driver": every card instance
- * (rendered from a "eas,audio-card" DT node by audio-card.dt.jinja2)
- * shares this one implementation, which owns the chain policy the
+ * One card flavor of the sound-card subsystem: the one composing
+ * a control-port codec with a DAI controller -- the classic
+ * "machine driver" pair.  Every card instance of this flavor
+ * (rendered from a "eas,audio-card" DT node by card_dai.dt.jinja2)
+ * shares this implementation, which owns the chain policy the
  * codec and I2S drivers intentionally keep out of their own APIs:
  *
  *   - bring-up order: codec power-up -> path/power/DAI setup ->
@@ -23,11 +24,10 @@
  *   - single open: the card has one DMA path per direction and no
  *     mixer, so a second concurrent open is -EBUSY.
  *
- * What stays with the caller: the STM32 capture quirk that the
- * companion slave-RX block needs the master TX clocks running --
- * playback of a silent frame must be started alongside capture.
- * That is data-plane behaviour of this I2S controller, not card
- * policy, and the samples keep owning it.
+ * Nothing is left to the caller: even the STM32 capture quirk
+ * (the companion slave-RX block needs the master TX clocks
+ * running) is handled inside the I2S controller, which keeps the
+ * clocks fed when capture starts without playback.
  */
 
 #include <errno.h>
@@ -39,21 +39,21 @@
 #include <eas/drivers/codec.h>
 #include <eas/drivers/i2s.h>
 
-#include "card_prv.h"
+#include "card_dai_prv.h"
 
 /** Default output volume applied at open (percent of full scale):
  *  moderate listening level, mirrors the audio sample's historic
  *  25/33 register setting. */
 #define AUDIO_VOL_DEFAULT 75u
 
-static inline const struct audio_card_config *cfg_of(const struct device *dev)
+static inline const struct audio_card_dai_config *cfg_of(const struct device *dev)
 {
-	return (const struct audio_card_config *)dev->config;
+	return (const struct audio_card_dai_config *)dev->config;
 }
 
-static inline struct audio_card_data *data_of(const struct device *dev)
+static inline struct audio_card_dai_data *data_of(const struct device *dev)
 {
-	return (struct audio_card_data *)dev->data;
+	return (struct audio_card_dai_data *)dev->data;
 }
 
 /** Card API DAI format -> codec.h's register-shaped encoding.  The
@@ -96,7 +96,7 @@ static int width_to_codec(unsigned int width)
 	}
 }
 
-int audio_card_device_init(struct device *dev)
+int audio_card_dai_device_init(struct device *dev)
 {
 	if (dev == NULL || cfg_of(dev) == NULL || cfg_of(dev)->codec == NULL ||
 	    cfg_of(dev)->dai == NULL)
@@ -106,9 +106,9 @@ int audio_card_device_init(struct device *dev)
 	return 0;
 }
 
-static int audio_card_open(const struct device *dev, const struct audio_params *params, uint8_t dir)
+static int card_dai_open(const struct device *dev, const struct audio_params *params, uint8_t dir)
 {
-	struct audio_card_data *data = data_of(dev);
+	struct audio_card_dai_data *data = data_of(dev);
 	const struct device *codec = cfg_of(dev)->codec;
 	const struct device *dai = cfg_of(dev)->dai;
 	int rc;
@@ -157,15 +157,11 @@ static int audio_card_open(const struct device *dev, const struct audio_params *
 	data->open = true;
 	data->dir = dir;
 	return 0;
-
-	data->open = true;
-	data->dir = dir;
-	return 0;
 }
 
-static int audio_card_close(const struct device *dev)
+static int card_dai_close(const struct device *dev)
 {
-	struct audio_card_data *data = data_of(dev);
+	struct audio_card_dai_data *data = data_of(dev);
 	const struct device *dai = cfg_of(dev)->dai;
 
 	if (!data->open)
@@ -183,48 +179,48 @@ static int audio_card_close(const struct device *dev)
 	return 0;
 }
 
-static int audio_card_play_start(const struct device *dev, void *buf0, void *buf1, size_t frames,
-				 audio_refill_fn refill)
+static int card_dai_play_start(const struct device *dev, void *buf0, void *buf1, size_t frames,
+			       audio_refill_fn refill)
 {
 	if (!data_of(dev)->open || (data_of(dev)->dir & AUDIO_DIR_PLAY) == 0)
 		return -EINVAL;
 	return i2s_play_start(cfg_of(dev)->dai, buf0, buf1, frames, refill);
 }
 
-static int audio_card_capture_start(const struct device *dev, void *buf0, void *buf1, size_t frames,
-				    audio_drain_fn drain)
+static int card_dai_capture_start(const struct device *dev, void *buf0, void *buf1, size_t frames,
+				  audio_drain_fn drain)
 {
 	if (!data_of(dev)->open || (data_of(dev)->dir & AUDIO_DIR_CAPT) == 0)
 		return -EINVAL;
 	return i2s_capture_start(cfg_of(dev)->dai, buf0, buf1, frames, drain);
 }
 
-static int audio_card_play_stop(const struct device *dev)
+static int card_dai_play_stop(const struct device *dev)
 {
 	if (!data_of(dev)->open || (data_of(dev)->dir & AUDIO_DIR_PLAY) == 0)
 		return -EINVAL;
 	return i2s_play_stop(cfg_of(dev)->dai);
 }
 
-static int audio_card_capture_stop(const struct device *dev)
+static int card_dai_capture_stop(const struct device *dev)
 {
 	if (!data_of(dev)->open || (data_of(dev)->dir & AUDIO_DIR_CAPT) == 0)
 		return -EINVAL;
 	return i2s_capture_stop(cfg_of(dev)->dai);
 }
 
-static int audio_card_volume_set(const struct device *dev, unsigned int left_pct,
-				 unsigned int right_pct)
+static int card_dai_volume_set(const struct device *dev, unsigned int left_pct,
+			       unsigned int right_pct)
 {
 	return codec_volume_set(cfg_of(dev)->codec, left_pct, right_pct);
 }
 
-const struct audio_card_ops audio_card_driver_ops = {
-	.open = audio_card_open,
-	.close = audio_card_close,
-	.play_start = audio_card_play_start,
-	.play_stop = audio_card_play_stop,
-	.capture_start = audio_card_capture_start,
-	.capture_stop = audio_card_capture_stop,
-	.volume_set = audio_card_volume_set,
+const struct audio_card_ops audio_card_dai_driver_ops = {
+	.open = card_dai_open,
+	.close = card_dai_close,
+	.play_start = card_dai_play_start,
+	.play_stop = card_dai_play_stop,
+	.capture_start = card_dai_capture_start,
+	.capture_stop = card_dai_capture_stop,
+	.volume_set = card_dai_volume_set,
 };

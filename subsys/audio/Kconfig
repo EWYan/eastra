@@ -3,14 +3,16 @@
 #
 
 config AUDIO_CARD
-	bool "Sound-card subsystem (codec + I2S binding)"
+	bool "Sound card: codec + I2S composition"
 	help
-	  One "sound card" device per audio chain, binding a
-	  control-port codec and its I2S DAI through a
-	  "eas,audio-card" device-tree node and owning the chain
+	  The codec + I2S card implementation: one device per audio
+	  chain, binding a control-port codec and its I2S DAI through
+	  a "eas,audio-card" device-tree node and owning the chain
 	  policy (power sequencing, routing incl. the capture
 	  anti-howl mute, single open).  Apps speak the audio_* API
 	  (include/eas/audio/audio.h) instead of wiring codec_* and
 	  i2s_* by hand.  The board's DT node pulls in the generated
-	  card instance, so boards wanting a card enable this and
-	  add the node.
+	  card instance, so boards wanting it enable this and add
+	  the node.  Further card flavors (on-chip codec with its own
+	  DMA, wireless bridge, ...) are separate configs beside
+	  this one, behind the same audio.h contract.

@@ -4,6 +4,6 @@
 
 eas_library(eas_audio_card
     SOURCES
-        card.c
+        card_dai.c
     CONFIG AUDIO_CARD
 )
