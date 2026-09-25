@@ -3,19 +3,20 @@
 ## Workspace layout (west)
 
 The repository is a west "manifest repository": builds work as a
-plain standalone clone, but inside a west workspace it gains
-sibling third-party repositories (declared in `west.yml` at the
-repo root).  Layout:
+plain standalone clone, but inside a west workspace it gains the
+third-party repositories declared in `west.yml` at the repo root,
+grouped under `third_party/`.  Layout:
 
-    <workspace>/          any directory holding .west/
-        eastra/        this repository (the manifest repo)
-        fatfs/            west-managed third-party (west update)
+    <workspace>/            any directory holding .west/
+        eastra/          this repository (the manifest repo)
+        third_party/        west-managed third-party (west update)
+            fatfs/
 
 Bootstrap a fresh clone (from the repository checkout):
 
     pip install --user west
     python -m west init -l .
-    python -m west update      # clones west.yml projects as siblings
+    python -m west update      # clones west.yml projects under third_party/
 
 `cmake/west.cmake` walks up from the source tree looking for
 `.west/` and exports `EAS_WEST_TOPDIR` (empty when built

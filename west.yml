@@ -1,18 +1,18 @@
 # West manifest for eastra.
 #
 # eastra is the west "manifest repository": it stays a normal,
-# self-contained git checkout, and this file declares the sibling
+# self-contained git checkout, and this file declares the
 # third-party repositories a full workspace carries.  The workspace
 # is the directory ONE LEVEL ABOVE this repository (west init leaves
-# a .west/ marker there); west update clones each project next to
-# the repository.
+# a .west/ marker there); west update clones each project under
+# <workspace>/third_party/.
 #
 # Bootstrap of a fresh clone:
 #
 #   pip install --user west
 #   git clone <url> eastra && cd eastra
 #   python -m west init -l .   # mark this checkout as the manifest repo
-#   python -m west update      # fetch the projects below as siblings
+#   python -m west update      # fetch the projects below under third_party/
 #
 # Builds keep working without west: the workspace is only required
 # by configs that consume third-party sources (e.g. CONFIG_FS_FATFS).
@@ -27,7 +27,7 @@ manifest:
     - name: fatfs
       remote: chan
       revision: R0.16       # pin: upgrades are deliberate
-      path: fatfs           # clone target: <workspace>/fatfs
+      path: third_party/fatfs   # clone target: <workspace>/third_party/fatfs
 
   self:
     path: eastra
