@@ -6,12 +6,15 @@ menu "Blink sample"
 
 config SAMPLE_BLINK
 	bool "LED blink sample"
-	depends on BOARD_HAS_LEDS
 	help
 	  Register the 'blink' shell command: 'blink on' arms a
 	  kernel tick timer alternating the board user LEDs at a
 	  fixed interval, 'blink off' cancels it and leaves them
 	  dark.
+
+	  The board must provide the LED macros in board.h
+	  (BOARD_LED_GPIO_DEV / BOARD_LED_x_PIN); building it for a
+	  board without them fails at compile time.
 
 config SAMPLE_BLINK_PERIOD_MS
 	int "LED toggle interval in milliseconds"
