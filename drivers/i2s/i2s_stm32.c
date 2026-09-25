@@ -126,6 +126,13 @@ static i2s_refill_fn g_refill;
 static i2s_drain_fn g_drain;
 static bool g_playing;
 static bool g_capturing;
+static bool g_master_clock; /* master TX up as a clock feed for capture */
+
+/* Capture without playback: the master TX must keep its DR fed or
+ * the I2S halts the bus clocks (underrun), so a tiny static
+ * silence ring runs through the TX DMA -- the companion block
+ * only needs MCLK/BCLK/LRCK to keep shifting mic data in. */
+static int16_t g_silence[2][4];
 
 /** TX ring callback (dma driver IRQ context): one of the two
  *  buffers completed -- refill the one that just finished.  Which
@@ -276,6 +283,9 @@ static int i2s_stm32_play_stop(const struct device *dev)
 	wr(dev, REG_CR2, rd(dev, REG_CR2) & ~CR2_TXDMAEN);
 	wr(dev, REG_I2SCFGR, rd(dev, REG_I2SCFGR) & ~I2SCFGR_I2SE);
 	g_playing = false;
+	/* A playback stream that ran alongside capture owned the
+	 * clocks itself; the clock-only role is retired either way. */
+	g_master_clock = false;
 	g_refill = NULL;
 	return 0;
 }
@@ -288,6 +298,7 @@ static int i2s_stm32_capture_start(const struct device *dev, void *buf0, void *b
 	const struct i2s_stm32_config *cfg = cfg_of(dev);
 	const struct device *dma = cfg_of(dev)->dma;
 	uintptr_t ext = cfg->ext_base;
+	int rc = 0;
 
 	if (cfg->rx_stream == 0)
 		return -ENOSYS;
@@ -302,9 +313,48 @@ static int i2s_stm32_capture_start(const struct device *dev, void *buf0, void *b
 
 	g_drain = drain;
 
-	/* Companion I2Sxext block: slave RX, Philips, 16-bit.  It
-	 * rides on the master block's BCLK/LRCK, so playback (or any
-	 * other master TX) must be running for data to move. */
+	/* The companion block rides the master block's BCLK/LRCK, so
+	 * something must keep the bus clocked.  With playback not
+	 * running, bring the master up as a silence feed: master TX,
+	 * TX DMA on a tiny static ring (no callback -- the dma
+	 * driver keeps the TC interrupt masked), just so the clocks
+	 * never stop. */
+	if (!g_playing) {
+		wr(dev, REG_CR1, 0);
+		wr(dev, REG_I2SPR, rd(dev, REG_I2SPR) | I2SPR_MCKOE);
+		wr(dev, REG_I2SCFGR, I2SCFGR_I2SMOD | I2SCFGR_I2SCFG_MTX);
+		wr(dev, REG_I2SCFGR, rd(dev, REG_I2SCFGR) | I2SCFGR_I2SE);
+		wr(dev, REG_CR2, CR2_TXDMAEN);
+
+		struct dma_config clk_cfg = {
+			.direction = DMA_MEM_TO_DEV,
+			.channel = (uint8_t)cfg->tx_channel,
+			.priority = 1,
+			.mem_inc = true,
+			.dev_inc = false,
+			.mem_width = DMA_WIDTH_HALF_WORD,
+			.dev_width = DMA_WIDTH_HALF_WORD,
+			.circular = true,
+		};
+
+		rc = dma_config(dma, (uint8_t)cfg->tx_stream, &clk_cfg);
+		if (rc != 0) {
+			g_drain = NULL;
+			return rc;
+		}
+
+		rc = dma_start_cyclic(dma, (uint8_t)cfg->tx_stream, cfg->base + REG_DR,
+				      (uintptr_t)g_silence[0], (uintptr_t)g_silence[1],
+				      4u); /* 4 half-words per ring buffer */
+		if (rc != 0) {
+			g_drain = NULL;
+			return rc;
+		}
+
+		g_master_clock = true;
+	}
+
+	/* Companion I2Sxext block: slave RX, Philips, 16-bit. */
 	sys_write32(ext + REG_I2SCFGR, I2SCFGR_I2SMOD | I2SCFGR_I2SCFG_SRX);
 	sys_write32(ext + REG_I2SCFGR, sys_read32(ext + REG_I2SCFGR) | I2SCFGR_I2SE);
 	sys_write32(ext + REG_CR2, CR2_RXDMAEN);
@@ -323,7 +373,7 @@ static int i2s_stm32_capture_start(const struct device *dev, void *buf0, void *b
 		.circular = true,
 	};
 
-	int rc = dma_config(dma, (uint8_t)cfg->rx_stream, &dma_cfg);
+	rc = dma_config(dma, (uint8_t)cfg->rx_stream, &dma_cfg);
 
 	if (rc != 0) {
 		g_drain = NULL;
@@ -354,6 +404,14 @@ static int i2s_stm32_capture_stop(const struct device *dev)
 
 	sys_write32(ext + REG_CR2, sys_read32(ext + REG_CR2) & ~CR2_RXDMAEN);
 	sys_write32(ext + REG_I2SCFGR, sys_read32(ext + REG_I2SCFGR) & ~I2SCFGR_I2SE);
+	/* Drop the silence feed we started for the companion block
+	 * (a real playback stream owns the clocks itself). */
+	if (g_master_clock && !g_playing) {
+		dma_stop(cfg->dma, (uint8_t)cfg->tx_stream);
+		wr(dev, REG_CR2, rd(dev, REG_CR2) & ~CR2_TXDMAEN);
+		wr(dev, REG_I2SCFGR, rd(dev, REG_I2SCFGR) & ~I2SCFGR_I2SE);
+		g_master_clock = false;
+	}
 	g_capturing = false;
 	g_drain = NULL;
 	return 0;

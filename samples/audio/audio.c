@@ -6,22 +6,29 @@
 
 /**
  * @file
- * @brief "audio" shell command -- codec + I2S demo
+ * @brief "audio" shell command -- sound-card demo
  *
- * "audio play": send a 1 kHz sine tone to the codec for a few
+ * The sample speaks only the sound-card API (eas/audio/audio.h):
+ * the ES8388 codec / I2S2 pairing lives in the board's
+ * "eas,audio-card" DT node, and the card layer owns power-up,
+ * routing (capture-only runs with the outputs muted so the ALC
+ * cannot hear the speaker back) and the master-clock quirk of the
+ * capture path.
+ *
+ * "audio play": send a 1 kHz sine tone to the card for a few
  * seconds through the double-buffered DMA playback path.  Audible
  * proof of the whole audio chain: codec power-up (I2C), MCLK/BCLK/
  * LRCK wiring, DMA streaming, and the output stage (headphone jack
  * / speaker).
  *
- * "audio rec": full-duplex mic -> speaker echo.  The on-board
- * microphone feeds the companion I2S2ext slave-RX block (DMA1
- * Stream3); a drain callback hands every freshly captured buffer to
- * the playback refill, so whatever the mic hears comes out of the
- * speaker ~2 buffer times (~20 ms) later.  Saying something into
- * the mic is the audible, end-to-end proof of the capture path;
- * the printed signal summary (drains / peak / mean abs) is the
- * serial-port equivalent.
+ * "audio rec": mic -> speaker echo.  The on-board microphone feeds
+ * the companion I2S2ext slave-RX block (DMA1 Stream3); a drain
+ * callback hands every freshly captured buffer to the playback
+ * refill, so whatever the mic hears comes out of the speaker ~2
+ * buffer times (~20 ms) later.  Saying something into the mic is
+ * the audible, end-to-end proof of the capture path; the printed
+ * signal summary (drains / peak / mean abs) is the serial-port
+ * equivalent.
  *
  * The refill callback runs in interrupt context: it refills the
  * buffer the DMA just finished from a 48-sample sine table (one
@@ -33,8 +40,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include <eas/drivers/codec.h>
-#include <eas/drivers/i2s.h>
+#include <eas/audio/audio.h>
 #include <eas/drivers/sram.h>
 #include <eas/shell.h>
 #include <eas/sys/printk.h>
@@ -102,21 +108,19 @@ static void fill_buf(unsigned idx)
 	}
 }
 
+static const struct audio_params play_params = {
+	.rate = SAMPLE_HZ,
+	.fmt = CODEC_DAI_I2S,
+	.width = CODEC_WIDTH_16,
+};
+
 static void play_cmd(void)
 {
-	printk("audio: codec init...\n");
-	if (codec_init(DT_ES8388) != 0) {
-		printk("audio: codec init failed\n");
-		return;
-	}
+	printk("audio: card open...\n");
+	int rc = audio_open(DT_SOUND, &play_params, AUDIO_DIR_PLAY);
 
-	codec_power_cfg(DT_ES8388, true, false);                 /* DAC on, ADC off  */
-	codec_output_route(DT_ES8388, true, true);               /* headphone + spk  */
-	codec_dai_cfg(DT_ES8388, CODEC_DAI_I2S, CODEC_WIDTH_16); /* I2S, 16 bit      */
-	codec_volume_set(DT_ES8388, 25, 25);                     /* moderate volume  */
-
-	if (i2s_sample_rate_set(DT_I2S2, SAMPLE_HZ) != 0) {
-		printk("audio: sample rate %u unsupported\n", SAMPLE_HZ);
+	if (rc != 0) {
+		printk("audio: card open failed (%d)\n", rc);
 		return;
 	}
 
@@ -128,16 +132,18 @@ static void play_cmd(void)
 
 	printk("audio: playing %u Hz tone for %us...\n", TONE_HZ, PLAY_SECONDS);
 
-	int rc = i2s_play_start(DT_I2S2, bufs[0], bufs[1], BUF_FRAMES, tone_refill);
+	rc = audio_play_start(DT_SOUND, bufs[0], bufs[1], BUF_FRAMES, tone_refill);
 
 	if (rc != 0) {
 		printk("audio: play start failed (%d)\n", rc);
+		audio_close(DT_SOUND);
 		return;
 	}
 
 	eas_thread_sleep(PLAY_SECONDS * 1000u);
 
-	i2s_play_stop(DT_I2S2);
+	audio_play_stop(DT_SOUND);
+	audio_close(DT_SOUND);
 	printk("audio: done (%u refills)\n", refill_count);
 }
 
@@ -161,6 +167,12 @@ static int16_t rec_store[REC_SECONDS * REC_HZ] __attribute__((section(".ext_ram"
 static volatile unsigned rec_frames; /* frames stored so far         */
 static unsigned rec_pos;             /* playback position (frames)   */
 static unsigned rec_len;             /* recording length (frames)    */
+
+static const struct audio_params rec_params = {
+	.rate = REC_HZ,
+	.fmt = CODEC_DAI_I2S,
+	.width = CODEC_WIDTH_16,
+};
 
 /** Interrupt context: the playback DMA finished a buffer -- refill
  *  it from the external-SRAM recording, mono duplicated to L/R. */
@@ -209,31 +221,21 @@ static void rec_drain(const struct device *dev)
 
 static void rec_cmd(void)
 {
-	printk("audio: codec init...\n");
-	if (codec_init(DT_ES8388) != 0) {
-		printk("audio: codec init failed\n");
+	printk("audio: card open (capture)...\n");
+	int rc = audio_open(DT_SOUND, &rec_params, AUDIO_DIR_CAPT);
+
+	if (rc != 0) {
+		printk("audio: card open failed (%d)\n", rc);
 		return;
 	}
+	/* The card muted the outputs for this open: mic -> speaker is
+	 * an acoustic feedback loop and ANY level the ALC can hear
+	 * back from the speaker turns the take into a howl.  The ALC
+	 * stays on -- it is what lifts the quiet electret mic to a
+	 * usable level. */
 
 	rec_len = REC_SECONDS * REC_HZ;
 	rec_pos = 0;
-
-	/* Record with the outputs muted: mic -> speaker is an acoustic
-	 * feedback loop and ANY level the ALC can hear back from the
-	 * speaker turns the take into a howl.  The ALC stays on -- it
-	 * is what lifts the quiet electret mic to a usable level. */
-	codec_power_cfg(DT_ES8388, true, true);
-	codec_input_route(DT_ES8388, true, true);
-	codec_output_route(DT_ES8388, false, false);
-	codec_dai_cfg(DT_ES8388, CODEC_DAI_I2S, CODEC_WIDTH_16);
-	codec_gain_cfg(DT_ES8388, CODEC_GAIN_AGC, 0);
-	codec_volume_set(DT_ES8388, 0, 0);
-
-	printk("audio: capturing %us from mic...\n", REC_SECONDS);
-	if (i2s_sample_rate_set(DT_I2S2, REC_HZ) != 0) {
-		printk("audio: sample rate %u unsupported\n", REC_HZ);
-		return;
-	}
 
 	memset(bufs, 0, 2u * (BUF_FRAMES * 2u) * sizeof(int16_t));
 	memset(rec_bufs, 0, 2u * (BUF_FRAMES * 2u) * sizeof(int16_t));
@@ -243,49 +245,42 @@ static void rec_cmd(void)
 	rec_peak = 0;
 	rec_frames = 0;
 
-	int rc = i2s_capture_start(DT_I2S2, rec_bufs[0], rec_bufs[1], BUF_FRAMES, rec_drain);
+	printk("audio: capturing %us from mic...\n", REC_SECONDS);
+	rc = audio_capture_start(DT_SOUND, rec_bufs[0], rec_bufs[1], BUF_FRAMES, rec_drain);
 
 	if (rc != 0) {
 		printk("audio: capture start failed (%d)\n", rc);
-		return;
-	}
-
-	/* Clock master: send silence (LRCK/BCLK must run or the
-	 * slave-RX companion never shifts a bit in). */
-	static int16_t silence[2][2]; /* 1 frame per buffer */
-
-	rc = i2s_play_start(DT_I2S2, silence[0], silence[1], 1u, NULL);
-	if (rc != 0) {
-		printk("audio: clock start failed (%d)\n", rc);
-		i2s_capture_stop(DT_I2S2);
+		audio_close(DT_SOUND);
 		return;
 	}
 
 	eas_thread_sleep(REC_SECONDS * 1000u);
 
-	/* Stop the RX side first: the slave block loses the bus
-	 * clocks when the master stops anyway. */
-	i2s_capture_stop(DT_I2S2);
-	i2s_play_stop(DT_I2S2);
+	audio_capture_stop(DT_SOUND);
+	audio_close(DT_SOUND);
 
 	printk("audio: %u drains (expect ~%u), peak=%d\n", rec_count,
 	       REC_SECONDS * REC_HZ / BUF_FRAMES, rec_peak);
 
-	/* Playback: a mono refill feeding both L/R slots, routed to
-	 * the speaker now that the mic cannot hear it anymore. */
+	/* Playback: a mono refill feeding both L/R slots, back out
+	 * of the speaker now that the mic cannot hear it anymore. */
 	printk("audio: playing the recording back...\n");
 
-	codec_output_route(DT_ES8388, true, true);
-	codec_volume_set(DT_ES8388, 25, 25);
+	if (audio_open(DT_SOUND, &rec_params, AUDIO_DIR_PLAY) != 0) {
+		printk("audio: card open failed\n");
+		return;
+	}
 
-	rc = i2s_play_start(DT_I2S2, bufs[0], bufs[1], BUF_FRAMES, rec_play_refill);
+	rc = audio_play_start(DT_SOUND, bufs[0], bufs[1], BUF_FRAMES, rec_play_refill);
 	if (rc != 0) {
 		printk("audio: playback start failed (%d)\n", rc);
+		audio_close(DT_SOUND);
 		return;
 	}
 
 	eas_thread_sleep(REC_SECONDS * 1000u);
-	i2s_play_stop(DT_I2S2);
+	audio_play_stop(DT_SOUND);
+	audio_close(DT_SOUND);
 	printk("audio: done (%u frames captured)\n", rec_frames);
 }
 

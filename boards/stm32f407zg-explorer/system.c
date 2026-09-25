@@ -464,6 +464,10 @@ void eas_board_init(void)
 	DT_ES8388_INIT();
 #endif
 
+#ifdef CONFIG_AUDIO_CARD
+	DT_SOUND_INIT();
+#endif
+
 #ifdef CONFIG_FSMC_SRAM_STM32
 	board_sram_init();
 #endif

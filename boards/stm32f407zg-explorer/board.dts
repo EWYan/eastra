@@ -113,6 +113,18 @@
 		status = "okay";
 	};
 
+	/* Sound card: the audio chain as one device for the
+	 * subsys/audio layer -- codec control port + I2S data port
+	 * (both phandles resolve to device pointers at generation
+	 * time).  Apps open DT_SOUND and speak audio_*; the card
+	 * owns power sequencing and routing policy. */
+	sound: sound {
+		compatible = "eas,audio-card";
+		codec = <&es8388>;
+		dai = <&i2s2>;
+		status = "okay";
+	};
+
 	soc {
 		#address-cells = <1>;
 		#size-cells = <1>;

@@ -75,12 +75,22 @@ static inline const struct device *bus_of(const struct device *dev)
 	return ((struct es8388_data *)dev->data)->bus;
 }
 
-/** One register write: START, addr+WR, {reg, val}, STOP. */
+/** One register write: START, addr+WR, {reg, val}, STOP.
+ *
+ *  The control port occasionally NACKs a byte -- in particular in
+ *  the burst right after the soft reset below -- and being
+ *  write-only there is no way to detect the lost write later, so
+ *  a NACK is retried a couple of times on the spot. */
 static int es8388_write_reg(const struct device *dev, uint8_t reg, uint8_t val)
 {
 	uint8_t msg[2] = {reg, val};
 
-	return i2c_write(bus_of(dev), cfg_of(dev)->addr, msg, sizeof(msg));
+	for (unsigned int attempt = 0;; attempt++) {
+		int rc = i2c_write(bus_of(dev), cfg_of(dev)->addr, msg, sizeof(msg));
+
+		if (rc != -EIO || attempt == 2)
+			return rc;
+	}
 }
 
 /** Power-up and default-path init sequence: reset, reference,
@@ -199,14 +209,18 @@ static int es8388_gain_cfg(const struct device *dev, uint8_t mode, uint8_t gain)
 
 static int es8388_volume_set(const struct device *dev, unsigned int hp, unsigned int spk)
 {
-	if (hp > 33u || spk > 33u)
+	/* The generic contract is 0..100 percent; the chip scale is
+	 * 0..33 linear (bigger = louder), so map with rounding. */
+	if (hp > 100u || spk > 100u)
 		return -EINVAL;
 
-	int rc = es8388_write_reg(dev, ES8388_REG_LOUT1_VOL, (uint8_t)hp); /* headphone L */
+	unsigned int hpr = (hp * 33u + 50u) / 100u;
+	unsigned int spkr = (spk * 33u + 50u) / 100u;
+	int rc = es8388_write_reg(dev, ES8388_REG_LOUT1_VOL, (uint8_t)hpr); /* headphone L */
 
-	rc |= es8388_write_reg(dev, ES8388_REG_ROUT1_VOL, (uint8_t)hp);  /* headphone R */
-	rc |= es8388_write_reg(dev, ES8388_REG_LOUT2_VOL, (uint8_t)spk); /* speaker L   */
-	rc |= es8388_write_reg(dev, ES8388_REG_ROUT2_VOL, (uint8_t)spk); /* speaker R   */
+	rc |= es8388_write_reg(dev, ES8388_REG_ROUT1_VOL, (uint8_t)hpr);  /* headphone R */
+	rc |= es8388_write_reg(dev, ES8388_REG_LOUT2_VOL, (uint8_t)spkr); /* speaker L   */
+	rc |= es8388_write_reg(dev, ES8388_REG_ROUT2_VOL, (uint8_t)spkr); /* speaker R   */
 	return rc;
 }
 

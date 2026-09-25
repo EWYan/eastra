@@ -1,0 +1,28 @@
+{#
+ # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ # SPDX-License-Identifier: Apache-2.0
+ #
+ # Sound-card DT configuration template: one "eas,audio-card" node
+ # per audio chain, binding the control-port codec ("codec",
+ # phandle) and the I2S DAI that moves the samples ("dai",
+ # phandle).  Both are resolved to their device-pointer macros at
+ # generation time; the instances are struct device implemented by
+ # subsys/audio/card.c (see card_prv.h).
+ #}
+{% set compatible = ["eas,audio-card"] %}
+{% set required = ["codec", "dai"] %}
+{% set phandle_props = ["codec", "dai"] %}
+{% set init = true %}
+/* Generated from board.dts by gen_dt.py -- do not edit. */
+
+#include <generated/dt_devices.h>
+
+#include "card_prv.h"
+
+{% for n in nodes -%}
+AUDIO_CARD_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
+    .codec = {{ n.props["codec"] }},
+    .dai   = {{ n.props["dai"] }},
+);
+
+{% endfor %}

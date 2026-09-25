@@ -89,10 +89,13 @@ struct codec_driver_ops {
 	int (*gain_cfg)(const struct device *dev, uint8_t mode, uint8_t gain);
 
 	/**
-	 * @brief Set output volumes in the codec's own scale.
+	 * @brief Set output volumes, 0..100 percent of full scale.
 	 *
-	 * The concrete range is the codec's; @p hp drives the
-	 * headphone path and @p spk the speaker path.
+	 * The driver maps the normalized range onto the chip's own
+	 * register scale; @p hp drives the headphone path and @p spk
+	 * the speaker path.  (Percent, not raw registers: this is the
+	 * one knob generic consumers -- e.g. the sound-card layer --
+	 * may turn without knowing the codec.)
 	 */
 	int (*volume_set)(const struct device *dev, unsigned int hp, unsigned int spk);
 };
@@ -170,7 +173,7 @@ static inline int codec_input_route(const struct device *dev, bool input1, bool 
 	return ops->input_route(dev, input1, input2);
 }
 
-/** @brief Set headphone and speaker volumes (codec scale). */
+/** @brief Set headphone and speaker volumes (0..100 percent). */
 static inline int codec_volume_set(const struct device *dev, unsigned int hp, unsigned int spk)
 {
 	const struct codec_driver_ops *ops = codec_ops(dev);

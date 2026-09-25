@@ -6,13 +6,14 @@ menu "Audio sample"
 
 config SAMPLE_AUDIO
 	bool "ES8388 codec + I2S audio demo"
-	depends on I2S
+	depends on AUDIO_CARD
 	help
 	  Register the 'audio' shell command: 'audio' plays a 1 kHz
 	  sine tone for a few seconds (codec power-up, DMA playback),
 	  'audio rec' records 2 s from the mic into the external SRAM
 	  and plays it back, 'audio sram' runs a standalone write/
-	  read/verify pass over that SRAM.  Targets the Explorer
-	  audio chain (DT_ES8388 / DT_I2S2 / DT_SRAM1).
+	  read/verify pass over that SRAM.  Speaks the sound-card API
+	  (the DT_SOUND card binding); targets the Explorer audio
+	  chain.
 
 endmenu

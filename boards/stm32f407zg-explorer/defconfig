@@ -55,6 +55,7 @@ CONFIG_I2S=y
 CONFIG_I2S_STM32=y
 CONFIG_AUDIO=y
 CONFIG_ES8388=y
+CONFIG_AUDIO_CARD=y
 
 # external SRAM on FSMC NE3 (record/playback buffer)
 CONFIG_FSMC=y
