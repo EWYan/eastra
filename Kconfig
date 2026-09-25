@@ -11,6 +11,11 @@ mainmenu "eastra Configuration"
 # kconfiglib.  When running menuconfig/guiconfig directly, export BOARD
 # first (the top-level Makefile does this for you).
 
+# Board capability symbols: declared centrally so that boards can
+# `select` them and app Kconfigs can `depends on` them.
+config BOARD_HAS_LEDS
+	bool
+
 # The board Kconfig is sourced first so that it can `select` its arch
 # and SoC, after which the arch / SoC Kconfig (and everything that
 # `depends on` them) sees the selected values.
@@ -22,7 +27,6 @@ source "kernel/Kconfig"
 source "drivers/Kconfig"
 source "lib/Kconfig"
 source "subsys/Kconfig"
-source "samples/Kconfig"
 source "test/target/Kconfig"
 
 # SoC defaults are sourced last so that the symbols they provide

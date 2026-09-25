@@ -15,6 +15,15 @@
 #   ARCH       arch directory (set by boards/<board>/board.cmake)
 #   DOTCONFIG  path to a user-supplied .config (defaults to the build
 #              tree's .config if it exists, else the board defconfig)
+#   APPS       optional list of app locations selecting what to build
+#              on top of the board's hardware config: each entry is a
+#              directory (its prj.conf is merged, e.g. a sample's
+#              self-enable) or a .config fragment file directly.
+#              Later entries win:
+#              -DAPPS="samples/audio;samples/blink".  The build tree's
+#              .config stays the working copy, but every regeneration
+#              re-applies the fragments -- values they set are pinned
+#              over menuconfig edits.
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
@@ -68,6 +77,30 @@ endif()
 
 # kconfiglib driver script ---------------------------------------------
 
+# Resolve APPS entries (relative paths are taken against the
+# caller's source directory) and fail early on a typo instead of
+# silently building without the app config.  An entry is a directory
+# (its prj.conf is used) or a fragment file itself.  Two lists go
+# out: EAS_APPS holds the entries themselves -- the top-level
+# CMakeLists adds directory entries to the build -- while
+# EAS_APP_CONF holds the .config fragments they contribute.
+set(EAS_APPS "")
+set(EAS_APP_CONF "")
+foreach(_eas_app ${APPS})
+    get_filename_component(_eas_app "${_eas_app}" ABSOLUTE)
+    if(IS_DIRECTORY "${_eas_app}")
+        set(_eas_fragment "${_eas_app}/prj.conf")
+    else()
+        set(_eas_fragment "${_eas_app}")
+    endif()
+    if(NOT EXISTS ${_eas_fragment})
+        message(FATAL_ERROR
+            "APPS entry has no ${_eas_fragment}")
+    endif()
+    list(APPEND EAS_APPS ${_eas_app})
+    list(APPEND EAS_APP_CONF ${_eas_fragment})
+endforeach()
+
 set(EAS_KCONFIG_SCRIPT ${EAS_ROOT}/scripts/kconfig/run_kconfig.py)
 
 # Track every Kconfig file so that edits re-trigger generation.
@@ -89,6 +122,8 @@ add_custom_command(
     # The command always reads EAS_DOTCONFIG (the build tree's .config)
     # as input -- not the seed DOTCONFIG (which may be the defconfig).
     # This way menuconfig/defconfig edits to .config are picked up.
+    # The APPS fragments are merged on top every time, so they pin
+    # their symbols over menuconfig edits.
     COMMAND ${Python3_EXECUTABLE} ${EAS_KCONFIG_SCRIPT}
             ${EAS_ROOT} ${BOARD} ${ARCH} ${SOC}
             ${EAS_ROOT}/Kconfig
@@ -96,7 +131,10 @@ add_custom_command(
             ${EAS_DOTCONFIG}
             ${EAS_AUTOCONF_H}
             ${EAS_KCONFIG_CMAKE}
+            ${EAS_APP_CONF}
+            -- ${EAS_APPS}
     DEPENDS ${EAS_KCONFIG_FILES} ${EAS_KCONFIG_SCRIPT} ${EAS_DOTCONFIG}
+            ${EAS_APP_CONF}
     COMMENT "Kconfig: generating autoconf.h"
 )
 add_custom_target(eas_kconfig DEPENDS ${EAS_AUTOCONF_H} ${EAS_KCONFIG_CMAKE})
@@ -112,6 +150,8 @@ if(NOT EXISTS ${EAS_AUTOCONF_H})
                 ${EAS_DOTCONFIG}
                 ${EAS_AUTOCONF_H}
                 ${EAS_KCONFIG_CMAKE}
+                ${EAS_APP_CONF}
+                -- ${EAS_APPS}
         RESULT_VARIABLE _kconfig_rc
     )
     if(NOT _kconfig_rc EQUAL 0)

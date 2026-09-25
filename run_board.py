@@ -17,15 +17,24 @@
 #             the raspi4b smoke target) or flash it on the hardware
 #             board via OpenOCD (everything else)
 #
-# With no options both --build and --run run (the common edit-build-
-# run loop).
+# With no options the image is just built (--build); pass --run to
+# boot/flash it.
 #
 # Usage:
-#   python3 run_board.py [--full] [--build] [--run] <board>
+#   python3 run_board.py [--full] [--build] [--run]
+#                        [--app <dir> [<dir> ...]] <board>
+#
+# --app selects what to build on top of the board: an app directory
+# (e.g. a sample, whose prj.conf is merged over the board defconfig)
+# or a .config fragment file -- see the APPS documentation in
+# cmake/kconfig.cmake.  One --app takes several values (space or
+# comma separated), and --app may repeat; later entries win.
+# "--app ''" clears apps cached from an earlier configure.
 #
 # Exit code: 0 on success, 1 on failure (unknown board, build error,
 # QEMU/flash exited non-zero).
 
+import re
 import subprocess
 import sys
 import shutil
@@ -33,7 +42,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent
 
-# Action options; they may be combined and default to build + run.
+# Action options; they may be combined and default to build.
 OPTIONS = ("--full", "--build", "--run")
 
 # Shorthand aliases (without the qemu/ prefix).
@@ -58,16 +67,28 @@ USAGE_BOARDS = [
     ("stm32f407zg-explorer", "STM32F407ZG-Explorer (Cortex-M4)"),
 ]
 
+# Where a --app value list ends: options and board names.  Without
+# this, the board following an --app list would be swallowed by it.
+KNOWN_BOARDS = {name for name, _ in USAGE_BOARDS}
+
 
 def usage():
-    print("Usage: run_board.py [--full] [--build] [--run] <board>")
+    print("Usage: run_board.py [--full] [--build] [--run] "
+          "[--app <dir> ...] <board>")
     print()
-    print("Build and run the given board (QEMU boot or hardware flash).")
+    print("Build the given board (QEMU boot or hardware flash needs --run).")
     print()
-    print("Options (combine freely; default: --build --run):")
+    print("Options (combine freely; default: --build):")
     print("  --full    full rebuild: wipe build/<board> first")
     print("  --build   incremental build (configure is idempotent)")
     print("  --run     flash & run on hardware / boot under QEMU")
+    print("  --app <dir> [<dir> ...]")
+    print("            app(s) to build on top of the board: sample")
+    print("            directories (their prj.conf merges over the")
+    print("            board defconfig) or .config fragment files.")
+    print("            Separate with spaces or commas, repeat --app")
+    print("            freely; later ones win.  An empty value")
+    print("            (--app '') clears cached ones.")
     print()
     print("Boards:")
     for name, desc in USAGE_BOARDS:
@@ -91,22 +112,44 @@ def run(cmd):
 
 def main():
     args = sys.argv[1:]
-    opts = [a for a in args if a in OPTIONS]
 
-    # Board tokens: --xxx shorthands resolve through BOARD_ALIASES,
-    # anything else is taken as a board name (unknown --options fail
-    # the startswith('--') guard below).
+    opts = []
+    apps = []    # --app values, in order (a bare "" clears so far)
     rest = []
-    for a in args:
+    i = 0
+    while i < len(args):
+        a = args[i]
+        i += 1
         if a in OPTIONS:
-            continue
-        rest.append(BOARD_ALIASES.get(a, a))
+            opts.append(a)
+        elif a == "--app":
+            # One --app may carry several values (space or comma
+            # separated); the list ends at the next option or board
+            # name, which then parses as itself.
+            n = 0
+            while (i < len(args) and not args[i].startswith("-")
+                   and args[i] not in KNOWN_BOARDS):
+                v = args[i]
+                i += 1
+                n += 1
+                if v == "":
+                    apps.clear()
+                else:
+                    apps.extend(p for p in re.split("[,;]", v) if p)
+            if not n:
+                usage()
+        else:
+            # Board tokens: --xxx shorthands resolve through
+            # BOARD_ALIASES; anything else is taken as a board name
+            # (unknown --options fail the startswith('--') guard
+            # below).
+            rest.append(BOARD_ALIASES.get(a, a))
 
     if len(rest) != 1 or any(a.startswith("--") for a in rest):
         usage()
 
     if not opts:
-        opts = ["--build", "--run"]
+        opts = ["--build"]
 
     board = rest[0]
     if not (board.startswith("qemu/") or board == "raspi4b" or board == "stm32f407zg-explorer"):
@@ -117,7 +160,14 @@ def main():
     if "--full" in opts or "--build" in opts:
         if "--full" in opts:
             shutil.rmtree(build_dir, ignore_errors=True)
-        run(["cmake", "-B", build_dir, f"-DBOARD={board}", "-GNinja"])
+        cmd = ["cmake", "-B", build_dir, f"-DBOARD={board}", "-GNinja"]
+        if apps:
+            # Absolute paths (against this repo) so the value does not
+            # depend on the caller's cwd; "" entries clear fragments
+            # cached in the build tree.
+            apps = [str((REPO_ROOT / c).resolve()) if c else "" for c in apps]
+            cmd.append(f"-DAPPS={';'.join(apps)}")
+        run(cmd)
         run(["cmake", "--build", build_dir])
 
     if "--run" in opts:

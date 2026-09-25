@@ -151,17 +151,27 @@ on-target kernel test suite.
 
 ### 2. Build and flash the STM32F407ZG Explorer
 
+Board defconfigs carry hardware facts only (RAM, IRQs, drivers);
+which samples ship in the image is app config, selected with
+`-DAPPS=<sample dir>`:
+
 ```
-cmake -B build/stm32f407zg-explorer -DBOARD=stm32f407zg-explorer -GNinja
+cmake -B build/stm32f407zg-explorer -DBOARD=stm32f407zg-explorer ^
+      -DAPPS="samples/audio;samples/blink" -GNinja
 cmake --build build/stm32f407zg-explorer
 cmake --build build/stm32f407zg-explorer --target flash   # OpenOCD + ST-Link
 ```
 
-The `flash` target programs the ELF, verifies it, and resumes at the
-reset vector.  On the shell try `blink on`, `audio play`, `button`,
-`ping <pc-ip>` (PC-side peers: `python scripts/test_tcp_helper.py
---board-ip <board-ip>`, `python scripts/test_udp_helper.py
---bind-ip <pc-eth-ip>`, ...).
+Each entry's `prj.conf` merges over the board defconfig (later
+entries win); a `.config` fragment file works as an entry too.
+Samples live under `samples/<name>/` -- Kconfig, CMakeLists.txt and
+a self-enabling prj.conf -- and are discovered automatically; write
+your own app directory to combine them or tune knobs.  The `flash`
+target programs the ELF, verifies it, and resumes at the reset
+vector.  With the audio sample in, on the shell try `audio play` /
+`audio rec`; with blink, `blink on`.  PC-side peers for the ping
+sample: `python scripts/test_tcp_helper.py --board-ip <board-ip>`,
+`python scripts/test_udp_helper.py --bind-ip <pc-eth-ip>`, ...
 
 ### 3. Edit the configuration
 
@@ -173,6 +183,10 @@ cmake --build build/qemu_riscv64
 Common knobs: `CONFIG_TICKS_PER_SEC`, `CONFIG_MAIN_STACK_SIZE`,
 `CONFIG_NET_*` (mailbox, thread, nbuf pool), `CONFIG_TCP_*` (MSS,
 RTOs, segment pool, ooo queue), `CONFIG_ARP_*`, ...
+
+`APPS` fragments re-apply on every regeneration, so symbols they
+set are pinned over menuconfig edits -- change the fragment, not the
+`.config`.
 
 ### 4. Run host-side unit tests
 

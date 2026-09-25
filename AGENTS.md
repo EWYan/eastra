@@ -24,6 +24,24 @@ standalone).  Configs that compile third-party sources
 (CONFIG_FS_FATFS) require the workspace; everything else ignores
 west.
 
+## Configuration (defconfig + APPS)
+
+Board defconfigs under `boards/<board>/defconfig` carry hardware
+facts only (RAM, IRQ lines, which drivers the board wires up).
+What ships on top -- samples, business features -- is app config:
+
+    cmake -B build/stm32f407zg-explorer -DBOARD=stm32f407zg-explorer \
+        -DAPPS="samples/audio;samples/blink"
+
+Each APPS entry is a directory (its prj.conf merges over the seed)
+or a .config fragment file; later entries win.  Samples live in
+`samples/<name>/` (Kconfig + CMakeLists.txt + a self-enabling
+prj.conf) and are picked up automatically: the directory name maps
+to the gating symbol `CONFIG_SAMPLE_<NAME>` and samples/Kconfig
+osources `samples/*/Kconfig`.  Fragments re-apply on every
+regeneration and pin their symbols over menuconfig edits -- change
+the fragment, not the .config.
+
 ## Commit policy
 
 - **Never commit automatically.** After finishing a change, stop and report;

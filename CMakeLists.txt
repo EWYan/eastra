@@ -124,7 +124,20 @@ add_subdirectory(drivers)
 add_subdirectory(subsys)
 add_subdirectory(arch)
 add_subdirectory(boards)
-add_subdirectory(samples)
+
+# Apps (samples, business features) enter the build only through
+# -DAPPS: directory entries are added as subdirectories and gate
+# themselves on their own CONFIG_* symbol inside (eas_library emits
+# an empty INTERFACE library when it is not set), file entries
+# contribute configuration only.  cmake knows nothing else about
+# samples/ or any other app tree.
+foreach(EAS_APP ${EAS_APPS})
+    if(IS_DIRECTORY "${EAS_APP}"
+       AND EXISTS "${EAS_APP}/CMakeLists.txt")
+        add_subdirectory(${EAS_APP})
+    endif()
+endforeach()
+
 add_subdirectory(test/target)
 
 # Collect every library registered by eas_library() above.
