@@ -1,5 +1,28 @@
 # Agent Workflow Notes
 
+## Workspace layout (west)
+
+The repository is a west "manifest repository": builds work as a
+plain standalone clone, but inside a west workspace it gains
+sibling third-party repositories (declared in `west.yml` at the
+repo root).  Layout:
+
+    <workspace>/          any directory holding .west/
+        eastra/        this repository (the manifest repo)
+        fatfs/            west-managed third-party (west update)
+
+Bootstrap a fresh clone (from the repository checkout):
+
+    pip install --user west
+    python -m west init -l .
+    python -m west update      # clones west.yml projects as siblings
+
+`cmake/west.cmake` walks up from the source tree looking for
+`.west/` and exports `EAS_WEST_TOPDIR` (empty when built
+standalone).  Configs that compile third-party sources
+(CONFIG_FS_FATFS) require the workspace; everything else ignores
+west.
+
 ## Commit policy
 
 - **Never commit automatically.** After finishing a change, stop and report;

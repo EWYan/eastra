@@ -61,6 +61,7 @@ list(APPEND CMAKE_MODULE_PATH ${EAS_ROOT}/cmake)
 # arch flags that depend on CONFIG_ARCH_RISCV_MARCH/_MABI live in the
 # toolchain file itself rather than a separate post-Kconfig fragment.
 include(kconfig)   # sets CONFIG_* (uses ARCH env var)
+include(west)      # sets EAS_WEST_TOPDIR when inside a west workspace
 
 project(eastra C ASM)
 
