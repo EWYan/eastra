@@ -56,6 +56,46 @@ static inline struct audio_card_data *data_of(const struct device *dev)
 	return (struct audio_card_data *)dev->data;
 }
 
+/** Card API DAI format -> codec.h's register-shaped encoding.  The
+ *  mapping is written out per value on purpose: a renumbering on
+ *  either side fails loudly here instead of silently misprogramming
+ *  the codec. */
+static int fmt_to_codec(unsigned int fmt)
+{
+	switch (fmt) {
+		case AUDIO_FMT_I2S:
+			return CODEC_DAI_I2S;
+		case AUDIO_FMT_LEFT_JUSTIFIED:
+			return CODEC_DAI_LEFT_JUSTIFIED;
+		case AUDIO_FMT_RIGHT_JUSTIFIED:
+			return CODEC_DAI_RIGHT_JUSTIFIED;
+		case AUDIO_FMT_DSP:
+			return CODEC_DAI_DSP;
+		default:
+			return -EINVAL;
+	}
+}
+
+/** Card API sample width (bits) -> codec.h's register encoding
+ *  (where, e.g., 16 bit is the value 3 and 24 bit is 0). */
+static int width_to_codec(unsigned int width)
+{
+	switch (width) {
+		case AUDIO_WIDTH_16:
+			return CODEC_WIDTH_16;
+		case AUDIO_WIDTH_18:
+			return CODEC_WIDTH_18;
+		case AUDIO_WIDTH_20:
+			return CODEC_WIDTH_20;
+		case AUDIO_WIDTH_24:
+			return CODEC_WIDTH_24;
+		case AUDIO_WIDTH_32:
+			return CODEC_WIDTH_32;
+		default:
+			return -EINVAL;
+	}
+}
+
 int audio_card_device_init(struct device *dev)
 {
 	if (dev == NULL || cfg_of(dev) == NULL || cfg_of(dev)->codec == NULL ||
@@ -96,7 +136,13 @@ static int audio_card_open(const struct device *dev, const struct audio_params *
 	if (capt)
 		codec_gain_cfg(codec, CODEC_GAIN_AGC, 0);
 
-	rc = codec_dai_cfg(codec, params->fmt, params->width);
+	int fmt = fmt_to_codec(params->fmt);
+	int width = width_to_codec(params->width);
+
+	if (fmt < 0 || width < 0)
+		return -EINVAL;
+
+	rc = codec_dai_cfg(codec, (uint8_t)fmt, (uint8_t)width);
 	if (rc != 0)
 		return rc;
 
@@ -138,7 +184,7 @@ static int audio_card_close(const struct device *dev)
 }
 
 static int audio_card_play_start(const struct device *dev, void *buf0, void *buf1, size_t frames,
-				 i2s_refill_fn refill)
+				 audio_refill_fn refill)
 {
 	if (!data_of(dev)->open || (data_of(dev)->dir & AUDIO_DIR_PLAY) == 0)
 		return -EINVAL;
@@ -146,7 +192,7 @@ static int audio_card_play_start(const struct device *dev, void *buf0, void *buf
 }
 
 static int audio_card_capture_start(const struct device *dev, void *buf0, void *buf1, size_t frames,
-				    i2s_drain_fn drain)
+				    audio_drain_fn drain)
 {
 	if (!data_of(dev)->open || (data_of(dev)->dir & AUDIO_DIR_CAPT) == 0)
 		return -EINVAL;

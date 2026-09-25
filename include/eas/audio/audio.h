@@ -24,6 +24,14 @@
  * hear the speaker back), and volume in a codec-independent
  * 0..100 percent scale.
  *
+ * Layering: this header is self-contained by design -- the DAI
+ * vocabulary (@c AUDIO_FMT_*, @c AUDIO_WIDTH_*) and the stream
+ * callback types are defined here, not borrowed from the codec or
+ * I2S driver headers (the NuttX/Linux shape, and the same split
+ * the sd subsystem makes; Zephyr's codec.h reaching into
+ * drivers/i2s.h is the counter-example).  The driver-class
+ * headers meet behind card.c, the private adapter.
+ *
  * Deeper parallels: Linux ASoC's machine/sound-card node, NuttX's
  * codec-wraps-I2S data path, Zephyr's optional-op style (missing
  * hooks return @c -ENOSYS).  Deliberately absent: format
@@ -42,8 +50,6 @@
 #include <stdint.h>
 
 #include <eas/device.h>
-#include <eas/drivers/codec.h>
-#include <eas/drivers/i2s.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -56,13 +62,35 @@ extern "C" {
 /** Both directions at once (duplex). */
 #define AUDIO_DIR_DUPLEX (AUDIO_DIR_PLAY | AUDIO_DIR_CAPT)
 
+/** DAI data formats (@c audio_params.fmt). */
+#define AUDIO_FMT_I2S             0u /**< Philips standard.       */
+#define AUDIO_FMT_LEFT_JUSTIFIED  1u /**< MSB on the first edge.  */
+#define AUDIO_FMT_RIGHT_JUSTIFIED 2u /**< MSB on the last edge.   */
+#define AUDIO_FMT_DSP             3u /**< PCM / short frame sync. */
+
+/** Sample widths in bits (@c audio_params.width) -- the values
+ *  are the bit counts themselves, no register encodings. */
+#define AUDIO_WIDTH_16 16u
+#define AUDIO_WIDTH_18 18u
+#define AUDIO_WIDTH_20 20u
+#define AUDIO_WIDTH_24 24u
+#define AUDIO_WIDTH_32 32u
+
+/** Called (interrupt context) each time one of the two playback
+ *  buffers completes; refresh the other one. */
+typedef void (*audio_refill_fn)(const struct device *dev);
+
+/** Called (interrupt context) each time one of the two capture
+ *  buffers fills; take the data out of it. */
+typedef void (*audio_drain_fn)(const struct device *dev);
+
 /** Stream format handed to @c audio_open: one description for the
  *  whole chain, applied to the codec DAI and the controller clock
  *  in a single step. */
 struct audio_params {
 	uint32_t rate; /**< sample rate in Hz (a rate the DAI supports) */
-	uint8_t fmt;   /**< CODEC_DAI_* data format                     */
-	uint8_t width; /**< CODEC_WIDTH_* bits per sample               */
+	uint8_t fmt;   /**< AUDIO_FMT_* data format                     */
+	uint8_t width; /**< AUDIO_WIDTH_* sample width in bits          */
 };
 
 /**
@@ -78,14 +106,14 @@ struct audio_card_ops {
 
 	/** @brief Start double-buffered playback on the card's DAI. */
 	int (*play_start)(const struct device *dev, void *buf0, void *buf1, size_t frames,
-			  i2s_refill_fn refill);
+			  audio_refill_fn refill);
 
 	/** @brief Stop playback. */
 	int (*play_stop)(const struct device *dev);
 
 	/** @brief Start double-buffered capture on the card's DAI. */
 	int (*capture_start)(const struct device *dev, void *buf0, void *buf1, size_t frames,
-			     i2s_drain_fn drain);
+			     audio_drain_fn drain);
 
 	/** @brief Stop capture. */
 	int (*capture_stop)(const struct device *dev);
@@ -139,7 +167,7 @@ static inline int audio_close(const struct device *dev)
  *  DMA ping-pong; @p refill runs in interrupt context each time
  *  one completes.  Requires an open with @c AUDIO_DIR_PLAY. */
 static inline int audio_play_start(const struct device *dev, void *buf0, void *buf1, size_t frames,
-				   i2s_refill_fn refill)
+				   audio_refill_fn refill)
 {
 	const struct audio_card_ops *ops = audio_card_ops(dev);
 
@@ -162,7 +190,7 @@ static inline int audio_play_stop(const struct device *dev)
  *  ping-pong; @p drain runs in interrupt context each time one
  *  fills.  Requires an open with @c AUDIO_DIR_CAPT. */
 static inline int audio_capture_start(const struct device *dev, void *buf0, void *buf1,
-				      size_t frames, i2s_drain_fn drain)
+				      size_t frames, audio_drain_fn drain)
 {
 	const struct audio_card_ops *ops = audio_card_ops(dev);
 

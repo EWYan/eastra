@@ -110,8 +110,8 @@ static void fill_buf(unsigned idx)
 
 static const struct audio_params play_params = {
 	.rate = SAMPLE_HZ,
-	.fmt = CODEC_DAI_I2S,
-	.width = CODEC_WIDTH_16,
+	.fmt = AUDIO_FMT_I2S,
+	.width = AUDIO_WIDTH_16,
 };
 
 static void play_cmd(void)
@@ -170,8 +170,8 @@ static unsigned rec_len;             /* recording length (frames)    */
 
 static const struct audio_params rec_params = {
 	.rate = REC_HZ,
-	.fmt = CODEC_DAI_I2S,
-	.width = CODEC_WIDTH_16,
+	.fmt = AUDIO_FMT_I2S,
+	.width = AUDIO_WIDTH_16,
 };
 
 /** Interrupt context: the playback DMA finished a buffer -- refill
