@@ -136,9 +136,17 @@ add_subdirectory(boards)
 # an empty INTERFACE library when it is not set), file entries
 # contribute configuration only.  cmake knows nothing else about
 # samples/ or any other app tree.
+set(_eas_app_dirs "")
 foreach(EAS_APP ${EAS_APPS})
-    if(IS_DIRECTORY "${EAS_APP}"
-       AND EXISTS "${EAS_APP}/CMakeLists.txt")
+    if(NOT IS_DIRECTORY "${EAS_APP}"
+       OR NOT EXISTS "${EAS_APP}/CMakeLists.txt")
+        continue()
+    endif()
+    # The same directory can arrive twice (a group expansion plus the
+    # sample listed explicitly, say) -- add_subdirectory would error,
+    # while the fragments keep their later-wins repetition.
+    if(NOT "${EAS_APP}" IN_LIST _eas_app_dirs)
+        list(APPEND _eas_app_dirs "${EAS_APP}")
         add_subdirectory(${EAS_APP})
     endif()
 endforeach()
