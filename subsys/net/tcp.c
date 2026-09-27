@@ -388,8 +388,18 @@ net_err_t tcp_bind(struct tcp_sock *sock, uint32_t ip, uint16_t port)
 net_err_t tcp_listen(struct tcp_sock *sock, uint32_t ip, uint16_t port)
 {
 	net_err_t err;
+
+	if (sock == NULL)
+		return NET_ERR_ARG;
+
 	net_lock();
-	err = tcp_bind(sock, ip, port); /* recursive lock */
+	/* Bind+listen in one for fresh sockets; an already-bound socket
+	 * (application bind()ed first) just flips to LISTEN on its own
+	 * endpoints -- rebinding would fail with NET_ERR_USE. */
+	if (dlist_node_in_list(&sock->list_node))
+		err = NET_ERR_OK; /* already bound */
+	else
+		err = tcp_bind(sock, ip, port); /* recursive lock */
 	if (err == NET_ERR_OK)
 		sock->state = TCP_LISTEN;
 	net_unlock();
