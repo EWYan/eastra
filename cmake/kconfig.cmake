@@ -15,15 +15,11 @@
 #   ARCH       arch directory (set by boards/<board>/board.cmake)
 #   DOTCONFIG  path to a user-supplied .config (defaults to the build
 #              tree's .config if it exists, else the board defconfig)
-#   APPS       optional list of app locations selecting what to build
-#              on top of the board's hardware config: each entry is a
-#              directory (its prj.conf is merged, e.g. a sample's
-#              self-enable) or a .config fragment file directly.
-#              Later entries win:
-#              -DAPPS="samples/audio;samples/blink".  The build tree's
-#              .config stays the working copy, but every regeneration
-#              re-applies the fragments -- values they set are pinned
-#              over menuconfig edits.
+#   EAS_APPS / EAS_APP_CONF
+#              the app entries and their .config fragments, resolved
+#              by cmake/apps.cmake from -DAPPS; the fragments are
+#              merged on top of the seed on every regeneration --
+#              values they set are pinned over menuconfig edits.
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
@@ -76,30 +72,6 @@ if(NOT DOTCONFIG)
 endif()
 
 # kconfiglib driver script ---------------------------------------------
-
-# Resolve APPS entries (relative paths are taken against the
-# caller's source directory) and fail early on a typo instead of
-# silently building without the app config.  An entry is a directory
-# (its prj.conf is used) or a fragment file itself.  Two lists go
-# out: EAS_APPS holds the entries themselves -- the top-level
-# CMakeLists adds directory entries to the build -- while
-# EAS_APP_CONF holds the .config fragments they contribute.
-set(EAS_APPS "")
-set(EAS_APP_CONF "")
-foreach(_eas_app ${APPS})
-    get_filename_component(_eas_app "${_eas_app}" ABSOLUTE)
-    if(IS_DIRECTORY "${_eas_app}")
-        set(_eas_fragment "${_eas_app}/prj.conf")
-    else()
-        set(_eas_fragment "${_eas_app}")
-    endif()
-    if(NOT EXISTS ${_eas_fragment})
-        message(FATAL_ERROR
-            "APPS entry has no ${_eas_fragment}")
-    endif()
-    list(APPEND EAS_APPS ${_eas_app})
-    list(APPEND EAS_APP_CONF ${_eas_fragment})
-endforeach()
 
 set(EAS_KCONFIG_SCRIPT ${EAS_ROOT}/scripts/kconfig/run_kconfig.py)
 

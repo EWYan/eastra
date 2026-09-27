@@ -56,6 +56,11 @@ endif()
 
 list(APPEND CMAKE_MODULE_PATH ${EAS_ROOT}/cmake)
 
+# Resolve -DAPPS before Kconfig: both the kconfig step (the .config
+# fragments) and the add_subdirectory loop below (the app entries)
+# consume what cmake/apps.cmake produces.
+include(apps)
+
 # Run Kconfig before project() so CONFIG_* is available when the
 # toolchain file (riscv.cmake) is loaded by project() -- this lets
 # arch flags that depend on CONFIG_ARCH_RISCV_MARCH/_MABI live in the

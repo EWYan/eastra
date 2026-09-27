@@ -27,7 +27,7 @@
 # --app selects what to build on top of the board: an app directory
 # (e.g. a sample, whose prj.conf is merged over the board defconfig)
 # or a .config fragment file -- see the APPS documentation in
-# cmake/kconfig.cmake.  One --app takes several values (space or
+# cmake/apps.cmake.  One --app takes several values (space or
 # comma separated), and --app may repeat; later entries win.
 # "--app ''" clears apps cached from an earlier configure.
 #
