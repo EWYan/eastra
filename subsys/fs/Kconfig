@@ -1,0 +1,11 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# File-system subsystem configuration
+#
+
+menu "File systems"
+
+source "subsys/fs/fatfs/Kconfig"
+
+endmenu

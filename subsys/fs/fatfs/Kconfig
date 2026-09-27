@@ -1,0 +1,18 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+config FS_FATFS
+	bool "FATFS filesystem on SD card"
+	depends on SD_CARD
+	help
+	  ChaN's FatFs R0.16 over the SD card stack (drive 0 is the
+	  board's SDCARD0 alias): f_mkfs/f_mount/f_open and friends on
+	  top of the 512-byte block API.  The configuration lives in
+	  subsys/fs/fatfs/ffconf.h, force-included into the third-party
+	  sources (the FFCONF_DEF guard in ff.h keeps the upstream
+	  ffconf.h out), so the west checkout stays pristine.
+
+	  Requires a west workspace: the FatFs sources come from
+	  third_party/fatfs (see west.yml; builds without a workspace
+	  fail with a hint from the CMake side).
