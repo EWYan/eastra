@@ -16,7 +16,7 @@
  *     ACK-driven sliding, recv delivery) without hardware.
  *
  *   - Two on-wire TCP runs against host-side peers (requires a NIC
- *     and scripts/test_tcp_helper.py on the host):
+ *     and scripts/test_net_helper.py on the host):
  *       1. eastra as client: tcp_connect() to <peer-ip>:8888,
  *          then tcp_send()/recv data with the host server.
  *       2. eastra as server: tcp_listen() on :9999; a host TCP
@@ -28,10 +28,11 @@
  *   hardware pass the PC's address, and tell the helper where the
  *   board lives:
  *
- *   QEMU:  python3 scripts/test_tcp_helper.py &
+ *   QEMU:  python3 scripts/test_net_helper.py &
  *          cmake --build build/qemu_riscv64 --target qemu
  *          $ test_tcp
- *   cable: python3 scripts/test_tcp_helper.py --board-ip <board-ip>
+ *   cable: python3 scripts/test_net_helper.py --board-ip <board-ip> \
+ *              --bind-ip <pc-ip>
  *          $ test_tcp <pc-ip>
  */
 
@@ -159,6 +160,14 @@ static void test_tcp_accept_cb(void *arg, struct tcp_sock *listener, struct tcp_
 {
 	(void)arg;
 	(void)listener;
+
+	/* One tracked child at a time: an extra connection arriving
+	 * before teardown (a peer reconnecting eagerly) would overwrite
+	 * the tracked pointer and leak its port forever -- drop it. */
+	if (test_tcp_accepted != NULL) {
+		tcp_remove(newsock);
+		return;
+	}
 	test_tcp_accepted = newsock;
 	test_tcp_accepts++;
 }
