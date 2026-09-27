@@ -474,7 +474,9 @@ int sd_read_blocks(struct sd_card *card, uint8_t *buf, uint32_t start, uint32_t 
 		return rc;
 
 	req.opcode = count > 1u ? CMD_READ_MULTI : CMD_READ_SINGLE;
-	req.arg = start * SD_BLOCK_SIZE;
+	/* SDHC/SDXC are block-addressed (the LBA is the argument);
+	 * SDSC wants a byte address. */
+	req.arg = (card->type == SD_CARD_SDHC) ? start : start * SD_BLOCK_SIZE;
 	req.resp = SD_RESP_SHORT;
 	req.buf = buf;
 	req.bytes = count * SD_BLOCK_SIZE;
@@ -506,7 +508,9 @@ int sd_write_blocks(struct sd_card *card, const uint8_t *buf, uint32_t start, ui
 		return rc;
 
 	req.opcode = count > 1u ? CMD_WRITE_MULTI : CMD_WRITE_SINGLE;
-	req.arg = start * SD_BLOCK_SIZE;
+	/* SDHC/SDXC are block-addressed (the LBA is the argument);
+	 * SDSC wants a byte address. */
+	req.arg = (card->type == SD_CARD_SDHC) ? start : start * SD_BLOCK_SIZE;
 	req.resp = SD_RESP_SHORT;
 	req.buf = (uint8_t *)(uintptr_t)buf;
 	req.bytes = count * SD_BLOCK_SIZE;
