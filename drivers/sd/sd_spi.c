@@ -50,6 +50,7 @@
 /* Token / response bytes of the SD SPI chapter. */
 #define TOKEN_DATA_START   0xFEu /* single read / single write start  */
 #define TOKEN_MULTI_WRITE  0xFCu /* multi-block write data            */
+#define TOKEN_MULTI_STOP   0xFDu /* multi-block write terminator      */
 #define RESP_DATA_ACCEPTED 0x05u /* write data-response (x0101)       */
 
 #define R1_IDLE (1u << 0)
@@ -227,9 +228,13 @@ static int sd_spi_request(const struct device *dev, struct sd_host_req *req)
 			}
 		} else {
 			uint32_t blocks = req->bytes / SD_BLOCK_SIZE;
+			/* CMD25 (multi) frames every block with the
+			 * 0xFC token and closes with the 0xFD stop
+			 * token; 0xFE belongs to CMD24 alone. */
+			bool multi = blocks > 1u;
 
 			for (uint32_t b = 0u; b < blocks && rc == 0; b++) {
-				spi_byte(dev, b == 0u ? TOKEN_DATA_START : TOKEN_MULTI_WRITE);
+				spi_byte(dev, multi ? TOKEN_MULTI_WRITE : TOKEN_DATA_START);
 				for (uint32_t i = 0u; i < SD_BLOCK_SIZE; i++)
 					(void)spi_byte(dev, req->buf[b * SD_BLOCK_SIZE + i]);
 				(void)spi_byte(dev, 0xFFu); /* dummy CRC */
@@ -254,6 +259,18 @@ static int sd_spi_request(const struct device *dev, struct sd_host_req *req)
 						break;
 				}
 				if (rc == 0 && t >= BUSY_WAIT_TRIES)
+					rc = -ETIMEDOUT;
+			}
+
+			if (multi && rc == 0) {
+				/* Stop token, then the programming
+				 * busy period it triggers. */
+				spi_byte(dev, TOKEN_MULTI_STOP);
+				for (t = 0u; t < BUSY_WAIT_TRIES; t++) {
+					if (spi_byte(dev, 0xFFu) == 0xFFu)
+						break;
+				}
+				if (t >= BUSY_WAIT_TRIES)
 					rc = -ETIMEDOUT;
 			}
 		}
