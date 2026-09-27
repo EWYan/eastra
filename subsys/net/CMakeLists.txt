@@ -17,6 +17,7 @@ eas_library(net
         tcp_recv.c
         tcp_send.c
         tcp_window.c
+        tcp_timer.c
         net.c
         memp.c
     CONFIG NET

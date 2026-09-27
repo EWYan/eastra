@@ -8,9 +8,9 @@
  *
  * Declared in subsys/net (not the public include tree); entries here
  * are only used by other net-subsystem translation units.  The TCP
- * layer is split into tcp.c (sockets, segments, retransmit timer),
- * tcp_recv.c (segment input), tcp_send.c (segment output) and
- * tcp_window.c (window bookkeeping).
+ * layer is split into tcp.c (sockets, segment pools), tcp_timer.c
+ * (retransmit timing, RTT estimation), tcp_recv.c (segment input),
+ * tcp_send.c (segment output) and tcp_window.c (window bookkeeping).
  */
 
 #ifndef TCP_INTERNAL_H
@@ -57,8 +57,8 @@ void tcp_tmr(void);
 
 /* ---- Shared configuration --------------------------------------------- */
 
-/* Retransmission timing, shared by the timer (tcp.c) and the send
- * path that stamps deadlines (tcp_send.c). */
+/* Retransmission timing, shared by the timer (tcp_timer.c) and the
+ * send path that stamps deadlines (tcp_send.c). */
 #define TCP_SYN_RTO_TICKS    EAS_MS_TO_TICKS(CONFIG_TCP_SYN_RTO_MS)
 #define TCP_SYN_MAX_RETRIES  CONFIG_TCP_SYN_RETRIES
 #define TCP_DATA_RTO_TICKS   EAS_MS_TO_TICKS(CONFIG_TCP_DATA_RTO_MS)
@@ -79,7 +79,7 @@ void tcp_tmr(void);
 #define TCP_SEQ_LT(a, b)  ((int32_t)((uint32_t)(a) - (uint32_t)(b)) < 0)
 #define TCP_SEQ_LEQ(a, b) ((int32_t)((uint32_t)(a) - (uint32_t)(b)) <= 0)
 
-/* ---- tcp.c: sockets, segment pool, retransmit timer -------------------- */
+/* ---- tcp.c: sockets and pools ------------------------------------------ */
 
 /* Global TCP socket list (demux and backlog walk it). */
 extern struct dlist tcp_socks;
@@ -96,6 +96,8 @@ void tcp_ooo_free(struct tcp_ooo_entry *e);
 /* Drops any list membership together with the segment's nbuf
  * reference. */
 void tcp_seg_free(struct tcp_seg *seg);
+
+/* ---- tcp_timer.c: retransmission timing -------------------------------- */
 
 /* Retransmit one tracked segment immediately (bumps the retry
  * counter, re-arms the deadline with backoff, re-sorts the unacked
@@ -114,8 +116,8 @@ void tcp_conn_abort(struct tcp_sock *sock);
 
 /* RFC 6298 RTT estimation: fold @p rtt (a sample in ticks from a
  * segment acked on its first transmission) into srtt/rttvar and
- * update the data RTO.  Implemented in tcp.c, next to the backoff
- * and RTO selection it feeds. */
+ * update the data RTO.  Implemented in tcp_timer.c, next to the
+ * backoff and RTO selection it feeds. */
 void tcp_rtt_update(struct tcp_sock *sock, eas_tick_t rtt);
 
 /* ---- tcp_send.c: segment output ---------------------------------------- */
