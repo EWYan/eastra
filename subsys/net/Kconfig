@@ -187,4 +187,33 @@ config NET_NBUF_ALIGN
 	  burst alignment.  Each nbuf allocation grows by up to
 	  (NET_NBUF_ALIGN - 1) bytes.
 
+config NET_SOCKET
+	bool "BSD-style socket API"
+	default n
+	depends on NET
+	help
+	  Sequential (blocking) BSD-style socket interface --
+	  socket/bind/listen/accept/connect/send/recv/closesocket -- on
+	  top of the raw TCP/UDP layers.  Each socket owns a semaphore:
+	  raw-API callbacks signal it from the net thread, blocked
+	  application calls wait on it.
+
+config NET_SOCKET_MAX
+	int "Maximum number of open sockets"
+	default 8
+	range 1 32
+	depends on NET_SOCKET
+	help
+	  Size of the socket descriptor table.
+
+config NET_SOCKET_RXQ
+	int "Receive queue depth per socket"
+	default 8
+	range 1 64
+	depends on NET_SOCKET
+	help
+	  How many received segments/datagrams a socket may hold for
+	  its application at once.  Full queues drop: TCP recovers by
+	  retransmission, UDP datagrams are lost.
+
 endmenu

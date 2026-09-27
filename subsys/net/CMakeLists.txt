@@ -22,3 +22,10 @@ eas_library(net
     CONFIG NET
     DEPENDS eas_kernel
 )
+
+eas_library(net_socket
+    SOURCES
+        socket.c
+    CONFIG NET_SOCKET
+    DEPENDS net eas_kernel
+)
