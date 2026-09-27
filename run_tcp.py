@@ -6,11 +6,12 @@
 # (replacement for the former run_tcp.sh; works on Linux, Windows
 # and macOS hosts).
 #
-# Simply runs scripts/test_tcp_helper.py, which:
+# Simply runs scripts/test_net_helper.py, which:
 #
 #   1. Listens as a TCP server on :8888  (eastra connects as client)
 #   2. Connects as a client to :9999     (eastra listens as server,
 #      reached via QEMU hostfwd tcp::9999-:9999)
+#   3. Echoes UDP datagrams on :7777     (for "test_udp" et al)
 #
 # Usage:
 #
@@ -25,7 +26,7 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent
-HELPER = REPO_ROOT / "scripts" / "test_tcp_helper.py"
+HELPER = REPO_ROOT / "scripts" / "test_net_helper.py"
 
 
 def main():

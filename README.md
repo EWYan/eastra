@@ -124,8 +124,8 @@ UDP TX, ~40 Mbit/s UDP RX (flood), zero-corruption delivery.
   `test_net` (nbuf/routing unit tests + `test_udp`/`test_tcp`
   on-wire runs + `netstress` UDP tx/rx/echo) and `test_periph`
   (gpio/i2c/spi).  PC-side peers live in `scripts/`:
-  `test_udp_helper.py`, `test_tcp_helper.py` (`--board-ip` for real
-  hardware), `netstress_helper.py`.
+  `test_net_helper.py` (`--board-ip` for real hardware),
+  `netstress_helper.py`.
 
 ## Getting started
 
@@ -169,9 +169,9 @@ a self-enabling prj.conf -- and are discovered automatically; write
 your own app directory to combine them or tune knobs.  The `flash`
 target programs the ELF, verifies it, and resumes at the reset
 vector.  With the audio sample in, on the shell try `audio play` /
-`audio rec`; with blink, `blink on`.  PC-side peers for the ping
-sample: `python scripts/test_tcp_helper.py --board-ip <board-ip>`,
-`python scripts/test_udp_helper.py --bind-ip <pc-eth-ip>`, ...
+`audio rec`; with blink, `blink on`.  PC-side peer for the ping and
+net samples: `python scripts/test_net_helper.py --board-ip <board-ip>
+--bind-ip <pc-eth-ip>`, ...
 
 ### 3. Edit the configuration
 

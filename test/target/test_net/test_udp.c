@@ -10,7 +10,7 @@
  * echo reply.  The destination defaults to the QEMU user-network
  * gateway (10.0.2.2); pass a dotted address to target another host:
  *
- *   python3 scripts/test_udp_helper.py &
+ *   python3 scripts/test_net_helper.py &
  *   cmake --build build/qemu_riscv64 --target qemu
  *   $ test_udp                     (QEMU: echo via 10.0.2.2)
  *   $ test_udp 192.168.1.5         (hardware: echo via the PC)
