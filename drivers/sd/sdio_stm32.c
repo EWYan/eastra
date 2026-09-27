@@ -37,7 +37,6 @@
 #include <eas/device.h>
 #include <eas/drivers/gpio.h>
 #include <eas/sd/sd.h>
-#include <eas/sd/sd.h>
 #include <sys_io.h>
 
 #include "sdio_stm32_prv.h"
@@ -156,7 +155,13 @@ static int clock_set(const struct device *dev, unsigned hz)
  *  this happens before the command for both directions. */
 static void data_config(const struct device *dev, uint32_t bytes, bool from_card)
 {
-	wr(dev, REG_DTIMER, 0xFFFFFFu); /* ~1 s of card clocks */
+	/* The data timer counts card clocks and covers the WHOLE
+	 * transfer including the card's busy periods: a multi-block
+	 * write programs every block it absorbed, which can hold the
+	 * busy line for seconds -- the 24-bit window (~0.7 s at
+	 * 24 MHz) expires mid-format on big writes, so give it the
+	 * full 32 bits. */
+	wr(dev, REG_DTIMER, 0xFFFFFFFFu);
 	wr(dev, REG_DLEN, bytes);
 	wr(dev, REG_DCTRL, DCTRL_BLOCKSIZE_512 | (from_card ? DCTRL_DTDIR_CARD : 0u) | DCTRL_DTEN);
 }
