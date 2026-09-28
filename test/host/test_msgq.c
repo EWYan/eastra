@@ -253,6 +253,34 @@ static void test_get_wakes_send_waiter(void)
 	puts("  get wakes send waiter OK");
 }
 
+static void test_blocking_rejected_while_scheduler_locked(void)
+{
+	static char buf[1 * sizeof(int)];
+	struct eas_msgq mq;
+	int v = 1;
+	int out = 0;
+
+	eas_msgq_init(&mq, sizeof(int), 1, buf);
+
+	/* Empty queue: get would block. */
+	eas_sched_lock();
+	assert(eas_msgq_get(&mq, &out, EAS_MSGQ_WAIT_FOREVER) == -EDEADLK);
+	eas_sched_unlock();
+	assert(mlist_is_empty(&mq.recv_waiters));
+
+	/* Full queue: put would block. */
+	assert(eas_msgq_put(&mq, &v, EAS_MSGQ_NO_WAIT) == 0);
+	eas_sched_lock();
+	assert(eas_msgq_put(&mq, &v, EAS_MSGQ_WAIT_FOREVER) == -EDEADLK);
+	/* NO_WAIT keeps working under the lock (it never blocks). */
+	assert(eas_msgq_get(&mq, &out, EAS_MSGQ_NO_WAIT) == 0);
+	assert(out == 1);
+	eas_sched_unlock();
+	assert(mlist_is_empty(&mq.send_waiters));
+
+	puts("  blocking rejected while scheduler locked OK");
+}
+
 static void test_msg_size_greater_than_ptr(void)
 {
 	struct item {
@@ -306,6 +334,7 @@ int main(void)
 	test_put_rejected_in_isr_with_timeout();
 	test_put_wakes_recv_waiter();
 	test_get_wakes_send_waiter();
+	test_blocking_rejected_while_scheduler_locked();
 	test_msg_size_greater_than_ptr();
 
 	puts("\nAll msgq tests passed.");

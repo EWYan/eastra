@@ -353,6 +353,43 @@ static void test_get_timeout(void)
 	printk("  get timeout OK\n");
 }
 
+/* ---- scheduler-lock rejection --------------------------------------------- */
+
+static void test_blocking_rejected_while_scheduler_locked(void)
+{
+	static struct eas_msgq mq;
+	static uint32_t buf[TEST_MAX_MSGS];
+	uint32_t in = 1;
+	uint32_t out = 0;
+
+	eas_msgq_init(&mq, TEST_MSG_SIZE, TEST_MAX_MSGS, buf);
+
+	/* Empty queue: a blocking get is rejected. */
+	eas_sched_lock();
+	TEST_ASSERT_EQ(eas_msgq_get(&mq, &out, EAS_MSGQ_WAIT_FOREVER), -EDEADLK,
+		       "blocking get under sched lock not rejected");
+	/* NO_WAIT keeps working under the lock (it never blocks). */
+	TEST_ASSERT_NE(eas_msgq_get(&mq, &out, EAS_MSGQ_NO_WAIT), 0,
+		       "NO_WAIT get on empty succeeded");
+	eas_sched_unlock();
+	TEST_ASSERT_TRUE(mlist_is_empty(&mq.recv_waiters), "recv waiter staged under sched lock");
+
+	/* Full queue: a blocking put is rejected. */
+	TEST_ASSERT_TRUE(eas_msgq_is_empty(&mq), "queue not empty after rejected get");
+	for (uint32_t i = 0; i < TEST_MAX_MSGS; i++)
+		TEST_ASSERT_EQ(eas_msgq_put(&mq, &in, EAS_MSGQ_NO_WAIT), 0, "fill put failed");
+	TEST_ASSERT_TRUE(eas_msgq_is_full(&mq), "queue not full after fill");
+	eas_sched_lock();
+	TEST_ASSERT_EQ(eas_msgq_put(&mq, &in, EAS_MSGQ_WAIT_FOREVER), -EDEADLK,
+		       "blocking put under sched lock not rejected");
+	TEST_ASSERT_EQ(eas_msgq_get(&mq, &out, EAS_MSGQ_NO_WAIT), 0, "NO_WAIT get failed");
+	TEST_ASSERT_EQ(out, 1, "message corrupted");
+	eas_sched_unlock();
+	TEST_ASSERT_TRUE(mlist_is_empty(&mq.send_waiters), "send waiter staged under sched lock");
+
+	printk("  blocking rejected while scheduler locked OK\n");
+}
+
 /* ---- suite entry -------------------------------------------------------- */
 
 int test_msgq_run(void)
@@ -368,6 +405,7 @@ int test_msgq_run(void)
 	test_blocking_put();
 	test_multi_message_handoff();
 	test_get_timeout();
+	test_blocking_rejected_while_scheduler_locked();
 
 	if (EAS_TEST_FAILURES() == 0)
 		printk("[test_msgq] ALL PASSED\n");

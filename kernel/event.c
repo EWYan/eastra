@@ -77,6 +77,15 @@ int eas_event_wait(struct eas_event *event, uint32_t event_bits, uint8_t option,
 			return EINVAL;
 		}
 
+		/* A wait under a preemption lock cannot make progress
+		 * (no other thread runs to set the bits) and would
+		 * corrupt the scheduler lists when the yield fails to
+		 * switch. */
+		if (eas_sched_locked()) {
+			arch_irq_restore(key);
+			return EDEADLK;
+		}
+
 		if (wakeup && (EAS_EVENT_WAIT_FOREVER != timeout)) {
 			eas_tick_t delta_ticks = eas_tick_get() - pre_ticks;
 			if (CLOCK_EXPIRED(timeout, delta_ticks)) {

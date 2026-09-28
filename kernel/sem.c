@@ -42,6 +42,15 @@ int eas_sem_take(struct eas_sem *sem, eas_tick_t timeout)
 			return EINVAL;
 		}
 
+		/* A wait under a preemption lock cannot make progress
+		 * (no other thread runs to give the semaphore) and would
+		 * corrupt the scheduler lists when the yield fails to
+		 * switch. */
+		if (eas_sched_locked()) {
+			arch_irq_restore(key);
+			return EDEADLK;
+		}
+
 		if (wakeup && (EAS_SEM_WAIT_FOREVER != timeout)) {
 			eas_tick_t delta_ticks = eas_tick_get() - pre_ticks;
 			if (CLOCK_EXPIRED(timeout, delta_ticks)) {

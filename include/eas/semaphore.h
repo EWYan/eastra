@@ -24,6 +24,16 @@ struct eas_sem {
 
 int eas_sem_init(struct eas_sem *sem, unsigned int initial_count, unsigned int limit);
 
+/**
+ * @brief Take a token, blocking until one is available or timeout.
+ *
+ * @param sem     Semaphore.
+ * @param timeout Ticks to wait (EAS_SEM_NO_WAIT or EAS_SEM_WAIT_FOREVER).
+ * @return 0 on success, EINVAL on bad use (ISR / NO_WAIT miss),
+ *         ETIMEDOUT on timeout, EDEADLK when a wait would be required
+ *         while preemption is disabled (eas_sched_lock) -- no other
+ *         thread could run to give the semaphore.
+ */
 int eas_sem_take(struct eas_sem *sem, eas_tick_t timeout);
 
 int eas_sem_give(struct eas_sem *sem);

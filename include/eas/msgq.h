@@ -72,7 +72,9 @@ int eas_msgq_init(struct eas_msgq *mq, size_t msg_size, uint32_t max_msgs, void 
  * @param msg     Pointer to message data (copied into the queue).
  * @param timeout Ticks to wait (EAS_MSGQ_NO_WAIT / EAS_MSGQ_WAIT_FOREVER).
  * @return 0 on success, -EINVAL on bad args, -ETIMEDOUT on timeout.
- *         Returns -EINVAL if called from ISR with a non-zero timeout.
+ *         Returns -EINVAL if called from ISR with a non-zero timeout,
+ *         -EDEADLK when a wait would be required while preemption is
+ *         disabled (eas_sched_lock).
  */
 int eas_msgq_put(struct eas_msgq *mq, const void *msg, eas_tick_t timeout);
 
@@ -83,7 +85,9 @@ int eas_msgq_put(struct eas_msgq *mq, const void *msg, eas_tick_t timeout);
  * @param msg     Pointer to destination buffer (copied from the queue).
  * @param timeout Ticks to wait (EAS_MSGQ_NO_WAIT / EAS_MSGQ_WAIT_FOREVER).
  * @return 0 on success, -EINVAL on bad args, -ETIMEDOUT on timeout.
- *         Returns -EINVAL if called from ISR with a non-zero timeout.
+ *         Returns -EINVAL if called from ISR with a non-zero timeout,
+ *         -EDEADLK when a wait would be required while preemption is
+ *         disabled (eas_sched_lock).
  */
 int eas_msgq_get(struct eas_msgq *mq, void *msg, eas_tick_t timeout);
 

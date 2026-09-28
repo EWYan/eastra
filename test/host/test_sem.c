@@ -14,6 +14,7 @@
  *   - take with NO_WAIT when empty
  *   - give increments and caps at limit
  *   - take rejected from ISR context
+ *   - take rejected while preemption is disabled (EDEADLK)
  *   - give wakes a manually staged waiter
  *   - give_all wakes multiple staged waiters
  *   - timed take times out via process_ticks()
@@ -136,6 +137,32 @@ static void test_take_rejected_in_isr(void)
 	puts("  take rejected in ISR OK");
 }
 
+static void test_take_rejected_while_scheduler_locked(void)
+{
+	struct eas_sem sem;
+
+	eas_sem_init(&sem, 0, 10);
+
+	eas_sched_lock();
+	int ret = eas_sem_take(&sem, EAS_SEM_WAIT_FOREVER);
+	eas_sched_unlock();
+
+	/* Blocking with preemption disabled is rejected outright: no
+	 * other thread could run to give the semaphore, and the old
+	 * behavior corrupted the scheduler lists. */
+	assert(ret == EDEADLK);
+	assert(mlist_is_empty(&sem.waiters));
+	assert(sem.count == 0);
+
+	/* NO_WAIT keeps working under the lock (it never blocks). */
+	eas_sched_lock();
+	ret = eas_sem_take(&sem, EAS_SEM_NO_WAIT);
+	eas_sched_unlock();
+	assert(ret == EINVAL);
+
+	puts("  take rejected while scheduler locked OK");
+}
+
 /* Stage a thread as if it had blocked on the semaphore: pulled off
  * the ready queue and appended to the waiters list.  This lets us
  * exercise give()'s wake path without actually blocking. */
@@ -237,6 +264,7 @@ int main(void)
 	test_give_increments_count();
 	test_give_at_limit_returns_error();
 	test_take_rejected_in_isr();
+	test_take_rejected_while_scheduler_locked();
 	test_give_wakes_one_waiter();
 	test_give_all_wakes_multiple_waiters();
 	test_take_times_out();

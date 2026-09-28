@@ -228,6 +228,31 @@ static void test_wait_timeout(void)
 	printk("  wait timeout OK\n");
 }
 
+/* ---- scheduler-lock rejection -------------------------------------------- */
+
+static void test_wait_rejected_while_scheduler_locked(void)
+{
+	struct eas_event e;
+
+	eas_event_init(&e);
+
+	eas_sched_lock();
+	int ret = eas_event_wait(&e, 0x1, EAS_EVENT_OR, NULL, EAS_EVENT_WAIT_FOREVER);
+	eas_sched_unlock();
+
+	TEST_ASSERT_EQ(ret, EDEADLK, "blocking wait under sched lock not rejected");
+	TEST_ASSERT_TRUE(mlist_is_empty(&e.waiters), "waiter staged under sched lock");
+	TEST_ASSERT_EQ(e.event_flag, 0, "flag changed by rejected wait");
+
+	/* NO_WAIT keeps working under the lock (it never blocks). */
+	eas_sched_lock();
+	ret = eas_event_wait(&e, 0x1, EAS_EVENT_OR, NULL, EAS_EVENT_NO_WAIT);
+	eas_sched_unlock();
+	TEST_ASSERT_EQ(ret, EINVAL, "unsatisfied NO_WAIT wait succeeded");
+
+	printk("  wait rejected while scheduler locked OK\n");
+}
+
 /* ---- suite entry ------------------------------------------------------- */
 
 int test_event_run(void)
@@ -241,6 +266,7 @@ int test_event_run(void)
 	test_blocking_wait_and_set();
 	test_multiple_waiters();
 	test_wait_timeout();
+	test_wait_rejected_while_scheduler_locked();
 
 	if (EAS_TEST_FAILURES() == 0)
 		printk("[test_event] ALL PASSED\n");

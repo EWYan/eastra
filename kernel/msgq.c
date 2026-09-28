@@ -107,6 +107,14 @@ int eas_msgq_put(struct eas_msgq *mq, const void *msg, eas_tick_t timeout)
 			return -ENOMEM;
 		}
 
+		/* A wait under a preemption lock cannot make progress
+		 * and would corrupt the scheduler lists when the yield
+		 * fails to switch. */
+		if (eas_sched_locked()) {
+			arch_irq_restore(key);
+			return -EDEADLK;
+		}
+
 		if (wakeup && (EAS_MSGQ_WAIT_FOREVER != timeout)) {
 			eas_tick_t delta_ticks = eas_tick_get() - pre_ticks;
 			if (CLOCK_EXPIRED(timeout, delta_ticks)) {
@@ -153,6 +161,13 @@ int eas_msgq_get(struct eas_msgq *mq, void *msg, eas_tick_t timeout)
 		if (EAS_MSGQ_NO_WAIT == timeout) {
 			arch_irq_restore(key);
 			return -ENOMEM;
+		}
+
+		/* See eas_msgq_put(): a wait under a preemption lock
+		 * would deadlock and corrupt the scheduler lists. */
+		if (eas_sched_locked()) {
+			arch_irq_restore(key);
+			return -EDEADLK;
 		}
 
 		if (wakeup && (EAS_MSGQ_WAIT_FOREVER != timeout)) {

@@ -23,6 +23,7 @@
 #include <eas/sys/printk.h>
 #include <eas/sched.h>
 
+#include <errno.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -166,6 +167,34 @@ static void test_blocking_take_and_give(void)
 	ksched_remove_from_ready(&sem_producer_thread);
 }
 
+/* ---- scheduler-lock rejection ------------------------------------------- */
+
+static void test_take_rejected_while_scheduler_locked(void)
+{
+	struct eas_sem sem;
+
+	eas_sem_init(&sem, 0, 10);
+
+	eas_sched_lock();
+	int ret = eas_sem_take(&sem, EAS_SEM_WAIT_FOREVER);
+	eas_sched_unlock();
+
+	/* Blocking with preemption disabled is rejected (no other
+	 * thread could run to give); the caller stays runnable and the
+	 * waiters list untouched. */
+	TEST_ASSERT_EQ(ret, EDEADLK, "blocking take under sched lock not rejected");
+	TEST_ASSERT_TRUE(mlist_is_empty(&sem.waiters), "waiter staged under sched lock");
+	TEST_ASSERT_EQ(sem.count, 0, "count changed by rejected take");
+
+	/* NO_WAIT keeps working under the lock (it never blocks). */
+	eas_sched_lock();
+	ret = eas_sem_take(&sem, EAS_SEM_NO_WAIT);
+	eas_sched_unlock();
+	TEST_ASSERT_NE(ret, 0, "NO_WAIT take on empty succeeded");
+
+	printk("  take rejected while scheduler locked OK\n");
+}
+
 /* ---- suite entry ------------------------------------------------------- */
 
 int test_sem_run(void)
@@ -179,6 +208,7 @@ int test_sem_run(void)
 	test_give_increments_count();
 	test_give_at_limit();
 	test_blocking_take_and_give();
+	test_take_rejected_while_scheduler_locked();
 
 	if (EAS_TEST_FAILURES() == 0)
 		printk("[test_sem] ALL PASSED\n");

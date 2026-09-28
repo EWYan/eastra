@@ -17,6 +17,7 @@
  *   - wait current_event reports the full flag word
  *   - wait NO_WAIT when unsatisfied returns error
  *   - wait rejected from ISR context
+ *   - wait rejected while preemption is disabled (EDEADLK)
  *   - set wakes a staged waiter whose condition is now satisfied
  *   - set leaves a staged waiter whose condition is unmet blocked
  */
@@ -232,6 +233,32 @@ static void test_set_skips_unsatisfied_waiter(void)
 	puts("  set skips unsatisfied waiter OK");
 }
 
+static void test_wait_rejected_while_scheduler_locked(void)
+{
+	struct eas_event e;
+
+	eas_event_init(&e);
+
+	eas_sched_lock();
+	int ret = eas_event_wait(&e, 0x1, EAS_EVENT_OR, NULL, EAS_EVENT_WAIT_FOREVER);
+	eas_sched_unlock();
+
+	/* Blocking with preemption disabled is rejected outright (no
+	 * other thread could run to set the bits, and the old wait
+	 * path corrupted the scheduler lists). */
+	assert(ret == EDEADLK);
+	assert(mlist_is_empty(&e.waiters));
+	assert(e.event_flag == 0);
+
+	/* NO_WAIT keeps working under the lock (it never blocks). */
+	eas_sched_lock();
+	ret = eas_event_wait(&e, 0x1, EAS_EVENT_OR, NULL, EAS_EVENT_NO_WAIT);
+	eas_sched_unlock();
+	assert(ret == EINVAL);
+
+	puts("  wait rejected while scheduler locked OK");
+}
+
 static void test_set_wakes_multiple_waiters(void)
 {
 	struct eas_event e;
@@ -283,6 +310,7 @@ int main(void)
 	test_wait_rejected_in_isr();
 	test_set_wakes_satisfied_waiter();
 	test_set_skips_unsatisfied_waiter();
+	test_wait_rejected_while_scheduler_locked();
 	test_set_wakes_multiple_waiters();
 
 	puts("All event tests passed.");
