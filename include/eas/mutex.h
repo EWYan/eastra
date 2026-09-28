@@ -56,8 +56,11 @@ int eas_mutex_init(struct eas_mutex *mutex);
  *
  * @param mutex   Mutex to lock.
  * @param timeout Ticks to wait (EAS_MUTEX_NO_WAIT or EAS_MUTEX_WAIT_FOREVER).
- * @return 0 on success, EINVAL on bad use (ISR / NO_WAIT miss),
- *         ETIMEDOUT on timeout.
+ * @return 0 on success, EINVAL on bad use (ISR / NO_WAIT miss /
+ *         blocking while preemption is disabled), ETIMEDOUT on
+ *         timeout, EDEADLK when a wait would be required while the
+ *         scheduler is locked (eas_sched_lock) -- no other thread
+ *         could run to release the mutex.
  */
 int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout);
 
@@ -72,6 +75,20 @@ int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout);
  * @return 0 on success, EINVAL if the caller is not the holder.
  */
 int eas_mutex_unlock(struct eas_mutex *mutex);
+
+/**
+ * @brief Release a mutex whose holder is terminating (kernel-internal).
+ *
+ * Called by the thread exit/delete path with IRQs locked: unlinks the
+ * mutex from the dying holder's list, wakes the head waiter (which
+ * acquires it on its next loop iteration) and resets the mutex.
+ * Priority-inheritance bookkeeping is skipped -- the holder's
+ * priority no longer matters.
+ *
+ * @param mutex Mutex still held by the terminating thread.
+ * @return true when the woken waiter outranks the current thread.
+ */
+bool eas_mutex_force_release(struct eas_mutex *mutex);
 
 #ifdef __cplusplus
 }

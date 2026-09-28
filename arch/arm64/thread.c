@@ -27,15 +27,28 @@ typedef unsigned long reg_t;
  * @brief Entry trampoline reached by the first context restore.
  *
  * x19 carries the entry function pointer and x0 the user argument
- * (both restored from the frame).  Forwards to the real entry and
- * idles forever if it returns.  (Not naked: the compiler frame sits
- * on the ISR stack and is never unwound.)
+ * (both restored from the frame).  Forwards to the real entry; when
+ * it returns the thread terminates itself via eas_thread_exit(),
+ * which switches away -- the wfi loop below is only a defensive
+ * backstop.  (Not naked: the compiler frame sits on the ISR stack
+ * and is never unwound.)
  */
 void arm64_thread_entry_trampoline(void)
 {
+	/* The clobber list is deliberately minimal: the asm is the whole
+	 * function body (no live C state around it) and control never
+	 * falls back into C -- eas_thread_exit() switches away and the
+	 * wfi loop is only a backstop.  x0/x30 are clobbered right in
+	 * the instruction stream, and "memory" keeps the compiler from
+	 * caching anything across the (never-taken) return path. */
 	__asm__ volatile("blr    x19            \n"
-			 "1:  wfi                \n"
-			 "    b    1b            \n");
+			 "mov    x0, xzr        \n"  /* retval = NULL */
+			 "bl     eas_thread_exit\n"  /* never returns */
+			 "1:  wfi                \n" /* backstop only */
+			 "    b    1b            \n"
+			 :
+			 :
+			 : "x0", "x30", "memory");
 }
 
 void arch_stack_init(struct eas_thread *thread, void (*entry)(void *arg), void *arg)

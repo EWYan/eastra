@@ -131,6 +131,17 @@ int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout)
 			return EINVAL;
 		}
 
+		/* A wait under a preemption lock is a guaranteed
+		 * deadlock: the yield below would only set a flag and
+		 * return without switching, and the retry loop would
+		 * re-unlink an already unlinked state node (list
+		 * corruption).  Non-blocking successes (free mutex,
+		 * recursive lock) still work under the lock. */
+		if (eas_sched_locked()) {
+			arch_irq_restore(key);
+			return EDEADLK;
+		}
+
 		if (wakeup && (EAS_MUTEX_WAIT_FOREVER != timeout)) {
 			eas_tick_t delta_ticks = eas_tick_get() - pre_ticks;
 			if (CLOCK_EXPIRED(timeout, delta_ticks)) {
@@ -189,4 +200,23 @@ int eas_mutex_unlock(struct eas_mutex *mutex)
 
 	arch_irq_restore(key);
 	return 0;
+}
+
+bool eas_mutex_force_release(struct eas_mutex *mutex)
+{
+	/* Only ever called (IRQ-locked, from the exit/delete path) for
+	 * a mutex whose holder is terminating, so there is no
+	 * disinheritance to undo for it. */
+	bool switch_required = false;
+
+	mlist_remove(&mutex->list_node);
+
+	struct mlist_node *node = mlist_peek_head(&mutex->waiters);
+	if (node != NULL) {
+		struct eas_thread *thread = mlist_entry(node, struct eas_thread, wait_node);
+		switch_required = ksched_wakeup(thread);
+	}
+
+	mutex_reset(mutex);
+	return switch_required;
 }

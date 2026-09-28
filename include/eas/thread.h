@@ -25,13 +25,16 @@
  *   eas_thread_get_name()        get name
  *   eas_thread_get_stack_base()  stack base for inspection
  *   eas_thread_get_stack_size()  stack size
- *
- * Not yet implemented (declarations kept for API completeness):
- *
- *   eas_thread_delete()          terminate and reclaim a thread
- *   eas_thread_suspend()         pause a thread
+ *   eas_thread_suspend()         pause a thread until resumed
  *   eas_thread_resume()          resume a paused thread
- *   eas_thread_exit()            terminate the current thread
+ *   eas_thread_exit()            terminate the calling thread
+ *   eas_thread_delete()          terminate and reclaim a thread
+ *
+ * Threads whose entry function returns terminate themselves via
+ * eas_thread_exit() (the arch entry trampoline forwards there), so
+ * returning from entry is equivalent to exiting.  Heap-allocated
+ * thread control blocks and stacks of exited threads are reaped by
+ * the idle thread.
  */
 
 #ifndef EAS_THREAD_H
@@ -63,11 +66,13 @@ struct eas_thread {
 	void *sp; /* saved stack pointer (arch-owned) */
 	uint8_t sched_priority;
 	uint8_t init_priority;
+	uint8_t flags; /* kernel-private reclamation flags (thread.c) */
 	char name[CONFIG_THREAD_NAME_SIZE + 1];
 	void *stack_base;
 	size_t stack_size;
 	eas_thread_entry_t entry;
 	void *arg;
+	void *exit_value; /* stored by eas_thread_exit() for a future join */
 	eas_tick_t expire_ticks;
 	struct mlist_node state_node;
 	struct mlist_node wait_node;
@@ -110,6 +115,9 @@ int eas_thread_get_priority(struct eas_thread *thread);
 
 /**
  * @brief Set a thread's priority.
+ *
+ * Atomic against the scheduler; if the change makes a ready thread
+ * outrank the running one, a preemption point is taken immediately.
  *
  * @param thread    Thread handle.
  * @param priority  New priority (higher = more important).
@@ -172,18 +180,41 @@ void eas_thread_sp_set(struct eas_thread *thread, void *sp);
 /**
  * @brief Delete a thread.
  *
- * Terminates @p thread, removes it from all queues, and frees its
- * resources.  If @p thread is the current thread, a switch occurs.
+ * Terminates @p thread, removes it from all queues, releases every
+ * mutex it holds (waking one waiter per mutex) and frees its
+ * resources.  Deleting the current thread is allowed: it behaves
+ * like @ref eas_thread_exit (the switch happens immediately; memory
+ * is reclaimed later by the idle thread).
  *
- * @param thread  Thread handle (may be NULL, in which case nothing happens).
+ * Deleting another thread frees a heap-allocated control block and
+ * stack synchronously.  For threads built on caller-provided storage
+ * the memory is not freed -- the storage may be reused (e.g. passed
+ * to @ref eas_thread_create again) as soon as this returns.
+ *
+ * Mutexes held by a deleted thread are force-released; a thread that
+ * was blocked inside a kernel IPC call is simply discarded (the IPC
+ * object's waiter list is healed, pending timeouts count as spent).
+ *
+ * Ignored (no-op) for NULL, the idle thread, or from ISR context.
+ *
+ * @param thread  Thread handle.
  */
 void eas_thread_delete(struct eas_thread *thread);
 
 /**
  * @brief Suspend a thread.
  *
- * The thread stops running until @ref eas_thread_resume is called.
- * Suspending the current thread is allowed; a switch occurs.
+ * Parks @p thread on the kernel stopped list: it stops running (and
+ * stops occupying its IPC-wait / delay slots) until @ref
+ * eas_thread_resume.  Suspending the current thread is allowed and
+ * switches to the next thread immediately -- even when preemption is
+ * disabled, since the suspended stack has nothing left to execute;
+ * a preemption lock held by the suspending thread is dropped (it can
+ * never run to release it otherwise).  Time the thread spends
+ * suspended counts toward any pending IPC timeout.
+ *
+ * Ignored (no-op) for NULL, the idle thread, an already-suspended
+ * thread, or from ISR context.
  *
  * @param thread  Thread handle.
  */
@@ -191,6 +222,15 @@ void eas_thread_suspend(struct eas_thread *thread);
 
 /**
  * @brief Resume a suspended thread.
+ *
+ * Moves a thread parked by @ref eas_thread_suspend back to the ready
+ * queue; preempts the caller when the resumed thread outranks it.
+ * A thread that was blocked inside a kernel IPC call when suspended
+ * resumes inside that call and re-evaluates its wait condition (it
+ * may complete, re-block or time out).
+ *
+ * Ignored (no-op) for NULL, a thread that is not suspended, or from
+ * ISR context.
  *
  * @param thread  Thread handle.
  */
@@ -205,6 +245,20 @@ void eas_thread_sleep(uint32_t ms);
 
 /**
  * @brief Terminate the calling thread.
+ *
+ * Stores @p retval in the thread (readable by a future join
+ * mechanism), releases every mutex the thread holds (waking one
+ * waiter per mutex), parks the thread for reclamation and switches
+ * away.  Does not return on target builds: the thread is on no
+ * scheduling list, so it can never be picked again.  Heap-allocated
+ * control blocks and stacks are freed afterwards by the idle thread.
+ *
+ * Called automatically when a thread's entry function returns.  Any
+ * preemption lock still held is dropped on the way out (the global
+ * count would otherwise park every future wake-up forever).
+ *
+ * Ignored (no-op) from ISR context, before the scheduler starts, or
+ * for the idle thread.
  *
  * @param retval  Return value (available to a future join mechanism).
  */

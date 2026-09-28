@@ -62,6 +62,42 @@ void ksched_add_to_suspend(struct eas_thread *thread);
 bool ksched_wakeup(struct eas_thread *thread);
 
 /**
+ * @brief Unlink @p thread from every scheduling/wait list it is on.
+ *
+ * One call covers the ready queue, the delay list, the deferred-ready
+ * lot, the stopped list and any IPC waiters list.  The thread is left
+ * on no list at all -- used by the exit/delete paths.  Caller holds
+ * the IRQ lock.
+ */
+void ksched_detach_thread(struct eas_thread *thread);
+
+/**
+ * @brief Detach @p thread and park it on the stopped list.
+ *
+ * Implements eas_thread_suspend().  The thread stays there until
+ * eas_thread_resume() (ksched_unpark_thread) moves it back.
+ *
+ * @return true if @p thread was the running thread (the caller must
+ *         switch away afterwards).
+ */
+bool ksched_stop_thread(struct eas_thread *thread);
+
+/**
+ * @brief Move a stopped thread back to the ready queue.
+ *
+ * @return true when the readied thread outranks the current one (a
+ *         preemption point), false if not parked.
+ */
+bool ksched_unpark_thread(struct eas_thread *thread);
+
+/**
+ * @brief Reclaim dead threads parked by eas_thread_exit().
+ *
+ * Implemented in thread.c; called from the idle thread loop.
+ */
+void kthread_reap(void);
+
+/**
  * @brief Remove @p thread from the ready queue.
  */
 void ksched_remove_from_ready(struct eas_thread *thread);
@@ -71,6 +107,8 @@ bool ksched_thread_is_ready(const struct eas_thread *thread);
 bool ksched_thread_is_delayed(const struct eas_thread *thread);
 
 bool ksched_thread_is_suspended(const struct eas_thread *thread);
+
+bool ksched_thread_is_stopped(const struct eas_thread *thread);
 
 /**
  * @brief Pick the highest-priority ready thread (head of the queue).

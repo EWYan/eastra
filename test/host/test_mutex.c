@@ -16,6 +16,7 @@
  *   - unlock by non-holder rejected
  *   - lock NO_WAIT when held by another returns error
  *   - lock rejected from ISR context
+ *   - lock rejected while preemption is disabled (EDEADLK)
  *   - priority inheritance: holder's priority raised when a higher-
  *     priority thread blocks
  *   - priority disinheritance: holder's priority restored on release
@@ -205,6 +206,40 @@ static void test_unlock_wakes_one_waiter(void)
 	puts("  unlock wakes one waiter OK");
 }
 
+static void test_lock_rejected_while_scheduler_locked(void)
+{
+	struct eas_mutex m;
+
+	eas_mutex_init(&m);
+
+	/* Held by another thread so a wait would be required. */
+	m.holder = &threads[0];
+	m.lock_count = 1;
+
+	eas_sched_lock();
+	int ret = eas_mutex_lock(&m, EAS_MUTEX_WAIT_FOREVER);
+	eas_sched_unlock();
+
+	/* Blocking with preemption disabled is rejected outright (the
+	 * holder cannot run to release, and the old wait path
+	 * corrupted the scheduler lists). */
+	assert(ret == EDEADLK);
+	assert(mlist_is_empty(&m.waiters));
+	assert(m.holder == &threads[0]);
+	assert(m.lock_count == 1);
+
+	/* Recursive lock by the staged holder itself still works
+	 * under the lock (completes without blocking). */
+	m.holder = g_current_thread;
+	eas_sched_lock();
+	ret = eas_mutex_lock(&m, EAS_MUTEX_WAIT_FOREVER);
+	eas_sched_unlock();
+	assert(ret == 0);
+	assert(m.lock_count == 2);
+
+	puts("  lock rejected while scheduler locked OK");
+}
+
 /*
  * Priority inheritance: when a higher-priority thread blocks on a
  * mutex held by a lower-priority thread, the holder is boosted.
@@ -275,6 +310,7 @@ int main(void)
 	test_unlock_by_non_holder_rejected();
 	test_lock_no_wait_when_held_by_another();
 	test_lock_rejected_in_isr();
+	test_lock_rejected_while_scheduler_locked();
 	test_unlock_wakes_one_waiter();
 	test_priority_inheritance();
 

@@ -22,10 +22,16 @@
 
 #include "armv7m_context.h"
 
+/* Reached with r5 = entry, r4 = arg (set by arch_stack_init).
+ * When the entry returns the thread terminates itself via
+ * eas_thread_exit(), which switches away; the wfi loop below is
+ * only a defensive backstop. */
 __attribute__((naked)) void armv7m_thread_entry_trampoline(void)
 {
 	__asm volatile("mov r0, r4\n"
 		       "blx r5\n"
+		       "movs r0, #0\n"
+		       "bl eas_thread_exit\n"
 		       "1:\n"
 		       "wfi\n"
 		       "b 1b\n"

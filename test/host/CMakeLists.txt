@@ -125,6 +125,7 @@ add_executable(test_slist ${CMAKE_CURRENT_SOURCE_DIR}/test_slist.c)
 add_test(NAME test_slist COMMAND test_slist)
 
 # --- test_thread ------------------------------------------------------------
+# (mutex.c: thread.c's exit/delete path calls eas_mutex_force_release)
 add_executable(test_thread
     ${CMAKE_CURRENT_SOURCE_DIR}/test_thread.c
     ${EAS_ROOT}/kernel/thread.c
@@ -136,6 +137,7 @@ add_executable(test_thread
     ${EAS_ROOT}/kernel/irq.c
     ${EAS_ROOT}/test/host/arch_stub.c
     ${EAS_ROOT}/kernel/sem.c
+    ${EAS_ROOT}/kernel/mutex.c
     ${EAS_ROOT}/lib/heap/heap_init.c
     ${EAS_ROOT}/lib/heap/heap_malloc.c
     ${EAS_ROOT}/lib/heap/heap_free.c

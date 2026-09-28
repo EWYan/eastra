@@ -30,8 +30,10 @@ typedef unsigned long reg_t;
  *
  * The initial frame's @c mepc points here; @c s0 carries the entry
  * function pointer and @c s1 carries the user argument (both restored
- * from the trap frame by the trap vector).  Forwards to the real entry
- * and loops forever if it returns.
+ * from the trap frame by the trap vector).  Forwards to the real
+ * entry; when it returns the thread terminates itself via
+ * eas_thread_exit() (which switches away, so the wfi loop below is
+ * only a defensive backstop).
  *
  * Marked naked because we enter with a deliberately minimal register
  * state; the body is simple enough that no compiler-generated prologue
@@ -41,7 +43,9 @@ __attribute__((naked)) void riscv_thread_entry_trampoline(void)
 {
 	__asm__ volatile("mv     a0, s1          \n" /* a0 = user arg (s1)            */
 			 "jalr   s0              \n" /* call entry (s0)               */
-			 "1:  wfi                \n" /* entry returned: idle forever  */
+			 "mv     a0, zero        \n" /* retval = NULL                 */
+			 "call   eas_thread_exit \n" /* never returns                 */
+			 "1:  wfi                \n" /* backstop only                 */
 			 "    j    1b            \n");
 }
 

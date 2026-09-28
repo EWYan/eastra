@@ -27,7 +27,10 @@ straightforward.
 - Priority-preemptive round-robin scheduler; on Cortex-M the deferred
   context switch runs at lowest exception priority (tail-chaining
   aware) and survives spurious PendSV wakes.
-- Threads with static or heap stacks, naming, and sleep/yield.
+- Threads with static or heap stacks, naming, and sleep/yield;
+  suspend/resume and exit/delete are available, a thread whose entry
+  returns terminates itself, and the idle thread reclaims heap-backed
+  threads that exited.
 - IPC: counting semaphores, recursive mutexes with priority
   inheritance, event groups, message queues.
 - One-shot tick timers (`eas_timer`) with IRQ-safe ordered insert,

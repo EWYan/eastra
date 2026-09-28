@@ -14,11 +14,22 @@
 #include <eas/config.h>
 #include <eas/thread.h>
 #include <eas/mm.h>
+#include <eas/mutex.h>
 #include <eas/arch.h>
 #include <string.h>
 #include "eas/clock.h"
 #include "thread.h"
 #include "sched.h"
+
+/* ---- Reclamation bookkeeping (thread.c-private) -------------------------*/
+
+/* Who owns the thread's memory: set at create time so exit/delete
+ * know what may be freed (and the idle reaper knows what not to). */
+#define EAS_THREAD_FLAG_HEAP_TCB   0x1u
+#define EAS_THREAD_FLAG_HEAP_STACK 0x2u
+
+/* Threads parked by eas_thread_exit() awaiting the idle reaper. */
+static struct mlist g_dead_list = MLIST_INIT(g_dead_list);
 
 /* ---- Public API ---------------------------------------------------------*/
 
@@ -27,6 +38,8 @@ struct eas_thread *eas_thread_create(struct eas_thread *storage, const char *nam
 				     void *arg)
 {
 	struct eas_thread *t;
+	bool heap_tcb = (storage == NULL);
+	bool heap_stack = (stack == NULL);
 
 	if (entry == NULL || stack_size == 0)
 		return NULL;
@@ -52,7 +65,24 @@ struct eas_thread *eas_thread_create(struct eas_thread *storage, const char *nam
 		}
 	}
 
+	/* Reusing a caller-provided control block whose thread exited
+	 * but was not yet reaped: unlink it from wherever it is still
+	 * parked so the lists stay consistent before the memset below
+	 * wipes the linkage.  Fresh (zeroed) storage has no linkage and
+	 * is skipped; heap-allocated storage is uninitialized and must
+	 * not be inspected at all. */
+	if (storage != NULL) {
+		if (mlist_node_in_list(&t->state_node))
+			mlist_remove(&t->state_node);
+		if (mlist_node_in_list(&t->wait_node))
+			mlist_remove(&t->wait_node);
+	}
+
 	memset(t, 0, sizeof(*t));
+	if (heap_tcb)
+		t->flags |= EAS_THREAD_FLAG_HEAP_TCB;
+	if (heap_stack)
+		t->flags |= EAS_THREAD_FLAG_HEAP_STACK;
 	t->sched_priority = (uint8_t)priority;
 	t->init_priority = (uint8_t)priority;
 	t->stack_base = stack;
@@ -101,14 +131,29 @@ void eas_thread_set_priority(struct eas_thread *thread, int priority)
 	if (thread == NULL)
 		return;
 
+	/* Re-queueing touches the ready list, so the whole check-move
+	 * sequence must be atomic against the tick ISR. */
+	unsigned int key = arch_irq_lock();
+
 	bool in_ready = ksched_thread_is_ready(thread);
 	if (in_ready)
 		ksched_remove_from_ready(thread);
 
 	thread->sched_priority = (uint8_t)priority;
 
+	bool switch_required = false;
 	if (in_ready)
-		ksched_add_to_ready(thread);
+		switch_required = ksched_add_to_ready(thread);
+
+	arch_irq_restore(key);
+
+	/* Preemption point: run immediately when the change made a
+	 * ready thread outrank the current one.  (Never fires for the
+	 * priority-inheritance callers: inheritance only ever raises
+	 * the holder to the blocker's -- i.e. the current thread's --
+	 * priority, and disinheritance lowers the current thread.) */
+	if (switch_required)
+		eas_sched_yield();
 }
 
 void eas_thread_set_name(struct eas_thread *thread, const char *name)
@@ -158,6 +203,155 @@ void eas_thread_sp_set(struct eas_thread *thread, void *sp)
 	if (thread == NULL)
 		return;
 	thread->sp = sp;
+}
+
+/* ---- Lifecycle -----------------------------------------------------------*/
+
+/*
+ * Release every mutex @p thread holds, waking one waiter per mutex
+ * (the waiter acquires it on its next loop iteration).  IRQ-locked
+ * by the caller.
+ */
+static bool thread_release_mutexes(struct eas_thread *thread)
+{
+	bool switch_required = false;
+
+	while (!mlist_is_empty(&thread->mutex_list)) {
+		struct mlist_node *node = mlist_peek_head(&thread->mutex_list);
+		struct eas_mutex *mutex = mlist_entry(node, struct eas_mutex, list_node);
+
+		if (eas_mutex_force_release(mutex))
+			switch_required = true;
+	}
+
+	return switch_required;
+}
+
+/* Free a terminated thread's heap-owned memory (its static parts are
+ * the caller's business).  Stack first: the flags live in the TCB. */
+static void thread_free(struct eas_thread *thread)
+{
+	if (thread->flags & EAS_THREAD_FLAG_HEAP_STACK)
+		eas_free(thread->stack_base);
+	if (thread->flags & EAS_THREAD_FLAG_HEAP_TCB)
+		eas_free(thread);
+}
+
+void kthread_reap(void)
+{
+	struct mlist_node *pos;
+	struct mlist_node *tmp;
+
+	mlist_for_each_safe(&g_dead_list, pos, tmp) {
+		struct eas_thread *thread = mlist_entry(pos, struct eas_thread, state_node);
+
+		mlist_remove(&thread->state_node);
+		thread_free(thread);
+	}
+}
+
+void eas_thread_exit(void *retval)
+{
+	struct eas_thread *cur = g_current_thread;
+
+	if (cur == NULL || cur == g_idle_thread || arch_in_isr())
+		return;
+
+	unsigned int key = arch_irq_lock();
+
+	cur->exit_value = retval;
+	/* Waiters on held mutexes must not reference a dead TCB. */
+	thread_release_mutexes(cur);
+	ksched_detach_thread(cur);
+	mlist_append(&g_dead_list, &cur->state_node);
+
+	arch_irq_restore(key);
+
+	/* A preemption lock still held would park every future wake-up
+	 * on the deferred list forever (the holder can never run to
+	 * release it).  Drop it; eas_sched_unlock() may switch away
+	 * here already, which is fine -- the thread is off every list. */
+	while (eas_sched_locked())
+		eas_sched_unlock();
+
+	/* Switch away permanently.  On a real port this never returns:
+	 * the thread is on no scheduling list, so it cannot be picked
+	 * again.  (The host test stub does return; tests rely on that
+	 * to keep driving the scheduler.) */
+	arch_syscall_yield();
+}
+
+void eas_thread_delete(struct eas_thread *thread)
+{
+	if (thread == NULL || thread == g_idle_thread || arch_in_isr())
+		return;
+
+	if (thread == g_current_thread) {
+		eas_thread_exit(NULL);
+		return;
+	}
+
+	unsigned int key = arch_irq_lock();
+
+	/* A waiter woken from the target's mutexes may outrank us. */
+	bool switch_required = thread_release_mutexes(thread);
+	ksched_detach_thread(thread);
+
+	arch_irq_restore(key);
+
+	if (switch_required)
+		eas_sched_yield();
+
+	/* The target is not running on this (single) core, so its TCB
+	 * and stack are dormant and can be freed synchronously. */
+	thread_free(thread);
+}
+
+void eas_thread_suspend(struct eas_thread *thread)
+{
+	if (thread == NULL || thread == g_idle_thread || arch_in_isr())
+		return;
+
+	if (thread == g_current_thread) {
+		unsigned int key = arch_irq_lock();
+
+		ksched_stop_thread(thread);
+		arch_irq_restore(key);
+
+		/* A preemption lock held by the suspending thread would
+		 * deadlock the system exactly as in eas_thread_exit()
+		 * (and would keep the thread parked on resume): drop it.
+		 * The lock does not survive a self-suspend. */
+		while (eas_sched_locked())
+			eas_sched_unlock();
+
+		/* Switch away even under a preemption lock: this stack has
+		 * nothing left to execute until resume(). */
+		arch_syscall_yield();
+		return;
+	}
+
+	unsigned int key = arch_irq_lock();
+
+	if (!ksched_thread_is_stopped(thread))
+		ksched_stop_thread(thread);
+
+	arch_irq_restore(key);
+}
+
+void eas_thread_resume(struct eas_thread *thread)
+{
+	if (thread == NULL || arch_in_isr())
+		return;
+
+	unsigned int key = arch_irq_lock();
+
+	bool switch_required = ksched_unpark_thread(thread);
+
+	arch_irq_restore(key);
+
+	if (switch_required)
+		eas_sched_yield();
 }
 
 void eas_thread_sleep(uint32_t ms)

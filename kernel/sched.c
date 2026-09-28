@@ -25,7 +25,13 @@
 /** Ready queue (priority-ordered doubly-linked list). */
 static struct mlist g_ready_list;
 static struct mlist g_delay_list;
+/* Deferred-ready lot: threads readied while preemption is locked
+ * (see ksched_add_to_ready).  Not related to eas_thread_suspend(). */
 static struct mlist g_suspended_list;
+/* Threads parked by eas_thread_suspend() / eas_thread_exit() until
+ * eas_thread_resume() (or, for exited threads, the idle reaper)
+ * picks them up. */
+static struct mlist g_stopped_list;
 
 static unsigned int g_sched_lock_count;
 static unsigned int g_resched_needed;
@@ -62,6 +68,10 @@ static void idle_entry(void *arg)
 		 * priority ready thread -- which is the idle thread only when
 		 * there is truly nothing else to do. */
 		arch_cpu_idle();
+		/* Reclaim threads that exited since the last pass: their
+		 * stacks cannot be freed by themselves (see eas_thread_exit),
+		 * so the idle thread does it once they are dormant. */
+		kthread_reap();
 		eas_sched_yield();
 	}
 }
@@ -114,6 +124,7 @@ void ksched_init(void)
 	mlist_init(&g_ready_list);
 	mlist_init(&g_delay_list);
 	mlist_init(&g_suspended_list);
+	mlist_init(&g_stopped_list);
 
 	g_current_thread = NULL;
 	g_idle_thread = NULL;
@@ -206,6 +217,42 @@ bool ksched_thread_is_delayed(const struct eas_thread *thread)
 bool ksched_thread_is_suspended(const struct eas_thread *thread)
 {
 	return mlist_node_in(&thread->state_node, &g_suspended_list);
+}
+
+bool ksched_thread_is_stopped(const struct eas_thread *thread)
+{
+	return mlist_node_in(&thread->state_node, &g_stopped_list);
+}
+
+void ksched_detach_thread(struct eas_thread *thread)
+{
+	/* Unlink from whatever the thread is currently parked on --
+	 * mlist_remove resolves the owning list via the node itself, so
+	 * one code path covers the ready queue, the delay list, the
+	 * deferred-ready lot, the stopped list and any IPC waiters
+	 * list. */
+	if (mlist_node_in_list(&thread->wait_node))
+		mlist_remove(&thread->wait_node);
+	if (mlist_node_in_list(&thread->state_node))
+		mlist_remove(&thread->state_node);
+}
+
+bool ksched_stop_thread(struct eas_thread *thread)
+{
+	bool was_current = (thread == g_current_thread);
+
+	ksched_detach_thread(thread);
+	mlist_append(&g_stopped_list, &thread->state_node);
+	return was_current;
+}
+
+bool ksched_unpark_thread(struct eas_thread *thread)
+{
+	if (!ksched_thread_is_stopped(thread))
+		return false;
+
+	mlist_remove(&thread->state_node);
+	return ksched_add_to_ready(thread);
 }
 
 struct eas_thread *ksched_pick_next(void)

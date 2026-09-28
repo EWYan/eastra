@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
  */
 
@@ -17,6 +17,7 @@
  *     mutex held by a low-priority thread boosts the holder
  */
 
+#include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -215,6 +216,60 @@ static void test_priority_inheritance(void)
 	printk("  priority inheritance OK\n");
 }
 
+/* ---- scheduler-lock rejection -------------------------------------------- */
+
+static struct eas_mutex edeadlk_other;
+static struct eas_mutex edeadlk_self;
+static struct eas_thread edeadlk_thread;
+static char edeadlk_stack[1024];
+static volatile int edeadlk_holding;
+
+static void edeadlk_worker(void *arg)
+{
+	(void)arg;
+	eas_mutex_lock(&edeadlk_other, EAS_MUTEX_WAIT_FOREVER);
+	edeadlk_holding = 1;
+	for (;;)
+		eas_thread_sleep(1000);
+}
+
+static void test_lock_rejected_while_scheduler_locked(void)
+{
+	edeadlk_holding = 0;
+	eas_mutex_init(&edeadlk_other);
+	eas_mutex_init(&edeadlk_self);
+
+	eas_thread_create(&edeadlk_thread, "edlk", 5, edeadlk_stack, sizeof(edeadlk_stack),
+			  edeadlk_worker, NULL);
+
+	eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(200);
+	while (!edeadlk_holding && (int32_t)(eas_tick_get() - deadline) < 0)
+		eas_thread_sleep(10);
+	TEST_ASSERT_TRUE(edeadlk_holding, "helper holder never ran");
+
+	/* Blocking on a foreign-held mutex under the preemption lock is
+	 * rejected instead of corrupting the scheduler lists. */
+	eas_sched_lock();
+	TEST_ASSERT_EQ(eas_mutex_lock(&edeadlk_other, EAS_MUTEX_WAIT_FOREVER), EDEADLK,
+		       "blocking lock under sched lock not rejected");
+	/* A recursive lock by the caller's own mutex completes without
+	 * blocking, so it still works under the lock. */
+	TEST_ASSERT_EQ(eas_mutex_lock(&edeadlk_self, EAS_MUTEX_NO_WAIT), 0, "self lock failed");
+	TEST_ASSERT_EQ(eas_mutex_lock(&edeadlk_self, EAS_MUTEX_WAIT_FOREVER), 0,
+		       "recursive lock under sched lock failed");
+	eas_sched_unlock();
+
+	eas_mutex_unlock(&edeadlk_self);
+	eas_mutex_unlock(&edeadlk_self);
+
+	/* Cleanup also exercises force-release: the worker still holds
+	 * edeadlk_other, deleting it must free the mutex. */
+	eas_thread_delete(&edeadlk_thread);
+	TEST_ASSERT_NULL(edeadlk_other.holder, "helper mutex not force-released by delete");
+
+	printk("  lock rejected while scheduler locked OK\n");
+}
+
 /* ---- suite entry ------------------------------------------------------- */
 
 int test_mutex_run(void)
@@ -227,6 +282,7 @@ int test_mutex_run(void)
 	test_unlock_by_non_holder();
 	test_blocking_handoff();
 	test_priority_inheritance();
+	test_lock_rejected_while_scheduler_locked();
 
 	if (EAS_TEST_FAILURES() == 0)
 		printk("[test_mutex] ALL PASSED\n");
