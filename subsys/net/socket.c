@@ -387,7 +387,6 @@ int accept(int s, struct sockaddr *addr, socklen_t *addrlen)
 	struct sock_acc_ent *ent;
 	struct sock_slot *slot;
 	struct tcp_sock *tcp;
-	int fd;
 
 	net_lock();
 	slot = slot_get(s);
@@ -412,18 +411,26 @@ int accept(int s, struct sockaddr *addr, socklen_t *addrlen)
 
 	tcp = ent->tcp;
 	{
-		/* Peer address and descriptor are read under the lock:
-		 * after the unlock another thread may close the socket. */
+		/* Peer address, descriptor and the queue entry are all
+		 * handled under the lock: after the unlock another
+		 * thread may close the listener, whose drain releases
+		 * the child's slot too -- slot_by_tcp() must not be
+		 * called on an unlocked view. */
 		uint32_t rip = tcp->remote_ip;
 		uint16_t rport = tcp->remote_port;
+		struct sock_slot *cslot = slot_by_tcp(tcp);
+		int fd;
 
 		memp_free(MEMPOOL_DESC(sock_acc_pool), ent);
 		net_unlock();
 
+		if (cslot == NULL)
+			return -EBADF; /* released concurrently */
+		fd = (int)(cslot - sockets);
+
 		sock_addr_put(addr, addrlen, rip, rport);
-		fd = (int)(slot_by_tcp(tcp) - sockets);
+		return fd;
 	}
-	return fd;
 }
 
 int connect(int s, const struct sockaddr *addr, socklen_t addrlen)
@@ -477,21 +484,32 @@ int connect(int s, const struct sockaddr *addr, socklen_t addrlen)
 
 /* ---- Send ------------------------------------------------------------------ */
 
-static int sock_stream_send(struct sock_slot *slot, const void *buf, size_t len)
+/* Stream send with memory-pressure retries.  The descriptor is
+ * re-validated on every attempt and the core lock is released around
+ * the wait: sleeping with the net lock held would stall the net
+ * thread -- exactly the thread that has to drain the queues and free
+ * the buffers we are waiting for.  A concurrent close surfaces as
+ * -EBADF, matching recvfrom's re-validation idiom. */
+static int sock_stream_send(int s, const void *buf, size_t len)
 {
-	/* tcp_send() takes a 16-bit length; accept the rest on the
-	 * next call (POSIX-style partial send). */
 	unsigned int tries;
 
 	if (len > 0xFFFFu)
 		len = 0xFFFFu;
 
 	for (tries = 0;; tries++) {
+		struct sock_slot *slot;
 		net_err_t err;
 
 		net_lock();
+		slot = slot_get(s);
+		if (slot == NULL || slot->type != SOCK_STREAM) {
+			net_unlock();
+			return -EBADF;
+		}
 		err = tcp_send(slot->tcp, buf, (uint16_t)len);
 		net_unlock();
+
 		if (err == NET_ERR_OK)
 			return (int)len;
 		if (err != NET_ERR_MEM && err != NET_ERR_BUF)
@@ -502,41 +520,54 @@ static int sock_stream_send(struct sock_slot *slot, const void *buf, size_t len)
 	}
 }
 
-static int sock_dgram_sendto(struct sock_slot *slot, const void *buf, size_t len,
-			     const struct sockaddr *addr, socklen_t addrlen)
+static int sock_dgram_sendto(int s, const void *buf, size_t len, const struct sockaddr *addr,
+			     socklen_t addrlen)
 {
+	struct sock_slot *slot;
 	struct nbuf *nb;
-	uint32_t ip;
-	uint16_t port;
+	uint32_t ip = 0;
+	uint16_t port = 0;
 	net_err_t err;
 
 	if (len > 0xFFFFu)
 		return -EMSGSIZE;
 
+	net_lock();
+	slot = slot_get(s);
+	if (slot == NULL || slot->type != SOCK_DGRAM) {
+		net_unlock();
+		return slot == NULL ? -EBADF : -EISCONN;
+	}
+
 	if (addr != NULL) {
-		if (sock_addr_get(addr, addrlen, &ip, &port) < 0)
+		if (sock_addr_get(addr, addrlen, &ip, &port) < 0) {
+			net_unlock();
 			return -EINVAL;
+		}
 	} else if (slot->udp->remote_ip != 0) {
 		ip = slot->udp->remote_ip;
 		port = slot->udp->remote_port;
 	} else {
+		net_unlock();
 		return -EDESTADDRREQ;
 	}
 
-	/* Caller holds the net lock (recursive); implicit bind first --
-	 * udp_sendto() refuses unbound sockets. */
+	/* Implicit bind first -- udp_sendto() refuses unbound sockets. */
 	err = sock_ensure_bound(slot);
-	if (err != NET_ERR_OK)
+	if (err != NET_ERR_OK) {
+		net_unlock();
 		return net_err_to_errno(err);
+	}
 
 	nb = nbuf_alloc(NET_NBUF_HEADROOM, (uint16_t)len);
-	if (nb == NULL)
+	if (nb == NULL) {
+		net_unlock();
 		return -ENOMEM;
+	}
 	/* nbuf_put() publishes the payload into nb->len (the raw-API
 	 * idiom; a fresh nbuf has len 0 and only capacity). */
 	memcpy(nbuf_put(nb, (uint16_t)len), buf, len);
 
-	net_lock();
 	err = udp_sendto(slot->udp, nb, ip, port);
 	net_unlock();
 	if (err != NET_ERR_OK)
@@ -547,41 +578,32 @@ static int sock_dgram_sendto(struct sock_slot *slot, const void *buf, size_t len
 int send(int s, const void *buf, size_t len)
 {
 	struct sock_slot *slot;
-	int ret;
+	uint8_t type;
 
+	/* Only pick the protocol branch under the lock: both send
+	 * helpers re-validate the descriptor themselves and must run
+	 * WITHOUT the core lock held (the stream path waits under
+	 * memory pressure). */
 	net_lock();
 	slot = slot_get(s);
 	if (slot == NULL) {
 		net_unlock();
 		return -EBADF;
 	}
-	if (slot->type == SOCK_STREAM)
-		ret = sock_stream_send(slot, buf, len);
-	else
-		ret = sock_dgram_sendto(slot, buf, len, NULL, 0);
+	type = slot->type;
 	net_unlock();
 
-	return ret;
+	if (type == SOCK_STREAM)
+		return sock_stream_send(s, buf, len);
+	return sock_dgram_sendto(s, buf, len, NULL, 0);
 }
 
 int sendto(int s, const void *buf, size_t len, const struct sockaddr *addr, socklen_t addrlen)
 {
-	struct sock_slot *slot;
-	int ret;
-
 	if (addr == NULL)
 		return send(s, buf, len);
 
-	net_lock();
-	slot = slot_get(s);
-	if (slot == NULL || slot->type != SOCK_DGRAM) {
-		net_unlock();
-		return slot == NULL ? -EBADF : -EISCONN;
-	}
-	ret = sock_dgram_sendto(slot, buf, len, addr, addrlen);
-	net_unlock();
-
-	return ret;
+	return sock_dgram_sendto(s, buf, len, addr, addrlen);
 }
 
 /* ---- Receive ---------------------------------------------------------------- */
