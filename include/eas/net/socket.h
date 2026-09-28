@@ -6,8 +6,8 @@
  * @file
  * @brief BSD-style socket API over the raw TCP/UDP layers
  *
- * A small sequential (blocking) socket interface in the POSIX shape:
- * calls return 0 / a byte count on success and a negative errno on
+ * A small sequential socket interface in the POSIX shape: calls
+ * return 0 / a byte count on success and a negative errno on
  * failure -- the mapping the stack's internal net_err_t values are
  * meant to feed at this boundary (see eas/net/err.h).
  *
@@ -26,6 +26,14 @@
  * Streams need the peer to behave: send() only accepts bytes into
  * the stack (window and peer permitting) and recv() returns 0 once
  * the peer closed, so a connection reset surfaces as -ECONNRESET.
+ *
+ * Beyond the blocking calls, sockets support non-blocking operation
+ * (fcntl O_NONBLOCK), receive/send timeouts and a last-error query
+ * (setsockopt/getsockopt), and readiness multiplexing via poll() --
+ * with select() layered on top of it.  poll()'s wait granularity is
+ * SOCKET_CLOSE_POLL_MS: the layer has no per-socket state-changed
+ * callback, so a sleeping rescan (the connect() idiom of this
+ * stack) is what a timeout waits on.
  */
 
 #ifndef NET_SOCKET_H
@@ -48,6 +56,7 @@ extern "C" {
 #define SOCK_DGRAM 2
 
 typedef uint32_t socklen_t;
+typedef uint32_t nfds_t;
 
 /** Generic address; cast to struct sockaddr_in for AF_INET. */
 struct sockaddr {
@@ -65,6 +74,171 @@ struct sockaddr_in {
 	struct in_addr sin_addr; /**< Address, network byte order. */
 	uint8_t sin_zero[8];     /**< Unused; must be zero.       */
 };
+
+/* ---- fcntl(): non-blocking mode ------------------------------------------ */
+
+/* Our own ABI values (bare-metal builds have no system fcntl.h). */
+#ifndef F_GETFL
+#define F_GETFL 3
+#endif
+#ifndef F_SETFL
+#define F_SETFL 4
+#endif
+#ifndef O_NONBLOCK
+#define O_NONBLOCK 0x4000
+#endif
+
+/**
+ * @brief Manipulate a socket's status flags.
+ *
+ * Only O_NONBLOCK is supported: set it with F_SETFL (other bits in
+ * @p arg are ignored) and query it with F_GETFL.  A non-blocking
+ * socket makes accept()/connect()/recv()/send() report -EAGAIN
+ * instead of waiting; poll()/select() are unaffected.
+ *
+ * @return The flag word (F_GETFL), 0 (F_SETFL), or negative errno.
+ */
+int fcntl(int s, int cmd, ...);
+
+/* ---- setsockopt() / getsockopt() ------------------------------------------ */
+
+/* Our own ABI values, following the usual numbering. */
+#ifndef SOL_SOCKET
+#define SOL_SOCKET 0xFFF
+#endif
+
+/** Receive timeout (struct timeval); {0,0} blocks forever. */
+#define SO_RCVTIMEO 0x1006
+/** Send timeout (struct timeval); {0,0} = the built-in retry bound. */
+#define SO_SNDTIMEO 0x1007
+/** Last error of an asynchronous operation, read-and-report. */
+#define SO_ERROR 0x1009
+
+#ifndef IPPROTO_TCP
+#define IPPROTO_TCP 6
+#endif
+
+/** Accepted and reported, but a no-op: the stack has no Nagle
+ *  algorithm -- segments always go out immediately. */
+#define TCP_NODELAY 1
+
+/** Time specification for the SO_*TIMEO options. */
+struct timeval {
+	long tv_sec;  /**< Whole seconds.        */
+	long tv_usec; /**< Microseconds [0, 1e6). */
+};
+
+/**
+ * @brief Set a socket option.
+ *
+ * SOL_SOCKET: SO_RCVTIMEO / SO_SNDTIMEO bound how long accept(),
+ * recv() and send() wait before returning -EAGAIN; @p optval is a
+ * struct timeval whose {0,0} restores blocking-forever (and, for
+ * send, the built-in retry bound).  IPPROTO_TCP: TCP_NODELAY is
+ * accepted for stream sockets (stored, no functional effect).
+ *
+ * @return 0 or negative errno (-ENOPROTOOPT for unknown options).
+ */
+int setsockopt(int s, int level, int optname, const void *optval, socklen_t optlen);
+
+/**
+ * @brief Query a socket option.
+ *
+ * SO_ERROR reports the pending asynchronous error: -ECONNABORTED
+ * once a stream connection died, 0 otherwise.  Timeouts come back
+ * as struct timeval.  @p *optlen is updated with the written size.
+ *
+ * @return 0 or negative errno.
+ */
+int getsockopt(int s, int level, int optname, void *optval, socklen_t *optlen);
+
+/* ---- poll() / select() ----------------------------------------------------- */
+
+/* Our own ABI values, following the usual numbering. */
+#ifndef POLLIN
+#define POLLIN 0x001
+#endif
+#ifndef POLLOUT
+#define POLLOUT 0x004
+#endif
+#ifndef POLLERR
+#define POLLERR 0x008
+#endif
+#ifndef POLLHUP
+#define POLLHUP 0x010
+#endif
+#ifndef POLLNVAL
+#define POLLNVAL 0x020
+#endif
+
+/** One descriptor watched by poll(). */
+struct pollfd {
+	int fd;        /**< Socket descriptor.                          */
+	short events;  /**< Requested POLLIN / POLLOUT.                 */
+	short revents; /**< Returned: occurred events, or POLLNVAL.     */
+};
+
+/**
+ * @brief Wait for readiness on a set of sockets.
+ *
+ * Streams report POLLIN when data is queued, the peer closed (recv
+ * would return 0) or the connection died; POLLOUT once the
+ * handshake reached ESTABLISHED.  Datagram sockets are always
+ * writable and readable when a datagram is queued.  Unknown
+ * descriptors report POLLNVAL.  Only requested events (plus
+ * POLLNVAL) are reported in @p revents.
+ *
+ * @param fds      Array of pollfd entries; @p revents is filled in.
+ * @param nfds     Number of entries.
+ * @param timeout  -1 block until ready, 0 scan once, else
+ *                 milliseconds to wait (granularity
+ *                 SOCKET_CLOSE_POLL_MS).
+ *
+ * @return Number of entries with non-zero @p revents, or negative
+ *         errno (0 on timeout).
+ */
+int poll(struct pollfd *fds, nfds_t nfds, int timeout);
+
+/** Descriptor-set size for select(); descriptors are always smaller. */
+#define FD_SETSIZE 32
+
+/** A set of socket descriptors (select). */
+typedef struct {
+	uint32_t bits[FD_SETSIZE / 32];
+} fd_set;
+
+#define FD_SET(n, p)                                             \
+	do {                                                     \
+		if ((n) >= 0 && (n) < FD_SETSIZE)                \
+			(p)->bits[(n) / 32] |= 1u << ((n) % 32); \
+	} while (0)
+
+#define FD_CLR(n, p)                                                \
+	do {                                                        \
+		if ((n) >= 0 && (n) < FD_SETSIZE)                   \
+			(p)->bits[(n) / 32] &= ~(1u << ((n) % 32)); \
+	} while (0)
+
+#define FD_ISSET(n, p) \
+	((n) >= 0 && (n) < FD_SETSIZE ? (int)(((p)->bits[(n) / 32] >> ((n) % 32)) & 1u) : 0)
+
+#define FD_ZERO(p)                                                    \
+	do {                                                          \
+		for (unsigned int _i = 0; _i < FD_SETSIZE / 32; _i++) \
+			(p)->bits[_i] = 0;                            \
+	} while (0)
+
+/**
+ * @brief Wait for readiness (poll() in fd_set clothing).
+ *
+ * readfds maps to POLLIN, writefds to POLLOUT and exceptfds to
+ * POLLERR / POLLNVAL.  @p nfds is accepted but not interpreted
+ * (descriptors never reach FD_SETSIZE).  @p timeout is not modified
+ * on return.
+ *
+ * @return Number of ready descriptors, 0 on timeout, negative errno.
+ */
+int select(int nfds, fd_set *readfds, fd_set *writefds, fd_set *exceptfds, struct timeval *timeout);
 
 /**
  * @brief Create a socket.

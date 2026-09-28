@@ -21,9 +21,11 @@
  */
 
 #include <errno.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <string.h>
 
+#include <eas/clock.h>
 #include <eas/config.h>
 #include <eas/dlist.h>
 #include <eas/net/net.h>
@@ -74,6 +76,10 @@ struct sock_slot {
 	struct eas_sem sem;   /**< Wake-up for blocked calls.       */
 	struct dlist rxq;     /**< Queued sock_rx_ent.              */
 	struct dlist acceptq; /**< Queued sock_acc_ent (listeners). */
+	bool nonblocking;     /**< fcntl(O_NONBLOCK).                       */
+	uint32_t rcvto_ms;    /**< SO_RCVTIMEO; 0 = wait forever.         */
+	uint32_t sndto_ms;    /**< SO_SNDTIMEO; 0 = built-in retry bound. */
+	bool tcp_nodelay;     /**< TCP_NODELAY (stored; no Nagle to disable). */
 };
 
 static struct sock_slot sockets[SOCKET_MAX];
@@ -106,6 +112,10 @@ static struct sock_slot *slot_alloc(uint8_t type)
 			continue;
 		slot->used = true;
 		slot->type = type;
+		slot->nonblocking = false;
+		slot->rcvto_ms = 0;
+		slot->sndto_ms = 0;
+		slot->tcp_nodelay = false;
 		dlist_init(&slot->rxq);
 		dlist_init(&slot->acceptq);
 		eas_sem_init(&slot->sem, 0, 0x7FFFu);
@@ -168,6 +178,13 @@ static net_err_t sock_ensure_bound(struct sock_slot *slot)
 		return udp_bind(slot->udp, 0, 0);
 	}
 	return NET_ERR_OK;
+}
+
+/* Millisecond option value -> semaphore wait.  0 means "block
+ * forever" (a {0,0} timeval restores blocking per POSIX). */
+static eas_tick_t sock_timeout_ticks(uint32_t ms)
+{
+	return (ms == 0) ? EAS_SEM_WAIT_FOREVER : EAS_MS_TO_TICKS(ms);
 }
 
 /* ---- sockaddr helpers ---------------------------------------------------- */
@@ -399,8 +416,22 @@ int accept(int s, struct sockaddr *addr, socklen_t *addrlen)
 		ent = (struct sock_acc_ent *)dlist_remove_head(&slot->acceptq);
 		if (ent != NULL)
 			break;
-		net_unlock();
-		eas_sem_take(&slot->sem, EAS_SEM_WAIT_FOREVER);
+		{
+			bool nb = slot->nonblocking;
+			eas_tick_t to = sock_timeout_ticks(slot->rcvto_ms);
+
+			net_unlock();
+			if (nb)
+				return -EAGAIN;
+			if (eas_sem_take(&slot->sem, to) != 0) {
+				/* Timed out; report -EBADF if the
+				 * listener closed while we waited. */
+				net_lock();
+				slot = slot_get(s);
+				net_unlock();
+				return slot == NULL ? -EBADF : -EAGAIN;
+			}
+		}
 		net_lock();
 		slot = slot_get(s);
 		if (slot == NULL) {
@@ -455,10 +486,29 @@ int connect(int s, const struct sockaddr *addr, socklen_t addrlen)
 		return net_err_to_errno(err);
 	}
 	if (slot->type == SOCK_STREAM) {
+		bool nb = slot->nonblocking;
+
 		err = tcp_connect(slot->tcp, ip, port);
 		net_unlock();
 		if (err != NET_ERR_OK)
 			return net_err_to_errno(err);
+
+		if (nb) {
+			/* The handshake proceeds in the net thread;
+			 * completion (or refusal) is observed through
+			 * poll()/select() (POLLOUT / POLLERR) or
+			 * getsockopt(SO_ERROR). */
+			struct sock_slot *cur;
+			uint8_t state = TCP_CLOSED;
+
+			net_lock();
+			cur = slot_get(s);
+			if (cur != NULL)
+				state = cur->tcp->state;
+			net_unlock();
+
+			return (state == TCP_ESTABLISHED) ? 0 : -EINPROGRESS;
+		}
 
 		/* The handshake completes in the net thread; the stack
 		 * aborts to CLOSED when its SYN retries run out. */
@@ -492,6 +542,7 @@ int connect(int s, const struct sockaddr *addr, socklen_t addrlen)
  * -EBADF, matching recvfrom's re-validation idiom. */
 static int sock_stream_send(int s, const void *buf, size_t len)
 {
+	eas_tick_t start = eas_tick_get();
 	unsigned int tries;
 
 	if (len > 0xFFFFu)
@@ -500,6 +551,8 @@ static int sock_stream_send(int s, const void *buf, size_t len)
 	for (tries = 0;; tries++) {
 		struct sock_slot *slot;
 		net_err_t err;
+		bool nb;
+		uint32_t sndto;
 
 		net_lock();
 		slot = slot_get(s);
@@ -507,6 +560,8 @@ static int sock_stream_send(int s, const void *buf, size_t len)
 			net_unlock();
 			return -EBADF;
 		}
+		nb = slot->nonblocking;
+		sndto = slot->sndto_ms;
 		err = tcp_send(slot->tcp, buf, (uint16_t)len);
 		net_unlock();
 
@@ -514,8 +569,18 @@ static int sock_stream_send(int s, const void *buf, size_t len)
 			return (int)len;
 		if (err != NET_ERR_MEM && err != NET_ERR_BUF)
 			return net_err_to_errno(err);
-		if (tries >= SOCKET_SEND_POLLS)
+		if (nb)
+			return -EAGAIN;
+
+		/* SO_SNDTIMEO bounds the whole wait (-EAGAIN on
+		 * expiry); without it the built-in poll bound applies
+		 * (-ENOMEM, nothing queued). */
+		if (sndto != 0) {
+			if (CLOCK_EXPIRED(start + EAS_MS_TO_TICKS(sndto), eas_tick_get()))
+				return -EAGAIN;
+		} else if (tries >= SOCKET_SEND_POLLS) {
 			return -ENOMEM;
+		}
 		eas_thread_sleep(SOCKET_CLOSE_POLL_MS);
 	}
 }
@@ -701,8 +766,22 @@ int recvfrom(int s, void *buf, size_t len, struct sockaddr *src_addr, socklen_t 
 			}
 		}
 
-		net_unlock();
-		eas_sem_take(&slot->sem, EAS_SEM_WAIT_FOREVER);
+		{
+			bool nb = slot->nonblocking;
+			eas_tick_t to = sock_timeout_ticks(slot->rcvto_ms);
+
+			net_unlock();
+			if (nb)
+				return -EAGAIN;
+			if (eas_sem_take(&slot->sem, to) != 0) {
+				/* Timed out; report -EBADF if the
+				 * socket closed while we waited. */
+				net_lock();
+				slot = slot_get(s);
+				net_unlock();
+				return slot == NULL ? -EBADF : -EAGAIN;
+			}
+		}
 		net_lock();
 		slot = slot_get(s);
 		if (slot == NULL) {
@@ -755,4 +834,334 @@ int closesocket(int s)
 	net_unlock();
 
 	return net_err_to_errno(err);
+}
+
+/* ---- fcntl / socket options ----------------------------------------------- */
+
+int fcntl(int s, int cmd, ...)
+{
+	struct sock_slot *slot;
+	int arg = 0;
+	va_list ap;
+	int ret;
+
+	va_start(ap, cmd);
+	if (cmd == F_SETFL)
+		arg = va_arg(ap, int);
+	va_end(ap);
+
+	net_lock();
+	slot = slot_get(s);
+	if (slot == NULL) {
+		net_unlock();
+		return -EBADF;
+	}
+
+	switch (cmd) {
+		case F_GETFL:
+			ret = slot->nonblocking ? O_NONBLOCK : 0;
+			break;
+		case F_SETFL:
+			slot->nonblocking = (arg & O_NONBLOCK) != 0;
+			ret = 0;
+			break;
+		default:
+			ret = -EINVAL;
+			break;
+	}
+	net_unlock();
+
+	return ret;
+}
+
+/* Milliseconds <-> timeval conversion for the SO_*TIMEO options. */
+static uint32_t sock_timeval_ms(const struct timeval *tv)
+{
+	uint64_t ms = (uint64_t)tv->tv_sec * 1000u + (uint64_t)(tv->tv_usec + 999) / 1000u;
+
+	return (ms > UINT32_MAX) ? UINT32_MAX : (uint32_t)ms;
+}
+
+static int sock_put_int(void *optval, socklen_t *optlen, int value)
+{
+	socklen_t n = *optlen;
+
+	if (n > sizeof(value))
+		n = sizeof(value);
+	memcpy(optval, &value, n);
+	*optlen = n;
+	return 0;
+}
+
+static int sock_put_timeval(void *optval, socklen_t *optlen, uint32_t ms)
+{
+	struct timeval tv;
+
+	if (*optlen < sizeof(tv))
+		return -EINVAL;
+	tv.tv_sec = (long)(ms / 1000u);
+	tv.tv_usec = (long)((ms % 1000u) * 1000u);
+	memcpy(optval, &tv, sizeof(tv));
+	*optlen = sizeof(tv);
+	return 0;
+}
+
+int setsockopt(int s, int level, int optname, const void *optval, socklen_t optlen)
+{
+	struct sock_slot *slot;
+	int ret;
+
+	net_lock();
+	slot = slot_get(s);
+	if (slot == NULL) {
+		net_unlock();
+		return -EBADF;
+	}
+
+	switch (level) {
+		case SOL_SOCKET:
+			switch (optname) {
+				case SO_RCVTIMEO:
+				case SO_SNDTIMEO: {
+					const struct timeval *tv = optval;
+
+					if (tv == NULL || optlen < sizeof(*tv) || tv->tv_sec < 0 ||
+					    tv->tv_usec < 0) {
+						ret = -EINVAL;
+						break;
+					}
+					if (optname == SO_RCVTIMEO)
+						slot->rcvto_ms = sock_timeval_ms(tv);
+					else
+						slot->sndto_ms = sock_timeval_ms(tv);
+					ret = 0;
+					break;
+				}
+				default:
+					ret = -ENOPROTOOPT;
+					break;
+			}
+			break;
+
+		case IPPROTO_TCP:
+			if (slot->type != SOCK_STREAM || optname != TCP_NODELAY) {
+				ret = -ENOPROTOOPT;
+				break;
+			}
+			if (optval == NULL || optlen < sizeof(int)) {
+				ret = -EINVAL;
+				break;
+			}
+			/* Stored and reported, but a no-op: segments always go
+			 * out immediately (the stack has no Nagle algorithm). */
+			slot->tcp_nodelay = (*(const int *)optval != 0);
+			ret = 0;
+			break;
+
+		default:
+			ret = -ENOPROTOOPT;
+			break;
+	}
+
+	net_unlock();
+	return ret;
+}
+
+int getsockopt(int s, int level, int optname, void *optval, socklen_t *optlen)
+{
+	struct sock_slot *slot;
+	int ret;
+
+	if (optval == NULL || optlen == NULL)
+		return -EINVAL;
+
+	net_lock();
+	slot = slot_get(s);
+	if (slot == NULL) {
+		net_unlock();
+		return -EBADF;
+	}
+
+	switch (level) {
+		case SOL_SOCKET:
+			switch (optname) {
+				case SO_ERROR: {
+					/* Derived, nothing stored to clear: a dead
+					 * stream connection reports ECONNABORTED until
+					 * the socket is gone. */
+					int err = 0;
+
+					if (slot->type == SOCK_STREAM &&
+					    slot->tcp->state == TCP_CLOSED)
+						err = ECONNABORTED;
+					ret = sock_put_int(optval, optlen, err);
+					break;
+				}
+				case SO_RCVTIMEO:
+					ret = sock_put_timeval(optval, optlen, slot->rcvto_ms);
+					break;
+				case SO_SNDTIMEO:
+					ret = sock_put_timeval(optval, optlen, slot->sndto_ms);
+					break;
+				default:
+					ret = -ENOPROTOOPT;
+					break;
+			}
+			break;
+
+		case IPPROTO_TCP:
+			if (slot->type != SOCK_STREAM || optname != TCP_NODELAY) {
+				ret = -ENOPROTOOPT;
+				break;
+			}
+			ret = sock_put_int(optval, optlen, slot->tcp_nodelay ? 1 : 0);
+			break;
+
+		default:
+			ret = -ENOPROTOOPT;
+			break;
+	}
+
+	net_unlock();
+	return ret;
+}
+
+/* ---- poll / select --------------------------------------------------------- */
+
+/* Resolve the requested events against the slot's current state
+ * (caller holds the net lock). */
+static short sock_poll_events(struct sock_slot *slot, short events)
+{
+	short revents = 0;
+
+	if ((events & POLLIN) != 0) {
+		bool readable = dlist_peek_head(&slot->rxq) != NULL;
+
+		if (!readable && slot->type == SOCK_STREAM) {
+			uint8_t state = slot->tcp->state;
+
+			/* Peer FIN (CLOSE_WAIT and beyond) reads as
+			 * EOF; a dead connection reads as -ECONNRESET
+			 * -- both are immediately "readable", the dead
+			 * one signals POLLERR as well. */
+			if (state >= TCP_CLOSE_WAIT) {
+				readable = true;
+				if (state == TCP_CLOSED)
+					revents |= POLLERR;
+			}
+		}
+		if (readable)
+			revents |= POLLIN;
+	}
+
+	if ((events & POLLOUT) != 0) {
+		bool writable = (slot->type == SOCK_DGRAM) || (slot->tcp->state == TCP_ESTABLISHED);
+
+		if (writable)
+			revents |= POLLOUT;
+	}
+
+	return revents;
+}
+
+int poll(struct pollfd *fds, nfds_t nfds, int timeout)
+{
+	eas_tick_t deadline = 0;
+	bool bounded = (timeout > 0);
+
+	if (fds == NULL || nfds == 0)
+		return -EINVAL;
+
+	if (bounded)
+		deadline = eas_tick_get() + EAS_MS_TO_TICKS((uint32_t)timeout);
+
+	/* Readiness is re-scanned every SOCKET_CLOSE_POLL_MS: the
+	 * layer has no per-socket state-changed callback, so a
+	 * sleeping rescan is the connect()-style idiom of this
+	 * stack. */
+	for (;;) {
+		int nready = 0;
+
+		net_lock();
+		for (nfds_t i = 0; i < nfds; i++) {
+			struct sock_slot *slot = slot_get(fds[i].fd);
+
+			fds[i].revents =
+				(slot == NULL) ? POLLNVAL : sock_poll_events(slot, fds[i].events);
+			if (fds[i].revents != 0)
+				nready++;
+		}
+		net_unlock();
+
+		if (nready != 0 || timeout == 0)
+			return nready;
+
+		if (bounded && CLOCK_EXPIRED(deadline, eas_tick_get()))
+			return 0;
+
+		eas_thread_sleep(SOCKET_CLOSE_POLL_MS);
+	}
+}
+
+int select(int nfds, fd_set *readfds, fd_set *writefds, fd_set *exceptfds, struct timeval *timeout)
+{
+	struct pollfd fds[FD_SETSIZE];
+	nfds_t n = 0;
+	int to_ms = -1;
+	int ret;
+
+	(void)nfds; /* descriptors never reach FD_SETSIZE */
+
+	for (int i = 0; i < FD_SETSIZE; i++) {
+		short events = 0;
+
+		if (readfds != NULL && FD_ISSET(i, readfds) != 0)
+			events |= POLLIN;
+		if (writefds != NULL && FD_ISSET(i, writefds) != 0)
+			events |= POLLOUT;
+
+		if (events == 0)
+			continue;
+		fds[n].fd = i;
+		fds[n].events = events;
+		fds[n].revents = 0;
+		n++;
+	}
+
+	if (timeout != NULL) {
+		if (timeout->tv_sec < 0 || timeout->tv_usec < 0)
+			return -EINVAL;
+		to_ms = (int)sock_timeval_ms(timeout);
+	}
+
+	ret = poll(fds, n, to_ms);
+	if (ret <= 0) {
+		/* Timeout (or error): POSIX leaves all sets empty. */
+		if (readfds != NULL)
+			FD_ZERO(readfds);
+		if (writefds != NULL)
+			FD_ZERO(writefds);
+		if (exceptfds != NULL)
+			FD_ZERO(exceptfds);
+		return ret;
+	}
+
+	{
+		int out = 0;
+
+		for (nfds_t i = 0; i < n; i++) {
+			if (fds[i].revents == 0)
+				continue;
+
+			if ((fds[i].revents & POLLIN) != 0 && readfds != NULL)
+				FD_SET(fds[i].fd, readfds);
+			if ((fds[i].revents & POLLOUT) != 0 && writefds != NULL)
+				FD_SET(fds[i].fd, writefds);
+			if ((fds[i].revents & (POLLERR | POLLHUP | POLLNVAL)) != 0 &&
+			    exceptfds != NULL)
+				FD_SET(fds[i].fd, exceptfds);
+			out++;
+		}
+		return out;
+	}
 }
