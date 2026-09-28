@@ -54,8 +54,12 @@ the fragment, not the .config.
 ## Build verification
 
 - Style check (run before committing C/C++/CMake changes):
-  - `python scripts/check_style.py` must report all files clean
-    (`--fix-c` reformats C/C++ in place).
+  - While iterating, check only the uncommitted work (fast):
+    `python scripts/check_style.py --diff`
+    (`--fix-c --diff` reformats those C/C++ files in place;
+    `--diff <rev>` / `--diff A..B` check a commit or range).
+  - `python scripts/check_style.py` (whole tree) must report all
+    files clean before a release or a push.
 - Target builds and host unit tests: **do not run them yourself.**  After
   committing, remind the user to run:
   - `cmake -B build/qemu_riscv64 -DBOARD=qemu/riscv64 && cmake --build build/qemu_riscv64`
