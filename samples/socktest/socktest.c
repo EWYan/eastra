@@ -4,7 +4,7 @@
 
 /**
  * @file
- * @brief "socktcp" / "sockudp" shell commands -- socket API tests
+ * @brief "socktcp" / "sockudp" / "sockpoll" shell commands -- socket API tests
  *
  * The socket-layer twin of the raw-API test_tcp/test_udp commands,
  * speaking the same host-side peers (scripts/test_net_helper.py):
@@ -15,6 +15,9 @@
  *      "pong-from-guest" for its "ping-from-host".
  *   2. sockudp: sends three datagrams of increasing size to the
  *      host echo server on :7777 and verifies each comes back.
+ *   3. sockpoll: non-blocking surface -- O_NONBLOCK connect
+ *      (EINPROGRESS) completed via poll(POLLOUT), -EAGAIN recv,
+ *      SO_RCVTIMEO, poll(POLLIN) and select() read/write readiness.
  *
  * Start the helper first; the commands block on the socket calls
  * (that is the API under test).
@@ -23,6 +26,7 @@
  *              --bind-ip <pc-ip>
  *          $ socktcp <pc-ip>
  *          $ sockudp <pc-ip>
+ *          $ sockpoll <pc-ip>
  */
 
 #include <errno.h>
@@ -247,5 +251,149 @@ static void sockudp_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 	printk("[sockudp] done\n");
 }
 
+/* ---- sockpoll ------------------------------------------------------------ */
+
+/*
+ * Exercises the non-blocking / multiplexing surface against the same
+ * helper server: O_NONBLOCK (EAGAIN), SO_RCVTIMEO, poll() readiness,
+ * select() writability and a non-blocking connect's EINPROGRESS.
+ */
+static void sockpoll_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
+{
+	static const char hello[] = "hello eastra tcp";
+	static const char pong[] = "pong";
+	uint32_t peer_ip = NET_MAKE_IP(10, 0, 2, 2);
+	char buf[64];
+	int s, rc;
+
+	(void)self;
+
+	if (argc > 2 || (argc == 2 && !ipv4_parse(argv[1], &peer_ip))) {
+		printk("usage: sockpoll [a.b.c.d]\n");
+		return;
+	}
+
+	/* ---- non-blocking connect: EINPROGRESS, poll for writability ---- */
+	s = socket(AF_INET, SOCK_STREAM, 0);
+	if (s < 0) {
+		sock_perr("socket", s);
+		return;
+	}
+	rc = fcntl(s, F_SETFL, O_NONBLOCK);
+	if (rc < 0) {
+		sock_perr("fcntl F_SETFL", rc);
+		closesocket(s);
+		return;
+	}
+	{
+		struct sockaddr_in dst;
+		struct pollfd pfd;
+		int alen = sock_fill_addr(&dst, peer_ip, TCP_SRV_PORT);
+
+		rc = connect(s, (struct sockaddr *)&dst, (socklen_t)alen);
+		if (rc == -EINPROGRESS) {
+			printk("  connect: EINPROGRESS (expected)\n");
+		} else if (rc < 0) {
+			sock_perr("connect (helper running?)", rc);
+			closesocket(s);
+			return;
+		}
+
+		pfd.fd = s;
+		pfd.events = POLLOUT;
+		pfd.revents = 0;
+		rc = poll(&pfd, 1, 3000);
+		if (rc < 0 || !(pfd.revents & POLLOUT)) {
+			sock_perr("poll POLLOUT (handshake)", rc);
+			closesocket(s);
+			return;
+		}
+		printk("  poll POLLOUT OK (handshake done)\n");
+	}
+
+	/* ---- non-blocking recv on a silent socket: -EAGAIN ---- */
+	rc = recv(s, buf, sizeof(buf));
+	if (rc != -EAGAIN) {
+		printk("  FAIL: non-blocking recv: %d (expected -EAGAIN)\n", rc);
+		closesocket(s);
+		return;
+	}
+	printk("  non-blocking recv EAGAIN OK\n");
+
+	/* ---- SO_RCVTIMEO: bounded wait instead of forever ---- */
+	{
+		struct timeval tv = {.tv_sec = 0, .tv_usec = 300 * 1000};
+
+		rc = setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+		if (rc < 0) {
+			sock_perr("setsockopt SO_RCVTIMEO", rc);
+			closesocket(s);
+			return;
+		}
+	}
+	rc = recv(s, buf, sizeof(buf));
+	if (rc != -EAGAIN) {
+		printk("  FAIL: timed recv: %d (expected -EAGAIN)\n", rc);
+		closesocket(s);
+		return;
+	}
+	printk("  SO_RCVTIMEO recv EAGAIN OK\n");
+
+	/* ---- send non-blocking, poll POLLIN, select write-ready ---- */
+	rc = send(s, hello, sizeof(hello) - 1);
+	if (rc != (int)(sizeof(hello) - 1)) {
+		sock_perr("send", rc);
+		closesocket(s);
+		return;
+	}
+	{
+		struct pollfd pfd;
+		fd_set rfds, wfds;
+		struct timeval tv = {.tv_sec = 3, .tv_usec = 0};
+
+		pfd.fd = s;
+		pfd.events = POLLIN;
+		pfd.revents = 0;
+		rc = poll(&pfd, 1, 3000);
+		if (rc < 0 || !(pfd.revents & POLLIN)) {
+			sock_perr("poll POLLIN (peer pong)", rc);
+			closesocket(s);
+			return;
+		}
+
+		FD_ZERO(&rfds);
+		FD_ZERO(&wfds);
+		FD_SET(s, &rfds);
+		FD_SET(s, &wfds);
+		rc = select(s + 1, &rfds, &wfds, NULL, &tv);
+		if (rc < 0 || !FD_ISSET(s, &rfds) || !FD_ISSET(s, &wfds)) {
+			sock_perr("select read+write ready", rc);
+			closesocket(s);
+			return;
+		}
+	}
+
+	rc = recv(s, buf, sizeof(pong) - 1);
+	if (rc != (int)(sizeof(pong) - 1) || memcmp(buf, pong, sizeof(pong) - 1) != 0) {
+		sock_perr("recv pong", rc);
+		closesocket(s);
+		return;
+	}
+	printk("  poll/select + data OK (peer replied \"pong\")\n");
+
+	{
+		int flags = fcntl(s, F_GETFL, 0);
+
+		if (flags < 0 || !(flags & O_NONBLOCK)) {
+			printk("  FAIL: F_GETFL: %d\n", flags);
+			closesocket(s);
+			return;
+		}
+	}
+	closesocket(s);
+	printk("[sockpoll] done\n");
+}
+
 EAS_SHELL_CMD_ADD(socktcp, socktcp_cmd, "socket TCP tests [a.b.c.d]");
 EAS_SHELL_CMD_ADD(sockudp, sockudp_cmd, "socket UDP echo tests [a.b.c.d]");
+EAS_SHELL_CMD_ADD(sockpoll, sockpoll_cmd, "socket poll/nonblocking tests [a.b.c.d]");
