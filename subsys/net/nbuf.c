@@ -49,7 +49,10 @@ void nbuf_init(void)
 
 /* Serve one pool block, or NULL.  Pool state is shared with the RX
  * interrupt, so the alloc/free critical sections must lock
- * interrupts, not the net mutex. */
+ * interrupts, not the net mutex.  The helpers (and the whole static
+ * pool set) exist only when the devicetree describes one -- boards
+ * without the eas,nbuf-pools node run every nbuf on the heap. */
+#ifdef DT_HAS_NBUF
 static struct nbuf *pool_alloc(const struct memp_des *pool)
 {
 	unsigned int flag = arch_irq_lock();
@@ -66,6 +69,7 @@ static void pool_free(const struct memp_des *pool, struct nbuf *nb)
 	memp_free(pool, nb);
 	arch_irq_restore(flag);
 }
+#endif /* DT_HAS_NBUF */
 
 static inline void nbuf_fill(struct nbuf *nb, uint16_t headroom, uint16_t size)
 {
@@ -79,9 +83,9 @@ static inline void nbuf_fill(struct nbuf *nb, uint16_t headroom, uint16_t size)
 
 struct nbuf *nbuf_alloc(uint16_t headroom, uint16_t size)
 {
+#ifdef DT_HAS_NBUF
 	uint32_t need = (uint32_t)headroom + size;
 
-#ifdef DT_HAS_NBUF
 	/* First fit over the capacity-ascending table: the smallest class
 	 * that fits serves the request, a full class falls through to the
 	 * next larger one, and the heap is the last resort.  Capacity is
