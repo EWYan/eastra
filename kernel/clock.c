@@ -22,6 +22,7 @@
 #include <eas/arch.h>
 #include <stddef.h>
 #include "clock.h"
+#include "sched.h"
 #include "timer.h"
 
 /* ---- Tick counter --------------------------------------------------------*/
@@ -51,6 +52,11 @@ static void clock_tick_handler(int irq, void *arg)
 	(void)irq;
 	(void)arg;
 	kclock_tick_inc(1);
+	/* Sleepers first (their deadlines are already past), then
+	 * user timers.  The delay list used to ride a 1-tick
+	 * self-rearming ktimer -- with it gone, a tick without sleepers
+	 * or timers costs just the counter bump and rearm. */
+	ksched_tick();
 	ktimer_process(eas_tick_get());
 	arch_timer_rearm();
 }

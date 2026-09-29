@@ -107,7 +107,12 @@ int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout)
 
 	struct eas_thread *cur = g_current_thread;
 	bool wakeup = false;
-	eas_tick_t pre_ticks = eas_tick_get();
+	/* Absolute deadline for the whole call.  Each re-arm sleeps for
+	 * deadline - now, so a wake-up that loses the race (the mutex is
+	 * released but re-taken before this thread runs) cannot
+	 * double-count its elapsed time -- shrinking a relative timeout
+	 * by the span since entry compounded and timed out early. */
+	eas_tick_t deadline = eas_tick_get() + timeout;
 
 	for (;;) {
 		unsigned int key = arch_irq_lock();
@@ -142,13 +147,10 @@ int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout)
 			return EDEADLK;
 		}
 
-		if (wakeup && (EAS_MUTEX_WAIT_FOREVER != timeout)) {
-			eas_tick_t delta_ticks = eas_tick_get() - pre_ticks;
-			if (CLOCK_EXPIRED(timeout, delta_ticks)) {
-				arch_irq_restore(key);
-				return ETIMEDOUT;
-			}
-			timeout = timeout - delta_ticks;
+		if (wakeup && EAS_MUTEX_WAIT_FOREVER != timeout &&
+		    CLOCK_EXPIRED(deadline, eas_tick_get())) {
+			arch_irq_restore(key);
+			return ETIMEDOUT;
 		}
 
 		mutexholder_priority_inherit(mutex, cur->sched_priority);
@@ -156,7 +158,7 @@ int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout)
 		mlist_append(&mutex->waiters, &cur->wait_node);
 		mutex_maxtaskpriority_update(mutex, cur->sched_priority);
 		if (EAS_MUTEX_WAIT_FOREVER != timeout)
-			ksched_add_to_delay(cur, timeout);
+			ksched_add_to_delay(cur, deadline - eas_tick_get());
 		eas_sched_yield();
 		arch_irq_restore(key);
 		wakeup = true;

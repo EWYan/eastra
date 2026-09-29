@@ -58,7 +58,10 @@ int eas_event_wait(struct eas_event *event, uint32_t event_bits, uint8_t option,
 
 	struct eas_thread *cur = g_current_thread;
 	bool wakeup = false;
-	eas_tick_t pre_ticks = eas_tick_get();
+	/* Absolute deadline for the whole call (see eas_mutex_lock: a
+	 * shrinking relative timeout double-counts wake-ups that lose
+	 * the race and times out early). */
+	eas_tick_t deadline = eas_tick_get() + timeout;
 
 	for (;;) {
 		unsigned int key = arch_irq_lock();
@@ -86,13 +89,10 @@ int eas_event_wait(struct eas_event *event, uint32_t event_bits, uint8_t option,
 			return EDEADLK;
 		}
 
-		if (wakeup && (EAS_EVENT_WAIT_FOREVER != timeout)) {
-			eas_tick_t delta_ticks = eas_tick_get() - pre_ticks;
-			if (CLOCK_EXPIRED(timeout, delta_ticks)) {
-				arch_irq_restore(key);
-				return ETIMEDOUT;
-			}
-			timeout = timeout - delta_ticks;
+		if (wakeup && EAS_EVENT_WAIT_FOREVER != timeout &&
+		    CLOCK_EXPIRED(deadline, eas_tick_get())) {
+			arch_irq_restore(key);
+			return ETIMEDOUT;
 		}
 
 		/* Stash the wait parameters on the thread so eas_event_set()
@@ -103,7 +103,7 @@ int eas_event_wait(struct eas_event *event, uint32_t event_bits, uint8_t option,
 		mlist_remove(&cur->state_node);
 		mlist_append(&event->waiters, &cur->wait_node);
 		if (EAS_EVENT_WAIT_FOREVER != timeout)
-			ksched_add_to_delay(cur, timeout);
+			ksched_add_to_delay(cur, deadline - eas_tick_get());
 		eas_sched_yield();
 		arch_irq_restore(key);
 		wakeup = true;

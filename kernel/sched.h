@@ -44,6 +44,16 @@ extern struct eas_thread *g_switch_target;
  */
 void ksched_init(void);
 
+/**
+ * @brief Per-tick delay-list processing.
+ *
+ * Called by the kernel clock ISR (clock.c) once per tick: wakes every
+ * sleeper whose deadline has passed, in deadline order, and requests a
+ * switch when one of them outranks the current thread.  Returns
+ * immediately when nobody sleeps (most ticks).
+ */
+void ksched_tick(void);
+
 /* ---- Ready queue ---------------------------------------------------------*/
 
 /**

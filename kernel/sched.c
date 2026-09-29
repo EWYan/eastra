@@ -14,7 +14,6 @@
 #include <eas/config.h>
 #include <eas/thread.h>
 #include <eas/mlist.h>
-#include <eas/timer.h>
 #include <eas/arch.h>
 #include <stdbool.h>
 #include "eas/clock.h"
@@ -35,8 +34,6 @@ static struct mlist g_stopped_list;
 
 static unsigned int g_sched_lock_count;
 static unsigned int g_resched_needed;
-
-static struct eas_timer g_sched_timer;
 
 struct eas_thread *g_current_thread;
 
@@ -76,12 +73,24 @@ static void idle_entry(void *arg)
 	}
 }
 
-static void ksched_process_delay_list(void)
+/* ---- Tick ----------------------------------------------------------------*/
+
+/* Per-tick delay-list processing, called straight from the kernel
+ * clock ISR (clock.c).  Formerly this ran through a 1-tick
+ * self-rearming ktimer, which cost every tick two timer-list
+ * operations and a nested IRQ lock just to end up here anyway. */
+void ksched_tick(void)
 {
-	eas_tick_t cur_ticks = eas_tick_get();
 	struct mlist_node *pos;
 	struct mlist_node *tmp;
 	bool switch_required = false;
+
+	/* Fast path: most ticks wake nobody, and an empty list needs
+	 * neither the counter read nor the walk. */
+	if (mlist_is_empty(&g_delay_list))
+		return;
+
+	eas_tick_t cur_ticks = eas_tick_get();
 
 	mlist_for_each_safe(&g_delay_list, pos, tmp) {
 		struct eas_thread *thread = mlist_entry(pos, struct eas_thread, state_node);
@@ -102,21 +111,6 @@ static void ksched_process_delay_list(void)
 		eas_sched_yield();
 }
 
-static void ksched_timer_handler(void *arg)
-{
-	(void)arg;
-
-	eas_timer_start(&g_sched_timer, 1);
-	ksched_process_delay_list();
-}
-
-static void ksched_timer_init(void)
-{
-	eas_timer_init(&g_sched_timer, ksched_timer_handler, NULL);
-
-	eas_timer_start(&g_sched_timer, 1);
-}
-
 /* ---- Init ---------------------------------------------------------------*/
 
 void ksched_init(void)
@@ -128,8 +122,6 @@ void ksched_init(void)
 
 	g_current_thread = NULL;
 	g_idle_thread = NULL;
-
-	ksched_timer_init();
 
 	/* Create the idle thread, then pull it out of the ready queue:
 	 * it is returned directly by ksched_pick_next() when the queue

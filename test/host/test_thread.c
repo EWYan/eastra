@@ -26,7 +26,10 @@ static void worker(void *arg)
 
 static void process_ticks(eas_tick_t ticks)
 {
+	/* Mirrors clock_tick_handler(): the delay list is driven
+	 * directly by the tick, no scheduler ktimer in between. */
 	kclock_tick_inc(ticks);
+	ksched_tick();
 	ktimer_process(eas_tick_get());
 }
 

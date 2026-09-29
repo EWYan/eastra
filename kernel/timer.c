@@ -18,6 +18,13 @@ void ktimer_init(void)
 void ktimer_process(eas_tick_t ticks)
 {
 	struct mlist_node *pos;
+
+	/* Fast path: an empty list needs neither the lock nor the
+	 * walk (the common tick once the scheduler delay list stopped
+	 * riding a ktimer). */
+	if (mlist_is_empty(&g_timer_list))
+		return;
+
 	unsigned int flag = arch_irq_lock();
 
 	while (!mlist_is_empty(&g_timer_list)) {

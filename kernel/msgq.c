@@ -88,7 +88,10 @@ int eas_msgq_put(struct eas_msgq *mq, const void *msg, eas_tick_t timeout)
 
 	struct eas_thread *cur = g_current_thread;
 	bool wakeup = false;
-	eas_tick_t pre_ticks = eas_tick_get();
+	/* Absolute deadline for the whole call (see eas_mutex_lock: a
+	 * shrinking relative timeout double-counts wake-ups that lose
+	 * the race and times out early). */
+	eas_tick_t deadline = eas_tick_get() + timeout;
 
 	for (;;) {
 		unsigned int key = arch_irq_lock();
@@ -115,19 +118,16 @@ int eas_msgq_put(struct eas_msgq *mq, const void *msg, eas_tick_t timeout)
 			return -EDEADLK;
 		}
 
-		if (wakeup && (EAS_MSGQ_WAIT_FOREVER != timeout)) {
-			eas_tick_t delta_ticks = eas_tick_get() - pre_ticks;
-			if (CLOCK_EXPIRED(timeout, delta_ticks)) {
-				arch_irq_restore(key);
-				return -ETIMEDOUT;
-			}
-			timeout = timeout - delta_ticks;
+		if (wakeup && EAS_MSGQ_WAIT_FOREVER != timeout &&
+		    CLOCK_EXPIRED(deadline, eas_tick_get())) {
+			arch_irq_restore(key);
+			return -ETIMEDOUT;
 		}
 
 		mlist_remove(&cur->state_node);
 		mlist_append(&mq->send_waiters, &cur->wait_node);
 		if (EAS_MSGQ_WAIT_FOREVER != timeout)
-			ksched_add_to_delay(cur, timeout);
+			ksched_add_to_delay(cur, deadline - eas_tick_get());
 		eas_sched_yield();
 		arch_irq_restore(key);
 		wakeup = true;
@@ -144,7 +144,10 @@ int eas_msgq_get(struct eas_msgq *mq, void *msg, eas_tick_t timeout)
 
 	struct eas_thread *cur = g_current_thread;
 	bool wakeup = false;
-	eas_tick_t pre_ticks = eas_tick_get();
+	/* Absolute deadline for the whole call (see eas_mutex_lock: a
+	 * shrinking relative timeout double-counts wake-ups that lose
+	 * the race and times out early). */
+	eas_tick_t deadline = eas_tick_get() + timeout;
 
 	for (;;) {
 		unsigned int key = arch_irq_lock();
@@ -170,19 +173,16 @@ int eas_msgq_get(struct eas_msgq *mq, void *msg, eas_tick_t timeout)
 			return -EDEADLK;
 		}
 
-		if (wakeup && (EAS_MSGQ_WAIT_FOREVER != timeout)) {
-			eas_tick_t delta_ticks = eas_tick_get() - pre_ticks;
-			if (CLOCK_EXPIRED(timeout, delta_ticks)) {
-				arch_irq_restore(key);
-				return -ETIMEDOUT;
-			}
-			timeout = timeout - delta_ticks;
+		if (wakeup && EAS_MSGQ_WAIT_FOREVER != timeout &&
+		    CLOCK_EXPIRED(deadline, eas_tick_get())) {
+			arch_irq_restore(key);
+			return -ETIMEDOUT;
 		}
 
 		mlist_remove(&cur->state_node);
 		mlist_append(&mq->recv_waiters, &cur->wait_node);
 		if (EAS_MSGQ_WAIT_FOREVER != timeout)
-			ksched_add_to_delay(cur, timeout);
+			ksched_add_to_delay(cur, deadline - eas_tick_get());
 		eas_sched_yield();
 		arch_irq_restore(key);
 		wakeup = true;
