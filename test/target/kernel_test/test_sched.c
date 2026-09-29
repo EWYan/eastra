@@ -255,6 +255,62 @@ static void test_nested_unlock_only_reschedules_at_zero(void)
 	ksched_remove_from_ready(&g_worker);
 }
 
+/* ---- round-robin time slicing (SCHED_RR only) --------------------------- */
+
+#ifdef CONFIG_SCHED_RR
+
+static struct eas_thread g_rr_workers[2];
+static char g_rr_stacks[2][2048];
+static volatile uint32_t g_rr_counts[2];
+
+static void rr_worker(void *arg)
+{
+	uintptr_t id = (uintptr_t)arg;
+
+	for (;;)
+		g_rr_counts[id]++;
+}
+
+/*
+ * Two never-yielding equal-priority workers below the shell must
+ * share the CPU in CONFIG_TIMESLICE_TICKS rotations: after 200 ms
+ * both counters are well advanced and within a small factor of
+ * each other.  Under SCHED_PRIORITY the first worker starves the
+ * second forever, so this case cannot pass there -- it only
+ * builds with RR.
+ */
+static void test_rr_shares_equal_priority(void)
+{
+	static const char *const names[2] = {"rr0", "rr1"};
+
+	g_rr_counts[0] = 0;
+	g_rr_counts[1] = 0;
+
+	for (uintptr_t i = 0; i < 2; i++) {
+		eas_thread_create(&g_rr_workers[i], names[i], PRIO_BELOW_SHELL, g_rr_stacks[i],
+				  sizeof(g_rr_stacks[i]), rr_worker, (void *)i);
+	}
+
+	/* The workers outrank nothing but each other; the shell (above
+	 * them) sleeps through the window, so all slices land on them. */
+	eas_thread_sleep(200);
+
+	uint32_t a = g_rr_counts[0];
+	uint32_t b = g_rr_counts[1];
+	uint32_t hi = (a > b) ? a : b;
+	uint32_t lo = (a > b) ? b : a;
+
+	for (uintptr_t i = 0; i < 2; i++)
+		eas_thread_delete(&g_rr_workers[i]);
+
+	TEST_ASSERT_TRUE(lo > 1000, "equal-priority worker starved (slices not shared)");
+	TEST_ASSERT_TRUE(hi < lo * 4, "time slices grossly unfair");
+
+	printk("  RR shares equal priority OK (a=%u b=%u)\n", a, b);
+}
+
+#endif /* CONFIG_SCHED_RR */
+
 /* ---- suite entry ------------------------------------------------------- */
 
 int test_sched_run(void)
@@ -267,6 +323,11 @@ int test_sched_run(void)
 	test_yield_under_lock_is_deferred();
 	test_yield_without_lock_switches();
 	test_nested_unlock_only_reschedules_at_zero();
+#ifdef CONFIG_SCHED_RR
+	test_rr_shares_equal_priority();
+#else
+	printk("  (SCHED_RR off: time-slice case skipped)\n");
+#endif
 
 	if (EAS_TEST_FAILURES() == 0)
 		printk("[test_sched] ALL PASSED\n");

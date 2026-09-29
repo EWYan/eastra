@@ -17,3 +17,7 @@ CONFIG_ARCH_RISCV_XLEN_32=y
 
 # Network stack
 CONFIG_NET=y
+
+# Scheduler: exercise the round-robin variant (test_kernel runs an
+# equal-priority time-slice case only when this is set).
+CONFIG_SCHED_RR=y
