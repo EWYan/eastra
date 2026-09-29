@@ -25,12 +25,15 @@ config NET_THREAD_STACK_SIZE
 
 config NET_THREAD_PRIORITY
 	int "Net thread priority"
-	default 128
+	default 30
+	range 1 NR_PRIORITIES
 	depends on NET
 	help
 	  Scheduling priority for the network thread (higher = more
 	  important).  Should be high enough to process packets
-	  promptly but not starve critical system tasks.
+	  promptly but not starve critical system tasks: above the
+	  main thread (20) and the shell (10).  The range is capped by
+	  NR_PRIORITIES -- the scheduler rejects priorities outside it.
 
 config NET_MBOX_SIZE
 	int "Network event mailbox size"

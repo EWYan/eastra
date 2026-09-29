@@ -47,7 +47,10 @@ static void board_eth_init(void)
 	 * and here). */
 	static struct net_if eth_if;
 
-	net_init();
+	if (net_init() != 0) {
+		printk("[eastra] net stack init failed\n");
+		return;
+	}
 
 	/* Release the PHY from the hard reset asserted by
 	 * eas_board_init(): the YT8512C needs the pulse held long

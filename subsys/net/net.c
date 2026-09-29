@@ -193,8 +193,14 @@ int net_init(void)
 	udp_init();
 	tcp_init();
 
-	eas_thread_create(&net_thread_cb, "eas_net", CONFIG_NET_THREAD_PRIORITY, net_thread_stack,
-			  sizeof(net_thread_stack), net_thread_main, NULL);
+	if (eas_thread_create(&net_thread_cb, "eas_net", CONFIG_NET_THREAD_PRIORITY,
+			      net_thread_stack, sizeof(net_thread_stack), net_thread_main,
+			      NULL) == NULL) {
+		/* Most likely the priority is outside CONFIG_NR_PRIORITIES. */
+		printk("eas_net: thread create failed (prio %d, NR_PRIORITIES %d)\n",
+		       CONFIG_NET_THREAD_PRIORITY, CONFIG_NR_PRIORITIES);
+		return -1;
+	}
 
 	printk("eas_net: initialized\n");
 	return 0;
