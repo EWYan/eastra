@@ -1,0 +1,200 @@
+/*
+ * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ */
+
+/*
+ * STM32F407 SoC skeleton: the on-chip peripherals at their fixed
+ * addresses, the NVIC mapping and the chip-internal DMA routings.
+ * Board files include this and enable what they wire up:
+ *
+ *     #include <stm32f4xx/stm32f407.dtsi>
+ *
+ *     &usart1 { status = "okay"; current-speed = <115200>;
+ *               tx-pins { ... }; };
+ *
+ * Everything here is disabled except the always-on resources the
+ * phandle resolution needs claimed (GPIO banks, DMA controllers);
+ * pin muxing, speeds, reference voltages and every external chip
+ * are board facts and stay in board.dts.
+ *
+ * The clock-frequency values assume the standard 168 MHz tree the
+ * bring-up programs (HCLK 168, APB1 42 -> timer x2 = 84 MHz, APB2
+ * 84 -> timer x2 = 168 MHz, SDIO 48 MHz); a board running a
+ * different tree overrides them at its references.
+ */
+
+/ {
+	soc {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		compatible = "simple-bus";
+		ranges;
+		interrupt-parent = <&nvic>;
+
+		/* Cortex-M4 NVIC: the interrupt controller every
+		 * interrupts = <n> property refers to (0-based
+		 * external line numbers). */
+		nvic: interrupt-controller@e000e100 {
+			compatible = "arm,v7m-nvic";
+			reg = <0xe000e100 0xc00>;
+			interrupt-controller;
+			#interrupt-cells = <1>;
+		};
+
+		/* GPIO banks: always-on chip resources (pin muxing for
+		 * every other node references them), no init hook. */
+		gpioa: gpio@40020000 {
+			compatible = "st,stm32-gpio";
+			reg = <0x40020000 0x400>;
+			status = "okay";
+		};
+
+		gpiob: gpio@40020400 {
+			compatible = "st,stm32-gpio";
+			reg = <0x40020400 0x400>;
+			status = "okay";
+		};
+
+		gpioc: gpio@40020800 {
+			compatible = "st,stm32-gpio";
+			reg = <0x40020800 0x400>;
+			status = "okay";
+		};
+
+		gpiod: gpio@40020c00 {
+			compatible = "st,stm32-gpio";
+			reg = <0x40020c00 0x400>;
+			status = "okay";
+		};
+
+		gpioe: gpio@40021000 {
+			compatible = "st,stm32-gpio";
+			reg = <0x40021000 0x400>;
+			status = "okay";
+		};
+
+		gpiof: gpio@40021400 {
+			compatible = "st,stm32-gpio";
+			reg = <0x40021400 0x400>;
+			status = "okay";
+		};
+
+		gpiog: gpio@40021800 {
+			compatible = "st,stm32-gpio";
+			reg = <0x40021800 0x400>;
+			status = "okay";
+		};
+
+		/* USART1 on APB2.  The dma wiring carries the chip's
+		 * fixed routing (stream 7 channel 4 = USART1_TX,
+		 * stream 5 channel 4 = USART1_RX). */
+		usart1: usart@40011000 {
+			compatible = "st,stm32-usart";
+			reg = <0x40011000 0x400>;
+			interrupts = <37>;
+			clock-frequency = <84000000>;
+			dma = <&dma2>;
+			tx-stream = <7>;
+			tx-channel = <4>;
+			rx-stream = <5>;
+			rx-channel = <4>;
+			status = "disabled";
+		};
+
+		/* Ethernet MAC + DMA (the DMA slave at 0x40029000 is
+		 * derived from this base by the driver). */
+		eth0: ethernet@40028000 {
+			compatible = "st,stm32-eth";
+			reg = <0x40028000 0x1000>;
+			interrupts = <61>;
+			status = "disabled";
+		};
+
+		/* I2S2 (in SPI2); the fixed companion I2S2ext RX
+		 * block lives at 0x40003400.  DMA routings are
+		 * chip-internal (TX stream 4 ch 0, RX stream 3 ch 3). */
+		i2s2: i2s@40003800 {
+			compatible = "st,stm32-i2s";
+			reg = <0x40003800 0x400>;
+			dma = <&dma1>;
+			tx-stream = <4>;
+			tx-channel = <0>;
+			rx-ext-reg = <0x40003400>;
+			rx-stream = <3>;
+			rx-channel = <3>;
+			status = "disabled";
+		};
+
+		adc1: adc@40012000 {
+			compatible = "st,stm32-adc";
+			reg = <0x40012000 0x100>;
+			status = "disabled";
+		};
+
+		dac1: dac@40007400 {
+			compatible = "st,stm32-dac";
+			reg = <0x40007400 0x40>;
+			status = "disabled";
+		};
+
+		/* TIM2: 32-bit counter (TIM2/TIM5 only on this
+		 * family); APB1 timer clock 84 MHz. */
+		tim2: timer@40000000 {
+			compatible = "st,stm32-timer";
+			reg = <0x40000000 0x40>;
+			interrupts = <28>;
+			clock-frequency = <84000000>;
+			counter-width = <32>;
+			status = "disabled";
+		};
+
+		tim3: timer@40000400 {
+			compatible = "st,stm32-timer";
+			reg = <0x40000400 0x40>;
+			interrupts = <29>;
+			clock-frequency = <84000000>;
+			status = "disabled";
+		};
+
+		tim14: timer@40002000 {
+			compatible = "st,stm32-timer";
+			reg = <0x40002000 0x40>;
+			interrupts = <45>;
+			clock-frequency = <84000000>;
+			status = "disabled";
+		};
+
+		tim9: timer@40014000 {
+			compatible = "st,stm32-timer";
+			reg = <0x40014000 0x40>;
+			interrupts = <24>;
+			clock-frequency = <168000000>;
+			status = "disabled";
+		};
+
+		/* DMA controllers: eight streams each, one NVIC line
+		 * per stream in stream order.  Always-on: peripherals
+		 * reference them by phandle. */
+		dma1: dma@40026000 {
+			compatible = "st,stm32-dma";
+			reg = <0x40026000 0x400>;
+			interrupts = <11 12 13 14 15 16 17 18>;
+			status = "okay";
+		};
+
+		dma2: dma@40026400 {
+			compatible = "st,stm32-dma";
+			reg = <0x40026400 0x400>;
+			interrupts = <56 57 58 59 60 68 69 70>;
+			status = "okay";
+		};
+
+		sdio1: sdio@40012c00 {
+			compatible = "st,stm32-sdio";
+			reg = <0x40012c00 0x400>;
+			interrupts = <49>;
+			clock-frequency = <48000000>;
+			status = "disabled";
+		};
+	};
+};

@@ -74,7 +74,7 @@ if(EAS_DTC_PROGRAM AND EXISTS ${EAS_BOARD_DTS} AND EAS_DT_TEMPLATES)
     if(NOT EXISTS ${EAS_DT_FILES_CMAKE})
         execute_process(
             COMMAND ${CMAKE_C_COMPILER} -E -P -x assembler-with-cpp
-                    -I ${EAS_BOARD_DIR} -I ${EAS_ROOT}/boards
+                    -I ${EAS_BOARD_DIR} -I ${EAS_ROOT}/boards -I ${EAS_ROOT}/soc
                     -o ${EAS_DT_DTS_PP} ${EAS_BOARD_DTS}
             RESULT_VARIABLE _dt_pp_rc
         )
@@ -103,7 +103,7 @@ if(EAS_DTC_PROGRAM AND EXISTS ${EAS_BOARD_DTS} AND EAS_DT_TEMPLATES)
     add_custom_command(
         OUTPUT ${EAS_DT_STAMP} ${EAS_DT_GENERATED_SOURCES} ${EAS_DT_HEADER}
         COMMAND ${CMAKE_C_COMPILER} -E -P -x assembler-with-cpp
-                -I ${EAS_BOARD_DIR} -I ${EAS_ROOT}/boards
+                -I ${EAS_BOARD_DIR} -I ${EAS_ROOT}/boards -I ${EAS_ROOT}/soc
                 -MD -MT ${EAS_DT_STAMP} -MF ${EAS_DT_DEPFILE}
                 -o ${EAS_DT_DTS_PP} ${EAS_BOARD_DTS}
         COMMAND ${EAS_DTC_PROGRAM} -I dts -O dtb -@

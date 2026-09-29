@@ -3,8 +3,9 @@
  */
 
 /*
- * ALIENTEK Explorer STM32F407ZGT6 (Cortex-M4F): peripherals the
- * bring-up actually uses.  Node/property names follow the
+ * ALIENTEK Explorer STM32F407ZGT6 (Cortex-M4F): what the board
+ * wires up on top of the SoC skeleton in
+ * <stm32f4xx/stm32f407.dtsi>.  Node/property names follow the
  * Devicetree Specification and Linux conventions.  NVIC interrupt
  * numbers are 0-based external lines (vector - 16).
  *
@@ -14,6 +15,8 @@
  */
 
 /dts-v1/;
+
+#include <stm32f4xx/stm32f407.dtsi>
 
 / {
 	model = "ALIENTEK Explorer STM32F407ZGT6";
@@ -125,492 +128,373 @@
 		status = "okay";
 	};
 
-	soc {
-		#address-cells = <1>;
-		#size-cells = <1>;
-		compatible = "simple-bus";
-		ranges;
-		interrupt-parent = <&nvic>;
+	/* External SRAM behind FSMC: the ALIENTEK Explorer maps
+	 * the 1 MB 16-bit IS62WV51216 on NE3 (CS PG10), address
+	 * window 0x68000000, ADDSET=2/DATAST=8 HCLK like the
+	 * ALIENTEK reference sram_init().  One child per pin
+	 * (bank/pin): the driver muxes them all AF12 with
+	 * pull-ups, per the RM0090 AF12 table:
+	 *   CS  PG10 (NE3), NOE PD4, NWE PD5
+	 *   A0..A5    PF0..PF5
+	 *   A6..A9    PF12..PF15
+	 *   A10..A15  PG0..PG5
+	 *   A16..A18  PD11..PD13
+	 *   NBL0/1    PE0/PE1    (byte lanes -- without these the
+	 *                         SRAM never latches anything)
+	 *   D0..D3    PD14, PD15, PD0, PD1
+	 *   D4..D12   PE7..PE15
+	 *   D13..D15  PD8..PD10 */
+	sram1: sram@68000000 {
+		compatible = "st,stm32-fsmc-sram";
+		reg = <0x68000000 0x100000>;
+		fsmc-bank = <3>;
+		addset = <2>;
+		datast = <8>;
+		status = "okay";
 
-		/* Cortex-M4 NVIC: the interrupt controller every
-		 * interrupts = <n> property below refers to (0-based
-		 * external line numbers). */
-		nvic: interrupt-controller@e000e100 {
-			compatible = "arm,v7m-nvic";
-			reg = <0xe000e100 0xc00>;
-			interrupt-controller;
-			#interrupt-cells = <1>;
-		};
+		cs { bank = <&gpiog>; pin = <10>; };
+		noe { bank = <&gpiod>; pin = <4>; };
+		nwe { bank = <&gpiod>; pin = <5>; };
+		a0 { bank = <&gpiof>; pin = <0>; };
+		a1 { bank = <&gpiof>; pin = <1>; };
+		a2 { bank = <&gpiof>; pin = <2>; };
+		a3 { bank = <&gpiof>; pin = <3>; };
+		a4 { bank = <&gpiof>; pin = <4>; };
+		a5 { bank = <&gpiof>; pin = <5>; };
+		a6 { bank = <&gpiof>; pin = <12>; };
+		a7 { bank = <&gpiof>; pin = <13>; };
+		a8 { bank = <&gpiof>; pin = <14>; };
+		a9 { bank = <&gpiof>; pin = <15>; };
+		a10 { bank = <&gpiog>; pin = <0>; };
+		a11 { bank = <&gpiog>; pin = <1>; };
+		a12 { bank = <&gpiog>; pin = <2>; };
+		a13 { bank = <&gpiog>; pin = <3>; };
+		a14 { bank = <&gpiog>; pin = <4>; };
+		a15 { bank = <&gpiog>; pin = <5>; };
+		a16 { bank = <&gpiod>; pin = <11>; };
+		a17 { bank = <&gpiod>; pin = <12>; };
+		a18 { bank = <&gpiod>; pin = <13>; };
+		nbl0 { bank = <&gpioe>; pin = <0>; };
+		nbl1 { bank = <&gpioe>; pin = <1>; };
+		d0 { bank = <&gpiod>; pin = <14>; };
+		d1 { bank = <&gpiod>; pin = <15>; };
+		d2 { bank = <&gpiod>; pin = <0>; };
+		d3 { bank = <&gpiod>; pin = <1>; };
+		d4 { bank = <&gpioe>; pin = <7>; };
+		d5 { bank = <&gpioe>; pin = <8>; };
+		d6 { bank = <&gpioe>; pin = <9>; };
+		d7 { bank = <&gpioe>; pin = <10>; };
+		d8 { bank = <&gpioe>; pin = <11>; };
+		d9 { bank = <&gpioe>; pin = <12>; };
+		d10 { bank = <&gpioe>; pin = <13>; };
+		d11 { bank = <&gpioe>; pin = <14>; };
+		d12 { bank = <&gpioe>; pin = <15>; };
+		d13 { bank = <&gpiod>; pin = <8>; };
+		d14 { bank = <&gpiod>; pin = <9>; };
+		d15 { bank = <&gpiod>; pin = <10>; };
+	};
 
-		gpioa: gpio@40020000 {
-			compatible = "st,stm32-gpio";
-			reg = <0x40020000 0x400>;
-			status = "okay";
-		};
+	/* SD card slot wired for SPI mode: SCK PC12, MOSI
+	 * (CMD) PD2, MISO (DAT0) PC8, CS (DAT3) PC11 -- the
+	 * same pins the native SDIO controller would use,
+	 * bit-banged as plain GPIO.  This board's clone part
+	 * never delivers R2 (136-bit) responses on its SDIO
+	 * command path, which the SD identification sequence
+	 * cannot avoid -- SPI mode answers only short R1
+	 * responses.  DAT3's 47K pull-up keeps the card in
+	 * SD-native mode at power up; the driver drives CS
+	 * low and issues CMD0 (CRC 0x95) to switch it into
+	 * SPI mode.  DAT1/DAT2 (PC9/PC10) are unused here. */
+	/* The microSD slot driven through a plain SPI bit-bang
+	 * host (the clone part's SDIO block drops long
+	 * responses, so the SPI host is the reliable path):
+	 * CLK PC12, MOSI PD2, MISO PC8, CS PC11.  An MMC card
+	 * in the slot powers up in SD-native mode; the driver
+	 * drives CS low and issues CMD0 (CRC 0x95) to switch it
+	 * into SPI mode.  DAT1/DAT2 (PC9/PC10) are unused here. */
+	sdc: sd-spi {
+		compatible = "st,stm32-sd-spi";
+		clk-bank = <&gpioc>;
+		clk-pin = <12>;
+		mosi-bank = <&gpiod>;
+		mosi-pin = <2>;
+		miso-bank = <&gpioc>;
+		miso-pin = <8>;
+		cs-bank = <&gpioc>;
+		cs-pin = <11>;
+		status = "okay";
+	};
+};
 
-		gpiob: gpio@40020400 {
-			compatible = "st,stm32-gpio";
-			reg = <0x40020400 0x400>;
-			status = "okay";
-		};
+/* ---- console UART -------------------------------------------------------
+ *
+ * "st,stm32-usart-f1" overrides the SoC default: the
+ * F407-compatible aftermarket part populating this board keeps
+ * the F1-era USART register layout (SR/DR at 0x00/0x04, CR1 at
+ * 0x0C) instead of the F4 one; the driver selects the generation
+ * by this compatible.  Pin children (bank/pin/af) are muxed by
+ * the driver; PA9/PA10 (AF7) ride the CH340 bridge through P6.
+ */
+&usart1 {
+	compatible = "st,stm32-usart-f1", "st,stm32f407";
+	current-speed = <115200>;
+	status = "okay";
 
-		gpioc: gpio@40020800 {
-			compatible = "st,stm32-gpio";
-			reg = <0x40020800 0x400>;
-			status = "okay";
-		};
+	tx-pins {
+		bank = <&gpioa>;
+		pin = <9>;
+		af = <7>;
+	};
+	rx-pins {
+		bank = <&gpioa>;
+		pin = <10>;
+		af = <7>;
+	};
+};
 
- 		gpiod: gpio@40020c00 {
- 			compatible = "st,stm32-gpio";
- 			reg = <0x40020c00 0x400>;
- 			status = "okay";
- 		};
+/* ---- Ethernet -----------------------------------------------------------
+ *
+ * The RMII pins, the SYSCFG RMII selection and the MAC clock
+ * gates are the driver's own (pin children, bank/pin/af); the
+ * PHY hard-reset line stays board policy.  The onboard YT8512C
+ * maps TX to GPIOG (AF11):
+ *   PA1 REF_CLK  PA2 MDIO  PA7 CRS_DV
+ *   PC1 MDC      PC4 RXD0  PC5 RXD1
+ *   PG11 TX_EN   PG13 TXD0 PG14 TXD1
+ * phy-address = -1 scans MDIO.
+ */
+&eth0 {
+	max-frame-size = <1500>;
+	status = "okay";
 
- 		gpioe: gpio@40021000 {
- 			compatible = "st,stm32-gpio";
- 			reg = <0x40021000 0x400>;
- 			status = "okay";
- 		};
-  
-		gpiog: gpio@40021800 {
-			compatible = "st,stm32-gpio";
-			reg = <0x40021800 0x400>;
-			status = "okay";
-		};
+	pa1 {
+		bank = <&gpioa>;
+		pin = <1>;
+		af = <11>;
+	};
+	pa2 {
+		bank = <&gpioa>;
+		pin = <2>;
+		af = <11>;
+	};
+	pa7 {
+		bank = <&gpioa>;
+		pin = <7>;
+		af = <11>;
+	};
+	pg11 {
+		bank = <&gpiog>;
+		pin = <11>;
+		af = <11>;
+	};
+	pg13 {
+		bank = <&gpiog>;
+		pin = <13>;
+		af = <11>;
+	};
+	pg14 {
+		bank = <&gpiog>;
+		pin = <14>;
+		af = <11>;
+	};
+	pc1 {
+		bank = <&gpioc>;
+		pin = <1>;
+		af = <11>;
+	};
+	pc4 {
+		bank = <&gpioc>;
+		pin = <4>;
+		af = <11>;
+	};
+	pc5 {
+		bank = <&gpioc>;
+		pin = <5>;
+		af = <11>;
+	};
+};
 
-		gpiof: gpio@40021400 {
-			compatible = "st,stm32-gpio";
-			reg = <0x40021400 0x400>;
-			status = "okay";
-		};
+/* ---- audio data port ----------------------------------------------------
+ *
+ * I2S2 as audio master TX to the ES8388 codec; the companion
+ * I2S2ext RX block carries capture, both through the generic dma
+ * driver.  Pin children (bank/pin/af) are muxed by the driver:
+ * LRCK PB12, SCLK PB13, SD PC3, MCLK PC6 (AF5); PC2 (AF6) is the
+ * I2S2ext data pin.
+ */
+&i2s2 {
+	status = "okay";
 
-		usart1: usart@40011000 {
-			/* "st,stm32-usart-f1": the F407-compatible
-			 * aftermarket part populating this board keeps
-			 * the F1-era USART register layout (SR/DR at
-			 * 0x00/0x04, CR1 at 0x0C) instead of the F4 one;
-			 * the driver selects the generation by this
-			 * compatible.  The dma wiring carries the
-			 * transmitter for uart_tx_dma_start() (stream 7
-			 * channel 4 = USART1_TX).  Pin children
-			 * (bank/pin/af) are muxed by the driver. */
-			compatible = "st,stm32-usart-f1", "st,stm32f407";
-			reg = <0x40011000 0x400>;
-			interrupts = <37>;
-			clock-frequency = <84000000>;
-			current-speed = <115200>;
-			dma = <&dma2>;
-			tx-stream = <7>;
-			tx-channel = <4>;
-			rx-stream = <5>;
-			rx-channel = <4>;
-			status = "okay";
+	lrck {
+		bank = <&gpiob>;
+		pin = <12>;
+		af = <5>;
+	};
+	sclk {
+		bank = <&gpiob>;
+		pin = <13>;
+		af = <5>;
+	};
+	sd {
+		bank = <&gpioc>;
+		pin = <3>;
+		af = <5>;
+	};
+	mclk {
+		bank = <&gpioc>;
+		pin = <6>;
+		af = <5>;
+	};
+	ext-sd {
+		bank = <&gpioc>;
+		pin = <2>;
+		af = <6>;
+	};
+};
 
-			tx-pins {
-				bank = <&gpioa>;
-				pin = <9>;
-				af = <7>;
-			};
-			rx-pins {
-				bank = <&gpioa>;
-				pin = <10>;
-				af = <7>;
-			};
-		};
+/* ---- ADC / DAC -----------------------------------------------------------
+ *
+ * ADC1: the board potentiometer RP1 hangs off PA5 (ADC1_IN5).
+ * The converter clock is PCLK2 divided by adc-clock-div;
+ * vref-mv scales read_mv.  One child per wired channel:
+ * channel = ADC channel, bank/pin = the pin it arrives on.
+ *
+ * DAC1: OUT1 on PA4 wired to the board header.  OUT2 (PA5)
+ * shares its pin with the RP1 potentiometer (ADC1_IN5 above), so
+ * only channel 1 is wired.
+ */
+&adc1 {
+	adc-clock-div = <4>;
+	vref-mv = <3300>;
+	status = "okay";
 
-		/* Ethernet MAC (DMA slave lives at 0x40029000, the
-		 * driver derives it from this base).  The RMII pins,
-		 * the SYSCFG RMII selection and the MAC clock gates
-		 * are the driver's own (pin children, bank/pin/af);
-		 * the PHY hard-reset line stays board policy.  The
-		 * onboard YT8512C maps TX to GPIOG (AF11):
-		 *   PA1 REF_CLK  PA2 MDIO  PA7 CRS_DV
-		 *   PC1 MDC      PC4 RXD0  PC5 RXD1
-		 *   PG11 TX_EN   PG13 TXD0 PG14 TXD1
-		 * phy-address = -1 scans MDIO. */
-		eth0: ethernet@40028000 {
-			compatible = "st,stm32-eth";
-			reg = <0x40028000 0x1000>;
-			interrupts = <61>;
-			max-frame-size = <1500>;
-			status = "okay";
+	pot {
+		channel = <5>;
+		bank = <&gpioa>;
+		pin = <5>;
+	};
+};
 
-			pa1 {
-				bank = <&gpioa>;
-				pin = <1>;
-				af = <11>;
-			};
-			pa2 {
-				bank = <&gpioa>;
-				pin = <2>;
-				af = <11>;
-			};
-			pa7 {
-				bank = <&gpioa>;
-				pin = <7>;
-				af = <11>;
-			};
-			pg11 {
-				bank = <&gpiog>;
-				pin = <11>;
-				af = <11>;
-			};
-			pg13 {
-				bank = <&gpiog>;
-				pin = <13>;
-				af = <11>;
-			};
-			pg14 {
-				bank = <&gpiog>;
-				pin = <14>;
-				af = <11>;
-			};
-			pc1 {
-				bank = <&gpioc>;
-				pin = <1>;
-				af = <11>;
-			};
-			pc4 {
-				bank = <&gpioc>;
-				pin = <4>;
-				af = <11>;
-			};
-			pc5 {
-				bank = <&gpioc>;
-				pin = <5>;
-				af = <11>;
-			};
-		};
+&dac1 {
+	vref-mv = <3300>;
+	status = "okay";
 
-		/* I2S2 (in SPI2) as audio master TX to the ES8388 codec.
-		 * Audio rides DMA1 Stream4/channel 0 (TX); capture rides
-		 * the companion I2S2ext block (0x40003400, fixed slave
-		 * RX, data on PC2 AF6) through DMA1 Stream3/channel 3 --
-		 * driven through the generic dma driver.  Pin children
-		 * (bank/pin/af) are muxed by the driver. */
-		i2s2: i2s@40003800 {
-			compatible = "st,stm32-i2s";
-			reg = <0x40003800 0x400>;
-			dma = <&dma1>;
-			tx-stream = <4>;
-			tx-channel = <0>;
-			rx-ext-reg = <0x40003400>;
-			rx-stream = <3>;
-			rx-channel = <3>;
-			status = "okay";
+	out1 {
+		channel = <1>;
+		bank = <&gpioa>;
+		pin = <4>;
+	};
+};
 
-			/* LRCK PB12, SCLK PB13, SD PC3, MCLK PC6 (AF5);
-			 * PC2 (AF6) is the I2S2ext data pin. */
-			lrck {
-				bank = <&gpiob>;
-				pin = <12>;
-				af = <5>;
-			};
-			sclk {
-				bank = <&gpiob>;
-				pin = <13>;
-				af = <5>;
-			};
-			sd {
-				bank = <&gpioc>;
-				pin = <3>;
-				af = <5>;
-			};
-			mclk {
-				bank = <&gpioc>;
-				pin = <6>;
-				af = <5>;
-			};
-			ext-sd {
-				bank = <&gpioc>;
-				pin = <2>;
-				af = <6>;
-			};
-		};
+/* ---- timers ---------------------------------------------------------------
+ *
+ * TIM2: CH1 lands on PA0 (AF1), the WK_UP button line: the
+ * capture group measures button pulses the way the official
+ * 实验9-3 does (pull-down input, high while pressed), the
+ * counting group counts them like 实验9-4.
+ *
+ * TIM3: CH1 on PA6 (AF2) drives the board header for PWM output;
+ * the counter's update interrupt doubles as a periodic tick.
+ *
+ * TIM14: CH1 lands on PF9 (AF9) -- LED0, so PWM duty shows
+ * directly as LED0 brightness (the official 实验9-2 breathing
+ * setup; that demo picks this exact timer/pin).  polarity-low:
+ * LED0 is an active-low sink, so the compare drives the pin low
+ * while active and a larger duty means brighter.  'blink' drives
+ * the same pin as plain GPIO: run one or the other, not both.
+ *
+ * TIM9: CH2 lands on PA3 (AF3) -- the board's PWM DAC pin (the
+ * official 实验23 drives this exact pin).  The PA3 net also rides
+ * the P4 RS232/RS485 selection: leave P4 unjumped so the
+ * transceivers do not drive the pin.
+ */
+&tim2 {
+	status = "okay";
 
-		/* ADC1: the board potentiometer RP1 hangs off PA5
-		 * (ADC1_IN5).  The converter clock is PCLK2 divided by
-		 * adc-clock-div; vref-mv scales read_mv.  One child per
-		 * wired channel: channel = ADC channel, bank = the GPIO
-		 * bank the pin arrives on (phandle; generation resolves
-		 * it to the bank's device pointer), pin = pin number. */
-		adc1: adc@40012000 {
-			compatible = "st,stm32-adc";
-			reg = <0x40012000 0x100>;
-			adc-clock-div = <4>;
-			vref-mv = <3300>;
-			status = "okay";
+	ch1 {
+		channel = <1>;
+		bank = <&gpioa>;
+		pin = <0>;
+		af = <1>;
+	};
+};
 
-			pot {
-				channel = <5>;
-				bank = <&gpioa>;
-				pin = <5>;
-			};
-		};
+&tim3 {
+	status = "okay";
 
-		/* DAC1: OUT1 on PA4 wired to the board header.  OUT2
-		 * (PA5) shares its pin with the RP1 potentiometer
-		 * (ADC1_IN5 above), so only channel 1 is wired.  The
-		 * block sits on APB1; vref-mv scales write_mv.  One
-		 * child per wired channel: channel = DAC channel
-		 * (1..2), bank/pin = the output pin. */
-		dac1: dac@40007400 {
-			compatible = "st,stm32-dac";
-			reg = <0x40007400 0x40>;
-			vref-mv = <3300>;
-			status = "okay";
+	ch1 {
+		channel = <1>;
+		bank = <&gpioa>;
+		pin = <6>;
+		af = <2>;
+	};
+};
 
-			out1 {
-				channel = <1>;
-				bank = <&gpioa>;
-				pin = <4>;
-			};
-		};
+&tim14 {
+	status = "okay";
 
-		/* TIM2: general-purpose timer on APB1 (timer clock =
-		 * PCLK1 times 2 = 84 MHz).  32-bit counter (TIM2/TIM5
-		 * are the only ones on this family -- counter-width
-		 * tells the driver; default is 16).  CH1 lands on PA0
-		 * (AF1), the WK_UP button line: the capture group
-		 * measures button pulses the way the official å®žéªŒ9-3
-		 * does (pull-down input, high while pressed), the
-		 * counting group counts them like å®žéªŒ9-4. */
-		tim2: timer@40000000 {
-			compatible = "st,stm32-timer";
-			reg = <0x40000000 0x40>;
-			interrupts = <28>;
-			clock-frequency = <84000000>;
-			counter-width = <32>;
-			status = "okay";
+	ch1 {
+		channel = <1>;
+		bank = <&gpiof>;
+		pin = <9>;
+		af = <9>;
+		polarity-low = <1>;
+	};
+};
 
-			ch1 {
-				channel = <1>;
-				bank = <&gpioa>;
-				pin = <0>;
-				af = <1>;
-			};
-		};
+&tim9 {
+	status = "okay";
 
-		/* TIM3: general-purpose timer on APB1 (timer clock =
-		 * PCLK1 times 2 = 84 MHz).  CH1 on PA6 (AF2) drives
-		 * the board header for PWM output; the counter's
-		 * update interrupt doubles as a periodic tick.  The
-		 * APB1 gate lives in system.c like every other
-		 * peripheral clock. */
-		tim3: timer@40000400 {
-			compatible = "st,stm32-timer";
-			reg = <0x40000400 0x40>;
-			interrupts = <29>;
-			clock-frequency = <84000000>;
-			status = "okay";
+	ch2 {
+		channel = <2>;
+		bank = <&gpioa>;
+		pin = <3>;
+		af = <3>;
+	};
+};
 
-			ch1 {
-				channel = <1>;
-				bank = <&gpioa>;
-				pin = <6>;
-				af = <2>;
-			};
-		};
+/* ---- SDIO host ------------------------------------------------------------
+ *
+ * The native SDIO host on the same slot, as the second card: the
+ * protocol layer (subsys/sd) serves both hosts from one binary
+ * -- this one exercises the long-response (R2) path the clone
+ * part's SDIO block is known to drop (identification times out
+ * at CMD2), while sdcard0 above proves the SPI host through the
+ * same code.  One child per signal: bank = the GPIO bank
+ * (phandle), pin = pin number, af = alternate function (the BSP
+ * pulls every SDIO pin up).
+ */
+&sdio1 {
+	status = "okay";
 
-		/* TIM14: one-channel general-purpose timer on APB1
-		 * (timer clock = PCLK1 times 2 = 84 MHz).  CH1 lands
-		 * on PF9 (AF9) -- LED0, so PWM duty shows directly as
-		 * LED0 brightness (the official å®žéªŒ9-2 breathing
-		 * setup; that demo picks this exact timer/pin).
-		 * polarity-low: LED0 is an active-low sink, so the
-		 * compare drives the pin low while active and a larger
-		 * duty means brighter.  'blink' drives the same pin as
-		 * plain GPIO: run one or the other, not both. */
-		tim14: timer@40002000 {
-			compatible = "st,stm32-timer";
-			reg = <0x40002000 0x40>;
-			interrupts = <45>;
-			clock-frequency = <84000000>;
-			status = "okay";
-
-			ch1 {
-				channel = <1>;
-				bank = <&gpiof>;
-				pin = <9>;
-				af = <9>;
-				polarity-low = <1>;
-			};
-		};
-
-		/* TIM9: general-purpose timer on APB2 (timer clock =
-		 * PCLK2 times 2 = 168 MHz).  CH2 lands on PA3 (AF3) --
-		 * the board's PWM DAC pin (the official å®žéªŒ23 drives
-		 * this exact pin).  The PA3 net also rides the P4
-		 * RS232/RS485 selection: leave P4 unjumped so the
-		 * transceivers do not drive the pin. */
-		tim9: timer@40014000 {
-			compatible = "st,stm32-timer";
-			reg = <0x40014000 0x40>;
-			interrupts = <24>;
-			clock-frequency = <168000000>;
-			status = "okay";
-
-			ch2 {
-				channel = <2>;
-				bank = <&gpioa>;
-				pin = <3>;
-				af = <3>;
-			};
-		};
-
-		/* DMA controllers: eight streams each, one NVIC line per
-		 * stream in stream order.  Memory-to-memory needs dma2;
-		 * dma1 carries the peripheral streams (I2S audio today). */
-		dma1: dma@40026000 {
-			compatible = "st,stm32-dma";
-			reg = <0x40026000 0x400>;
-			interrupts = <11 12 13 14 15 16 17 18>;
-			status = "okay";
-		};
-
-		dma2: dma@40026400 {
-			compatible = "st,stm32-dma";
-			reg = <0x40026400 0x400>;
-			interrupts = <56 57 58 59 60 68 69 70>;
-			status = "okay";
-		};
-
-		/* External SRAM behind FSMC: the ALIENTEK Explorer maps
-		 * the 1 MB 16-bit IS62WV51216 on NE3 (CS PG10), address
-		 * window 0x68000000, ADDSET=2/DATAST=8 HCLK like the
-		 * ALIENTEK reference sram_init().  One child per pin
-		 * (bank/pin): the driver muxes them all AF12 with
-		 * pull-ups, per the RM0090 AF12 table:
-		 *   CS  PG10 (NE3), NOE PD4, NWE PD5
-		 *   A0..A5    PF0..PF5
-		 *   A6..A9    PF12..PF15
-		 *   A10..A15  PG0..PG5
-		 *   A16..A18  PD11..PD13
-		 *   NBL0/1    PE0/PE1    (byte lanes -- without these the
-		 *                         SRAM never latches anything)
-		 *   D0..D3    PD14, PD15, PD0, PD1
-		 *   D4..D12   PE7..PE15
-		 *   D13..D15  PD8..PD10 */
-		sram1: sram@68000000 {
-			compatible = "st,stm32-fsmc-sram";
-			reg = <0x68000000 0x100000>;
-			fsmc-bank = <3>;
-			addset = <2>;
-			datast = <8>;
-			status = "okay";
-
-			cs { bank = <&gpiog>; pin = <10>; };
-			noe { bank = <&gpiod>; pin = <4>; };
-			nwe { bank = <&gpiod>; pin = <5>; };
-			a0 { bank = <&gpiof>; pin = <0>; };
-			a1 { bank = <&gpiof>; pin = <1>; };
-			a2 { bank = <&gpiof>; pin = <2>; };
-			a3 { bank = <&gpiof>; pin = <3>; };
-			a4 { bank = <&gpiof>; pin = <4>; };
-			a5 { bank = <&gpiof>; pin = <5>; };
-			a6 { bank = <&gpiof>; pin = <12>; };
-			a7 { bank = <&gpiof>; pin = <13>; };
-			a8 { bank = <&gpiof>; pin = <14>; };
-			a9 { bank = <&gpiof>; pin = <15>; };
-			a10 { bank = <&gpiog>; pin = <0>; };
-			a11 { bank = <&gpiog>; pin = <1>; };
-			a12 { bank = <&gpiog>; pin = <2>; };
-			a13 { bank = <&gpiog>; pin = <3>; };
-			a14 { bank = <&gpiog>; pin = <4>; };
-			a15 { bank = <&gpiog>; pin = <5>; };
-			a16 { bank = <&gpiod>; pin = <11>; };
-			a17 { bank = <&gpiod>; pin = <12>; };
-			a18 { bank = <&gpiod>; pin = <13>; };
-			nbl0 { bank = <&gpioe>; pin = <0>; };
-			nbl1 { bank = <&gpioe>; pin = <1>; };
-			d0 { bank = <&gpiod>; pin = <14>; };
-			d1 { bank = <&gpiod>; pin = <15>; };
-			d2 { bank = <&gpiod>; pin = <0>; };
-			d3 { bank = <&gpiod>; pin = <1>; };
-			d4 { bank = <&gpioe>; pin = <7>; };
-			d5 { bank = <&gpioe>; pin = <8>; };
-			d6 { bank = <&gpioe>; pin = <9>; };
-			d7 { bank = <&gpioe>; pin = <10>; };
-			d8 { bank = <&gpioe>; pin = <11>; };
-			d9 { bank = <&gpioe>; pin = <12>; };
-			d10 { bank = <&gpioe>; pin = <13>; };
-			d11 { bank = <&gpioe>; pin = <14>; };
-			d12 { bank = <&gpioe>; pin = <15>; };
-			d13 { bank = <&gpiod>; pin = <8>; };
-			d14 { bank = <&gpiod>; pin = <9>; };
-			d15 { bank = <&gpiod>; pin = <10>; };
-		};
-
-		/* SD card slot wired for SPI mode: SCK PC12, MOSI
-		 * (CMD) PD2, MISO (DAT0) PC8, CS (DAT3) PC11 -- the
-		 * same pins the native SDIO controller would use,
-		 * bit-banged as plain GPIO.  This board's clone part
-		 * never delivers R2 (136-bit) responses on its SDIO
-		 * command path, which the SD identification sequence
-		 * cannot avoid -- SPI mode answers only short R1
-		 * responses.  DAT3's 47K pull-up keeps the card in
-		 * SD-native mode at power up; the driver drives CS
-		 * low and issues CMD0 (CRC 0x95) to switch it into
-		 * SPI mode.  DAT1/DAT2 (PC9/PC10) are unused here. */
-		sdc: sd-spi {
-			compatible = "st,stm32-sd-spi";
-			clk-bank = <&gpioc>;
-			clk-pin = <12>;
-			mosi-bank = <&gpiod>;
-			mosi-pin = <2>;
-			miso-bank = <&gpioc>;
-			miso-pin = <8>;
-			cs-bank = <&gpioc>;
-			cs-pin = <11>;
-			status = "okay";
-		};
-
-		/* The native SDIO host on the same slot, as the second
-		 * card: the protocol layer (subsys/sd) serves both
-		 * hosts from one binary -- this one exercises the
-		 * long-response (R2) path the clone part's SDIO block
-		 * is known to drop (identification times out at CMD2),
-		 * while sdcard0 above proves the SPI host through the
-		 * same code.  One child per signal: bank = the GPIO
-		 * bank (phandle), pin = pin number, af = alternate
-		 * function (the BSP pulls every SDIO pin up). */
-		sdio1: sdio@40012c00 {
-			compatible = "st,stm32-sdio";
-			reg = <0x40012c00 0x400>;
-			interrupts = <49>;
-			clock-frequency = <48000000>;
-			status = "okay";
-
-			d0 {
-				bank = <&gpioc>;
-				pin = <8>;
-				af = <12>;
-			};
-			d1 {
-				bank = <&gpioc>;
-				pin = <9>;
-				af = <12>;
-			};
-			d2 {
-				bank = <&gpioc>;
-				pin = <10>;
-				af = <12>;
-			};
-			d3 {
-				bank = <&gpioc>;
-				pin = <11>;
-				af = <12>;
-			};
-			clk {
-				bank = <&gpioc>;
-				pin = <12>;
-				af = <12>;
-			};
-			cmd {
-				bank = <&gpiod>;
-				pin = <2>;
-				af = <12>;
-			};
-		};
+	d0 {
+		bank = <&gpioc>;
+		pin = <8>;
+		af = <12>;
+	};
+	d1 {
+		bank = <&gpioc>;
+		pin = <9>;
+		af = <12>;
+	};
+	d2 {
+		bank = <&gpioc>;
+		pin = <10>;
+		af = <12>;
+	};
+	d3 {
+		bank = <&gpioc>;
+		pin = <11>;
+		af = <12>;
+	};
+	clk {
+		bank = <&gpioc>;
+		pin = <12>;
+		af = <12>;
+	};
+	cmd {
+		bank = <&gpiod>;
+		pin = <2>;
+		af = <12>;
 	};
 };
