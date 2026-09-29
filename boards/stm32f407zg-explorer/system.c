@@ -166,6 +166,8 @@ static void board_phy_reset_assert(void)
 
 void eas_board_init(void)
 {
+	int dt_ret;
+
 	clock_init();
 
 	/* Before the Ethernet instance init (wherever the DT ordering
@@ -176,22 +178,22 @@ void eas_board_init(void)
 #endif
 
 	/* Every DT instance, dependencies first: the generator orders
-	 * by the phandle edges each
-	 * template declared, so the DMA
-	 * controllers init before the UART/I2S that
-	 * reference them,
+	 * by the phandle edges each template declared, so the DMA
+	 * controllers init before the UART/I2S that reference them,
 	 * the soft-I2C bus before the ES8388 codec, and the codec +
-	 *
 	 * I2S port before the sound card.  Drivers own their RCC
-	 * gates and their
-	 * DT-described pins. */
-	DT_INIT_ALL();
+	 * gates and their DT-described pins.  Every instance runs
+	 * even when one fails; dt_ret keeps the first error (the
+	 * root cause, since providers init first) for after the
+	 * console exists. */
+	dt_ret = dt_init_all();
 
 	/* Console path on top of the (already inited) console device:
-	 * USART1 on PA9/PA10 (AF7)
-	 * via the onboard CH340 USB-serial
+	 * USART1 on PA9/PA10 (AF7) via the onboard CH340 USB-serial
 	 * bridge through the P6 jumpers. */
 	uart_console_set(DT_CONSOLE);
 	printk("\n[eastra] stm32f407zg-explorer boot\n");
+	if (dt_ret != 0)
+		printk("[eastra] device init failed: %d\n", dt_ret);
 	console_init(DT_CONSOLE);
 }

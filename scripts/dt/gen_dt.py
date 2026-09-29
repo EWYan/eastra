@@ -47,17 +47,26 @@ code survives swapping a device for another compatible:
 
   DT_UART0_INIT()             call init on that instance
   DT_ALIAS_SERIAL0_INIT()     same, by /aliases name
-  DT_INIT_ALL()               init every instance, dependencies
-                              first: each phandle reference the
-                              template declared (dma, bus, codec,
-                              dai, pin banks, ...) is an ordering
-                              edge, so a provider inits before its
-                              consumers.  Original DT order breaks
-                              ties; a phandle cycle fails the
-                              generation with its members.
+  dt_init_all()               generated function (dt_init_all.c in
+                              the eas_dt library, declared in
+                              dt_devices.h) bringing up every
+                              instance, dependencies first: each
+                              phandle reference the template
+                              declared (dma, bus, codec, dai, pin
+                              banks, ...) is an ordering edge, so a
+                              provider inits before its consumers.
+                              Original DT order breaks ties; a
+                              phandle cycle fails the generation
+                              with its members.  Each instance's own
+                              DT_*_INIT() macro is invoked where one
+                              exists (raw call for label-less,
+                              alias-less nodes); every instance runs
+                              even when one fails, and the return
+                              value is the first nonzero init errno
+                              (0 = all succeeded).
 
 Board code (system.c / main.c) picks per-instance macros when it
-needs its own phases, or DT_INIT_ALL() for the common case.
+needs its own phases, or dt_init_all() for the common case.
 
 Template context (what the template sees):
 
@@ -497,7 +506,7 @@ def resolve_phandle_props(ctx, names, symbol_map, root):
     DTS wrote the wrong kind of value there.
 
     Every resolved target is also recorded (by node id) in
-    ctx["deps"]: the dependency edges DT_INIT_ALL()'s ordering
+    ctx["deps"]: the dependency edges dt_init_all()'s ordering
     walks.
     """
     deps = []
@@ -638,6 +647,8 @@ def main():
     externs = []
     file_decls = []  # (output file name, declaring driver directory)
     instances = []   # (stem, prefix, out_name, init, ctx_nodes)
+    extra_sources = []  # generated sources without a declaring driver
+    decls = []       # plain (non-#define) declarations for dt_devices.h
 
     headers = []
     for tmpl_path in find_templates(template_roots):
@@ -744,8 +755,8 @@ def main():
         macros.append((mac, value, comment))
 
     # Bring-up macro pass: per-instance macros in template order,
-    # and DT_INIT_ALL() in dependency order (below).
-    init_insts = []  # init-bearing instances: sym/name/node/deps
+    # and dt_init_all() in dependency order (below).
+    init_insts = []  # init-bearing instances: sym/macro/name/node/deps
     seen_stems = set()  # one DT_HAS_* macro per template with instances
 
     for stem, prefix, out_name, init, declares, ctx_nodes in instances:
@@ -770,8 +781,19 @@ def main():
             # (label / alias) -- never the driver -- so swapping a
             # device for another compatible keeps board code valid.
             if init:
+                # The instance's own bring-up macro when one exists
+                # (label preferred over the alias twin), so
+                # dt_init_all() can invoke it instead of repeating
+                # the raw call.  Nodes with neither identifier have
+                # no macro and fall back to the raw call there.
+                init_macro = None
+                if ctx["label"]:
+                    init_macro = f"DT_{ctx['label'].upper()}_INIT()"
+                elif ctx["alias"]:
+                    init_macro = f"DT_ALIAS_{ctx['alias'].upper()}_INIT()"
                 init_insts.append({
                     "sym": sym,
+                    "macro": init_macro,
                     "name": ctx["name"],
                     "node_id": ctx.get("node_id"),
                     "deps": ctx.get("deps", []),
@@ -790,9 +812,52 @@ def main():
                     )
 
     if init_insts:
-        emit("DT_INIT_ALL()", ", ".join(
-            f"({i['sym']}.init(&{i['sym']}))" for i in order_init_instances(init_insts)
-        ), "init every DT instance, dependencies first (phandle edges)")
+        # The common-case bring-up path is a real function, not a
+        # macro: board code gets a usable return value (a plain
+        # comma-expression macro kept only the last instance's
+        # errno).  It lives in its own generated source
+        # compiled into the eas_dt library and invokes each
+        # instance's own DT_*_INIT() macro where one exists (raw
+        # call for label-less, alias-less nodes).  Every instance
+        # runs even when one fails -- a dead device must not skip
+        # the rest of the board -- and since dependencies init
+        # first, the first nonzero errno is the root cause.
+        ordered = order_init_instances(init_insts)
+        body = ["\tint ret = 0;", "\tint r;", ""]
+        for i in ordered:
+            call = i["macro"] or f"({i['sym']}.init(&{i['sym']}))"
+            body.append(f"\tr = {call};")
+            body.append("\tif (ret == 0)")
+            body.append("\t\tret = r;")
+            body.append("")
+        body.append("\treturn ret;")
+        out_path = os.path.join(out_dir, "dt_init_all.c")
+        with open(out_path, "w") as f:
+            f.write("\n".join([
+                "/* Generated by gen_dt.py -- do not edit.  Bring-up",
+                " * driver for every DT instance, in dependency order",
+                " * (the phandle edges each template declared; providers",
+                " * before consumers).  All instances run even when one",
+                " * fails; returns the first nonzero init errno",
+                " * (0 = all succeeded).",
+                " */",
+                "#include <eas/device.h>",
+                "#include <generated/dt_devices.h>",
+                "",
+                "int dt_init_all(void)",
+                "{",
+                *body,
+                "}",
+                "",
+            ]))
+        extra_sources.append(out_path)
+        decls.append(
+            "/* Bring up every DT instance, dependencies first;\n"
+            " * returns the first nonzero init errno (0 = all\n"
+            " * succeeded). */\n"
+            "int dt_init_all(void);\n"
+        )
+        print(f"gen_dt.py: {out_path} ({len(ordered)} instance(s))")
 
     stdout_alias = chosen_stdout_alias(root)
     if stdout_alias is not None:
@@ -817,6 +882,8 @@ def main():
         for mac, value, comment in macros:
             f.write(f"\n/* {comment} */\n")
             f.write(f"#define {mac} {value}\n")
+        for line in decls:
+            f.write(f"\n{line}")
         f.write("\n#endif /* DT_DEVICES_H */\n")
     print(f"gen_dt.py: {os.path.join(out_inc, 'dt_devices.h')}")
 
@@ -830,6 +897,8 @@ def main():
         f.write("set(EAS_DT_GENERATED_SOURCES\n")
         for out_name, decl_dir in file_decls:
             f.write(f"    {os.path.join(out_dir, out_name).replace(os.sep, '/')}\n")
+        for src in extra_sources:
+            f.write(f"    {src.replace(os.sep, '/')}\n")
         f.write(")\n")
         f.write("set(EAS_DT_FILE_DECL_DIRS\n")
         for out_name, decl_dir in file_decls:
