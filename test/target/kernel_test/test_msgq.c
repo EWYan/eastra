@@ -145,6 +145,11 @@ static struct eas_msgq handoff_mq;
 static uint32_t handoff_buf[TEST_MAX_MSGS];
 static struct eas_thread producer_thread;
 static char producer_stack[2048];
+/* Thread priorities for this file, relative to the shell thread
+ * (EAS_THREAD_PRIO_SHELL): cases rely on the ordering only. */
+#define PRIO_CONSUMER 20 /* above the shell: runs when it sleeps */
+#define PRIO_PRODUCER 15 /* below CONSUMER, above the shell      */
+
 static struct eas_thread consumer_thread;
 static char consumer_stack[2048];
 static volatile int consumer_got;
@@ -177,10 +182,10 @@ static void test_blocking_get(void)
 	consumer_val = 0;
 	eas_msgq_init(&handoff_mq, TEST_MSG_SIZE, TEST_MAX_MSGS, handoff_buf);
 
-	eas_thread_create(&consumer_thread, "mq_c", 20, consumer_stack, sizeof(consumer_stack),
-			  consumer_worker, NULL);
-	eas_thread_create(&producer_thread, "mq_p", 15, producer_stack, sizeof(producer_stack),
-			  producer_worker, NULL);
+	eas_thread_create(&consumer_thread, "mq_c", PRIO_CONSUMER, consumer_stack,
+			  sizeof(consumer_stack), consumer_worker, NULL);
+	eas_thread_create(&producer_thread, "mq_p", PRIO_PRODUCER, producer_stack,
+			  sizeof(producer_stack), producer_worker, NULL);
 
 	eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(300);
 	while (!consumer_got && (int32_t)(eas_tick_get() - deadline) < 0)
@@ -239,10 +244,10 @@ static void test_blocking_put(void)
 		eas_msgq_put(&full_mq, &val, EAS_MSGQ_NO_WAIT);
 	TEST_ASSERT_TRUE(eas_msgq_is_full(&full_mq), "queue not full before blocking put");
 
-	eas_thread_create(&blocked_producer_thread, "mq_bp", 20, blocked_producer_stack,
+	eas_thread_create(&blocked_producer_thread, "mq_bp", PRIO_CONSUMER, blocked_producer_stack,
 			  sizeof(blocked_producer_stack), blocked_producer_worker, NULL);
-	eas_thread_create(&drainer_thread, "mq_d", 15, drainer_stack, sizeof(drainer_stack),
-			  drainer_worker, NULL);
+	eas_thread_create(&drainer_thread, "mq_d", PRIO_PRODUCER, drainer_stack,
+			  sizeof(drainer_stack), drainer_worker, NULL);
 
 	eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(300);
 	while (!producer_done && (int32_t)(eas_tick_get() - deadline) < 0)
@@ -299,9 +304,9 @@ static void test_multi_message_handoff(void)
 	multi_recv_done = 0;
 	eas_msgq_init(&multi_mq, TEST_MSG_SIZE, TEST_MAX_MSGS, multi_buf);
 
-	eas_thread_create(&multi_recv_thread, "mq_mr", 20, multi_recv_stack,
+	eas_thread_create(&multi_recv_thread, "mq_mr", PRIO_CONSUMER, multi_recv_stack,
 			  sizeof(multi_recv_stack), multi_recv_worker, NULL);
-	eas_thread_create(&multi_sender_thread, "mq_ms", 15, multi_sender_stack,
+	eas_thread_create(&multi_sender_thread, "mq_ms", PRIO_PRODUCER, multi_sender_stack,
 			  sizeof(multi_sender_stack), multi_sender_worker, NULL);
 
 	eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(300);
@@ -339,8 +344,8 @@ static void test_get_timeout(void)
 	timeout_ret = 0;
 	eas_msgq_init(&timeout_mq, TEST_MSG_SIZE, TEST_MAX_MSGS, timeout_buf);
 
-	eas_thread_create(&timeout_thread, "mq_t", 20, timeout_stack, sizeof(timeout_stack),
-			  timeout_worker, NULL);
+	eas_thread_create(&timeout_thread, "mq_t", PRIO_CONSUMER, timeout_stack,
+			  sizeof(timeout_stack), timeout_worker, NULL);
 
 	/* Nobody sends; the consumer must time out. */
 	eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(300);

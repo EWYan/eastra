@@ -94,6 +94,11 @@ static void test_wait_clear(void)
 static struct eas_event handoff_ev;
 static struct eas_thread setter_thread;
 static char setter_stack[2048];
+/* Thread priorities for this file, relative to the shell thread
+ * (EAS_THREAD_PRIO_SHELL): cases rely on the ordering only. */
+#define PRIO_WAITER 20 /* above the shell: runs when it sleeps */
+#define PRIO_SETTER 15 /* below WAITER, above the shell        */
+
 static struct eas_thread waiter_thread;
 static char waiter_stack[2048];
 static volatile int waiter_done;
@@ -121,9 +126,9 @@ static void test_blocking_wait_and_set(void)
 	waiter_done = 0;
 	eas_event_init(&handoff_ev);
 
-	eas_thread_create(&waiter_thread, "ev_w", 20, waiter_stack, sizeof(waiter_stack),
+	eas_thread_create(&waiter_thread, "ev_w", PRIO_WAITER, waiter_stack, sizeof(waiter_stack),
 			  waiter_worker, NULL);
-	eas_thread_create(&setter_thread, "ev_s", 15, setter_stack, sizeof(setter_stack),
+	eas_thread_create(&setter_thread, "ev_s", PRIO_SETTER, setter_stack, sizeof(setter_stack),
 			  setter_worker, NULL);
 
 	eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(300);
@@ -173,10 +178,10 @@ static void test_multiple_waiters(void)
 	eas_event_init(&multi_ev);
 
 	for (int i = 0; i < 3; i++)
-		eas_thread_create(&multi_waiters[i], "ev_m", 20, multi_stacks[i],
+		eas_thread_create(&multi_waiters[i], "ev_m", PRIO_WAITER, multi_stacks[i],
 				  sizeof(multi_stacks[i]), multi_waiter_worker,
 				  (void *)(intptr_t)i);
-	eas_thread_create(&multi_setter, "ev_ms", 15, multi_setter_stack,
+	eas_thread_create(&multi_setter, "ev_ms", PRIO_SETTER, multi_setter_stack,
 			  sizeof(multi_setter_stack), multi_setter_worker, NULL);
 
 	eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(300);
@@ -214,8 +219,8 @@ static void test_wait_timeout(void)
 	timeout_ret = 0;
 	eas_event_init(&timeout_ev);
 
-	eas_thread_create(&timeout_thread, "ev_t", 20, timeout_stack, sizeof(timeout_stack),
-			  timeout_worker, NULL);
+	eas_thread_create(&timeout_thread, "ev_t", PRIO_WAITER, timeout_stack,
+			  sizeof(timeout_stack), timeout_worker, NULL);
 
 	/* Nobody sets the bit; the waiter must time out. */
 	eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(300);

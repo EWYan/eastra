@@ -32,11 +32,19 @@
 #include <stdint.h>
 #include <string.h>
 
+#include <eas/config.h>
 #include <sched.h>
 
 #include "test_kernel.h"
 
 EAS_TEST_DEFINE_COUNTER();
+
+/* Worker priorities, expressed relative to the shell thread
+ * (EAS_THREAD_PRIO_SHELL): cases rely on the ordering only, and
+ * the names keep new literals out of the create() calls. */
+#define PRIO_ABOVE_SHELL 15
+#define PRIO_AT_SHELL    EAS_THREAD_PRIO_SHELL
+#define PRIO_BELOW_SHELL 5
 
 /* Shared worker pool.  Each sub-test reuses one slot and resets the
  * context between runs; only one sub-test is active at a time, so a
@@ -116,10 +124,10 @@ static void test_lock_defers_higher_priority(void)
 
 	eas_sched_lock();
 
-	/* Create a higher-priority worker (15 > shell's 10).  Under the
+	/* Create a higher-priority worker (above the shell priority).  Under the
 	 * lock it cannot preempt us; it goes to the suspended list. */
-	eas_thread_create(&g_worker, "sched_hi", 15, g_worker_stack, sizeof(g_worker_stack),
-			  high_prio_deferred_worker, &ctx);
+	eas_thread_create(&g_worker, "sched_hi", PRIO_ABOVE_SHELL, g_worker_stack,
+			  sizeof(g_worker_stack), high_prio_deferred_worker, &ctx);
 
 	/* Spin briefly with the lock held.  If preemption fired, the
 	 * worker would have set ctx->ran already. */
@@ -165,8 +173,8 @@ static void test_yield_under_lock_is_deferred(void)
 	/* Create a same-priority worker.  It is ready immediately but
 	 * lower-or-equal priority, so it does not preempt us; it just
 	 * sits in the ready queue. */
-	eas_thread_create(&g_worker, "sched_y", 10, g_worker_stack, sizeof(g_worker_stack),
-			  yield_probe_worker, &ctx);
+	eas_thread_create(&g_worker, "sched_y", PRIO_AT_SHELL, g_worker_stack,
+			  sizeof(g_worker_stack), yield_probe_worker, &ctx);
 
 	eas_sched_lock();
 	eas_sched_yield(); /* must NOT switch */
@@ -195,8 +203,8 @@ static void test_yield_without_lock_switches(void)
 	static struct worker_ctx ctx;
 	memset(&ctx, 0, sizeof(ctx));
 
-	eas_thread_create(&g_worker, "sched_y2", 10, g_worker_stack, sizeof(g_worker_stack),
-			  yield_probe_worker, &ctx);
+	eas_thread_create(&g_worker, "sched_y2", PRIO_AT_SHELL, g_worker_stack,
+			  sizeof(g_worker_stack), yield_probe_worker, &ctx);
 
 	/* Worker is ready at our priority.  yield() should round-robin
 	 * to it; it sets the flag and parks.  When it parks (sleep) we
@@ -230,8 +238,8 @@ static void test_nested_unlock_only_reschedules_at_zero(void)
 	eas_sched_lock();
 	eas_sched_lock();
 
-	eas_thread_create(&g_worker, "sched_n", 15, g_worker_stack, sizeof(g_worker_stack),
-			  high_prio_deferred_worker, &ctx);
+	eas_thread_create(&g_worker, "sched_n", PRIO_ABOVE_SHELL, g_worker_stack,
+			  sizeof(g_worker_stack), high_prio_deferred_worker, &ctx);
 
 	eas_sched_unlock();
 	bool ran_after_inner_unlock = ctx.ran;

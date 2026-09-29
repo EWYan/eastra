@@ -34,6 +34,15 @@ EAS_TEST_DEFINE_COUNTER();
 
 /* ---- sleep wakes after the requested duration -------------------------- */
 
+/* Thread priorities for this file, relative to the shell thread
+ * (EAS_THREAD_PRIO_SHELL): cases rely on the ordering only. */
+#define PRIO_BG        2  /* lowest: below the shell       */
+#define PRIO_WORKER    5  /* default worker under test     */
+#define PRIO_SELF_SUSP 8  /* self-suspend case             */
+#define PRIO_LOW       10 /* equal to the shell            */
+#define PRIO_MEDIUM    20 /* above the shell               */
+#define PRIO_HIGH      30 /* above MEDIUM                  */
+
 static struct eas_thread sleep_test_thread;
 static char sleep_test_stack[2048];
 
@@ -61,7 +70,7 @@ static void test_sleep_wakes_after_duration(void)
 	static struct sleep_ctx ctx;
 
 	memset(&ctx, 0, sizeof(ctx));
-	eas_thread_create(&sleep_test_thread, "sleep_t", 5, sleep_test_stack,
+	eas_thread_create(&sleep_test_thread, "sleep_t", PRIO_WORKER, sleep_test_stack,
 			  sizeof(sleep_test_stack), sleep_worker, &ctx);
 
 	/* Wait for the worker to report done (it sleeps 50ms). */
@@ -128,12 +137,12 @@ static void test_priority_ordering(void)
 	 * before all three are ready: the test asserts the run order of
 	 * fully-created threads, not interleaved creation. */
 	eas_sched_lock();
-	eas_thread_create(&prio_threads[2], "p_low", 10, prio_stacks[2], sizeof(prio_stacks[2]),
-			  prio_worker, &ctx);
-	eas_thread_create(&prio_threads[0], "p_high", 30, prio_stacks[0], sizeof(prio_stacks[0]),
-			  prio_worker, &ctx);
-	eas_thread_create(&prio_threads[1], "p_medium", 20, prio_stacks[1], sizeof(prio_stacks[1]),
-			  prio_worker, &ctx);
+	eas_thread_create(&prio_threads[2], "p_low", PRIO_LOW, prio_stacks[2],
+			  sizeof(prio_stacks[2]), prio_worker, &ctx);
+	eas_thread_create(&prio_threads[0], "p_high", PRIO_HIGH, prio_stacks[0],
+			  sizeof(prio_stacks[0]), prio_worker, &ctx);
+	eas_thread_create(&prio_threads[1], "p_medium", PRIO_MEDIUM, prio_stacks[1],
+			  sizeof(prio_stacks[1]), prio_worker, &ctx);
 	eas_sched_unlock();
 
 	/* Let them run one round each. */
@@ -186,7 +195,8 @@ static void exit_worker(void *arg)
 static void test_thread_exit_self(void)
 {
 	exit_started = 0;
-	eas_thread_create(&lc_thread, "exit_t", 5, lc_stack, sizeof(lc_stack), exit_worker, NULL);
+	eas_thread_create(&lc_thread, "exit_t", PRIO_WORKER, lc_stack, sizeof(lc_stack),
+			  exit_worker, NULL);
 
 	eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(200);
 	while (!exit_started && (int32_t)(eas_tick_get() - deadline) < 0)
@@ -218,7 +228,8 @@ static void return_worker(void *arg)
 static void test_entry_return_exits(void)
 {
 	return_started = 0;
-	eas_thread_create(&lc_thread, "ret_t", 5, lc_stack, sizeof(lc_stack), return_worker, NULL);
+	eas_thread_create(&lc_thread, "ret_t", PRIO_WORKER, lc_stack, sizeof(lc_stack),
+			  return_worker, NULL);
 
 	eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(200);
 	while (!return_started && (int32_t)(eas_tick_get() - deadline) < 0)
@@ -253,7 +264,8 @@ static void susp_worker(void *arg)
 static void test_suspend_resume_worker(void)
 {
 	susp_count = 0;
-	eas_thread_create(&lc_thread, "susp_t", 5, lc_stack, sizeof(lc_stack), susp_worker, NULL);
+	eas_thread_create(&lc_thread, "susp_t", PRIO_WORKER, lc_stack, sizeof(lc_stack),
+			  susp_worker, NULL);
 
 	eas_thread_sleep(30);
 	TEST_ASSERT_TRUE(susp_count > 0, "worker never counted");
@@ -297,8 +309,8 @@ static void test_suspend_self_releases_sched_lock(void)
 {
 	self_started = 0;
 	self_resumed = 0;
-	eas_thread_create(&lc_thread, "ssusp", 8, lc_stack, sizeof(lc_stack), self_suspend_worker,
-			  NULL);
+	eas_thread_create(&lc_thread, "ssusp", PRIO_SELF_SUSP, lc_stack, sizeof(lc_stack),
+			  self_suspend_worker, NULL);
 
 	eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(200);
 	while (!self_started && (int32_t)(eas_tick_get() - deadline) < 0)
@@ -339,7 +351,8 @@ static void test_delete_blocked_waiter(void)
 	delwait_started = 0;
 	eas_sem_init(&delwait_sem, 0, 1);
 
-	eas_thread_create(&lc_thread, "delw", 5, lc_stack, sizeof(lc_stack), delwait_worker, NULL);
+	eas_thread_create(&lc_thread, "delw", PRIO_WORKER, lc_stack, sizeof(lc_stack),
+			  delwait_worker, NULL);
 
 	eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(200);
 	while (!delwait_started && (int32_t)(eas_tick_get() - deadline) < 0)
@@ -377,7 +390,8 @@ static void test_delete_releases_held_mutex(void)
 	delhold_started = 0;
 	eas_mutex_init(&delhold_mutex);
 
-	eas_thread_create(&lc_thread, "delh", 5, lc_stack, sizeof(lc_stack), delhold_worker, NULL);
+	eas_thread_create(&lc_thread, "delh", PRIO_WORKER, lc_stack, sizeof(lc_stack),
+			  delhold_worker, NULL);
 
 	eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(200);
 	while (!delhold_started && (int32_t)(eas_tick_get() - deadline) < 0)
@@ -419,7 +433,8 @@ static void test_set_priority_preempts(void)
 	boost_seen = 0;
 	/* Priority 2 < shell's 10: creation does not preempt; the
 	 * worker yield-spins (permanently ready) while we sleep. */
-	eas_thread_create(&lc_thread, "boost", 2, lc_stack, sizeof(lc_stack), boost_worker, NULL);
+	eas_thread_create(&lc_thread, "boost", PRIO_BG, lc_stack, sizeof(lc_stack), boost_worker,
+			  NULL);
 	eas_thread_sleep(20);
 	TEST_ASSERT_EQ(boost_seen, 0, "worker observed the boost before it happened");
 

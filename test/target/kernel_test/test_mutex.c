@@ -94,6 +94,13 @@ static void test_unlock_by_non_holder(void)
 /* ---- blocking hand-off -------------------------------------------------- */
 
 static struct eas_mutex handoff_mutex;
+/* Thread priorities for this file, relative to the shell thread
+ * (EAS_THREAD_PRIO_SHELL): cases rely on the ordering only. */
+#define PRIO_BG      5  /* background worker: below the shell  */
+#define PRIO_LOW     10 /* equal to the shell                    */
+#define PRIO_BLOCKER 20 /* above the shell: blocks the holder */
+#define PRIO_HIGH    30 /* above everything in this file         */
+
 static struct eas_thread holder_thread;
 static char holder_stack[2048];
 static struct eas_thread blocker_thread;
@@ -131,10 +138,10 @@ static void test_blocking_handoff(void)
 	blocker_ran = 0;
 	eas_mutex_init(&handoff_mutex);
 
-	eas_thread_create(&holder_thread, "mtx_h", 10, holder_stack, sizeof(holder_stack),
+	eas_thread_create(&holder_thread, "mtx_h", PRIO_LOW, holder_stack, sizeof(holder_stack),
 			  holder_worker, NULL);
-	eas_thread_create(&blocker_thread, "mtx_b", 20, blocker_stack, sizeof(blocker_stack),
-			  blocker_worker, NULL);
+	eas_thread_create(&blocker_thread, "mtx_b", PRIO_BLOCKER, blocker_stack,
+			  sizeof(blocker_stack), blocker_worker, NULL);
 
 	eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(300);
 	while (!blocker_ran && (int32_t)(eas_tick_get() - deadline) < 0)
@@ -195,10 +202,10 @@ static void test_priority_inheritance(void)
 	eas_mutex_init(&pi_mutex);
 
 	/* Low priority 10 holds; high priority 30 blocks -> low boosted to 30. */
-	eas_thread_create(&pi_low_thread, "pi_low", 10, pi_low_stack, sizeof(pi_low_stack),
+	eas_thread_create(&pi_low_thread, "pi_low", PRIO_LOW, pi_low_stack, sizeof(pi_low_stack),
 			  pi_low_worker, NULL);
-	eas_thread_create(&pi_high_thread, "pi_high", 30, pi_high_stack, sizeof(pi_high_stack),
-			  pi_high_worker, NULL);
+	eas_thread_create(&pi_high_thread, "pi_high", PRIO_HIGH, pi_high_stack,
+			  sizeof(pi_high_stack), pi_high_worker, NULL);
 
 	eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(300);
 	while (!pi_high_done && (int32_t)(eas_tick_get() - deadline) < 0)
@@ -239,7 +246,7 @@ static void test_lock_rejected_while_scheduler_locked(void)
 	eas_mutex_init(&edeadlk_other);
 	eas_mutex_init(&edeadlk_self);
 
-	eas_thread_create(&edeadlk_thread, "edlk", 5, edeadlk_stack, sizeof(edeadlk_stack),
+	eas_thread_create(&edeadlk_thread, "edlk", PRIO_BG, edeadlk_stack, sizeof(edeadlk_stack),
 			  edeadlk_worker, NULL);
 
 	eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(200);

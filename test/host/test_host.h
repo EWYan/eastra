@@ -15,4 +15,12 @@
  */
 void eas_host_set_isr(bool in_isr);
 
+/* Suite-runner thread priorities: the cases rely on the relative
+ * order only (EXTRA < LOW < MEDIUM < HIGH); all stay below
+ * CONFIG_NR_PRIORITIES. */
+#define TEST_PRIO_EXTRA  5
+#define TEST_PRIO_LOW    10
+#define TEST_PRIO_MEDIUM 20
+#define TEST_PRIO_HIGH   30
+
 #endif /* EAS_TEST_HOST_H */

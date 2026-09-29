@@ -15,6 +15,14 @@
 #include <sched.h>
 #include <timer.h>
 
+/* Priorities specific to this file (relative order only); the
+ * suite-runner vocabulary (LOW/MEDIUM/HIGH/EXTRA) lives in
+ * test_host.h. */
+#define TEST_PRIO_WORKER       15 /* default worker under test          */
+#define TEST_PRIO_UNDER_WORKER 8  /* below WORKER: runs after      */
+#define TEST_PRIO_BOOST        40 /* set_priority raise target           */
+#define TEST_PRIO_TOP          50 /* top of the file's range              */
+
 static struct eas_thread threads[6];
 static char stacks[6][4096];
 static char heap_region[32 * 1024];
@@ -155,8 +163,8 @@ static void test_only_thread_sleeps_until_deadline(struct eas_thread *current,
 
 static void test_suspend_resume_other_thread(struct eas_thread *current)
 {
-	struct eas_thread *victim = eas_thread_create(&threads[3], "victim", 15, stacks[3],
-						      sizeof(stacks[3]), worker, NULL);
+	struct eas_thread *victim = eas_thread_create(&threads[3], "victim", TEST_PRIO_WORKER,
+						      stacks[3], sizeof(stacks[3]), worker, NULL);
 	assert(victim != NULL);
 	assert(ksched_thread_is_ready(victim));
 
@@ -179,8 +187,8 @@ static void test_suspend_resume_other_thread(struct eas_thread *current)
 
 static void test_suspend_current_switches_away(struct eas_thread *high)
 {
-	struct eas_thread *self = eas_thread_create(&threads[3], "self", 15, stacks[3],
-						    sizeof(stacks[3]), worker, NULL);
+	struct eas_thread *self = eas_thread_create(&threads[3], "self", TEST_PRIO_WORKER,
+						    stacks[3], sizeof(stacks[3]), worker, NULL);
 	assert(self != NULL);
 	g_current_thread = self;
 
@@ -199,8 +207,8 @@ static void test_suspend_current_switches_away(struct eas_thread *high)
 
 static void test_suspend_current_drops_preemption_lock(struct eas_thread *high)
 {
-	struct eas_thread *self = eas_thread_create(&threads[3], "self2", 15, stacks[3],
-						    sizeof(stacks[3]), worker, NULL);
+	struct eas_thread *self = eas_thread_create(&threads[3], "self2", TEST_PRIO_WORKER,
+						    stacks[3], sizeof(stacks[3]), worker, NULL);
 	assert(self != NULL);
 	g_current_thread = self;
 
@@ -227,7 +235,8 @@ static void test_delete_other_thread_reclaims_heap(void)
 
 	assert(eas_malloc_info(&before) == 0);
 
-	struct eas_thread *dyn = eas_thread_create(NULL, "dyn", 15, NULL, 2048, worker, NULL);
+	struct eas_thread *dyn =
+		eas_thread_create(NULL, "dyn", TEST_PRIO_WORKER, NULL, 2048, worker, NULL);
 	assert(dyn != NULL);
 	assert(ksched_thread_is_ready(dyn));
 
@@ -248,8 +257,8 @@ static void test_delete_blocked_waiter_heals_ipc_lists(void)
 
 	eas_sem_init(&sem, 0, 1);
 
-	struct eas_thread *victim = eas_thread_create(&threads[4], "waiter", 15, stacks[4],
-						      sizeof(stacks[4]), worker, NULL);
+	struct eas_thread *victim = eas_thread_create(&threads[4], "waiter", TEST_PRIO_WORKER,
+						      stacks[4], sizeof(stacks[4]), worker, NULL);
 	assert(victim != NULL);
 
 	/* Stage the victim as if blocked in a timed eas_sem_take():
@@ -277,10 +286,10 @@ static void test_delete_releases_held_mutex(struct eas_thread *high)
 
 	eas_mutex_init(&m);
 
-	struct eas_thread *victim = eas_thread_create(&threads[4], "holder", 15, stacks[4],
-						      sizeof(stacks[4]), worker, NULL);
-	struct eas_thread *waiter =
-		eas_thread_create(&threads[5], "mw", 8, stacks[5], sizeof(stacks[5]), worker, NULL);
+	struct eas_thread *victim = eas_thread_create(&threads[4], "holder", TEST_PRIO_WORKER,
+						      stacks[4], sizeof(stacks[4]), worker, NULL);
+	struct eas_thread *waiter = eas_thread_create(&threads[5], "mw", TEST_PRIO_UNDER_WORKER,
+						      stacks[5], sizeof(stacks[5]), worker, NULL);
 	assert(victim != NULL);
 	assert(waiter != NULL);
 
@@ -318,7 +327,8 @@ static void test_exit_parks_for_reaper(struct eas_thread *high)
 
 	assert(eas_malloc_info(&before) == 0);
 
-	struct eas_thread *dyn = eas_thread_create(NULL, "dying", 50, NULL, 2048, worker, NULL);
+	struct eas_thread *dyn =
+		eas_thread_create(NULL, "dying", TEST_PRIO_TOP, NULL, 2048, worker, NULL);
 	assert(dyn != NULL);
 	/* Priority 50 outranks high: creation preempted into dyn. */
 	assert(g_current_thread == dyn);
@@ -341,8 +351,8 @@ static void test_exit_parks_for_reaper(struct eas_thread *high)
 
 static void test_exit_drops_preemption_lock(struct eas_thread *high)
 {
-	struct eas_thread *self = eas_thread_create(&threads[3], "self3", 15, stacks[3],
-						    sizeof(stacks[3]), worker, NULL);
+	struct eas_thread *self = eas_thread_create(&threads[3], "self3", TEST_PRIO_WORKER,
+						    stacks[3], sizeof(stacks[3]), worker, NULL);
 	assert(self != NULL);
 	g_current_thread = self;
 
@@ -359,18 +369,18 @@ static void test_exit_drops_preemption_lock(struct eas_thread *high)
 
 static void test_set_priority_takes_preemption_point(struct eas_thread *high)
 {
-	struct eas_thread *slow = eas_thread_create(&threads[3], "slow", 5, stacks[3],
+	struct eas_thread *slow = eas_thread_create(&threads[3], "slow", TEST_PRIO_EXTRA, stacks[3],
 						    sizeof(stacks[3]), worker, NULL);
 	assert(slow != NULL);
 	assert(g_current_thread == high); /* 5 < 30: creation did not preempt */
 
-	eas_thread_set_priority(slow, 40);
+	eas_thread_set_priority(slow, TEST_PRIO_BOOST);
 
 	/* Raising a ready thread above the caller must preempt now,
 	 * not at some later yield. */
 	assert(g_current_thread == slow);
 
-	eas_thread_set_priority(slow, 5);
+	eas_thread_set_priority(slow, TEST_PRIO_EXTRA);
 	assert(g_current_thread == slow); /* self-demotion: no switch yet */
 
 	eas_sched_yield();
@@ -385,12 +395,12 @@ int main(void)
 {
 	eas_kernel_init();
 
-	struct eas_thread *low = eas_thread_create(&threads[0], "low", 10, stacks[0],
+	struct eas_thread *low = eas_thread_create(&threads[0], "low", TEST_PRIO_LOW, stacks[0],
 						   sizeof(stacks[0]), worker, NULL);
-	struct eas_thread *high = eas_thread_create(&threads[1], "high", 30, stacks[1],
+	struct eas_thread *high = eas_thread_create(&threads[1], "high", TEST_PRIO_HIGH, stacks[1],
 						    sizeof(stacks[1]), worker, NULL);
-	struct eas_thread *medium = eas_thread_create(&threads[2], "medium", 20, stacks[2],
-						      sizeof(stacks[2]), worker, NULL);
+	struct eas_thread *medium = eas_thread_create(&threads[2], "medium", TEST_PRIO_MEDIUM,
+						      stacks[2], sizeof(stacks[2]), worker, NULL);
 
 	assert(low != NULL);
 	assert(high != NULL);

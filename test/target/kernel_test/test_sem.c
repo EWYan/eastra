@@ -107,6 +107,11 @@ static void test_give_at_limit(void)
 
 /* ---- blocking test with real threads ----------------------------------- */
 
+/* Thread priorities for this file, relative to the shell thread
+ * (EAS_THREAD_PRIO_SHELL): cases rely on the ordering only. */
+#define PRIO_CONSUMER 5 /* consumer below producer: hand-off order */
+#define PRIO_PRODUCER 6 /* just above the consumer              */
+
 static struct eas_thread sem_consumer_thread;
 static char sem_consumer_stack[2048];
 static struct eas_thread sem_producer_thread;
@@ -148,9 +153,9 @@ static void test_blocking_take_and_give(void)
 	memset(&ctx, 0, sizeof(ctx));
 	eas_sem_init(&ctx.sem, 0, 10);
 
-	eas_thread_create(&sem_consumer_thread, "sem_c", 5, sem_consumer_stack,
+	eas_thread_create(&sem_consumer_thread, "sem_c", PRIO_CONSUMER, sem_consumer_stack,
 			  sizeof(sem_consumer_stack), consumer_worker, &ctx);
-	eas_thread_create(&sem_producer_thread, "sem_p", 6, sem_producer_stack,
+	eas_thread_create(&sem_producer_thread, "sem_p", PRIO_PRODUCER, sem_producer_stack,
 			  sizeof(sem_producer_stack), producer_worker, &ctx);
 
 	/* Wait up to 200ms for the producer to give and consumer to wake. */
