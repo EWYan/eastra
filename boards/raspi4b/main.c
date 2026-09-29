@@ -38,8 +38,8 @@ static void main_entry(void *arg)
 
 void eas_board_main(void)
 {
-	eas_thread_create(&g_main_thread, "main", 20, g_main_stack, sizeof(g_main_stack),
-			  main_entry, NULL);
+	eas_thread_create(&g_main_thread, "main", EAS_THREAD_PRIO_MAIN, g_main_stack,
+			  sizeof(g_main_stack), main_entry, NULL);
 
 	eas_kernel_start();
 

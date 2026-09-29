@@ -63,8 +63,8 @@ void eas_board_main(void)
 	 * tick handler is registered before the timer fires.  Here we
 	 * just create the first threads and start the scheduler. */
 
-	eas_thread_create(&g_main_thread, "main", 20, g_main_stack, sizeof(g_main_stack),
-			  main_entry, NULL);
+	eas_thread_create(&g_main_thread, "main", EAS_THREAD_PRIO_MAIN, g_main_stack,
+			  sizeof(g_main_stack), main_entry, NULL);
 
 	eas_kernel_start();
 

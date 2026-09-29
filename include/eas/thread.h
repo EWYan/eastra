@@ -59,8 +59,19 @@ extern "C" {
  */
 typedef void (*eas_thread_entry_t)(void *arg);
 
-/** Lowest scheduling priority (0 = idle, 255 = highest). */
-#define EAS_THREAD_PRIO_IDLE 0
+/** System thread priorities: the single source of truth for the
+ *  kernel's own threads.  Higher = more important; ordering is
+ *  idle < shell < main < net (net's comes from Kconfig).  Every
+ *  value here must stay below CONFIG_NR_PRIORITIES -- the #error
+ *  below turns a shrunken level count into a build break instead
+ *  of a runtime create failure. */
+#define EAS_THREAD_PRIO_IDLE  0
+#define EAS_THREAD_PRIO_SHELL 10
+#define EAS_THREAD_PRIO_MAIN  20
+
+#if EAS_THREAD_PRIO_MAIN >= CONFIG_NR_PRIORITIES
+#error "EAS_THREAD_PRIO_* must stay below CONFIG_NR_PRIORITIES"
+#endif
 
 struct eas_thread {
 	void *sp; /* saved stack pointer (arch-owned) */

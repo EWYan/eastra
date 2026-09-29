@@ -26,10 +26,9 @@
 
 #include <eas/shell.h>
 
-#define EAS_SHELL_TASK_PRIORITY 10
-#define EAS_SHELL_STACK_SIZE    CONFIG_SHELL_STACK_SIZE
-#define EAS_SHELL_CMDLINE_SIZE  128
-#define EAS_SHELL_MAX_ARGC      10
+#define EAS_SHELL_STACK_SIZE   CONFIG_SHELL_STACK_SIZE
+#define EAS_SHELL_CMDLINE_SIZE 128
+#define EAS_SHELL_MAX_ARGC     10
 
 extern const struct eas_shell_cmd __eas_shell_cmd_start__[];
 extern const struct eas_shell_cmd __eas_shell_cmd_end__[];
@@ -174,6 +173,6 @@ EAS_SHELL_CMD_ADD(help, shell_cmd_help, "list registered commands");
 
 void eas_shell_init(void)
 {
-	eas_thread_create(&eas_shell_thread, "shell", EAS_SHELL_TASK_PRIORITY, eas_shell_stack,
+	eas_thread_create(&eas_shell_thread, "shell", EAS_THREAD_PRIO_SHELL, eas_shell_stack,
 			  sizeof(eas_shell_stack), shell_entry, NULL);
 }

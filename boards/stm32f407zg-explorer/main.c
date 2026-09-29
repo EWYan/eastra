@@ -97,8 +97,8 @@ void eas_board_main(void)
 	/* eas_boot() has already run eas_kernel_init(), so the clock
 	 * tick handler is registered before the timer fires. */
 
-	eas_thread_create(&g_main_thread, "main", 20, g_main_stack, sizeof(g_main_stack),
-			  main_entry, NULL);
+	eas_thread_create(&g_main_thread, "main", EAS_THREAD_PRIO_MAIN, g_main_stack,
+			  sizeof(g_main_stack), main_entry, NULL);
 
 	eas_kernel_start();
 
