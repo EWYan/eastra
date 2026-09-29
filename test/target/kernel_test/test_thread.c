@@ -16,6 +16,7 @@
 
 #include <eas/thread.h>
 #include <eas/clock.h>
+#include <eas/config.h>
 #include <eas/mutex.h>
 #include <eas/semaphore.h>
 #include <eas/sys/printk.h>
@@ -395,13 +396,17 @@ static void test_delete_releases_held_mutex(void)
 
 /* ---- set_priority takes an immediate preemption point -------------------- */
 
+/* Boost target: the top of the configured priority range, so the
+ * case stays valid whatever CONFIG_NR_PRIORITIES a board picks. */
+#define BOOST_PRIO (CONFIG_NR_PRIORITIES - 1)
+
 static volatile int boost_seen;
 
 static void boost_worker(void *arg)
 {
 	(void)arg;
 	for (;;) {
-		if (eas_thread_get_priority(eas_thread_current()) >= 100) {
+		if (eas_thread_get_priority(eas_thread_current()) >= BOOST_PRIO) {
 			boost_seen = 1;
 			eas_thread_exit(NULL);
 		}
@@ -421,7 +426,7 @@ static void test_set_priority_preempts(void)
 	/* Raising a ready thread above the caller must preempt right
 	 * here: the worker notices the boost and exits before
 	 * set_priority returns. */
-	eas_thread_set_priority(&lc_thread, 200);
+	eas_thread_set_priority(&lc_thread, BOOST_PRIO);
 	TEST_ASSERT_EQ(boost_seen, 1, "set_priority did not take the preemption point");
 
 	printk("  set priority preempts OK\n");
