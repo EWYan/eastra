@@ -41,10 +41,10 @@ Driver authors provide, inside their driver directory:
                 device pointers at generation time.
 
 Init: a template that sets {% set init = "auto" %} marks its
-instances as bring-up-able.  {% set init = false %} (or omitting it)
-means the driver has no init hook at all -- no DT_*_INIT() macros
-are emitted (e.g. GPIO banks are born ready).  dt_devices.h then
-provides macros named after the
+instances as bring-up-able.  {% set init = "none" %} (or omitting
+it) means the driver has no init hook at all -- no DT_*_INIT()
+macros are emitted (e.g. GPIO banks are born ready).  dt_devices.h
+then provides macros named after the
 board's own identifiers (node label / alias), never the driver, so
 board code survives swapping a device for another compatible:
 
@@ -500,18 +500,19 @@ def load_template_declarations(env, source, tmpl_path, default_prefix):
     output = getattr(module, "output", None) or default_output_name(tmpl_path)
     # Init mode: true/"auto" -- instances init via dt_init_all() and
     # per-instance macros; "manual" -- macros only, dt_init_all()
-    # skips them (board-sequenced bring-up); false/absent -- neither.
+    # skips them (board-sequenced bring-up); "none"/false/absent --
+    # no init hook, nothing emitted.
     init = getattr(module, "init", False)
     if init is True or init == "auto":
         init = "auto"
     elif init == "manual":
         init = "manual"
-    elif not init:
+    elif not init or init == "none":
         init = ""
     else:
         sys.exit(
-            f"gen_dt.py: template {tmpl_path}: 'init' must be true, "
-            f'"auto" or "manual"'
+            f"gen_dt.py: template {tmpl_path}: 'init' must be \"auto\", "
+            f'"manual" or "none"'
         )
     declares = getattr(module, "declares", None) or "struct device"
     return compatible, required, prefix, output, init, declares, phandle_props

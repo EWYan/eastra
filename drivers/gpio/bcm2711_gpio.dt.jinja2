@@ -2,11 +2,11 @@
  # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
  #
  # BCM2711 GPIO DT configuration template.
- # init is false: the bank needs no bring-up sequence.
+ # init is "none": the bank needs no bring-up sequence.
  #}
 {% set compatible = ["brcm,bcm2711-gpio"] %}
 {% set required = ["reg"] %}
-{% set init = false %}
+{% set init = "none" %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
 #include "bcm2711_gpio_prv.h"
