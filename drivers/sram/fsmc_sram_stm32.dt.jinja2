@@ -3,23 +3,36 @@
  # SPDX-License-Identifier: Apache-2.0
  #
  # STM32 FSMC NORSRAM DT configuration template.
- # required: reg (the CPU window), bank
+ # required: reg (the CPU window), fsmc-bank (bank selector 1..4;
+ # "bank" is reserved for GPIO-bank phandles in pin children)
  # optional: addset, datast (BTR timings in HCLK cycles)
+ # Pin children (bank/pin, one per signal) are muxed AF12 with
+ # pull-ups by the driver at init.
  #}
 {% set compatible = ["st,stm32-fsmc-sram"] %}
-{% set required = ["reg", "bank"] %}
+{% set required = ["reg", "fsmc-bank"] %}
+{% set phandle_props = ["bank"] %}
 {% set init = true %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
 #include "fsmc_sram_stm32_prv.h"
+#include <generated/dt_devices.h>
 
 {% for n in nodes -%}
+static const struct fsmc_sram_pin {{ prefix }}_{{ n.unit }}_pins[] = {
+{% for c in n.children %}
+	{ .bank = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }} },
+{% endfor %}
+};
+
 FSMC_SRAM_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
     .base     = {{ n.reg[0].addr | hex }},
     .size     = {{ n.reg[0].size }},
-    .bank     = {{ n.props["bank"] }},
+    .bank     = {{ n.props["fsmc-bank"] }},
     .addset   = {{ n.props.get("addset", "2") }},
     .datast   = {{ n.props.get("datast", "8") }},
+    .pins     = {{ prefix }}_{{ n.unit }}_pins,
+    .num_pins = {{ n.children | length }},
 );
 
 {% endfor %}

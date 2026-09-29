@@ -23,6 +23,13 @@
 extern "C" {
 #endif
 
+/** One muxed signal pin (DT child: bank/pin/af). */
+struct uart_stm32_pin {
+	const struct device *bank; /**< GPIO bank device            */
+	uint8_t pin;               /**< Pin number                  */
+	uint8_t af;                /**< Alternate function          */
+};
+
 /** Immutable hardware descriptor for a USART instance. */
 struct uart_stm32_config {
 	const char *name;  /**< Device name string                    */
@@ -31,6 +38,11 @@ struct uart_stm32_config {
 	uint32_t clk_hz;   /**< PCLK feeding the USART                */
 	uint32_t baudrate; /**< Target line rate                      */
 	uint8_t legacy;    /**< 1: F1-era register layout (SR/DR)     */
+
+	/* Pin children (tx/rx), muxed by the driver at init.  NULL
+	 * (no DT children): the board muxes the pins itself. */
+	const struct uart_stm32_pin *pins;
+	uint8_t num_pins;
 
 	/* DMA TX wiring (all three or none): the controller device
 	 * and the stream/channel carrying the transmitter. */

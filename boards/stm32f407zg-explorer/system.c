@@ -37,7 +37,7 @@
 #define RCC_PLLCFGR (RCC_BASE + 0x04u) /* PLL configuration              */
 #define RCC_CFGR    (RCC_BASE + 0x08u) /* clock configuration            */
 #define RCC_AHB1ENR (RCC_BASE + 0x30u) /* GPIO clocks                    */
-#define RCC_APB2ENR (RCC_BASE + 0x44u) /* USART1 / SYSCFG (console path) */
+#define RCC_APB2ENR (RCC_BASE + 0x44u) /* USART1 (console path)          */
 
 #define RCC_CR_HSEON  (1u << 16)
 #define RCC_CR_HSERDY (1u << 17)
@@ -53,14 +53,6 @@
 #define RCC_AHB1ENR_GPIOG  (1u << 6)
 #define RCC_AHB1ENR_PWR    (1u << 28)
 #define RCC_APB2ENR_USART1 (1u << 4)
-#define RCC_APB2ENR_SYSCFG (1u << 14)
-
-/* Ethernet MAC + DMA (AHB1): gated here, not by the driver -- the
- * SYSCFG RMII selection must be programmed while the MAC clocks are
- * still off (RM0090 8.5.5), and that sequencing is board bring-up. */
-#define RCC_AHB1ENR_ETHMAC (1u << 25)
-#define RCC_AHB1ENR_ENTX   (1u << 26)
-#define RCC_AHB1ENR_ENRX   (1u << 27)
 
 /* PWR clock control: VOS (RM0090 5.4.1) selects the main regulator
  * output.  Scale 1 (VOS=1, the F407 reset default) is required for
@@ -69,13 +61,6 @@
 #define PWR_BASE   0x40007000u
 #define PWR_CR     (PWR_BASE + 0x00u)
 #define PWR_CR_VOS (1u << 14)
-
-/* SYSCFG memory remap / PMC block: the RMII selection lives in
- * SYSCFG_PMC at +0x04 (bit 23).  Must be programmed before the
- * Ethernet MAC clocks are enabled (RM0090 8.5.5). */
-#define SYSCFG_BASE     0x40013800u
-#define SYSCFG_PMC      (SYSCFG_BASE + 0x04u)
-#define SYSCFG_PMC_RMII (1u << 23)
 
 /* CFGR bus prescalers: AHB /1, APB1 /4 (42 MHz), APB2 /2 (84 MHz). */
 #define RCC_CFGR_HPRE_DIV1  (0u << 4)
@@ -151,25 +136,22 @@ static void clock_init(void)
 	sys_set_bits(RCC_AHB1ENR, RCC_AHB1ENR_GPIOA | RCC_AHB1ENR_GPIOB | RCC_AHB1ENR_GPIOC |
 					  RCC_AHB1ENR_GPIOD | RCC_AHB1ENR_GPIOE |
 					  RCC_AHB1ENR_GPIOF | RCC_AHB1ENR_GPIOG);
-	sys_set_bits(RCC_APB2ENR, RCC_APB2ENR_USART1 | RCC_APB2ENR_SYSCFG);
+	sys_set_bits(RCC_APB2ENR, RCC_APB2ENR_USART1);
 }
 
 /* ---- Per-driver bring-up -------------------------------------------
  *
- * One function per peripheral, each owning everything its hardware
- * needs before the driver's DT instance init runs: RCC gates, the
- * SYSCFG selections and the pin muxing.  eas_board_init() then
- * reads as a plain checklist.
+ * Drivers own their RCC gates and their DT-described pins now;
+ * what is left here is board policy: the console path order, the
+ * PHY hard reset and the DT instance checklist.
  */
 
 static void board_console_init(void)
 {
-	/* USART1 on PA9/PA10 (AF7), routed to the onboard CH340
-	 * USB-serial bridge through the P6 jumpers.  The GPIO driver
-	 * leaves the RCC gates to the board, like the USART driver. */
-	gpio_config(DT_GPIOA, 9u, GPIO_ALT(7), GPIO_PULL_NONE);
-	gpio_config(DT_GPIOA, 10u, GPIO_ALT(7), GPIO_PULL_NONE);
-
+	/* USART1 on PA9/PA10 (AF7) via the onboard CH340 USB-serial
+	 * bridge through the P6 jumpers; pins are DT children muxed
+	 * by the driver, the USART1 clock is the console-path gate
+	 * clock_init() opened. */
 	DT_USART1_INIT();
 	uart_console_set(DT_CONSOLE);
 	printk("\n[eastra] stm32f407zg-explorer boot\n");
@@ -178,46 +160,16 @@ static void board_console_init(void)
 
 #ifdef CONFIG_ETH_STM32
 
-/** All pre-scheduler Ethernet hardware bring-up.
- *
- * RMII pin muxing -- the Explorer board maps the TX signals to
- * GPIOG (not the PB11/12/13 generic ST RMII map), AF11:
- *   PA1 REF_CLK  PA2 MDIO  PA7 CRS_DV
- *   PC1 MDC      PC4 RXD0  PC5 RXD1
- *   PG11 TX_EN   PG13 TXD0 PG14 TXD1
- *
- * The PHY reset line (YT8512C on PD3, active low, external 4.7K
- * pull-up + 100 nF) is configured and ASSERTED here: the PHY comes
- * out of the board power ramp in a wedged state more often than
- * not, so it is held cleanly in reset until main.c releases it
- * from thread context -- eas_board_init() predates the kernel
- * tick, where the only delay primitive would be an uncalibrated
- * busy-wait loop. */
-static void board_eth_init(void)
+/** PHY hard-reset assert (the only Ethernet bit that is board
+ *  policy): the YT8512C (PD3, active low, external 4.7K pull-up
+ *  + 100 nF) comes out of the board power ramp wedged more often
+ *  than not, so it is held cleanly in reset until main.c releases
+ *  it from thread context -- eas_board_init() predates the kernel
+ *  tick, where the only delay primitive would be an uncalibrated
+ *  busy-wait loop.  RMII selection, MAC clocks and pin muxing are
+ *  the driver's. */
+static void board_phy_reset_assert(void)
 {
-	/* Select RMII before the MAC clocks go live (RM0090 8.5.5).
-	 * Give the freshly gated SYSCFG clock a beat to spin up
-	 * before the selection write, and write it twice -- on the
-	 * F407-compatible clone populating this board the first
-	 * write right behind the gate gets dropped. */
-	for (volatile uint32_t i = 0; i < 200u; i++)
-		;
-	sys_set_bits(SYSCFG_PMC, SYSCFG_PMC_RMII);
-	sys_set_bits(SYSCFG_PMC, SYSCFG_PMC_RMII);
-	sys_set_bits(RCC_AHB1ENR, RCC_AHB1ENR_ETHMAC | RCC_AHB1ENR_ENTX | RCC_AHB1ENR_ENRX);
-
-	/* RMII pins (AF11). */
-	gpio_config(DT_GPIOA, 1u, GPIO_ALT(11), GPIO_PULL_NONE);
-	gpio_config(DT_GPIOA, 2u, GPIO_ALT(11), GPIO_PULL_NONE);
-	gpio_config(DT_GPIOA, 7u, GPIO_ALT(11), GPIO_PULL_NONE);
-	gpio_config(DT_GPIOG, 11u, GPIO_ALT(11), GPIO_PULL_NONE);
-	gpio_config(DT_GPIOG, 13u, GPIO_ALT(11), GPIO_PULL_NONE);
-	gpio_config(DT_GPIOG, 14u, GPIO_ALT(11), GPIO_PULL_NONE);
-	gpio_config(DT_GPIOC, 1u, GPIO_ALT(11), GPIO_PULL_NONE);
-	gpio_config(DT_GPIOC, 4u, GPIO_ALT(11), GPIO_PULL_NONE);
-	gpio_config(DT_GPIOC, 5u, GPIO_ALT(11), GPIO_PULL_NONE);
-
-	/* Assert the PHY hard reset. */
 	gpio_config(DT_GPIOD, 3u, GPIO_DIR_OUTPUT, GPIO_PULL_NONE);
 	gpio_set(DT_GPIOD, 3u, false);
 }
@@ -226,21 +178,9 @@ static void board_eth_init(void)
 
 #ifdef CONFIG_I2S_STM32
 
-/** All audio bring-up: pins, and the DT instance for the I2S2
- *  controller.  (The SPI2 and DMA1 clock gates open in their own
- *  drivers' init now.)
- *
- * I2S2 audio pins to the ES8388 codec (ALIENTEK Explorer mapping):
- * LRCK PB12, SCLK PB13, SD PC3, MCLK PC6 -- all AF5; PC2 (AF6) is
- * the I2S2ext data pin (codec ADC -> MCU, used for recording). */
+/** I2S2: pins and clock are DT children / the driver's own gate. */
 static void board_i2s_init(void)
 {
-	gpio_config(DT_GPIOB, 12u, GPIO_ALT(5), GPIO_PULL_NONE);
-	gpio_config(DT_GPIOB, 13u, GPIO_ALT(5), GPIO_PULL_NONE);
-	gpio_config(DT_GPIOC, 3u, GPIO_ALT(5), GPIO_PULL_NONE);
-	gpio_config(DT_GPIOC, 6u, GPIO_ALT(5), GPIO_PULL_NONE);
-	gpio_config(DT_GPIOC, 2u, GPIO_ALT(6), GPIO_PULL_NONE);
-
 	DT_I2S2_INIT();
 }
 
@@ -248,81 +188,10 @@ static void board_i2s_init(void)
 
 #ifdef CONFIG_FSMC_SRAM_STM32
 
-/* FSMC pins for the external SRAM on NE3 -- the ALIENTEK Explorer
- * wiring, all AF12 (RM0090 AF12 table; matches the ALIENTEK
- * sram_init() list exactly):
- *   CS  PG10 (NE3), NOE PD4, NWE PD5
- *   A0..A5    PF0..PF5
- *   A6..A9    PF12..PF15
- *   A10..A15  PG0..PG5
- *   A16..A18  PD11..PD13
- *   NBL0/1    PE0/PE1    (byte lanes -- without these the SRAM
- *                         never latches anything)
- *   D0..D3    PD14, PD15, PD0, PD1
- *   D4..D12   PE7..PE15
- *   D13..D15  PD8..PD10 */
-static const struct {
-	const struct device *port;
-	unsigned int pin;
-} fsmc_pins[] = {
-	/* control lines */
-	{DT_GPIOG, 10u},
-	{DT_GPIOD, 4u},
-	{DT_GPIOD, 5u},
-	/* A0..A5 */
-	{DT_GPIOF, 0u},
-	{DT_GPIOF, 1u},
-	{DT_GPIOF, 2u},
-	{DT_GPIOF, 3u},
-	{DT_GPIOF, 4u},
-	{DT_GPIOF, 5u},
-	/* A6..A9 */
-	{DT_GPIOF, 12u},
-	{DT_GPIOF, 13u},
-	{DT_GPIOF, 14u},
-	{DT_GPIOF, 15u},
-	/* A10..A15 */
-	{DT_GPIOG, 0u},
-	{DT_GPIOG, 1u},
-	{DT_GPIOG, 2u},
-	{DT_GPIOG, 3u},
-	{DT_GPIOG, 4u},
-	{DT_GPIOG, 5u},
-	/* A16..A18 */
-	{DT_GPIOD, 11u},
-	{DT_GPIOD, 12u},
-	{DT_GPIOD, 13u},
-	/* NBL0/NBL1 */
-	{DT_GPIOE, 0u},
-	{DT_GPIOE, 1u},
-	/* D0..D3 */
-	{DT_GPIOD, 14u},
-	{DT_GPIOD, 15u},
-	{DT_GPIOD, 0u},
-	{DT_GPIOD, 1u},
-	/* D4..D12 */
-	{DT_GPIOE, 7u},
-	{DT_GPIOE, 8u},
-	{DT_GPIOE, 9u},
-	{DT_GPIOE, 10u},
-	{DT_GPIOE, 11u},
-	{DT_GPIOE, 12u},
-	{DT_GPIOE, 13u},
-	{DT_GPIOE, 14u},
-	{DT_GPIOE, 15u},
-	/* D13..D15 */
-	{DT_GPIOD, 8u},
-	{DT_GPIOD, 9u},
-	{DT_GPIOD, 10u},
-};
-
-/** All pre-scheduler SRAM bring-up: pins, DT init.  (The FSMC
- *  clock gate opens in the driver's init now.) */
+/** SRAM: pins (AF12, pull-ups) and the FSMC gate are the driver's
+ *  own now, from the DT pin children. */
 static void board_sram_init(void)
 {
-	for (unsigned int i = 0; i < sizeof(fsmc_pins) / sizeof(fsmc_pins[0]); i++)
-		gpio_config(fsmc_pins[i].port, fsmc_pins[i].pin, GPIO_ALT(12), GPIO_PULL_UP);
-
 	DT_SRAM1_INIT();
 	/* The driver's init programs the FSMC bank timing, so the
 	 * whole window is memory-mapped from here on (.ext_ram). */
@@ -405,7 +274,7 @@ void eas_board_init(void)
 	board_console_init();
 
 #ifdef CONFIG_ETH_STM32
-	board_eth_init();
+	board_phy_reset_assert();
 #endif
 
 /* Soft-I2C1 bus (PB8/PB9): carries the codec control port, the

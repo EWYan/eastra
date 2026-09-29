@@ -192,7 +192,8 @@
 			 * the driver selects the generation by this
 			 * compatible.  The dma wiring carries the
 			 * transmitter for uart_tx_dma_start() (stream 7
-			 * channel 4 = USART1_TX). */
+			 * channel 4 = USART1_TX).  Pin children
+			 * (bank/pin/af) are muxed by the driver. */
 			compatible = "st,stm32-usart-f1", "st,stm32f407";
 			reg = <0x40011000 0x400>;
 			interrupts = <37>;
@@ -204,26 +205,89 @@
 			rx-stream = <5>;
 			rx-channel = <4>;
 			status = "okay";
+
+			tx-pins {
+				bank = <&gpioa>;
+				pin = <9>;
+				af = <7>;
+			};
+			rx-pins {
+				bank = <&gpioa>;
+				pin = <10>;
+				af = <7>;
+			};
 		};
 
 		/* Ethernet MAC (DMA slave lives at 0x40029000, the
-		 * driver derives it from this base).  The onboard
-		 * YT8512C RMII PHY's clock/reset/pin muxing are board
-		 * bring-up (system.c).  phy-address = -1 scans MDIO. */
+		 * driver derives it from this base).  The RMII pins,
+		 * the SYSCFG RMII selection and the MAC clock gates
+		 * are the driver's own (pin children, bank/pin/af);
+		 * the PHY hard-reset line stays board policy.  The
+		 * onboard YT8512C maps TX to GPIOG (AF11):
+		 *   PA1 REF_CLK  PA2 MDIO  PA7 CRS_DV
+		 *   PC1 MDC      PC4 RXD0  PC5 RXD1
+		 *   PG11 TX_EN   PG13 TXD0 PG14 TXD1
+		 * phy-address = -1 scans MDIO. */
 		eth0: ethernet@40028000 {
 			compatible = "st,stm32-eth";
 			reg = <0x40028000 0x1000>;
 			interrupts = <61>;
 			max-frame-size = <1500>;
 			status = "okay";
+
+			pa1 {
+				bank = <&gpioa>;
+				pin = <1>;
+				af = <11>;
+			};
+			pa2 {
+				bank = <&gpioa>;
+				pin = <2>;
+				af = <11>;
+			};
+			pa7 {
+				bank = <&gpioa>;
+				pin = <7>;
+				af = <11>;
+			};
+			pg11 {
+				bank = <&gpiog>;
+				pin = <11>;
+				af = <11>;
+			};
+			pg13 {
+				bank = <&gpiog>;
+				pin = <13>;
+				af = <11>;
+			};
+			pg14 {
+				bank = <&gpiog>;
+				pin = <14>;
+				af = <11>;
+			};
+			pc1 {
+				bank = <&gpioc>;
+				pin = <1>;
+				af = <11>;
+			};
+			pc4 {
+				bank = <&gpioc>;
+				pin = <4>;
+				af = <11>;
+			};
+			pc5 {
+				bank = <&gpioc>;
+				pin = <5>;
+				af = <11>;
+			};
 		};
 
-		/* I2S2 (in SPI2) as audio master TX to the ES8388 codec:
-		 * LRCK PB12, SCLK PB13, SD PC3, MCLK PC6 (AF5).  Audio
-		 * rides DMA1 Stream4/channel 0 (TX); capture rides the
-		 * companion I2S2ext block (0x40003400, fixed slave RX,
-		 * data on PC2 AF6) through DMA1 Stream3/channel 3 --
-		 * driven through the generic dma driver. */
+		/* I2S2 (in SPI2) as audio master TX to the ES8388 codec.
+		 * Audio rides DMA1 Stream4/channel 0 (TX); capture rides
+		 * the companion I2S2ext block (0x40003400, fixed slave
+		 * RX, data on PC2 AF6) through DMA1 Stream3/channel 3 --
+		 * driven through the generic dma driver.  Pin children
+		 * (bank/pin/af) are muxed by the driver. */
 		i2s2: i2s@40003800 {
 			compatible = "st,stm32-i2s";
 			reg = <0x40003800 0x400>;
@@ -234,6 +298,34 @@
 			rx-stream = <3>;
 			rx-channel = <3>;
 			status = "okay";
+
+			/* LRCK PB12, SCLK PB13, SD PC3, MCLK PC6 (AF5);
+			 * PC2 (AF6) is the I2S2ext data pin. */
+			lrck {
+				bank = <&gpiob>;
+				pin = <12>;
+				af = <5>;
+			};
+			sclk {
+				bank = <&gpiob>;
+				pin = <13>;
+				af = <5>;
+			};
+			sd {
+				bank = <&gpioc>;
+				pin = <3>;
+				af = <5>;
+			};
+			mclk {
+				bank = <&gpioc>;
+				pin = <6>;
+				af = <5>;
+			};
+			ext-sd {
+				bank = <&gpioc>;
+				pin = <2>;
+				af = <6>;
+			};
 		};
 
 		/* ADC1: the board potentiometer RP1 hangs off PA5
@@ -386,15 +478,67 @@
 		/* External SRAM behind FSMC: the ALIENTEK Explorer maps
 		 * the 1 MB 16-bit IS62WV51216 on NE3 (CS PG10), address
 		 * window 0x68000000, ADDSET=2/DATAST=8 HCLK like the
-		 * ALIENTEK reference sram_init().  Clocks and the AF12
-		 * pin muxing live in system.c. */
+		 * ALIENTEK reference sram_init().  One child per pin
+		 * (bank/pin): the driver muxes them all AF12 with
+		 * pull-ups, per the RM0090 AF12 table:
+		 *   CS  PG10 (NE3), NOE PD4, NWE PD5
+		 *   A0..A5    PF0..PF5
+		 *   A6..A9    PF12..PF15
+		 *   A10..A15  PG0..PG5
+		 *   A16..A18  PD11..PD13
+		 *   NBL0/1    PE0/PE1    (byte lanes -- without these the
+		 *                         SRAM never latches anything)
+		 *   D0..D3    PD14, PD15, PD0, PD1
+		 *   D4..D12   PE7..PE15
+		 *   D13..D15  PD8..PD10 */
 		sram1: sram@68000000 {
 			compatible = "st,stm32-fsmc-sram";
 			reg = <0x68000000 0x100000>;
-			bank = <3>;
+			fsmc-bank = <3>;
 			addset = <2>;
 			datast = <8>;
 			status = "okay";
+
+			cs { bank = <&gpiog>; pin = <10>; };
+			noe { bank = <&gpiod>; pin = <4>; };
+			nwe { bank = <&gpiod>; pin = <5>; };
+			a0 { bank = <&gpiof>; pin = <0>; };
+			a1 { bank = <&gpiof>; pin = <1>; };
+			a2 { bank = <&gpiof>; pin = <2>; };
+			a3 { bank = <&gpiof>; pin = <3>; };
+			a4 { bank = <&gpiof>; pin = <4>; };
+			a5 { bank = <&gpiof>; pin = <5>; };
+			a6 { bank = <&gpiof>; pin = <12>; };
+			a7 { bank = <&gpiof>; pin = <13>; };
+			a8 { bank = <&gpiof>; pin = <14>; };
+			a9 { bank = <&gpiof>; pin = <15>; };
+			a10 { bank = <&gpiog>; pin = <0>; };
+			a11 { bank = <&gpiog>; pin = <1>; };
+			a12 { bank = <&gpiog>; pin = <2>; };
+			a13 { bank = <&gpiog>; pin = <3>; };
+			a14 { bank = <&gpiog>; pin = <4>; };
+			a15 { bank = <&gpiog>; pin = <5>; };
+			a16 { bank = <&gpiod>; pin = <11>; };
+			a17 { bank = <&gpiod>; pin = <12>; };
+			a18 { bank = <&gpiod>; pin = <13>; };
+			nbl0 { bank = <&gpioe>; pin = <0>; };
+			nbl1 { bank = <&gpioe>; pin = <1>; };
+			d0 { bank = <&gpiod>; pin = <14>; };
+			d1 { bank = <&gpiod>; pin = <15>; };
+			d2 { bank = <&gpiod>; pin = <0>; };
+			d3 { bank = <&gpiod>; pin = <1>; };
+			d4 { bank = <&gpioe>; pin = <7>; };
+			d5 { bank = <&gpioe>; pin = <8>; };
+			d6 { bank = <&gpioe>; pin = <9>; };
+			d7 { bank = <&gpioe>; pin = <10>; };
+			d8 { bank = <&gpioe>; pin = <11>; };
+			d9 { bank = <&gpioe>; pin = <12>; };
+			d10 { bank = <&gpioe>; pin = <13>; };
+			d11 { bank = <&gpioe>; pin = <14>; };
+			d12 { bank = <&gpioe>; pin = <15>; };
+			d13 { bank = <&gpiod>; pin = <8>; };
+			d14 { bank = <&gpiod>; pin = <9>; };
+			d15 { bank = <&gpiod>; pin = <10>; };
 		};
 
 		/* SD card slot wired for SPI mode: SCK PC12, MOSI

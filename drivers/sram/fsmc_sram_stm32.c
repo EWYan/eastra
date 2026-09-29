@@ -106,6 +106,14 @@ int fsmc_sram_device_init(struct device *dev)
 			return rc;
 	}
 
+	/* Mux the DT pin children: every FSMC signal is AF12, and
+	 * the 16-bit SRAM wants the byte-lane pulls up. */
+	for (unsigned int i = 0; i < cfg_of(dev)->num_pins; i++) {
+		const struct fsmc_sram_pin *p = &cfg_of(dev)->pins[i];
+
+		gpio_config(p->bank, p->pin, GPIO_ALT(12), GPIO_PULL_UP);
+	}
+
 	/* Program the bank timing right here: after DT_x_INIT() the
 	 * controller is fully usable -- memory-mapped .ext_ram
 	 * buffers need no runtime enable from anyone.  The .enable

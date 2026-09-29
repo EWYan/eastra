@@ -52,6 +52,7 @@
 #include <sys_io.h>
 
 #include <eas/drivers/gpio.h>
+#include <eas/drivers/stm32f4_rcc.h>
 #include <eas/net/net_if.h>
 
 #include <generated/dt_devices.h>
@@ -722,6 +723,26 @@ int eth_stm32_device_init(struct device *dev)
 
 	if (dev == NULL)
 		return -1;
+
+	/* Bring-up the driver owns, in RM0090 order:
+	 * 1. SYSCFG clock, then the RMII selection -- while the MAC
+	 *    clocks are still off (RM0090 8.5.5).  Two writes with a
+	 *    settle window: on the F407-compatible clone parts the
+	 *    first write right behind the gate gets dropped.
+	 * 2. MAC+TX+RX clock gates (the RCC helper opens all three).
+	 * 3. RMII pin muxing.  (The PHY hard-reset line is board
+	 *    policy and stays there.) */
+	stm32f4_rcc_enable(0x40013800u); /* SYSCFG */
+	for (volatile uint32_t i = 0; i < 200u; i++)
+		;
+	sys_set_bits(0x40013804u, 1u << 23); /* SYSCFG_PMC RMII */
+	sys_set_bits(0x40013804u, 1u << 23);
+	stm32f4_rcc_enable((uint32_t)cfg_of(dev)->base);
+	for (unsigned int i = 0; i < cfg_of(dev)->num_pins; i++) {
+		const struct eth_stm32_pin *p = &cfg_of(dev)->pins[i];
+
+		gpio_config(p->bank, p->pin, GPIO_ALT(p->af), GPIO_PULL_NONE);
+	}
 
 	memset(d, 0, sizeof(*d));
 

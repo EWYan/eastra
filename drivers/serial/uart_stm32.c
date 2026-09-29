@@ -33,10 +33,10 @@
 #include <eas/config.h>
 #include <eas/device.h>
 #include <eas/drivers/dma.h>
+#include <eas/drivers/gpio.h>
 #include <eas/drivers/uart.h>
 #include <eas/irq.h>
 #include <sys_io.h>
-
 #include "uart_stm32_prv.h"
 
 /* ---------------- bits --------------------------------------------- */
@@ -163,6 +163,15 @@ int uart_stm32_device_init(struct device *dev)
 
 	if (dev == NULL || cfg == NULL || cfg->base == 0 || cfg->clk_hz == 0 || cfg->baudrate == 0)
 		return -1;
+
+	/* Pin children (tx/rx): mux them here.  Without children the
+	 * board muxes them itself (SoCs the RCC table does not
+	 * cover, e.g. the L4). */
+	for (unsigned int i = 0; i < cfg->num_pins; i++) {
+		const struct uart_stm32_pin *p = &cfg->pins[i];
+
+		gpio_config(p->bank, p->pin, GPIO_ALT(p->af), GPIO_PULL_NONE);
+	}
 
 	/* BRR = PCLK / baud (oversampling by 16); rounded. */
 	brr = (cfg->clk_hz + cfg->baudrate / 2u) / cfg->baudrate;

@@ -6,11 +6,12 @@
  # required: reg, dma (controller, phandle), tx-stream, tx-channel
  # optional: rx-ext-reg, rx-stream, rx-channel (capture via I2Sxext)
  # dma is resolved to the controller's device-pointer macro at
- # generation time.
+ # generation time.  Pin children (bank/pin/af, one per signal)
+ # are muxed by the driver at init.
  #}
 {% set compatible = ["st,stm32-i2s"] %}
 {% set required = ["reg", "dma", "tx-stream", "tx-channel"] %}
-{% set phandle_props = ["dma"] %}
+{% set phandle_props = ["dma", "bank"] %}
 {% set init = true %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
@@ -18,6 +19,12 @@
 #include <generated/dt_devices.h>
 
 {% for n in nodes -%}
+static const struct i2s_stm32_pin {{ prefix }}_{{ n.unit }}_pins[] = {
+{% for c in n.children %}
+	{ .bank = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }}, .af = {{ c.props["af"] }} },
+{% endfor %}
+};
+
 I2S_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
     .base     = {{ n.reg[0].addr | hex }},
     .dma      = {{ n.props["dma"] }},
@@ -26,6 +33,8 @@ I2S_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
     .ext_base  = {{ n.props.get("rx-ext-reg", "0") }},
     .rx_stream  = {{ n.props.get("rx-stream", "0") }},
     .rx_channel = {{ n.props.get("rx-channel", "0") }},
+    .pins      = {{ prefix }}_{{ n.unit }}_pins,
+    .num_pins  = {{ n.children | length }},
 );
 
 {% endfor %}
