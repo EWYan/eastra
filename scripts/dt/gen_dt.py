@@ -47,11 +47,17 @@ code survives swapping a device for another compatible:
 
   DT_UART0_INIT()             call init on that instance
   DT_ALIAS_SERIAL0_INIT()     same, by /aliases name
-  DT_INIT_ALL()               init every instance, DT order
+  DT_INIT_ALL()               init every instance, dependencies
+                              first: each phandle reference the
+                              template declared (dma, bus, codec,
+                              dai, pin banks, ...) is an ordering
+                              edge, so a provider inits before its
+                              consumers.  Original DT order breaks
+                              ties; a phandle cycle fails the
+                              generation with its members.
 
-Board code (system.c / main.c) invokes them explicitly, in whatever
-order and phase the board needs -- there is no generated init
-function; ordering lives in the board sources.
+Board code (system.c / main.c) picks per-instance macros when it
+needs its own phases, or DT_INIT_ALL() for the common case.
 
 Template context (what the template sees):
 
@@ -489,7 +495,12 @@ def resolve_phandle_props(ctx, names, symbol_map, root):
     touched -- a plain integer property could legitimately equal
     some phandle id.  An unresolvable value is a hard error: the
     DTS wrote the wrong kind of value there.
+
+    Every resolved target is also recorded (by node id) in
+    ctx["deps"]: the dependency edges DT_INIT_ALL()'s ordering
+    walks.
     """
+    deps = []
 
     def rec(c):
         for name in names:
@@ -509,10 +520,58 @@ def resolve_phandle_props(ctx, names, symbol_map, root):
                     f"does not reference a labeled node"
                 )
             c["props"][name] = f"DT_{label.upper()}"
+            deps.append(id(target))
         for ch in c["children"]:
             rec(ch)
 
     rec(ctx)
+    ctx["deps"] = deps
+
+
+def order_init_instances(insts):
+    """Stable topological order over the init-bearing instances.
+
+    Every phandle reference the instance's template declared
+    (node level and pin children alike) is treated as an init
+    dependency: the target inits first.  References to nodes that
+    are not init-bearing themselves (GPIO banks behind pin
+    children) drop out, as do self-references.  A runtime-only
+    association (a DMA wiring the driver touches no earlier than
+    its start path) merely orders conservatively -- harmless.
+
+    Kahn's algorithm with the original template/DT order preserved
+    among equally-ready instances, so the output is deterministic.
+    A cycle is a generation-time error naming its members.
+    """
+    by_node = {i["node_id"]: i for i in insts if i["node_id"] is not None}
+    indeg = {id(i): 0 for i in insts}
+    dependents = {id(i): [] for i in insts}
+
+    for i in insts:
+        for dep in i["deps"]:
+            t = by_node.get(dep)
+            if t is None or id(t) == id(i):
+                continue
+            indeg[id(i)] += 1
+            dependents[id(t)].append(i)
+
+    ready = [i for i in insts if indeg[id(i)] == 0]
+    ordered = []
+    while ready:
+        i = ready.pop(0)
+        ordered.append(i)
+        for j in dependents[id(i)]:
+            indeg[id(j)] -= 1
+            if indeg[id(j)] == 0:
+                ready.append(j)
+
+    if len(ordered) != len(insts):
+        done = {id(i) for i in ordered}
+        cycle = [i["name"] for i in insts if id(i) not in done]
+        sys.exit(
+            "gen_dt.py: init dependency cycle among: " + ", ".join(cycle)
+        )
+    return ordered
 
 
 # Required-property lookup -----------------------------------------------------
@@ -638,6 +697,7 @@ def main():
         for unit, node in enumerate(nodes):
             ctx = ctx_of(node, unit)
             ctx["children"] = ctx_children(node)
+            ctx["node_id"] = id(node)
             resolve_phandle_props(ctx, phandle_props, symbol_map, root)
             ctx_nodes.append(ctx)
 
@@ -683,7 +743,9 @@ def main():
     def emit(mac, value, comment):
         macros.append((mac, value, comment))
 
-    init_calls = []  # dev->init() expressions of every init-bearing instance
+    # Bring-up macro pass: per-instance macros in template order,
+    # and DT_INIT_ALL() in dependency order (below).
+    init_insts = []  # init-bearing instances: sym/name/node/deps
     seen_stems = set()  # one DT_HAS_* macro per template with instances
 
     for stem, prefix, out_name, init, declares, ctx_nodes in instances:
@@ -701,15 +763,19 @@ def main():
                 emit(f"DT_ALIAS_{ctx['alias'].upper()}", ptr, what)
 
             # Bring-up macros for init-bearing templates: board code
-            # calls these explicitly, so init ordering lives in the
-            # board sources rather than a generated sequence.  Each
+            # may call these explicitly for its own ordering; each
             # expands to the dev->init(dev) call expression, whose
             # value is the init hook's errno (0 on success).  The
             # macros are named after the board's own identifiers
             # (label / alias) -- never the driver -- so swapping a
             # device for another compatible keeps board code valid.
             if init:
-                init_calls.append(f"({sym}.init(&{sym}))")
+                init_insts.append({
+                    "sym": sym,
+                    "name": ctx["name"],
+                    "node_id": ctx.get("node_id"),
+                    "deps": ctx.get("deps", []),
+                })
                 if ctx["label"]:
                     emit(
                         f"DT_{ctx['label'].upper()}_INIT()",
@@ -723,11 +789,10 @@ def main():
                         f"init {what}",
                     )
 
-    # One convenience macro initializing every init-bearing instance,
-    # in device-tree order; boards that need explicit ordering call
-    # the per-instance macros instead.
-    if init_calls:
-        emit("DT_INIT_ALL()", ", ".join(init_calls), "init every DT instance")
+    if init_insts:
+        emit("DT_INIT_ALL()", ", ".join(
+            f"({i['sym']}.init(&{i['sym']}))" for i in order_init_instances(init_insts)
+        ), "init every DT instance, dependencies first (phandle edges)")
 
     stdout_alias = chosen_stdout_alias(root)
     if stdout_alias is not None:

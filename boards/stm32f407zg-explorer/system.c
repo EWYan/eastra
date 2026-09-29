@@ -139,35 +139,23 @@ static void clock_init(void)
 	sys_set_bits(RCC_APB2ENR, RCC_APB2ENR_USART1);
 }
 
-/* ---- Per-driver bring-up -------------------------------------------
- *
- * Drivers own their RCC gates and their DT-described pins now;
- * what is left here is board policy: the console path order, the
- * PHY hard reset and the DT instance checklist.
- */
-
-static void board_console_init(void)
-{
-	/* USART1 on PA9/PA10 (AF7) via the onboard CH340 USB-serial
-	 * bridge through the P6 jumpers; pins are DT children muxed
-	 * by the driver, the USART1 clock is the console-path gate
-	 * clock_init() opened. */
-	DT_USART1_INIT();
-	uart_console_set(DT_CONSOLE);
-	printk("\n[eastra] stm32f407zg-explorer boot\n");
-	console_init(DT_CONSOLE);
-}
+/* ---- Bring-up ------------------------------------------------------- */
 
 #ifdef CONFIG_ETH_STM32
 
 /** PHY hard-reset assert (the only Ethernet bit that is board
- *  policy): the YT8512C (PD3, active low, external 4.7K pull-up
+ *  policy): the YT8512C (PD3, active
+ * low, external 4.7K pull-up
  *  + 100 nF) comes out of the board power ramp wedged more often
- *  than not, so it is held cleanly in reset until main.c releases
- *  it from thread context -- eas_board_init() predates the kernel
- *  tick, where the only delay primitive would be an uncalibrated
+ *
+ * than not, so it is held cleanly in reset until main.c releases
+ *  it from thread context --
+ * eas_board_init() predates the kernel
+ *  tick, where the only delay primitive would be an
+ * uncalibrated
  *  busy-wait loop.  RMII selection, MAC clocks and pin muxing are
- *  the driver's. */
+ *  the driver's.
+ */
 static void board_phy_reset_assert(void)
 {
 	gpio_config(DT_GPIOD, 3u, GPIO_DIR_OUTPUT, GPIO_PULL_NONE);
@@ -176,149 +164,34 @@ static void board_phy_reset_assert(void)
 
 #endif /* CONFIG_ETH_STM32 */
 
-#ifdef CONFIG_I2S_STM32
-
-/** I2S2: pins and clock are DT children / the driver's own gate. */
-static void board_i2s_init(void)
-{
-	DT_I2S2_INIT();
-}
-
-#endif /* CONFIG_I2S_STM32 */
-
-#ifdef CONFIG_FSMC_SRAM_STM32
-
-/** SRAM: pins (AF12, pull-ups) and the FSMC gate are the driver's
- *  own now, from the DT pin children. */
-static void board_sram_init(void)
-{
-	DT_SRAM1_INIT();
-	/* The driver's init programs the FSMC bank timing, so the
-	 * whole window is memory-mapped from here on (.ext_ram). */
-}
-
-#endif /* CONFIG_FSMC_SRAM_STM32 */
-
-#ifdef CONFIG_ADC_STM32
-
-/** ADC1: gate and converter are the driver's own now (the analog
- *  pin -- the RP1 potentiometer on PA5 -- is DT-described). */
-static void board_adc_init(void)
-{
-	DT_ADC1_INIT();
-}
-
-#endif /* CONFIG_ADC_STM32 */
-
-#ifdef CONFIG_DAC_STM32
-
-/** DAC1: gate and channel are the driver's own now (the output
- *  pin -- the header's DAC1_OUT1 on PA4 -- is DT-described). */
-static void board_dac_init(void)
-{
-	DT_DAC1_INIT();
-}
-
-#endif /* CONFIG_DAC_STM32 */
-
-#ifdef CONFIG_TIMER_STM32
-
-/** TIM2/TIM3/TIM14/TIM9: gates are the driver's own now; the PWM
- *  and capture pins are DT-described and configured by it. */
-static void board_timer_init(void)
-{
-	DT_TIM2_INIT();
-	DT_TIM3_INIT();
-	DT_TIM14_INIT();
-	DT_TIM9_INIT();
-}
-
-#endif /* CONFIG_TIMER_STM32 */
-
-#if defined(CONFIG_SD_SPI) || defined(CONFIG_SDIO_STM32)
-
-/** SD card slot: one slot, two hosts wired on the same pins
- *  (sdcard0 = bit-banged SPI mode, sdcard1 = the native SDIO
- *  controller).  Both device inits are registration only -- each
- *  host claims the bus pins per session (through its first
- *  set_clock), so either can run at any time.  (The SDIO clock
- *  gate opens in its driver's init now.) */
-static void board_sdio_init(void)
-{
-#ifdef CONFIG_SDIO_STM32
-	DT_ALIAS_SDCARD1_INIT();
-#endif
-#ifdef CONFIG_SD_SPI
-	DT_ALIAS_SDCARD0_INIT();
-#endif
-}
-
-#endif /* CONFIG_SD_SPI || CONFIG_SDIO_STM32 */
-
-#ifdef CONFIG_DMA_STM32
-
-/** DMA controllers: DT instances (the AHB1 gates open in the
- *  driver's init now).  Stream IRQs are attached by the driver. */
-static void board_dma_init(void)
-{
-	DT_DMA1_INIT();
-	DT_DMA2_INIT();
-}
-
-#endif /* CONFIG_DMA_STM32 */
-
 void eas_board_init(void)
 {
 	clock_init();
 
-	board_console_init();
-
+	/* Before the Ethernet instance init (wherever the DT ordering
+	 * runs it): the PHY must
+	 * already be held in reset. */
 #ifdef CONFIG_ETH_STM32
 	board_phy_reset_assert();
 #endif
 
-/* Soft-I2C1 bus (PB8/PB9): carries the codec control port, the
- * EEPROM and the sensors.  Independent of the I2S audio path --
- * guarding it there instead would break the link when the codec
- * bus is enabled without I2S and skip the bus entirely the other
- * way round. */
-#ifdef CONFIG_I2C_STM32_SOFT
-	DT_I2C1_INIT();
-#endif
+	/* Every DT instance, dependencies first: the generator orders
+	 * by the phandle edges each
+	 * template declared, so the DMA
+	 * controllers init before the UART/I2S that
+	 * reference them,
+	 * the soft-I2C bus before the ES8388 codec, and the codec +
+	 *
+	 * I2S port before the sound card.  Drivers own their RCC
+	 * gates and their
+	 * DT-described pins. */
+	DT_INIT_ALL();
 
-#ifdef CONFIG_I2S_STM32
-	board_i2s_init();
-#endif
-
-#ifdef CONFIG_ES8388
-	DT_ES8388_INIT();
-#endif
-
-#ifdef CONFIG_AUDIO_CARD
-	DT_SOUND_INIT();
-#endif
-
-#ifdef CONFIG_FSMC_SRAM_STM32
-	board_sram_init();
-#endif
-
-#ifdef CONFIG_ADC_STM32
-	board_adc_init();
-#endif
-
-#ifdef CONFIG_DAC_STM32
-	board_dac_init();
-#endif
-
-#ifdef CONFIG_TIMER_STM32
-	board_timer_init();
-#endif
-
-#if defined(CONFIG_SD_SPI) || defined(CONFIG_SDIO_STM32)
-	board_sdio_init();
-#endif
-
-#ifdef CONFIG_DMA_STM32
-	board_dma_init();
-#endif
+	/* Console path on top of the (already inited) console device:
+	 * USART1 on PA9/PA10 (AF7)
+	 * via the onboard CH340 USB-serial
+	 * bridge through the P6 jumpers. */
+	uart_console_set(DT_CONSOLE);
+	printk("\n[eastra] stm32f407zg-explorer boot\n");
+	console_init(DT_CONSOLE);
 }
