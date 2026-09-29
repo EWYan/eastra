@@ -48,6 +48,7 @@
 #include <eas/device.h>
 #include <eas/drivers/gpio.h>
 #include <eas/drivers/hwtimer.h>
+#include <eas/drivers/stm32f4_rcc.h>
 #include <eas/irq.h>
 #include <sys_io.h>
 
@@ -605,6 +606,14 @@ int timer_stm32_device_init(struct device *dev)
 		return -EINVAL;
 	if (cfg->counter_bits != 16u && cfg->counter_bits != 32u)
 		return -EINVAL;
+
+	/* Own RCC gate, straight from the DT reg base. */
+	{
+		int rc = stm32f4_rcc_enable((uint32_t)cfg->base);
+
+		if (rc != 0)
+			return rc;
+	}
 
 	if (dev->state == EAS_DEVICE_STATE_READY)
 		return 0;

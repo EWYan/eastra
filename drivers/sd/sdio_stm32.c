@@ -36,6 +36,7 @@
 #include <eas/config.h>
 #include <eas/device.h>
 #include <eas/drivers/gpio.h>
+#include <eas/drivers/stm32f4_rcc.h>
 #include <eas/sd/sd.h>
 #include <sys_io.h>
 
@@ -360,6 +361,14 @@ int sdio_stm32_device_init(struct device *dev)
 
 	if (dev == NULL || cfg == NULL || cfg->base == 0 || cfg->clock_hz == 0)
 		return -EINVAL;
+
+	/* Own RCC gate, straight from the DT reg base. */
+	{
+		int rc = stm32f4_rcc_enable((uint32_t)cfg->base);
+
+		if (rc != 0)
+			return rc;
+	}
 
 	if (dev->state == EAS_DEVICE_STATE_READY)
 		return 0;

@@ -38,6 +38,7 @@
 #include <eas/config.h>
 #include <eas/device.h>
 #include <eas/drivers/sram.h>
+#include <eas/drivers/stm32f4_rcc.h>
 #include <sys_io.h>
 
 #include "fsmc_sram_stm32_prv.h"
@@ -95,6 +96,15 @@ int fsmc_sram_device_init(struct device *dev)
 		return -1;
 	if (cfg_of(dev)->bank == 0 || cfg_of(dev)->bank > 4u)
 		return -1;
+
+	/* Own RCC gate: the FSMC register block (cfg->base is the
+	 * memory window, not the controller). */
+	{
+		int rc = stm32f4_rcc_enable(FSMC_Bank1_R_BASE);
+
+		if (rc != 0)
+			return rc;
+	}
 
 	/* Program the bank timing right here: after DT_x_INIT() the
 	 * controller is fully usable -- memory-mapped .ext_ram

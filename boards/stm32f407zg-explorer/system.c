@@ -37,8 +37,7 @@
 #define RCC_PLLCFGR (RCC_BASE + 0x04u) /* PLL configuration              */
 #define RCC_CFGR    (RCC_BASE + 0x08u) /* clock configuration            */
 #define RCC_AHB1ENR (RCC_BASE + 0x30u) /* GPIO clocks                    */
-#define RCC_APB1ENR (RCC_BASE + 0x40u) /* SPI2 (bit 14)                  */
-#define RCC_APB2ENR (RCC_BASE + 0x44u) /* USART1 (bit 4)                 */
+#define RCC_APB2ENR (RCC_BASE + 0x44u) /* USART1 / SYSCFG (console path) */
 
 #define RCC_CR_HSEON  (1u << 16)
 #define RCC_CR_HSERDY (1u << 17)
@@ -52,31 +51,16 @@
 #define RCC_AHB1ENR_GPIOE  (1u << 4)
 #define RCC_AHB1ENR_GPIOF  (1u << 5)
 #define RCC_AHB1ENR_GPIOG  (1u << 6)
-#define RCC_APB1ENR_I2C1   (1u << 21)
-#define RCC_APB1ENR_TIM2   (1u << 0)
-#define RCC_APB1ENR_TIM3   (1u << 1)
-#define RCC_APB1ENR_TIM14  (1u << 8)
+#define RCC_AHB1ENR_PWR    (1u << 28)
 #define RCC_APB2ENR_USART1 (1u << 4)
-#define RCC_APB2ENR_ADC1   (1u << 8)
-#define RCC_APB2ENR_SDIO   (1u << 11)
-#define RCC_APB2ENR_TIM9   (1u << 16)
-#define RCC_APB1ENR_DAC    (1u << 29)
+#define RCC_APB2ENR_SYSCFG (1u << 14)
 
-/* Ethernet MAC + DMA (AHB1) and SYSCFG (APB2). */
+/* Ethernet MAC + DMA (AHB1): gated here, not by the driver -- the
+ * SYSCFG RMII selection must be programmed while the MAC clocks are
+ * still off (RM0090 8.5.5), and that sequencing is board bring-up. */
 #define RCC_AHB1ENR_ETHMAC (1u << 25)
 #define RCC_AHB1ENR_ENTX   (1u << 26)
 #define RCC_AHB1ENR_ENRX   (1u << 27)
-#define RCC_APB2ENR_SYSCFG (1u << 14)
-
-/* Audio: DMA1 (AHB1) for the I2S stream, SPI2 (APB1) for I2S2. */
-#define RCC_AHB1ENR_DMA1 (1u << 21)
-#define RCC_AHB1ENR_DMA2 (1u << 22)
-#define RCC_APB1ENR_SPI2 (1u << 14)
-
-/* External SRAM: the FSMC hangs on AHB3, not AHB1. */
-#define RCC_AHB1ENR_PWR  (1u << 28)
-#define RCC_AHB3ENR      (RCC_BASE + 0x38u)
-#define RCC_AHB3ENR_FSMC (1u << 0)
 
 /* PWR clock control: VOS (RM0090 5.4.1) selects the main regulator
  * output.  Scale 1 (VOS=1, the F407 reset default) is required for
@@ -242,19 +226,15 @@ static void board_eth_init(void)
 
 #ifdef CONFIG_I2S_STM32
 
-/** All audio bring-up: DMA1/SPI2 gates, pins, and the DT instance
- *  for the I2S2 controller.
+/** All audio bring-up: pins, and the DT instance for the I2S2
+ *  controller.  (The SPI2 and DMA1 clock gates open in their own
+ *  drivers' init now.)
  *
  * I2S2 audio pins to the ES8388 codec (ALIENTEK Explorer mapping):
  * LRCK PB12, SCLK PB13, SD PC3, MCLK PC6 -- all AF5; PC2 (AF6) is
  * the I2S2ext data pin (codec ADC -> MCU, used for recording). */
 static void board_i2s_init(void)
 {
-	/* DMA1 (AHB1) carries the I2S streams, SPI2 (APB1) hosts
-	 * the I2S2 block. */
-	sys_set_bits(RCC_AHB1ENR, RCC_AHB1ENR_DMA1);
-	sys_set_bits(RCC_APB1ENR, RCC_APB1ENR_SPI2);
-
 	gpio_config(DT_GPIOB, 12u, GPIO_ALT(5), GPIO_PULL_NONE);
 	gpio_config(DT_GPIOB, 13u, GPIO_ALT(5), GPIO_PULL_NONE);
 	gpio_config(DT_GPIOC, 3u, GPIO_ALT(5), GPIO_PULL_NONE);
@@ -336,11 +316,10 @@ static const struct {
 	{DT_GPIOD, 10u},
 };
 
-/** All pre-scheduler SRAM bring-up: FSMC gate, pins, DT init. */
+/** All pre-scheduler SRAM bring-up: pins, DT init.  (The FSMC
+ *  clock gate opens in the driver's init now.) */
 static void board_sram_init(void)
 {
-	sys_set_bits(RCC_AHB3ENR, RCC_AHB3ENR_FSMC);
-
 	for (unsigned int i = 0; i < sizeof(fsmc_pins) / sizeof(fsmc_pins[0]); i++)
 		gpio_config(fsmc_pins[i].port, fsmc_pins[i].pin, GPIO_ALT(12), GPIO_PULL_UP);
 
@@ -353,13 +332,10 @@ static void board_sram_init(void)
 
 #ifdef CONFIG_ADC_STM32
 
-/** ADC1: the board owes the block only its APB2 gate -- the analog
- *  pin (the RP1 potentiometer on PA5) and the converter are
- *  configured by the driver from the devicetree. */
+/** ADC1: gate and converter are the driver's own now (the analog
+ *  pin -- the RP1 potentiometer on PA5 -- is DT-described). */
 static void board_adc_init(void)
 {
-	sys_set_bits(RCC_APB2ENR, RCC_APB2ENR_ADC1);
-
 	DT_ADC1_INIT();
 }
 
@@ -367,13 +343,10 @@ static void board_adc_init(void)
 
 #ifdef CONFIG_DAC_STM32
 
-/** DAC1: the board owes the block only its APB1 gate -- the output
- *  pin (the header's DAC1_OUT1 on PA4) and the channel are
- *  configured by the driver from the devicetree. */
+/** DAC1: gate and channel are the driver's own now (the output
+ *  pin -- the header's DAC1_OUT1 on PA4 -- is DT-described). */
 static void board_dac_init(void)
 {
-	sys_set_bits(RCC_APB1ENR, RCC_APB1ENR_DAC);
-
 	DT_DAC1_INIT();
 }
 
@@ -381,16 +354,10 @@ static void board_dac_init(void)
 
 #ifdef CONFIG_TIMER_STM32
 
-/** TIM2/TIM3/TIM14: the board owes the blocks only their APB1
- *  gates -- the PWM pin (PF9/LED0, TIM14_CH1), the WK_UP capture
- *  pin (PA0, TIM2_CH1) and the update interrupts are configured by
- *  the driver from the devicetree.  TIM9 (APB2) is the PWM DAC
- *  pin (PA3, TIM9_CH2). */
+/** TIM2/TIM3/TIM14/TIM9: gates are the driver's own now; the PWM
+ *  and capture pins are DT-described and configured by it. */
 static void board_timer_init(void)
 {
-	sys_set_bits(RCC_APB2ENR, RCC_APB2ENR_TIM9);
-	sys_set_bits(RCC_APB1ENR, RCC_APB1ENR_TIM2 | RCC_APB1ENR_TIM3 | RCC_APB1ENR_TIM14);
-
 	DT_TIM2_INIT();
 	DT_TIM3_INIT();
 	DT_TIM14_INIT();
@@ -405,13 +372,11 @@ static void board_timer_init(void)
  *  (sdcard0 = bit-banged SPI mode, sdcard1 = the native SDIO
  *  controller).  Both device inits are registration only -- each
  *  host claims the bus pins per session (through its first
- *  set_clock), so either can run at any time.  The native host
- *  also needs its APB2 gate (SDIOCLK itself is the 48 MHz PLLQ
- *  output the PLL bring-up produces). */
+ *  set_clock), so either can run at any time.  (The SDIO clock
+ *  gate opens in its driver's init now.) */
 static void board_sdio_init(void)
 {
 #ifdef CONFIG_SDIO_STM32
-	sys_set_bits(RCC_APB2ENR, RCC_APB2ENR_SDIO);
 	DT_ALIAS_SDCARD1_INIT();
 #endif
 #ifdef CONFIG_SD_SPI
@@ -423,14 +388,10 @@ static void board_sdio_init(void)
 
 #ifdef CONFIG_DMA_STM32
 
-/** DMA controllers: AHB1 gates plus the DT instances (the audio
- *  path gates DMA1 again under CONFIG_I2S_STM32 -- set_bits is
- *  idempotent).  Stream IRQs are attached by the driver. */
+/** DMA controllers: DT instances (the AHB1 gates open in the
+ *  driver's init now).  Stream IRQs are attached by the driver. */
 static void board_dma_init(void)
 {
-	sys_set_bits(RCC_AHB1ENR, RCC_AHB1ENR_DMA1);
-	sys_set_bits(RCC_AHB1ENR, RCC_AHB1ENR_DMA2);
-
 	DT_DMA1_INIT();
 	DT_DMA2_INIT();
 }

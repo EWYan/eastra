@@ -47,6 +47,7 @@
 #include <eas/device.h>
 #include <eas/drivers/dma.h>
 #include <eas/drivers/i2s.h>
+#include <eas/drivers/stm32f4_rcc.h>
 #include <eas/irq.h>
 #include <sys_io.h>
 
@@ -166,6 +167,15 @@ int i2s_stm32_device_init(struct device *dev)
 {
 	if (dev == NULL || cfg_of(dev) == NULL || cfg_of(dev)->base == 0)
 		return -1;
+	/* Own RCC gate for the hosting SPI block (the I2S2 gate is the
+	 * SPI2 one), straight from the DT reg base.  The DMA side is
+	 * the DMA driver's own gate. */
+	{
+		int rc = stm32f4_rcc_enable((uint32_t)cfg_of(dev)->base);
+
+		if (rc != 0)
+			return rc;
+	}
 	/* DMA stream numbers are the DT values as-is (DMA1_StreamN):
 	 * 1..7 for TX (0 is rejected), 1..7 for RX (0 = no capture).
 	 * Stream 8 does not exist -- dma_base() would compute garbage. */

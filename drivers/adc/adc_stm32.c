@@ -31,6 +31,7 @@
 #include <eas/device.h>
 #include <eas/drivers/adc.h>
 #include <eas/drivers/gpio.h>
+#include <eas/drivers/stm32f4_rcc.h>
 #include <sys_io.h>
 
 #include "adc_stm32_prv.h"
@@ -180,6 +181,14 @@ int adc_stm32_device_init(struct device *dev)
 
 	if (dev == NULL || cfg == NULL || cfg->num_channels == 0)
 		return -EINVAL;
+
+	/* Own RCC gate, straight from the DT reg base. */
+	{
+		int rc = stm32f4_rcc_enable((uint32_t)base);
+
+		if (rc != 0)
+			return rc;
+	}
 
 	if (dev->state == EAS_DEVICE_STATE_READY)
 		return 0;
