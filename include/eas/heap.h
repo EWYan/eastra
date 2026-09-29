@@ -21,7 +21,7 @@
  * from within a single critical section.  Callers that share a heap
  * across threads must serialize access themselves -- the convenience
  * layer in <eas/mm.h> (@c eas_malloc family) does this by wrapping
- * each call in an @c arch_irq_lock/restore critical section.  Private
+ * each call in a critical section.  Private
  * heaps used from a single context (a driver ISR-set, a test, ...) may
  * be called without any external lock.
  */
@@ -126,12 +126,30 @@ void *eas_heap_calloc(struct eas_heap *heap, size_t n, size_t size);
 /**
  * @brief Change the size of a previously allocated block.
  *
- * @param heap  Heap descriptor pointer.
+ * @param heap Heap descriptor pointer.
  * @param ptr   Pointer returned by eas_heap_malloc/calloc/realloc, or NULL.
  * @param bytes New size; 0 frees @p ptr and returns NULL.
  * @return New pointer (may differ from @p ptr), or NULL on failure.
  */
 void *eas_heap_realloc(struct eas_heap *heap, void *ptr, size_t bytes);
+
+/**
+ * @brief Try to resize an allocation without moving it.
+ *
+ * Succeeds when the block can grow by absorbing the physically
+ * following free chunk (or the request is a shrink, which never
+ * moves).  On success @p ptr stays valid with at least @p bytes
+ * usable and no copy ever happens -- the building block a locking
+ * front-end uses to keep realloc's memcpy out of its critical
+ * section (mm.c does exactly that).
+ *
+ * @param heap  Heap descriptor pointer.
+ * @param ptr   Pointer returned by an alloc API.
+ * @param bytes New size (must be nonzero).
+ * @return true if resized in place, false when the block must move
+ *         (or @p ptr is invalid).
+ */
+bool eas_heap_resize_inplace(struct eas_heap *heap, void *ptr, size_t bytes);
 
 /**
  * @brief Return memory to the heap.

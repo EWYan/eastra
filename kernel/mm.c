@@ -84,16 +84,51 @@ void *eas_realloc(void *ptr, size_t bytes)
 	if (!g_default_ready)
 		return NULL;
 
-	/*
-	 * eas_heap_realloc() handles ptr==NULL and bytes==0 internally and
-	 * its fallback path re-enters eas_heap_malloc/free.  The eas_heap_*
-	 * layer is lock-free by contract (see <eas/heap.h>), so this single
-	 * critical section covers the whole call tree -- including the
-	 * nested eas_heap_* calls -- which is exactly what makes the
-	 * re-entrancy safe.
-	 */
-	unsigned int key = eas_enter_critical();
-	void *p = eas_heap_realloc(&g_default_heap, ptr, bytes);
+	/* Trivial edges: malloc and free already handle their own
+	 * locking. */
+	if (ptr == NULL)
+		return eas_malloc(bytes);
+	if (bytes == 0) {
+		eas_free(ptr);
+		return NULL;
+	}
+
+	unsigned int key;
+	bool inplace;
+
+	/* Validate first: an invalid pointer must fail exactly like
+	 * eas_heap_realloc() would (and never feed the memcpy below). */
+	key = eas_enter_critical();
+	size_t old_usable = eas_heap_usable_size(&g_default_heap, ptr);
+	eas_exit_critical(key);
+	if (old_usable == 0)
+		return NULL;
+
+	/* Grow by absorbing the neighbour (or shrink): no copy, all
+	 * inside the critical section. */
+	key = eas_enter_critical();
+	inplace = eas_heap_resize_inplace(&g_default_heap, ptr, bytes);
+	eas_exit_critical(key);
+	if (inplace)
+		return ptr;
+
+	/* Must move: allocate under the lock, run the copy with
+	 * interrupts RESTORED -- a large block's memcpy inside the
+	 * critical section would inflate every IRQ's latency -- then
+	 * return the old block under the lock.  The blocks are
+	 * caller-owned between the sections, so nothing can touch
+	 * them; only the heap's free lists need the lock. */
+	key = eas_enter_critical();
+	void *p = eas_heap_malloc(&g_default_heap, bytes);
+	eas_exit_critical(key);
+	if (p == NULL)
+		return NULL;
+
+	size_t copy = (bytes < old_usable) ? bytes : old_usable;
+	memcpy(p, ptr, copy);
+
+	key = eas_enter_critical();
+	eas_heap_free(&g_default_heap, ptr);
 	eas_exit_critical(key);
 	return p;
 }
