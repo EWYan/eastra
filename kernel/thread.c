@@ -278,7 +278,10 @@ void eas_thread_exit(void *retval)
 
 	unsigned int key = eas_enter_critical();
 
-	cur->exit_value = retval;
+	/* The retval is accepted for the future join() but not stored:
+	 * no reader exists yet (a per-TCB slot would be dead weight
+	 * until then). */
+	(void)retval;
 	/* Waiters on held mutexes must not reference a dead TCB. */
 	thread_release_mutexes(cur);
 	ksched_detach_thread(cur);

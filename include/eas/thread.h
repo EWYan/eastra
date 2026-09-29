@@ -88,7 +88,6 @@ struct eas_thread {
 	size_t stack_size;
 	eas_thread_entry_t entry;
 	void *arg;
-	void *exit_value; /* stored by eas_thread_exit() for a future join */
 	eas_tick_t expire_ticks;
 	struct mlist_node state_node;
 	struct mlist_node wait_node;

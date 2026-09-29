@@ -203,12 +203,12 @@ static void test_thread_exit_self(void)
 		eas_thread_sleep(10);
 
 	TEST_ASSERT_TRUE(exit_started, "exit worker never ran");
-	/* Terminated: on no scheduling list, exit value recorded. */
+	/* Terminated: on no scheduling list (the exit value itself is
+	 * not stored until a join() reader exists). */
 	TEST_ASSERT_FALSE(ksched_thread_is_ready(&lc_thread), "exited thread still ready");
 	TEST_ASSERT_FALSE(ksched_thread_is_delayed(&lc_thread), "exited thread still delayed");
 	TEST_ASSERT_FALSE(ksched_thread_is_stopped(&lc_thread),
 			  "exited thread parked as suspended");
-	TEST_ASSERT_EQ(lc_thread.exit_value, (void *)(intptr_t)0x42, "exit value not recorded");
 
 	printk("  thread exit (self) OK\n");
 }

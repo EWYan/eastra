@@ -337,7 +337,6 @@ static void test_exit_parks_for_reaper(struct eas_thread *high)
 
 	assert(g_current_thread == high); /* switched away */
 	assert(!ksched_thread_is_ready(dyn));
-	assert(dyn->exit_value == (void *)(intptr_t)0x1234); /* read before reaping */
 
 	/* Normally done by the idle thread. */
 	kthread_reap();
