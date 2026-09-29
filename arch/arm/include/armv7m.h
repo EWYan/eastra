@@ -61,6 +61,28 @@
  *  (non-FPU) frame -- PendSV always tail-loads a thread. */
 #define ARMV7M_EXC_RETURN_THREAD_PSP 0xFFFFFFFDu
 
+/**
+ * @brief BASEPRI value written by arch_kernel_irq_lock() (kernel
+ *        critical sections).
+ *
+ * Priorities on this port: kernel-registered lines get prio 1..15
+ * (IPR bytes 0x10..0xF0), SysTick is 0x10, PendSV 0xFF, and SVC
+ * keeps its reset priority 0.  A critical section at BASEPRI=0x10
+ * therefore masks every exception that may touch kernel state
+ * while leaving the priority-0 tier live: SVC (so yield syscalls
+ * under a lock still trap immediately) and any board-wired "fast"
+ * ISR (nvic priority 0) whose latency the kernel must never
+ * affect.
+ *
+ * Contract for that fast tier: a priority-0 ISR must not call any
+ * kernel API (it can preempt scheduler dispatch mid-update); it
+ * talks to its hardware and pends work for kernel-tier code.
+ *
+ * ARMv6-M (Cortex-M0/M0+) has no BASEPRI register; this port
+ * targets ARMv7-M only.
+ */
+#define ARMV7M_IRQ_LOCK_BASEPRI 0x10u
+
 #ifndef __ASSEMBLER__
 
 #include <stdint.h>

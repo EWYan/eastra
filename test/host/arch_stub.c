@@ -52,6 +52,16 @@ void arch_irq_restore(unsigned int key)
 	(void)key;
 }
 
+unsigned int arch_kernel_irq_lock(void)
+{
+	return arch_irq_lock();
+}
+
+void arch_kernel_irq_restore(unsigned int key)
+{
+	arch_irq_restore(key);
+}
+
 bool arch_irq_enabled(void)
 {
 	return true;

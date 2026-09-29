@@ -97,6 +97,10 @@ void arch_stack_init(struct eas_thread *thread, void (*entry)(void *arg), void *
 /**
  * @brief Disable all maskable interrupts on the current CPU.
  *
+ * The hard mask: for sequences that must not be disturbed by any
+ * interrupt at all.  Kernel critical sections do NOT need this --
+ * they use @ref arch_kernel_irq_lock instead.
+ *
  * @return An opaque "key" representing the previous interrupt state,
  *         to be passed to @ref arch_irq_restore.  May be a no-op
  *         on architectures without interrupt masking (e.g. host).
@@ -109,6 +113,34 @@ unsigned int arch_irq_lock(void);
  * @param key  Value returned by the matching arch_irq_lock().
  */
 void arch_irq_restore(unsigned int key);
+
+/**
+ * @brief Enter a kernel critical section on the current CPU.
+ *
+ * Masks the interrupts the kernel shares state with: everything
+ * registered through eas_irq_connect(), the kernel timer tick and
+ * the context-switch exception.  Unlike @ref arch_irq_lock this
+ * does not necessarily mask every interrupt -- ports with
+ * priority hardware leave a higher-priority tier live for
+ * latency-critical ISRs (the ARMv7-M port masks via BASEPRI,
+ * keeping priority-0 SVC and board-wired fast ISRs running).  Such
+ * an ISR must not call any kernel API: it can preempt kernel
+ * state updates mid-flight.  Ports without suitable hardware
+ * implement this as arch_irq_lock().  Kernel code reaches this
+ * pair through eas_enter_critical()/eas_exit_critical()
+ * (<eas/kernel.h>).
+ *
+ * @return An opaque "key" for @ref arch_kernel_irq_restore.  May be
+ *         a no-op on architectures without interrupt masking.
+ */
+unsigned int arch_kernel_irq_lock(void);
+
+/**
+ * @brief Leave a kernel critical section.
+ *
+ * @param key  Value returned by the matching arch_kernel_irq_lock().
+ */
+void arch_kernel_irq_restore(unsigned int key);
 
 /**
  * @brief Query whether interrupts are currently enabled.

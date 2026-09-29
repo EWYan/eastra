@@ -20,6 +20,7 @@
 #include <eas/config.h>
 #include "gic.h"
 #include "sys_io.h"
+#include "sysreg.h"
 #include "arm64_irq.h"
 #include <generated/autoconf.h>
 
@@ -27,11 +28,12 @@
 #define GICC_BASE CONFIG_GICC_BASE
 
 /* Distributor registers. */
-#define GICD_CTLR      (GICD_BASE + 0x000)
-#define GICD_ISENABLER (GICD_BASE + 0x100)
-#define GICD_ICENABLER (GICD_BASE + 0x180)
-#define GICD_ITARGETSR (GICD_BASE + 0x800)
-#define GICD_ICPENDR   (GICD_BASE + 0x280)
+#define GICD_CTLR       (GICD_BASE + 0x000)
+#define GICD_ISENABLER  (GICD_BASE + 0x100)
+#define GICD_ICENABLER  (GICD_BASE + 0x180)
+#define GICD_ITARGETSR  (GICD_BASE + 0x800)
+#define GICD_ICPENDR    (GICD_BASE + 0x280)
+#define GICD_IPRIORITYR (GICD_BASE + 0x400)
 
 /* CPU interface registers. */
 #define GICC_CTLR (GICC_BASE + 0x000)
@@ -53,7 +55,10 @@ void gic_init(void)
 	/* Distributor: enable groups 0 + 1. */
 	sys_write32(GICD_CTLR, GICD_ENABLE);
 
-	/* Enable the EL1 physical timer PPI (id 30 -> ISENABLER0 bit 30). */
+	/* Enable the EL1 physical timer PPI (id 30 -> ISENABLER0 bit
+	 * 30) inside the kernel priority band, so kernel critical
+	 * sections (GICC_PMR masking) mask the tick. */
+	gic_irq_set_priority(ARM64_TIMER_PPI_ID, 1);
 	gic_irq_enable(ARM64_TIMER_PPI_ID);
 }
 
@@ -77,6 +82,31 @@ void gic_irq_enable(unsigned int id)
 void gic_irq_disable(unsigned int id)
 {
 	sys_write32(GICD_ICENABLER + (id / 32u) * 4u, 1u << (id % 32u));
+}
+
+void gic_irq_set_priority(unsigned int id, unsigned int prio)
+{
+	/* One byte per id, kernel prio in the MSBs (see gic.h). */
+	unsigned int reg = id / 4u;
+	unsigned int shift = (id % 4u) * 8u;
+	uint32_t val = sys_read32(GICD_IPRIORITYR + reg * 4u);
+
+	val = (val & ~(0xffu << shift)) | (uint32_t)((prio & 0xFu) << 4) << shift;
+	sys_write32(GICD_IPRIORITYR + reg * 4u, val);
+}
+
+unsigned int gic_pmr_get(void)
+{
+	return sys_read32(GICC_PMR);
+}
+
+void gic_pmr_set(unsigned int pmr)
+{
+	sys_write32(GICC_PMR, pmr);
+	/* The write crosses the bus to the GIC; serialize so the new
+	 * mask governs from the next instruction (see gic.h). */
+	ARM64_DSB_SY();
+	ARM64_ISB();
 }
 
 unsigned int gic_ack(void)

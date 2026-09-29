@@ -20,11 +20,47 @@
 #ifndef EAS_KERNEL_H
 #define EAS_KERNEL_H
 
+#include <eas/arch.h>
 #include <eas/thread.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/* ---- Kernel critical sections -------------------------------------------*/
+
+/**
+ * @brief Enter a kernel critical section.
+ *
+ * Masks the interrupts the kernel shares state with (everything
+ * registered through eas_irq_connect(), the kernel tick and the
+ * context-switch machinery) via @ref arch_kernel_irq_lock.  Ports
+ * with priority hardware mask only up to the kernel threshold,
+ * leaving a fast tier live -- such an ISR must not call any kernel
+ * API, and neither may code running under this lock be disturbed
+ * by anything that would touch kernel state.  See <eas/arch.h>.
+ *
+ * Sections may nest freely; each eas_exit_critical() takes the key
+ * its eas_enter_critical() returned.
+ *
+ * @return Opaque key for the matching eas_exit_critical().
+ */
+static inline unsigned int eas_enter_critical(void)
+{
+	return arch_kernel_irq_lock();
+}
+
+/**
+ * @brief Leave a kernel critical section.
+ *
+ * @param key  Value returned by the matching eas_enter_critical().
+ */
+static inline void eas_exit_critical(unsigned int key)
+{
+	arch_kernel_irq_restore(key);
+}
+
+/* ---- Boot ----------------------------------------------------------------*/
 
 /**
  * @brief Kernel C-level boot entry (target builds only).

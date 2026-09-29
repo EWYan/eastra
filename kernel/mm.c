@@ -19,6 +19,7 @@
 
 #include <eas/arch.h>
 #include <eas/heap.h>
+#include <eas/kernel.h>
 #include <eas/mm.h>
 
 static struct eas_heap g_default_heap;
@@ -43,9 +44,9 @@ void *eas_malloc(size_t bytes)
 	if (!g_default_ready)
 		return NULL;
 
-	unsigned int key = arch_irq_lock();
+	unsigned int key = eas_enter_critical();
 	void *p = eas_heap_malloc(&g_default_heap, bytes);
-	arch_irq_restore(key);
+	eas_exit_critical(key);
 	return p;
 }
 
@@ -54,9 +55,9 @@ void *eas_aligned_alloc(size_t align, size_t bytes)
 	if (!g_default_ready)
 		return NULL;
 
-	unsigned int key = arch_irq_lock();
+	unsigned int key = eas_enter_critical();
 	void *p = eas_heap_aligned_alloc(&g_default_heap, align, bytes);
-	arch_irq_restore(key);
+	eas_exit_critical(key);
 	return p;
 }
 
@@ -69,9 +70,9 @@ void *eas_calloc(size_t n, size_t size)
 
 	size_t bytes = n * size;
 
-	unsigned int key = arch_irq_lock();
+	unsigned int key = eas_enter_critical();
 	void *p = eas_heap_malloc(&g_default_heap, bytes);
-	arch_irq_restore(key);
+	eas_exit_critical(key);
 
 	if (p != NULL)
 		memset(p, 0, bytes);
@@ -87,14 +88,13 @@ void *eas_realloc(void *ptr, size_t bytes)
 	 * eas_heap_realloc() handles ptr==NULL and bytes==0 internally and
 	 * its fallback path re-enters eas_heap_malloc/free.  The eas_heap_*
 	 * layer is lock-free by contract (see <eas/heap.h>), so this single
-	 * outer IRQ lock covers the whole call tree -- including the nested
-	 * eas_heap_* calls -- which is exactly what makes the re-entrancy
-	 * safe.  If the heap ever grows an internal lock it must be a
-	 * re-entrant one or this path deadlocks.
+	 * critical section covers the whole call tree -- including the
+	 * nested eas_heap_* calls -- which is exactly what makes the
+	 * re-entrancy safe.
 	 */
-	unsigned int key = arch_irq_lock();
+	unsigned int key = eas_enter_critical();
 	void *p = eas_heap_realloc(&g_default_heap, ptr, bytes);
-	arch_irq_restore(key);
+	eas_exit_critical(key);
 	return p;
 }
 
@@ -103,9 +103,9 @@ void eas_free(void *ptr)
 	if (!g_default_ready || ptr == NULL)
 		return;
 
-	unsigned int key = arch_irq_lock();
+	unsigned int key = eas_enter_critical();
 	eas_heap_free(&g_default_heap, ptr);
-	arch_irq_restore(key);
+	eas_exit_critical(key);
 }
 
 int eas_malloc_info(struct eas_heap_info *info)

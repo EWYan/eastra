@@ -71,11 +71,11 @@ int eas_msgq_init(struct eas_msgq *mq, size_t msg_size, uint32_t max_msgs, void 
 
 void eas_msgq_reset(struct eas_msgq *mq)
 {
-	unsigned int key = arch_irq_lock();
+	unsigned int key = eas_enter_critical();
 	mq->head = 0;
 	mq->tail = 0;
 	mq->used = 0;
-	arch_irq_restore(key);
+	eas_exit_critical(key);
 }
 
 int eas_msgq_put(struct eas_msgq *mq, const void *msg, eas_tick_t timeout)
@@ -94,19 +94,19 @@ int eas_msgq_put(struct eas_msgq *mq, const void *msg, eas_tick_t timeout)
 	eas_tick_t deadline = eas_tick_get() + timeout;
 
 	for (;;) {
-		unsigned int key = arch_irq_lock();
+		unsigned int key = eas_enter_critical();
 
 		if (!eas_msgq_is_full(mq)) {
 			msgq_copy_in(mq, msg);
 			bool switch_required = msgq_wake_one(&mq->recv_waiters);
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			if (switch_required)
 				eas_sched_yield();
 			return 0;
 		}
 
 		if (EAS_MSGQ_NO_WAIT == timeout) {
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			return -ENOMEM;
 		}
 
@@ -114,13 +114,13 @@ int eas_msgq_put(struct eas_msgq *mq, const void *msg, eas_tick_t timeout)
 		 * and would corrupt the scheduler lists when the yield
 		 * fails to switch. */
 		if (eas_sched_locked()) {
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			return -EDEADLK;
 		}
 
 		if (wakeup && EAS_MSGQ_WAIT_FOREVER != timeout &&
 		    CLOCK_EXPIRED(deadline, eas_tick_get())) {
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			return -ETIMEDOUT;
 		}
 
@@ -129,7 +129,7 @@ int eas_msgq_put(struct eas_msgq *mq, const void *msg, eas_tick_t timeout)
 		if (EAS_MSGQ_WAIT_FOREVER != timeout)
 			ksched_add_to_delay(cur, deadline - eas_tick_get());
 		eas_sched_yield();
-		arch_irq_restore(key);
+		eas_exit_critical(key);
 		wakeup = true;
 	}
 }
@@ -150,32 +150,32 @@ int eas_msgq_get(struct eas_msgq *mq, void *msg, eas_tick_t timeout)
 	eas_tick_t deadline = eas_tick_get() + timeout;
 
 	for (;;) {
-		unsigned int key = arch_irq_lock();
+		unsigned int key = eas_enter_critical();
 
 		if (!eas_msgq_is_empty(mq)) {
 			msgq_copy_out(mq, msg);
 			bool switch_required = msgq_wake_one(&mq->send_waiters);
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			if (switch_required)
 				eas_sched_yield();
 			return 0;
 		}
 
 		if (EAS_MSGQ_NO_WAIT == timeout) {
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			return -ENOMEM;
 		}
 
 		/* See eas_msgq_put(): a wait under a preemption lock
 		 * would deadlock and corrupt the scheduler lists. */
 		if (eas_sched_locked()) {
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			return -EDEADLK;
 		}
 
 		if (wakeup && EAS_MSGQ_WAIT_FOREVER != timeout &&
 		    CLOCK_EXPIRED(deadline, eas_tick_get())) {
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			return -ETIMEDOUT;
 		}
 
@@ -184,7 +184,7 @@ int eas_msgq_get(struct eas_msgq *mq, void *msg, eas_tick_t timeout)
 		if (EAS_MSGQ_WAIT_FOREVER != timeout)
 			ksched_add_to_delay(cur, deadline - eas_tick_get());
 		eas_sched_yield();
-		arch_irq_restore(key);
+		eas_exit_critical(key);
 		wakeup = true;
 	}
 }
@@ -194,17 +194,17 @@ int eas_msgq_put_from_isr(struct eas_msgq *mq, const void *msg)
 	if (mq == NULL || msg == NULL)
 		return -EINVAL;
 
-	unsigned int key = arch_irq_lock();
+	unsigned int key = eas_enter_critical();
 
 	if (eas_msgq_is_full(mq)) {
-		arch_irq_restore(key);
+		eas_exit_critical(key);
 		return -ENOMEM;
 	}
 
 	msgq_copy_in(mq, msg);
 	bool switch_required = msgq_wake_one(&mq->recv_waiters);
 
-	arch_irq_restore(key);
+	eas_exit_critical(key);
 
 	if (switch_required)
 		eas_sched_yield();
@@ -217,17 +217,17 @@ int eas_msgq_get_from_isr(struct eas_msgq *mq, void *msg)
 	if (mq == NULL || msg == NULL)
 		return -EINVAL;
 
-	unsigned int key = arch_irq_lock();
+	unsigned int key = eas_enter_critical();
 
 	if (eas_msgq_is_empty(mq)) {
-		arch_irq_restore(key);
+		eas_exit_critical(key);
 		return -ENOMEM;
 	}
 
 	msgq_copy_out(mq, msg);
 	bool switch_required = msgq_wake_one(&mq->send_waiters);
 
-	arch_irq_restore(key);
+	eas_exit_critical(key);
 
 	if (switch_required)
 		eas_sched_yield();

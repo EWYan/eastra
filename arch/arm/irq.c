@@ -6,9 +6,21 @@
  * @file
  * @brief ARMv7-M interrupt control
  *
- * Critical sections mask interrupts through PRIMASK (the simplest
- * M-profile lock: a single bit, no priority games).  The lock key is
- * the previous PRIMASK value, so nested locks restore correctly.
+ * Two masking primitives, deliberately split:
+ *
+ *   arch_irq_lock()/arch_irq_restore() mask everything maskable
+ *   through PRIMASK -- for sequences that must not be disturbed at
+ *   all.  The key is the previous PRIMASK value, so nested locks
+ *   restore correctly.
+ *
+ *   arch_kernel_irq_lock()/arch_kernel_irq_restore() mask the
+ *   interrupts the kernel shares state with, through BASEPRI at
+ *   ARMV7M_IRQ_LOCK_BASEPRI: kernel-registered NVIC lines, SysTick
+ *   and PendSV are masked, while the priority-0 tier -- SVC (so
+ *   yield syscalls inside a kernel lock still trap immediately)
+ *   and board-wired fast ISRs that must not call kernel APIs --
+ *   stays live.  The key is the previous BASEPRI value.  This pair
+ *   backs the kernel's eas_enter_critical() sections.
  */
 
 #include <errno.h>
@@ -38,6 +50,29 @@ unsigned int arch_irq_lock(void)
 void arch_irq_restore(unsigned int key)
 {
 	__asm volatile("msr primask, %0" : : "r"(key) : "memory");
+}
+
+unsigned int arch_kernel_irq_lock(void)
+{
+	unsigned int basepri;
+	unsigned int mask = ARMV7M_IRQ_LOCK_BASEPRI;
+
+	__asm volatile("mrs %0, basepri\n"
+		       "msr basepri, %1\n"
+		       "isb"
+		       : "=&r"(basepri)
+		       : "r"(mask)
+		       : "memory");
+	return basepri;
+}
+
+void arch_kernel_irq_restore(unsigned int key)
+{
+	__asm volatile("msr basepri, %0\n"
+		       "isb"
+		       :
+		       : "r"(key)
+		       : "memory");
 }
 
 bool arch_irq_enabled(void)

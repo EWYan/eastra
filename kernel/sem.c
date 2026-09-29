@@ -33,15 +33,15 @@ int eas_sem_take(struct eas_sem *sem, eas_tick_t timeout)
 	eas_tick_t deadline = eas_tick_get() + timeout;
 
 	for (;;) {
-		unsigned int key = arch_irq_lock();
+		unsigned int key = eas_enter_critical();
 		if (sem->count > 0) {
 			sem->count--;
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			return 0;
 		}
 
 		if (EAS_SEM_NO_WAIT == timeout) {
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			return EINVAL;
 		}
 
@@ -50,13 +50,13 @@ int eas_sem_take(struct eas_sem *sem, eas_tick_t timeout)
 		 * corrupt the scheduler lists when the yield fails to
 		 * switch. */
 		if (eas_sched_locked()) {
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			return EDEADLK;
 		}
 
 		if (wakeup && EAS_SEM_WAIT_FOREVER != timeout &&
 		    CLOCK_EXPIRED(deadline, eas_tick_get())) {
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			return ETIMEDOUT;
 		}
 
@@ -67,7 +67,7 @@ int eas_sem_take(struct eas_sem *sem, eas_tick_t timeout)
 				ksched_add_to_delay(cur, deadline - eas_tick_get());
 			}
 			eas_sched_yield();
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			wakeup = true;
 		}
 	}
@@ -77,16 +77,16 @@ int eas_sem_take(struct eas_sem *sem, eas_tick_t timeout)
 static int eas_sem_give_internal(struct eas_sem *sem, bool give_all)
 {
 	bool switch_required = false;
-	unsigned int key = arch_irq_lock();
+	unsigned int key = eas_enter_critical();
 	struct mlist *wait_list = &sem->waiters;
 	if (sem->count == sem->limit) {
-		arch_irq_restore(key);
+		eas_exit_critical(key);
 		return EINVAL;
 	}
 
 	sem->count++;
 	if (mlist_is_empty(wait_list)) {
-		arch_irq_restore(key);
+		eas_exit_critical(key);
 		return 0;
 	}
 

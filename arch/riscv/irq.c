@@ -66,6 +66,23 @@ bool arch_irq_enabled(void)
 	return (r_mstatus() & MSTATUS_MIE) != 0;
 }
 
+unsigned int arch_kernel_irq_lock(void)
+{
+	/* Machine mode offers no threshold masking that covers the
+	 * CLINT timer and the PLIC externals together: the PLIC's
+	 * per-hart threshold register gates only external sources,
+	 * so a kernel critical section would still be preemptible
+	 * by the timer tick.  The kernel lock therefore masks
+	 * globally, exactly like the hard lock (the ARMv7-M port,
+	 * which has BASEPRI, provides the tiered variant). */
+	return arch_irq_lock();
+}
+
+void arch_kernel_irq_restore(unsigned int key)
+{
+	arch_irq_restore(key);
+}
+
 bool arch_in_isr(void)
 {
 	return g_isr_nest_count > 0;

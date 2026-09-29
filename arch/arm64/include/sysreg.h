@@ -42,6 +42,12 @@
 #define ARM64_DAIF_MASK_ALL() __asm__ volatile("msr daifset, #0xF" ::: "memory")
 #define ARM64_DAIF_UNMASK_I() __asm__ volatile("msr daifclr, #2" ::: "memory")
 
+/** Context synchronization barrier. */
+#define ARM64_ISB() __asm__ volatile("isb" ::: "memory")
+
+/** Full system data synchronization barrier. */
+#define ARM64_DSB_SY() __asm__ volatile("dsb sy" ::: "memory")
+
 /** SPSR_EL1 bits for the initial thread frame. */
 #define ARM64_SPSR_EL1H   0x5u  /* M = EL1h (SP_EL1)          */
 #define ARM64_SPSR_DAIF_I 0x80u /* I bit: irq masked on eret  */

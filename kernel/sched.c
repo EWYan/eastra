@@ -270,14 +270,14 @@ void ksched_resched(void)
 
 void eas_sched_lock(void)
 {
-	unsigned int key = arch_irq_lock();
+	unsigned int key = eas_enter_critical();
 	g_sched_lock_count++;
-	arch_irq_restore(key);
+	eas_exit_critical(key);
 }
 
 void eas_sched_unlock(void)
 {
-	unsigned int key = arch_irq_lock();
+	unsigned int key = eas_enter_critical();
 	bool need_resched = false;
 
 	if (g_sched_lock_count > 0) {
@@ -305,7 +305,7 @@ void eas_sched_unlock(void)
 		eas_sched_yield();
 	}
 
-	arch_irq_restore(key);
+	eas_exit_critical(key);
 }
 
 bool eas_sched_locked(void)

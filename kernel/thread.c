@@ -133,7 +133,7 @@ void eas_thread_set_priority(struct eas_thread *thread, int priority)
 
 	/* Re-queueing touches the ready list, so the whole check-move
 	 * sequence must be atomic against the tick ISR. */
-	unsigned int key = arch_irq_lock();
+	unsigned int key = eas_enter_critical();
 
 	bool in_ready = ksched_thread_is_ready(thread);
 	if (in_ready)
@@ -145,7 +145,7 @@ void eas_thread_set_priority(struct eas_thread *thread, int priority)
 	if (in_ready)
 		switch_required = ksched_add_to_ready(thread);
 
-	arch_irq_restore(key);
+	eas_exit_critical(key);
 
 	/* Preemption point: run immediately when the change made a
 	 * ready thread outrank the current one.  (Never fires for the
@@ -257,7 +257,7 @@ void eas_thread_exit(void *retval)
 	if (cur == NULL || cur == g_idle_thread || arch_in_isr())
 		return;
 
-	unsigned int key = arch_irq_lock();
+	unsigned int key = eas_enter_critical();
 
 	cur->exit_value = retval;
 	/* Waiters on held mutexes must not reference a dead TCB. */
@@ -265,7 +265,7 @@ void eas_thread_exit(void *retval)
 	ksched_detach_thread(cur);
 	mlist_append(&g_dead_list, &cur->state_node);
 
-	arch_irq_restore(key);
+	eas_exit_critical(key);
 
 	/* A preemption lock still held would park every future wake-up
 	 * on the deferred list forever (the holder can never run to
@@ -291,13 +291,13 @@ void eas_thread_delete(struct eas_thread *thread)
 		return;
 	}
 
-	unsigned int key = arch_irq_lock();
+	unsigned int key = eas_enter_critical();
 
 	/* A waiter woken from the target's mutexes may outrank us. */
 	bool switch_required = thread_release_mutexes(thread);
 	ksched_detach_thread(thread);
 
-	arch_irq_restore(key);
+	eas_exit_critical(key);
 
 	if (switch_required)
 		eas_sched_yield();
@@ -313,10 +313,10 @@ void eas_thread_suspend(struct eas_thread *thread)
 		return;
 
 	if (thread == g_current_thread) {
-		unsigned int key = arch_irq_lock();
+		unsigned int key = eas_enter_critical();
 
 		ksched_stop_thread(thread);
-		arch_irq_restore(key);
+		eas_exit_critical(key);
 
 		/* A preemption lock held by the suspending thread would
 		 * deadlock the system exactly as in eas_thread_exit()
@@ -331,12 +331,12 @@ void eas_thread_suspend(struct eas_thread *thread)
 		return;
 	}
 
-	unsigned int key = arch_irq_lock();
+	unsigned int key = eas_enter_critical();
 
 	if (!ksched_thread_is_stopped(thread))
 		ksched_stop_thread(thread);
 
-	arch_irq_restore(key);
+	eas_exit_critical(key);
 }
 
 void eas_thread_resume(struct eas_thread *thread)
@@ -344,11 +344,11 @@ void eas_thread_resume(struct eas_thread *thread)
 	if (thread == NULL || arch_in_isr())
 		return;
 
-	unsigned int key = arch_irq_lock();
+	unsigned int key = eas_enter_critical();
 
 	bool switch_required = ksched_unpark_thread(thread);
 
-	arch_irq_restore(key);
+	eas_exit_critical(key);
 
 	if (switch_required)
 		eas_sched_yield();
@@ -366,11 +366,11 @@ void eas_thread_sleep(uint32_t ms)
 		return;
 	}
 
-	unsigned int key = arch_irq_lock();
+	unsigned int key = eas_enter_critical();
 	struct eas_thread *current = g_current_thread;
 
 	ksched_remove_from_ready(current);
 	ksched_add_to_delay(current, duration);
 	arch_syscall_yield();
-	arch_irq_restore(key);
+	eas_exit_critical(key);
 }

@@ -365,18 +365,21 @@ SysTick_Handler:
 /**
  * Common tail after a handler's C body: pend PendSV when the C side
  * asked for a switch (g_switch_target != NULL), then exception-
- * return.  Entered with the pushed lr on the stack.
+ * return.
  *
  * When a switch is pending, PendSV (lowest priority) must be able to
  * run on exception return.  If the thread had locked interrupts
- * (PRIMASK=1) before the syscall -- e.g. eas_thread_sleep() calls
- * arch_irq_lock() then svc -- PendSV would be blocked indefinitely,
- * so the switch never happens and the stale g_switch_target causes a
- * fault.  Clearing PRIMASK here lets the hardware tail-chain from
- * SVC/SysTick/IRQ exit into PendSV, performing the actual register
- * save/restore.  The next thread resumes with its own PRIMASK state
- * (initial xPSR has it 0; eas_thread_sleep's arch_irq_restore() runs
- * after the thread is resumed next time).
+ * before the syscall -- e.g. eas_thread_sleep() locks then yields --
+ * PendSV would be blocked indefinitely, so the switch never happens
+ * and the stale g_switch_target causes a fault.  Clearing both mask
+ * registers here lets the hardware tail-chain from SVC/SysTick/IRQ
+ * exit into PendSV, performing the actual register save/restore:
+ * PRIMASK covers the hard arch_irq_lock() path, BASEPRI the
+ * arch_kernel_irq_lock() kernel sections (PendSV at 0xFF sits below
+ * the kernel threshold; SVC itself, at priority 0, was never
+ * masked).  The next thread resumes with both masks clear
+ * (eas_thread_sleep's arch_kernel_irq_restore() runs after the
+ * thread is resumed next time).
  */
     .thumb_func
 armv7m_exit_tail:
@@ -386,7 +389,9 @@ armv7m_exit_tail:
     ldr r2, =ARMV7M_SCB_ICSR
     ldr r3, =ARMV7M_ICSR_PENDSVSET
     str r3, [r2]
+    movs r0, #0
     cpsie i
+    msr basepri, r0
 1:
     pop {pc}
 

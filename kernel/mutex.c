@@ -7,7 +7,7 @@
  * @brief Mutex with priority inheritance
  *
  * Ported from little-os wait.c; adapted to the eastra scheduler
- * (arch_irq_lock/restore, ksched_*, mlist, eas_thread_set_priority).
+ * (eas_enter_critical/exit, ksched_*, mlist, eas_thread_set_priority).
  *
  * Priority inheritance:
  *   - On block, the holder's effective priority is raised to the
@@ -115,24 +115,24 @@ int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout)
 	eas_tick_t deadline = eas_tick_get() + timeout;
 
 	for (;;) {
-		unsigned int key = arch_irq_lock();
+		unsigned int key = eas_enter_critical();
 
 		if (mutex->lock_count == 0) { /* mutex is free */
 			mutex->lock_count = 1;
 			mutex->holder = cur;
 			mlist_prepend(&cur->mutex_list, &mutex->list_node);
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			return 0;
 		}
 
 		if (mutex->holder == cur) { /* recursive lock */
 			mutex->lock_count++;
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			return 0;
 		}
 
 		if (EAS_MUTEX_NO_WAIT == timeout) {
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			return EINVAL;
 		}
 
@@ -143,13 +143,13 @@ int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout)
 		 * corruption).  Non-blocking successes (free mutex,
 		 * recursive lock) still work under the lock. */
 		if (eas_sched_locked()) {
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			return EDEADLK;
 		}
 
 		if (wakeup && EAS_MUTEX_WAIT_FOREVER != timeout &&
 		    CLOCK_EXPIRED(deadline, eas_tick_get())) {
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			return ETIMEDOUT;
 		}
 
@@ -160,7 +160,7 @@ int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout)
 		if (EAS_MUTEX_WAIT_FOREVER != timeout)
 			ksched_add_to_delay(cur, deadline - eas_tick_get());
 		eas_sched_yield();
-		arch_irq_restore(key);
+		eas_exit_critical(key);
 		wakeup = true;
 	}
 
@@ -178,7 +178,7 @@ int eas_mutex_unlock(struct eas_mutex *mutex)
 		return EINVAL;
 
 	bool switch_required = false;
-	unsigned int key = arch_irq_lock();
+	unsigned int key = eas_enter_critical();
 
 	mutex->lock_count--;
 	if (mutex->lock_count == 0) {
@@ -200,7 +200,7 @@ int eas_mutex_unlock(struct eas_mutex *mutex)
 			eas_sched_yield();
 	}
 
-	arch_irq_restore(key);
+	eas_exit_critical(key);
 	return 0;
 }
 

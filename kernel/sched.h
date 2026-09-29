@@ -14,6 +14,7 @@
 #ifndef EAS_KERNEL_SCHED_H
 #define EAS_KERNEL_SCHED_H
 
+#include <eas/kernel.h>
 #include <eas/sched.h>
 #include <eas/thread.h>
 #include <stdbool.h>

@@ -27,12 +27,16 @@ void arch_syscall_yield(void)
 {
 	register unsigned long r3 __asm__("r3") = EAS_SYS_YIELD;
 
-	/* Enable interrupts before trapping: callers may arrive with
-	 * PRIMASK set (eas_thread_sleep() locks then yields), and with
-	 * interrupts masked PendSV could never tail-chain after the
-	 * SVC exit -- the switch would never happen (see head.S,
-	 * armv7m_exit_tail).  The cpsie and the svc share one asm
-	 * block so nothing can slip between them. */
+	/* Unmask before trapping.  Kernel critical sections mask via
+	 * BASEPRI (arch_kernel_irq_lock), which never blocks SVC
+	 * (priority 0, above the kernel threshold -- see armv7m.h),
+	 * so callers may arrive inside a kernel lock and the svc
+	 * still traps immediately.  The cpsie only covers PRIMASK,
+	 * in case the caller holds a hard arch_irq_lock() or board
+	 * early code left it set; the deferred PendSV switch is
+	 * unblocked separately in armv7m_exit_tail.  The cpsie and
+	 * the svc share one asm block so nothing can slip between
+	 * them. */
 	__asm__ volatile("cpsie i\n"
 			 "svc #0"
 			 :

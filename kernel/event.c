@@ -7,7 +7,7 @@
  * @brief Event group with bit-pattern wait/set
  *
  * Ported from little-os wait.c; adapted to the eastra scheduler
- * (arch_irq_lock/restore, mlist, ksched_*, eas_sched_yield,
+ * (eas_enter_critical/exit, mlist, ksched_*, eas_sched_yield,
  * CLOCK_EXPIRED).
  *
  * Each waiter records its bit pattern and option on the thread itself
@@ -64,19 +64,19 @@ int eas_event_wait(struct eas_event *event, uint32_t event_bits, uint8_t option,
 	eas_tick_t deadline = eas_tick_get() + timeout;
 
 	for (;;) {
-		unsigned int key = arch_irq_lock();
+		unsigned int key = eas_enter_critical();
 
 		if (event_match(event->event_flag, event_bits, option)) {
 			if (current_event != NULL)
 				*current_event = event->event_flag;
 			if (option & EAS_EVENT_CLEAR)
 				event->event_flag &= ~event_bits;
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			return 0;
 		}
 
 		if (EAS_EVENT_NO_WAIT == timeout) {
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			return EINVAL;
 		}
 
@@ -85,13 +85,13 @@ int eas_event_wait(struct eas_event *event, uint32_t event_bits, uint8_t option,
 		 * corrupt the scheduler lists when the yield fails to
 		 * switch. */
 		if (eas_sched_locked()) {
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			return EDEADLK;
 		}
 
 		if (wakeup && EAS_EVENT_WAIT_FOREVER != timeout &&
 		    CLOCK_EXPIRED(deadline, eas_tick_get())) {
-			arch_irq_restore(key);
+			eas_exit_critical(key);
 			return ETIMEDOUT;
 		}
 
@@ -105,7 +105,7 @@ int eas_event_wait(struct eas_event *event, uint32_t event_bits, uint8_t option,
 		if (EAS_EVENT_WAIT_FOREVER != timeout)
 			ksched_add_to_delay(cur, deadline - eas_tick_get());
 		eas_sched_yield();
-		arch_irq_restore(key);
+		eas_exit_critical(key);
 		wakeup = true;
 	}
 
@@ -118,7 +118,7 @@ int eas_event_set(struct eas_event *event, uint32_t event_bits, uint8_t option)
 		return -EINVAL;
 
 	bool switch_required = false;
-	unsigned int key = arch_irq_lock();
+	unsigned int key = eas_enter_critical();
 
 	/* Update the flag word.  EAS_EVENT_AND clears bits (ANDs the
 	 * complement); EAS_EVENT_OR sets bits. */
@@ -145,7 +145,7 @@ int eas_event_set(struct eas_event *event, uint32_t event_bits, uint8_t option)
 		}
 	}
 
-	arch_irq_restore(key);
+	eas_exit_critical(key);
 
 	if (switch_required)
 		eas_sched_yield();

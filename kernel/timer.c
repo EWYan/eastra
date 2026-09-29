@@ -3,6 +3,7 @@
  */
 
 #include <eas/config.h>
+#include <eas/kernel.h>
 #include <eas/mlist.h>
 #include "eas/clock.h"
 #include "eas/arch.h"
@@ -25,7 +26,7 @@ void ktimer_process(eas_tick_t ticks)
 	if (mlist_is_empty(&g_timer_list))
 		return;
 
-	unsigned int flag = arch_irq_lock();
+	unsigned int flag = eas_enter_critical();
 
 	while (!mlist_is_empty(&g_timer_list)) {
 		pos = mlist_peek_head(&g_timer_list);
@@ -39,7 +40,7 @@ void ktimer_process(eas_tick_t ticks)
 
 		timer->fn(timer->arg);
 	}
-	arch_irq_restore(flag);
+	eas_exit_critical(flag);
 }
 
 void eas_timer_init(struct eas_timer *timer, eas_timer_expire_t fn, void *arg)
@@ -51,7 +52,7 @@ void eas_timer_init(struct eas_timer *timer, eas_timer_expire_t fn, void *arg)
 
 void eas_timer_start(struct eas_timer *timer, eas_tick_t duration)
 {
-	unsigned int flag = arch_irq_lock();
+	unsigned int flag = eas_enter_critical();
 	timer->expire_ticks = eas_tick_get() + duration;
 
 	if (mlist_node_in_list(&timer->node))
@@ -74,15 +75,15 @@ void eas_timer_start(struct eas_timer *timer, eas_tick_t duration)
 	}
 	mlist_insert_before(&g_timer_list, pos, &timer->node);
 
-	arch_irq_restore(flag);
+	eas_exit_critical(flag);
 }
 
 void eas_timer_stop(struct eas_timer *timer)
 {
-	unsigned int flag = arch_irq_lock();
+	unsigned int flag = eas_enter_critical();
 
 	if (mlist_node_in_list(&timer->node))
 		mlist_remove(&timer->node);
 
-	arch_irq_restore(flag);
+	eas_exit_critical(flag);
 }
