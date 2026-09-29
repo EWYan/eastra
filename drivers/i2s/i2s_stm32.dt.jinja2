@@ -12,7 +12,7 @@
 {% set compatible = ["st,stm32-i2s"] %}
 {% set required = ["reg", "dma", "tx-stream", "tx-channel"] %}
 {% set phandle_props = ["dma", "bank"] %}
-{% set init = true %}
+{% set init = "auto" %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
 #include "i2s_stm32_prv.h"

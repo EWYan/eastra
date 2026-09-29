@@ -11,7 +11,7 @@
 {% set compatible = ["st,stm32-usart-f1", "st,stm32-usart"] %}
 {% set required = ["reg", "interrupts", "clock-frequency"] %}
 {% set phandle_props = ["dma", "bank"] %}
-{% set init = true %}
+{% set init = "auto" %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
 #include "uart_stm32_prv.h"

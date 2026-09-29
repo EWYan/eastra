@@ -5,10 +5,14 @@
  # required: reg, interrupts
  # (ECAM window base comes from Kconfig: it belongs to the PCIe host
  #  bridge, not to the device itself.)
+ #
+ # init = "manual": the init hook opens RX DMA/IRQ before any net
+ # stack exists; the board runs it from thread context after
+ # net_init()/net_if_add().  dt_init_all() skips it.
  #}
 {% set compatible = ["qemu,e1000"] %}
 {% set required = ["reg", "interrupts"] %}
-{% set init = true %}
+{% set init = "manual" %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
 #include <eas/config.h>

@@ -40,10 +40,13 @@ Driver authors provide, inside their driver directory:
                 "DT_GPIOA") before rendering, so a template can wire
                 device pointers at generation time.
 
-Init: a template that sets {% set init = true %} marks its instances
-as bring-up-able.  dt_devices.h then provides macros named after the
-board's own identifiers (node label / alias), never the driver, so board
-code survives swapping a device for another compatible:
+Init: a template that sets {% set init = "auto" %} marks its
+instances as bring-up-able.  {% set init = false %} (or omitting it)
+means the driver has no init hook at all -- no DT_*_INIT() macros
+are emitted (e.g. GPIO banks are born ready).  dt_devices.h then
+provides macros named after the
+board's own identifiers (node label / alias), never the driver, so
+board code survives swapping a device for another compatible:
 
   DT_UART0_INIT()             call init on that instance
   DT_ALIAS_SERIAL0_INIT()     same, by /aliases name
@@ -63,7 +66,15 @@ code survives swapping a device for another compatible:
                               alias-less nodes); every instance runs
                               even when one fails, and the return
                               value is the first nonzero init errno
-                              (0 = all succeeded).
+                              (0 = all succeeded).  A template may
+                              instead declare {% set init = "manual"
+                              %}: its instances still get their
+                              DT_*_INIT() macros but dt_init_all()
+                              skips them -- the driver's bring-up
+                              needs board-sequenced context the early
+                              pass cannot offer (e.g. ethernet inits
+                              after the net stack, from thread
+                              context).
 
 Board code (system.c / main.c) picks per-instance macros when it
 needs its own phases, or dt_init_all() for the common case.
@@ -487,7 +498,21 @@ def load_template_declarations(env, source, tmpl_path, default_prefix):
         phandle_props = [phandle_props]
     prefix = getattr(module, "prefix", None) or default_prefix
     output = getattr(module, "output", None) or default_output_name(tmpl_path)
-    init = bool(getattr(module, "init", False))
+    # Init mode: true/"auto" -- instances init via dt_init_all() and
+    # per-instance macros; "manual" -- macros only, dt_init_all()
+    # skips them (board-sequenced bring-up); false/absent -- neither.
+    init = getattr(module, "init", False)
+    if init is True or init == "auto":
+        init = "auto"
+    elif init == "manual":
+        init = "manual"
+    elif not init:
+        init = ""
+    else:
+        sys.exit(
+            f"gen_dt.py: template {tmpl_path}: 'init' must be true, "
+            f'"auto" or "manual"'
+        )
     declares = getattr(module, "declares", None) or "struct device"
     return compatible, required, prefix, output, init, declares, phandle_props
 
@@ -781,6 +806,12 @@ def main():
             # (label / alias) -- never the driver -- so swapping a
             # device for another compatible keeps board code valid.
             if init:
+                # init == "manual": instances get their DT_*_INIT()
+                # macros but dt_init_all() skips them -- the driver's
+                # bring-up needs board-sequenced context the early
+                # pass cannot offer (ethernet after net_init() and
+                # net_if registration, from thread context).
+
                 # The instance's own bring-up macro when one exists
                 # (label preferred over the alias twin), so
                 # dt_init_all() can invoke it instead of repeating
@@ -791,24 +822,28 @@ def main():
                     init_macro = f"DT_{ctx['label'].upper()}_INIT()"
                 elif ctx["alias"]:
                     init_macro = f"DT_ALIAS_{ctx['alias'].upper()}_INIT()"
-                init_insts.append({
-                    "sym": sym,
-                    "macro": init_macro,
-                    "name": ctx["name"],
-                    "node_id": ctx.get("node_id"),
-                    "deps": ctx.get("deps", []),
-                })
+                if init == "auto":
+                    init_insts.append({
+                        "sym": sym,
+                        "macro": init_macro,
+                        "name": ctx["name"],
+                        "node_id": ctx.get("node_id"),
+                        "deps": ctx.get("deps", []),
+                    })
+                what_init = f"init {what}"
+                if init == "manual":
+                    what_init += " (manual: board-managed)"
                 if ctx["label"]:
                     emit(
                         f"DT_{ctx['label'].upper()}_INIT()",
                         f"({sym}.init(&{sym}))",
-                        f"init {what}",
+                        what_init,
                     )
                 if ctx["alias"]:
                     emit(
                         f"DT_ALIAS_{ctx['alias'].upper()}_INIT()",
                         f"({sym}.init(&{sym}))",
-                        f"init {what}",
+                        what_init,
                     )
 
     if init_insts:

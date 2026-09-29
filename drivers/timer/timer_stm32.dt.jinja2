@@ -13,7 +13,7 @@
 {% set compatible = ["st,stm32-timer"] %}
 {% set required = ["reg", "interrupts", "clock-frequency"] %}
 {% set phandle_props = ["bank"] %}
-{% set init = true %}
+{% set init = "auto" %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
 #include "timer_stm32_prv.h"

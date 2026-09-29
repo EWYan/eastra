@@ -170,9 +170,11 @@ void eas_board_init(void)
 
 	clock_init();
 
-	/* Before the Ethernet instance init (wherever the DT ordering
-	 * runs it): the PHY must
-	 * already be held in reset. */
+	/* Ethernet init is manual (declared in the driver's DT
+	 * template): dt_init_all() skips it, and board_eth_init()
+	 * (main.c) brings it up in thread context -- the PHY reset
+	 * release and the net_if registration must happen first.  The
+	 * PHY stays held in reset until then. */
 #ifdef CONFIG_ETH_STM32
 	board_phy_reset_assert();
 #endif
