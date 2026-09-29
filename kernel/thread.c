@@ -97,12 +97,16 @@ struct eas_thread *eas_thread_create(struct eas_thread *storage, const char *nam
 	mlist_node_init(&t->wait_node);
 	mlist_init(&t->mutex_list);
 
+#if CONFIG_THREAD_NAME_SIZE > 0
 	if (name != NULL) {
 		strncpy(t->name, name, CONFIG_THREAD_NAME_SIZE);
 		t->name[CONFIG_THREAD_NAME_SIZE] = '\0';
 	} else {
 		t->name[0] = '\0';
 	}
+#else
+	(void)name;
+#endif
 
 	/* Build the initial stack frame (arch-specific). */
 	arch_stack_init(t, entry, arg);
@@ -165,21 +169,31 @@ void eas_thread_set_name(struct eas_thread *thread, const char *name)
 {
 	if (thread == NULL)
 		return;
+#if CONFIG_THREAD_NAME_SIZE > 0
 	if (name == NULL) {
 		thread->name[0] = '\0';
 		return;
 	}
 	strncpy(thread->name, name, CONFIG_THREAD_NAME_SIZE);
 	thread->name[CONFIG_THREAD_NAME_SIZE] = '\0';
+#else
+	(void)name;
+#endif
 }
 
 const char *eas_thread_get_name(struct eas_thread *thread)
 {
 	if (thread == NULL)
 		return NULL;
+#if CONFIG_THREAD_NAME_SIZE > 0
 	if (thread->name[0] == '\0')
 		return NULL;
 	return thread->name;
+#else
+	/* Names compiled out: a placeholder keeps %s consumers (crash
+	 * dumps) printable instead of handing them NULL. */
+	return "?";
+#endif
 }
 
 void *eas_thread_get_stack_base(struct eas_thread *thread)

@@ -20,10 +20,14 @@ config TICKS_PER_SEC
 config THREAD_NAME_SIZE
 	int "Maximum thread name length (excluding NUL)"
 	default 16
-	range 4 64
+	range 0 64
 	help
 	  Thread names longer than this are truncated. Each TCB carries
-	  CONFIG_THREAD_NAME_SIZE + 1 bytes for the name.
+	  CONFIG_THREAD_NAME_SIZE + 1 bytes for the name.  0 disables
+	  thread names entirely: the TCB field, its strncpy plumbing
+	  and the per-thread bytes all compile out, and
+	  eas_thread_get_name() returns a placeholder (crash dumps
+	  stay printable).
 
 config IDLE_STACK_SIZE
 	int "Idle thread stack size in bytes"

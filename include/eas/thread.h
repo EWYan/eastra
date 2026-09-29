@@ -77,9 +77,13 @@ struct eas_thread {
 	void *sp; /* saved stack pointer (arch-owned) */
 	uint8_t sched_priority;
 	uint8_t init_priority;
-	uint8_t flags;           /* kernel-private reclamation flags (thread.c) */
-	uint8_t remaining_slice; /* RR: ticks left before rotation */
+	uint8_t flags; /* kernel-private reclamation flags (thread.c) */
+#ifdef CONFIG_SCHED_RR
+	uint8_t remaining_slice; /* RR only: ticks left before rotation */
+#endif
+#if CONFIG_THREAD_NAME_SIZE > 0
 	char name[CONFIG_THREAD_NAME_SIZE + 1];
+#endif
 	void *stack_base;
 	size_t stack_size;
 	eas_thread_entry_t entry;
@@ -89,6 +93,8 @@ struct eas_thread {
 	struct mlist_node state_node;
 	struct mlist_node wait_node;
 	struct mlist mutex_list;
+	/* Event-group wait state: meaningful only while the thread is
+	 * parked on an event waiters list (eas_event_wait/set). */
 	uint32_t event_flags;
 	uint8_t event_option;
 };
