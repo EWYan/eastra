@@ -154,7 +154,7 @@ int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout)
 		}
 
 		mutexholder_priority_inherit(mutex, cur->sched_priority);
-		mlist_remove(&cur->state_node);
+		ksched_remove_from_ready(cur);
 		mlist_append(&mutex->waiters, &cur->wait_node);
 		mutex_maxtaskpriority_update(mutex, cur->sched_priority);
 		if (EAS_MUTEX_WAIT_FOREVER != timeout)

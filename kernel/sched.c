@@ -6,9 +6,19 @@
  * @file
  * @brief Scheduler internals
  *
- * Ready-queue management and scheduler-global state.  The ready queue
- * is kept static to this translation unit so only the @ref ksched_*
- * interface can touch it.
+ * Ready-queue management and scheduler-global state.  The ready
+ * structure is a priority bitmap plus one FIFO list per priority
+ * level (CONFIG_NR_PRIORITIES of them): enqueue/dequeue are O(1)
+ * and picking the best thread is an O(bitmap words) highest-bit
+ * scan instead of a sorted-list walk.
+ *
+ * The scheduling policy itself comes from Kconfig: SCHED_PRIORITY
+ * (preemptive, FIFO within a priority), SCHED_RR (plus
+ * equal-priority time slicing in ksched_tick) or SCHED_COOP (wake
+ * -ups never preempt).  The queue code is shared by all three.
+ *
+ * The ready state is kept static to this translation unit so only
+ * the @ref ksched_* interface can touch it.
  */
 
 #include <eas/config.h>
@@ -21,8 +31,12 @@
 
 /* ---- Global state -------------------------------------------------------*/
 
-/** Ready queue (priority-ordered doubly-linked list). */
-static struct mlist g_ready_list;
+/** Ready structure: one FIFO per priority level + a set bit per
+ *  non-empty level.  Invariant: bit p is set iff g_ready_q[p] is
+ *  non-empty, and a queued thread's node sits in the list matching
+ *  its sched_priority (priority changes dequeue first). */
+static struct mlist g_ready_q[CONFIG_NR_PRIORITIES];
+static uint32_t g_ready_bitmap[(CONFIG_NR_PRIORITIES + 31) / 32];
 static struct mlist g_delay_list;
 /* Deferred-ready lot: threads readied while preemption is locked
  * (see ksched_add_to_ready).  Not related to eas_thread_suspend(). */
@@ -49,6 +63,55 @@ struct eas_thread *g_idle_thread;
  * updates g_current_thread, and loads sp from this thread.
  */
 struct eas_thread *g_switch_target;
+
+/* ---- Ready structure primitives -----------------------------------------*/
+
+static void ready_bit_set(unsigned int prio)
+{
+	g_ready_bitmap[prio >> 5] |= 1u << (prio & 31);
+}
+
+static void ready_bit_clear(unsigned int prio)
+{
+	g_ready_bitmap[prio >> 5] &= ~(1u << (prio & 31));
+}
+
+/** Highest occupied priority level, or CONFIG_NR_PRIORITIES when
+ *  nothing is ready.  Scans the bitmap words top-down; one word is
+ *  the common case (NR_PRIORITIES <= 32). */
+static unsigned int ready_highest(void)
+{
+	for (int i = (int)(sizeof(g_ready_bitmap) / sizeof(g_ready_bitmap[0])) - 1; i >= 0; i--) {
+		uint32_t w = g_ready_bitmap[i];
+
+		if (w == 0)
+			continue;
+#ifdef __GNUC__
+		return (unsigned int)(i * 32 + 31 - __builtin_clz(w));
+#else
+		unsigned int b = 31;
+
+		while ((w & (1u << b)) == 0)
+			b--;
+		return (unsigned int)(i * 32 + b);
+#endif
+	}
+	return CONFIG_NR_PRIORITIES;
+}
+
+/** Does a thread at @p prio preempt the current one?  The single
+ *  preemption decision point: SCHED_COOP makes it false so wake-ups
+ *  never steal the CPU (blocking paths still switch -- they yield
+ *  unconditionally). */
+static bool ksched_outranks(unsigned int prio)
+{
+#ifdef CONFIG_SCHED_COOP
+	(void)prio;
+	return false;
+#else
+	return g_current_thread != NULL && prio > g_current_thread->sched_priority;
+#endif
+}
 
 /* ---- Idle thread --------------------------------------------------------*/
 
@@ -85,6 +148,18 @@ void ksched_tick(void)
 	struct mlist_node *tmp;
 	bool switch_required = false;
 
+#ifdef CONFIG_SCHED_RR
+	/* Equal-priority time slicing: charge the running thread one
+	 * tick; on expiry rotate it behind its priority peers (the
+	 * resched requeue does exactly that).  Alone in its class the
+	 * rotation is a no-op pick of itself. */
+	if (g_current_thread != NULL && g_current_thread != g_idle_thread &&
+	    --g_current_thread->remaining_slice == 0) {
+		g_current_thread->remaining_slice = (uint8_t)CONFIG_TIMESLICE_TICKS;
+		eas_sched_yield();
+	}
+#endif
+
 	/* Fast path: most ticks wake nobody, and an empty list needs
 	 * neither the counter read nor the walk. */
 	if (mlist_is_empty(&g_delay_list))
@@ -100,7 +175,7 @@ void ksched_tick(void)
 			if (mlist_node_in_list(&thread->wait_node))
 				mlist_remove(&thread->wait_node);
 
-			if (ksched_add_to_ready(thread) && !switch_required)
+			if (ksched_add_to_ready(thread))
 				switch_required = true;
 		} else {
 			break;
@@ -115,7 +190,10 @@ void ksched_tick(void)
 
 void ksched_init(void)
 {
-	mlist_init(&g_ready_list);
+	for (unsigned int p = 0; p < CONFIG_NR_PRIORITIES; p++)
+		mlist_init(&g_ready_q[p]);
+	for (unsigned int i = 0; i < sizeof(g_ready_bitmap) / sizeof(g_ready_bitmap[0]); i++)
+		g_ready_bitmap[i] = 0;
 	mlist_init(&g_delay_list);
 	mlist_init(&g_suspended_list);
 	mlist_init(&g_stopped_list);
@@ -141,23 +219,17 @@ bool ksched_add_to_ready(struct eas_thread *thread)
 		return false;
 	}
 
-	/* Insert by priority: find first node with lower priority (lower
-	 * numeric value) and insert before it.  This keeps the list sorted
-	 * descending, head = highest priority. */
-	struct mlist_node *pos;
+	/* FIFO within the priority class: append and mark the level
+	 * occupied.  Fresh slice for whoever (re)enters the ready set
+	 * -- with RR the runner is only requeued by expiry, yield or
+	 * blocking, so this equals "full slice when you next run". */
+	mlist_append(&g_ready_q[thread->sched_priority], &thread->state_node);
+	ready_bit_set(thread->sched_priority);
+#ifdef CONFIG_SCHED_RR
+	thread->remaining_slice = (uint8_t)CONFIG_TIMESLICE_TICKS;
+#endif
 
-	mlist_for_each(&g_ready_list, pos) {
-		struct eas_thread *t = mlist_entry(pos, struct eas_thread, state_node);
-		if (t->sched_priority < thread->sched_priority)
-			break;
-	}
-	mlist_insert_before(&g_ready_list, pos, &thread->state_node);
-
-	if (g_current_thread != NULL && thread->sched_priority > g_current_thread->sched_priority) {
-		return true;
-	}
-
-	return false;
+	return ksched_outranks(thread->sched_priority);
 }
 
 void ksched_add_to_delay(struct eas_thread *thread, eas_tick_t delay_ticks)
@@ -179,26 +251,45 @@ void ksched_add_to_suspend(struct eas_thread *thread)
 	mlist_append(&g_suspended_list, &thread->state_node);
 }
 
+/** Unlink @p thread's state node from whatever scheduler list it
+ *  sits on, keeping the ready bitmap consistent (a raw
+ *  mlist_remove of a ready-queued node would leave the level's bit
+ *  set over an empty queue, and the next pick would dereference a
+ *  NULL head).  The node's owning-list pointer is authoritative,
+ *  so the ready-membership test stays exact even after a priority
+ *  change re-queued nothing. */
+static void state_dequeue(struct eas_thread *thread)
+{
+	if (!mlist_node_in_list(&thread->state_node))
+		return;
+	if (mlist_node_in(&thread->state_node, &g_ready_q[thread->sched_priority]))
+		ksched_remove_from_ready(thread);
+	else
+		mlist_remove(&thread->state_node);
+}
+
 bool ksched_wakeup(struct eas_thread *thread)
 {
 	if (mlist_node_in_list(&thread->wait_node)) {
 		mlist_remove(&thread->wait_node);
 	}
 
-	if (mlist_node_in_list(&thread->state_node)) {
-		mlist_remove(&thread->state_node);
-	}
+	state_dequeue(thread);
 	return ksched_add_to_ready(thread);
 }
 
 void ksched_remove_from_ready(struct eas_thread *thread)
 {
+	struct mlist *q = &g_ready_q[thread->sched_priority];
+
 	mlist_remove(&thread->state_node);
+	if (mlist_is_empty(q))
+		ready_bit_clear(thread->sched_priority);
 }
 
 bool ksched_thread_is_ready(const struct eas_thread *thread)
 {
-	return mlist_node_in(&thread->state_node, &g_ready_list);
+	return mlist_node_in(&thread->state_node, &g_ready_q[thread->sched_priority]);
 }
 
 bool ksched_thread_is_delayed(const struct eas_thread *thread)
@@ -219,14 +310,12 @@ bool ksched_thread_is_stopped(const struct eas_thread *thread)
 void ksched_detach_thread(struct eas_thread *thread)
 {
 	/* Unlink from whatever the thread is currently parked on --
-	 * mlist_remove resolves the owning list via the node itself, so
-	 * one code path covers the ready queue, the delay list, the
-	 * deferred-ready lot, the stopped list and any IPC waiters
-	 * list. */
+	 * state_dequeue resolves the owning list via the node itself
+	 * (ready queue, delay list, deferred-ready lot, stopped list
+	 * alike) and keeps the ready bitmap honest. */
 	if (mlist_node_in_list(&thread->wait_node))
 		mlist_remove(&thread->wait_node);
-	if (mlist_node_in_list(&thread->state_node))
-		mlist_remove(&thread->state_node);
+	state_dequeue(thread);
 }
 
 bool ksched_stop_thread(struct eas_thread *thread)
@@ -249,9 +338,13 @@ bool ksched_unpark_thread(struct eas_thread *thread)
 
 struct eas_thread *ksched_pick_next(void)
 {
-	struct mlist_node *node = mlist_peek_head(&g_ready_list);
-	if (node == NULL)
+	unsigned int prio = ready_highest();
+	struct mlist_node *node;
+
+	if (prio == CONFIG_NR_PRIORITIES)
 		return g_idle_thread;
+
+	node = mlist_peek_head(&g_ready_q[prio]);
 	return mlist_entry(node, struct eas_thread, state_node);
 }
 
@@ -294,9 +387,8 @@ void eas_sched_unlock(void)
 				struct eas_thread *thread =
 					mlist_entry(pos, struct eas_thread, state_node);
 				mlist_remove(&thread->state_node);
-				if (ksched_add_to_ready(thread) && !need_resched) {
+				if (ksched_add_to_ready(thread))
 					need_resched = true;
-				}
 			}
 		}
 	}

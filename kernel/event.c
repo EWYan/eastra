@@ -100,7 +100,7 @@ int eas_event_wait(struct eas_event *event, uint32_t event_bits, uint8_t option,
 		cur->event_flags = event_bits;
 		cur->event_option = option;
 
-		mlist_remove(&cur->state_node);
+		ksched_remove_from_ready(cur);
 		mlist_append(&event->waiters, &cur->wait_node);
 		if (EAS_EVENT_WAIT_FOREVER != timeout)
 			ksched_add_to_delay(cur, deadline - eas_tick_get());

@@ -66,7 +66,8 @@ struct eas_thread {
 	void *sp; /* saved stack pointer (arch-owned) */
 	uint8_t sched_priority;
 	uint8_t init_priority;
-	uint8_t flags; /* kernel-private reclamation flags (thread.c) */
+	uint8_t flags;           /* kernel-private reclamation flags (thread.c) */
+	uint8_t remaining_slice; /* RR: ticks left before rotation */
 	char name[CONFIG_THREAD_NAME_SIZE + 1];
 	void *stack_base;
 	size_t stack_size;

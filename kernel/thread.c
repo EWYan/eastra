@@ -6,9 +6,10 @@
  * @file
  * @brief Minimal thread implementation
  *
- * Cooperative priority scheduler with a single global ready queue.
- * Context switching and stack setup are delegated to the arch layer
- * (see <eas/arch.h>).
+ * Thread lifecycle over the bitmap ready queue in sched.c; the
+ * scheduling policy (preemptive FIFO / round-robin / cooperative)
+ * is a Kconfig choice (see kernel/Kconfig).  Context switching and
+ * stack setup are delegated to the arch layer (see <eas/arch.h>).
  */
 
 #include <eas/config.h>
@@ -42,6 +43,8 @@ struct eas_thread *eas_thread_create(struct eas_thread *storage, const char *nam
 	bool heap_stack = (stack == NULL);
 
 	if (entry == NULL || stack_size == 0)
+		return NULL;
+	if (priority < 0 || priority >= CONFIG_NR_PRIORITIES)
 		return NULL;
 
 	/* Allocate thread object if not provided.  Dynamic threads use
@@ -129,6 +132,8 @@ int eas_thread_get_priority(struct eas_thread *thread)
 void eas_thread_set_priority(struct eas_thread *thread, int priority)
 {
 	if (thread == NULL)
+		return;
+	if (priority < 0 || priority >= CONFIG_NR_PRIORITIES)
 		return;
 
 	/* Re-queueing touches the ready list, so the whole check-move

@@ -52,4 +52,61 @@ config NR_IRQS
 	help
 	  Sizes the irq handler table in kernel/irq.c.
 
+config NR_PRIORITIES
+	int "Number of scheduling priority levels"
+	default 64
+	range 1 256
+	help
+	  Distinct priority levels (0 = lowest, idle; NR_PRIORITIES-1 =
+	  highest).  Sizes the ready-queue bitmap and the per-priority
+	  FIFO lists (NR_PRIORITIES * sizeof(struct mlist) bytes of
+	  .bss); every thread priority in the system -- including
+	  Kconfig-driven ones like NET_THREAD_PRIORITY -- must stay
+	  below this value, and eas_thread_create() rejects the rest.
+
+choice
+	prompt "Scheduling algorithm"
+	default SCHED_PRIORITY
+	help
+	  How the scheduler picks the next thread.  All variants share
+	  the fixed-priority ready structure (bitmap + per-priority
+	  FIFO); they differ in preemption and in what happens among
+	  threads of EQUAL priority.
+
+config SCHED_PRIORITY
+	bool "Fixed-priority preemptive (FIFO within priority)"
+	help
+	  A woken thread outranking the current one preempts
+	  immediately.  Equal-priority threads run in FIFO order and
+	  rotate only on an explicit eas_sched_yield() -- a compute
+	  bound thread starves its priority peers until it blocks or
+	  yields.
+
+config SCHED_RR
+	bool "Fixed-priority preemptive with round-robin"
+	help
+	  Like SCHED_PRIORITY, plus equal-priority threads share the
+	  CPU in CONFIG_TIMESLICE_TICKS-tick rotations: the running
+	  thread is requeued behind its priority peers when its slice
+	  expires, so compute-bound peers cannot starve each other.
+
+config SCHED_COOP
+	bool "Cooperative (no preemption)"
+	help
+	  Wake-ups never preempt: a readied thread waits until the
+	  current thread blocks, yields or exits.  Blocking operations
+	  (sleep, IPC waits) still switch immediately.  Lowest jitter
+	  for the running thread, worst latency for everyone else.
+
+endchoice
+
+config TIMESLICE_TICKS
+	int "Round-robin time slice in ticks"
+	default 10
+	range 1 255
+	depends on SCHED_RR
+	help
+	  Ticks a thread may run before being requeued behind its
+	  equal-priority peers.
+
 endmenu

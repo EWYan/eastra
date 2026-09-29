@@ -124,7 +124,7 @@ int eas_msgq_put(struct eas_msgq *mq, const void *msg, eas_tick_t timeout)
 			return -ETIMEDOUT;
 		}
 
-		mlist_remove(&cur->state_node);
+		ksched_remove_from_ready(cur);
 		mlist_append(&mq->send_waiters, &cur->wait_node);
 		if (EAS_MSGQ_WAIT_FOREVER != timeout)
 			ksched_add_to_delay(cur, deadline - eas_tick_get());
@@ -179,7 +179,7 @@ int eas_msgq_get(struct eas_msgq *mq, void *msg, eas_tick_t timeout)
 			return -ETIMEDOUT;
 		}
 
-		mlist_remove(&cur->state_node);
+		ksched_remove_from_ready(cur);
 		mlist_append(&mq->recv_waiters, &cur->wait_node);
 		if (EAS_MSGQ_WAIT_FOREVER != timeout)
 			ksched_add_to_delay(cur, deadline - eas_tick_get());

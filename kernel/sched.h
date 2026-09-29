@@ -58,11 +58,15 @@ void ksched_tick(void);
 /* ---- Ready queue ---------------------------------------------------------*/
 
 /**
- * @brief Insert @p thread into the ready queue by priority.
+ * @brief Insert @p thread at the tail of its priority class.
  *
- * The queue is kept sorted descending by priority value (higher =
- * more important), so the head is always the highest-priority ready
- * thread.
+ * The ready structure is a priority bitmap plus one FIFO list per
+ * level: O(1) enqueue, no sorted walk.  Under SCHED_RR the thread
+ * re-enters with a full time slice.
+ *
+ * @return true when the thread outranks the current one (a
+ *         preemption point for the caller) -- always false under
+ *         SCHED_COOP.
  */
 bool ksched_add_to_ready(struct eas_thread *thread);
 
@@ -122,9 +126,12 @@ bool ksched_thread_is_suspended(const struct eas_thread *thread);
 bool ksched_thread_is_stopped(const struct eas_thread *thread);
 
 /**
- * @brief Pick the highest-priority ready thread (head of the queue).
+ * @brief Pick the highest-priority ready thread.
  *
- * @return Best candidate, or the idle thread if the queue is empty.
+ * Highest set bit of the ready bitmap, head of that level's FIFO
+ * list.
+ *
+ * @return Best candidate, or the idle thread if the bitmap is empty.
  */
 struct eas_thread *ksched_pick_next(void);
 

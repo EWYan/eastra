@@ -61,7 +61,7 @@ int eas_sem_take(struct eas_sem *sem, eas_tick_t timeout)
 		}
 
 		{
-			mlist_remove(&cur->state_node);
+			ksched_remove_from_ready(cur);
 			mlist_append(&sem->waiters, &cur->wait_node);
 			if (EAS_SEM_WAIT_FOREVER != timeout) {
 				ksched_add_to_delay(cur, deadline - eas_tick_get());
