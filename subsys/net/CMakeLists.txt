@@ -20,6 +20,7 @@ eas_library(net
         tcp_timer.c
         net.c
         memp.c
+        config.c
     CONFIG NET
     DEPENDS eas_kernel
 )

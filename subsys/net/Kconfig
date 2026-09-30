@@ -44,6 +44,34 @@ config NET_MBOX_SIZE
 	  Each entry is a pointer; 32 is sufficient for typical
 	  packet rates.
 
+config NET_CONFIG_SETTINGS
+	bool "Apply IPv4 configuration from Kconfig at startup"
+	depends on NET
+	help
+	  net_config_init() applies NET_MY_IPV4_* to the first
+	  registered interface and brings it up (as the default
+	  route).  Deployment facts live here or in an APPS .config
+	  fragment -- addresses change with the network, not the
+	  board, so they never belong in devicetree or board code.
+
+config NET_MY_IPV4_ADDR
+	string "IPv4 address"
+	default ""
+	depends on NET_CONFIG_SETTINGS
+	help
+	  Dotted-quad address applied by net_config_init(), e.g.
+	  "192.168.1.10".
+
+config NET_MY_IPV4_NETMASK
+	string "IPv4 netmask"
+	default "255.255.255.0"
+	depends on NET_CONFIG_SETTINGS
+
+config NET_MY_IPV4_GATEWAY
+	string "IPv4 gateway"
+	default "192.168.1.1"
+	depends on NET_CONFIG_SETTINGS
+
 config ARP_TABLE_SIZE
 	int "ARP cache table size"
 	default 10

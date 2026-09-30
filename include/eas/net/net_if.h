@@ -180,6 +180,16 @@ void net_if_set_gw(struct net_if *iface, uint32_t gw);
  */
 struct net_if *net_if_get_by_dev(const struct device *dev);
 
+/**
+ * @brief First registered interface.
+ *
+ * The registry keeps insertion order; this is the primary NIC on
+ * single-network systems.
+ *
+ * @return The first registered interface, or NULL when none exists.
+ */
+struct net_if *net_if_first(void);
+
 /* ---- Inline accessors ---------------------------------------------------*/
 
 static inline const struct device *net_if_get_dev(const struct net_if *iface)

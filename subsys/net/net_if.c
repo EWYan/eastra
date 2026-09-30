@@ -165,6 +165,13 @@ struct net_if *net_if_get_by_dev(const struct device *dev)
 	return NULL;
 }
 
+struct net_if *net_if_first(void)
+{
+	struct dlist_node *node = dlist_peek_head(&net_if_list);
+
+	return (node != NULL) ? dlist_entry(node, struct net_if, list_node) : NULL;
+}
+
 net_err_t net_if_rx(struct net_if *iface, const void *frame, size_t len)
 {
 	if (iface == NULL || frame == NULL || len == 0)
