@@ -100,7 +100,14 @@ def main():
             f.writelines(wrapper_lines)
         kconf = kconfiglib.Kconfig(wrapper_path, warn_to_stderr=False)
     finally:
-        os.remove(wrapper_path)
+        try:
+            os.remove(wrapper_path)
+        except OSError:
+            # Windows: AV scanners and the search indexer routinely
+            # hold a fresh temp file open for a moment, and failing
+            # the whole configure over a leaked %TEMP% file is far
+            # worse than the leak itself.
+            pass
 
     if dotconfig_in and os.path.exists(dotconfig_in):
         kconf.load_config(dotconfig_in)
