@@ -8,18 +8,21 @@
  # driver, which also owns the SYSCFG RMII selection and the RCC
  # gates; the PHY hard-reset line stays board policy.
  #
- # init = "late": the init hook claims the net_if (unaddressed) and
- # opens RX DMA/IRQ, so it must run from thread context after the
- # board brought the net stack up (net_init()) and released the PHY
- # reset -- dt_init_late(), called at exactly that point, is the
- # driver's home.  Addresses are NOT DT facts (they change with the
- # deployment, not the board): the board applies them after
- # dt_init_late() via the net_if setters.
+ # Each instance contributes to the "eth" class: this template
+ # defines <prefix>_<unit>_iface next to the device, and gen_dt
+ # aggregates the pairs into DT_ETH_DEVICES -- net_init() binds them,
+ # the driver reads its iface from the generated config.  Neither
+ # side registers or looks the other up at runtime.
+ #
+ # init = "late": pure hardware bring-up, but from thread context
+ # (PHY settle waits in board code precede it); RX frames arriving
+ # before net_init() bound the iface are dropped by net_if_rx().
  #}
 {% set compatible = ["st,stm32-eth"] %}
 {% set required = ["reg", "interrupts"] %}
 {% set phandle_props = ["bank"] %}
 {% set init = "late" %}
+{% set contributes = "eth" %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
 #include <eas/config.h>
@@ -28,6 +31,7 @@
 #include <generated/dt_devices.h>
 
 {% for n in nodes -%}
+struct net_if {{ prefix }}_{{ n.unit }}_iface;
 static const struct eth_stm32_pin {{ prefix }}_{{ n.unit }}_pins[] = {
 {% for c in n.children %}
 	{ .bank = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }}, .af = {{ c.props["af"] }} },
@@ -37,6 +41,7 @@ static const struct eth_stm32_pin {{ prefix }}_{{ n.unit }}_pins[] = {
 ETH_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
     .base     = {{ n.reg[0].addr | hex }},
     .irq      = {{ n.interrupts[0] }},
+    .iface    = &{{ prefix }}_{{ n.unit }}_iface,
     .phy_addr = {{ n.props["phy-address"] | default(-1) }},
     .mtu      = {{ n.props["max-frame-size"] | default(1500) }},
     .pins     = {{ prefix }}_{{ n.unit }}_pins,

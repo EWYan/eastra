@@ -31,12 +31,6 @@ static void net_if_invoke_status_cb(struct net_if *iface)
 		iface->status_cb(iface);
 }
 
-void net_if_init(void)
-{
-	dlist_init(&net_if_list);
-	net_if_default = NULL;
-}
-
 struct net_if *net_if_add(struct net_if *iface, const struct device *dev, net_dev_init_fn init,
 			  net_if_output_fn output, uint32_t ipaddr, uint32_t netmask, uint32_t gw)
 {
@@ -174,7 +168,9 @@ struct net_if *net_if_first(void)
 
 net_err_t net_if_rx(struct net_if *iface, const void *frame, size_t len)
 {
-	if (iface == NULL || frame == NULL || len == 0)
+	/* Unbound interfaces (a NIC beat net_init() to the first
+	 * frame) have no stack side to process it: drop. */
+	if (iface == NULL || iface->dev == NULL || frame == NULL || len == 0)
 		return NET_ERR_ARG;
 
 	struct nbuf *nb = nbuf_alloc(0, len);

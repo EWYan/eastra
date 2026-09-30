@@ -33,22 +33,6 @@ struct nbuf;
 void net_eth_dev_init(struct net_if *iface);
 
 /**
- * @brief Bind an interface to an ethernet NIC, unaddressed.
- *
- * The ethernet-subsystem claim on a device: L2 setup (MAC, MTU,
- * output hook) with no IPv4 configuration -- addresses are a
- * deployment concern the board applies afterwards (net_if_set_addr()
- * + net_if_set_up()).  NIC drivers call this from their init hook,
- * which keeps the interface in existence before the driver opens
- * its RX path.
- *
- * @param dev   Ethernet device (ethernet_driver_ops).
- * @param iface Caller-provided interface storage.
- * @return @p iface on success, NULL on failure.
- */
-struct net_if *net_eth_register(const struct device *dev, struct net_if *iface);
-
-/**
  * @brief Process a received Ethernet frame.
  *
  * Strips the Ethernet header and dispatches to the ARP or IPv4 input

@@ -81,11 +81,6 @@ extern struct dlist net_if_list;
 extern struct net_if *net_if_default;
 
 /**
- * @brief Initialize the net_if subsystem.
- */
-void net_if_init(void);
-
-/**
  * @brief Add and register a network interface.
  *
  * @param iface   Caller-allocated net_if (zeroed by this function).

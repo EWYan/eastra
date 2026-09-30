@@ -61,6 +61,7 @@ struct eth_stm32_pin {
 struct eth_stm32_config {
 	uintptr_t base;                   /* ETH register block base (MAC + DMA)  */
 	unsigned int irq;                 /* NVIC external line (ETH)             */
+	struct net_if *iface;             /* companion storage (DT-generated)     */
 	int phy_addr;                     /* MDIO PHY address, -1 = scan 0..31    */
 	uint16_t mtu;                     /* Frame MTU (payload, no header)       */
 	const struct eth_stm32_pin *pins; /* DT pin children, muxed at init */
@@ -69,12 +70,11 @@ struct eth_stm32_config {
 
 /**
  * Driver-private runtime state.  Doubles as the struct device "data"
- * slot; the net stack routes through the net_if bound to this device
- * (see net_if_add() / net_if_rx()).
+ * slot; the net stack routes through the net_if paired with this
+ * device by the generated DT_ETH_DEVICES table (bound in net_init).
  */
 struct eth_stm32_data {
 	volatile uint32_t *regs; /* MMIO register window                 */
-	struct net_if iface;     /* the interface this driver registers  */
 	int phy_addr;            /* resolved MDIO PHY address            */
 	unsigned int tx_head;    /* next descriptor to fill              */
 	unsigned int rx_next;    /* next descriptor to harvest           */

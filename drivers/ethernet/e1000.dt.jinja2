@@ -6,16 +6,20 @@
  # (ECAM window base comes from Kconfig: it belongs to the PCIe host
  #  bridge, not to the device itself.)
  #
- # init = "late": the init hook claims the net_if (unaddressed) and
- # opens RX interrupts, so it must run from thread context after the
- # board ran net_init() -- dt_init_late(), called at exactly that
- # point, is the driver's home.  Addresses are NOT DT facts (they
- # change with the deployment): the board applies them after
- # dt_init_late() via net_config_init().
+ # Each instance contributes to the "eth" class: this template
+ # defines <prefix>_<unit>_iface next to the device, and gen_dt
+ # aggregates the pairs into DT_ETH_DEVICES -- net_init() binds
+ # them, the driver reads its iface from the generated config.
+ # Neither side registers or looks the other up at runtime.
+ #
+ # init = "late": pure hardware bring-up from thread context; RX
+ # frames arriving before net_init() bound the iface are dropped by
+ # net_if_rx().
  #}
 {% set compatible = ["qemu,e1000"] %}
 {% set required = ["reg", "interrupts"] %}
 {% set init = "late" %}
+{% set contributes = "eth" %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
 #include <eas/config.h>
@@ -23,10 +27,12 @@
 #include "e1000_prv.h"
 
 {% for n in nodes -%}
+struct net_if {{ prefix }}_{{ n.unit }}_iface;
 E1000_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
     .ecam_base = CONFIG_E1000_ECAM_BASE,
     .mmio_base = {{ n.reg[0].addr | hex }},
     .irq       = {{ n.interrupts[0] }},
+    .iface     = &{{ prefix }}_{{ n.unit }}_iface,
     .mtu       = {{ n.props["max-frame-size"] | default(1500) }},
 );
 

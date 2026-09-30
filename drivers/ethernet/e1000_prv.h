@@ -57,20 +57,20 @@ struct e1000_rx_desc {
 
 /** Compile-time hardware descriptor for an e1000 instance. */
 struct e1000_config {
-	uintptr_t ecam_base; /* PCIe ECAM config-window base    */
-	uintptr_t mmio_base; /* Address programmed into BAR0    */
-	unsigned int irq;    /* PLIC source id                  */
-	uint16_t mtu;        /* Frame MTU (payload, no header)  */
+	uintptr_t ecam_base;  /* PCIe ECAM config-window base    */
+	uintptr_t mmio_base;  /* Address programmed into BAR0    */
+	unsigned int irq;     /* PLIC source id                  */
+	struct net_if *iface; /* companion storage (DT-generated) */
+	uint16_t mtu;         /* Frame MTU (payload, no header)  */
 };
 
 /**
  * Driver-private runtime state.  Doubles as the struct device "data"
- * slot; the net stack routes through the net_if bound to this
- * device (see net_if_add() / net_if_rx()).
+ * slot; the net stack routes through the net_if paired with this
+ * device by the generated DT_ETH_DEVICES table (bound in net_init).
  */
 struct e1000_data {
 	volatile uint32_t *regs; /* MMIO register window        */
-	struct net_if iface;     /* the interface this driver registers */
 	struct e1000_tx_desc tx_ring[E1000_TX_RING_SIZE] __attribute__((aligned(16)));
 	struct e1000_rx_desc rx_ring[E1000_RX_RING_SIZE] __attribute__((aligned(16)));
 	uint8_t tx_bufs[E1000_TX_RING_SIZE][E1000_TX_BUF_SIZE] __attribute__((aligned(16)));

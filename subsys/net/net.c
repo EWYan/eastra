@@ -44,6 +44,8 @@
 #include "udp.h"
 #include "timer.h"
 
+#include <generated/dt_devices.h>
+
 /* ---- Core lock ----------------------------------------------------------*/
 
 static struct eas_mutex net_core_mutex;
@@ -187,11 +189,27 @@ int net_init(void)
 		return -ENOMEM;
 	}
 
-	net_if_init();
 	nbuf_init();
 	arp_init();
 	udp_init();
 	tcp_init();
+
+#ifdef DT_ETH_DEVICE_COUNT
+	/* Bind every DT-contributed ethernet device to its companion
+	 * interface (the DT_ETH_DEVICES table gen_dt aggregates from
+	 * the NIC templates): the L2 setup makes the pair a working
+	 * net_if, unaddressed -- the board's deployment config
+	 * (net_config_init) addresses and raises it.  Binding lives
+	 * here, stack-side only; the drivers never call into the
+	 * stack at init, the stack never calls into them (data-plane
+	 * hooks were wired by net_eth_dev_init above).  Frames that
+	 * reached a NIC before this point were dropped in
+	 * net_if_rx(). */
+	for (unsigned int i = 0; i < DT_ETH_DEVICE_COUNT; i++) {
+		net_if_add(DT_ETH_DEVICES[i].iface, DT_ETH_DEVICES[i].dev, net_eth_dev_init, NULL,
+			   0u, 0u, 0u);
+	}
+#endif
 
 	if (eas_thread_create(&net_thread_cb, "eas_net", CONFIG_NET_THREAD_PRIORITY,
 			      net_thread_stack, sizeof(net_thread_stack), net_thread_main,
