@@ -6,13 +6,16 @@
  # (ECAM window base comes from Kconfig: it belongs to the PCIe host
  #  bridge, not to the device itself.)
  #
- # init = "manual": the init hook opens RX DMA/IRQ before any net
- # stack exists; the board runs it from thread context after
- # net_init()/net_if_add().  dt_init_all() skips it.
+ # init = "late": the init hook claims the net_if (unaddressed) and
+ # opens RX interrupts, so it must run from thread context after the
+ # board ran net_init() -- dt_init_late(), called at exactly that
+ # point, is the driver's home.  Addresses are NOT DT facts (they
+ # change with the deployment): the board applies them after
+ # dt_init_late() via net_config_init().
  #}
 {% set compatible = ["qemu,e1000"] %}
 {% set required = ["reg", "interrupts"] %}
-{% set init = "manual" %}
+{% set init = "late" %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
 #include <eas/config.h>

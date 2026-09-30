@@ -24,8 +24,8 @@
 #ifdef CONFIG_ETH_STM32
 #include <eas/net/ethernet.h>
 #include <eas/net/net.h>
+#include <eas/net/net_config.h>
 #include <eas/net/net_if.h>
-
 #include <generated/dt_devices.h>
 #endif
 
@@ -36,17 +36,12 @@ static char g_main_stack[CONFIG_MAIN_STACK_SIZE];
 /** Thread-context Ethernet bring-up: everything the PHY and NIC
  *  need after eas_board_init() has pinned the hardware in place.
  *  The PHY release timing must run here -- eas_board_init() runs
- *  before the scheduler, where eas_thread_sleep() is unavailable. */
+ *  before the scheduler, where eas_thread_sleep() is unavailable.
+ *  The interface itself (binding, RX open) is the driver's; the
+ *  addresses are this network's deployment facts, applied after
+ *  the hardware is up. */
 static void board_eth_init(void)
 {
-	/* Bring up the net stack first (net thread + protocol state),
-	 * then the NIC via its generated init macro.  One explorer
-	 * detail differs from the QEMU board: the net_if is registered
-	 * BEFORE the device init opens the RX interrupt (the ISR
-	 * resolves iface->dev, and a frame can arrive between DMA start
-	 * and here). */
-	static struct net_if eth_if;
-
 	if (net_init() != 0) {
 		printk("[eastra] net stack init failed\n");
 		return;
@@ -62,16 +57,21 @@ static void board_eth_init(void)
 	gpio_set(DT_GPIOD, 3u, true);
 	eas_thread_sleep(100);
 
-	net_if_add(&eth_if, DT_ETH0, net_eth_dev_init, NULL, NET_MAKE_IP(192, 168, 1, 10),
-		   NET_MAKE_IP(255, 255, 255, 0), NET_MAKE_IP(192, 168, 1, 1));
-
-	if (DT_ETH0_INIT() == 0) {
-		net_if_set_up(&eth_if);
-		net_if_set_default(&eth_if);
-		printk("[eastra] eth0 up\n");
-	} else {
+	/* Late-phase DT bring-up: the ethernet template declares
+	 * "late", and this is the exact right moment for it -- net
+	 * stack up, PHY released and settled.  The driver claims the
+	 * interface (unaddressed) and opens the RX path. */
+	if (dt_init_late() != 0) {
 		printk("[eastra] eth0 init failed\n");
+		return;
 	}
+
+	/* Deployment addresses from Kconfig; brings the interface up
+	 * as the default route. */
+	if (net_config_init() == 0)
+		printk("[eastra] eth0 up\n");
+	else
+		printk("[eastra] eth0 config failed\n");
 }
 #endif
 

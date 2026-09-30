@@ -53,6 +53,7 @@
 
 #include <eas/drivers/gpio.h>
 #include <eas/drivers/stm32f4_rcc.h>
+#include <eas/net/ethernet.h>
 #include <eas/net/net_if.h>
 
 #include <generated/dt_devices.h>
@@ -685,15 +686,12 @@ static void eth_stm32_irq_entry(int irq, void *arg)
 {
 	const struct device *dev = arg;
 	struct eth_stm32_data *d = data_of(dev);
-	struct net_if *iface = d->iface;
 	uint32_t sr = rd(d, ETH_DMASR);
 
 	(void)irq;
-	if (iface == NULL) {
-		iface = net_if_get_by_dev(dev);
-		if (iface != NULL)
-			d->iface = iface;
-	}
+
+	/* The interface is embedded here and claimed before the IRQ
+	 * is connected (see the init hook), so it is always bound. */
 
 	/* Acknowledge what fired (write-1-to-clear).  Never swallow
 	 * the status when the net_if is not bound yet: the RX engine
@@ -701,8 +699,8 @@ static void eth_stm32_irq_entry(int irq, void *arg)
 	wr(d, ETH_DMASR,
 	   sr & (ETH_SR_TIS | ETH_SR_TBUIS | ETH_SR_RIS | ETH_SR_RBUIS | ETH_SR_AIS | ETH_SR_NIS));
 
-	if (iface != NULL && (sr & (ETH_SR_RIS | ETH_SR_RBUIS)) != 0)
-		eth_recv(iface, d);
+	if ((sr & (ETH_SR_RIS | ETH_SR_RBUIS)) != 0)
+		eth_recv(&d->iface, d);
 }
 
 /* ---------------- ops table -------------------------------------------- */
@@ -751,9 +749,18 @@ int eth_stm32_device_init(struct device *dev)
 
 	dev->state = EAS_DEVICE_STATE_READY;
 
+	/* Claim the interface BEFORE the RX interrupt opens: the ISR
+	 * and the early-frame harvest below resolve frames through
+	 * it, and one can land between DMA start and here.  The
+	 * ethernet subsystem binds it unaddressed -- the board
+	 * applies the deployment addresses and brings it up after
+	 * dt_init_late() returns. */
+	if (net_eth_register(dev, &d->iface) == NULL)
+		return -1;
+
 	/* Register the ISR with the kernel IRQ table.  The handler
-	 * receives the device pointer and looks up the bound net_if
-	 * at runtime via net_if_get_by_dev(). */
+	 * receives the device pointer; the interface is embedded in
+	 * the data and claimed above, before this connect. */
 	eas_irq_connect(cfg_of(dev)->irq, 1, eth_stm32_irq_entry, dev);
 
 	/* Unmask RX interrupts now that the handler is in place. */
@@ -762,16 +769,11 @@ int eth_stm32_device_init(struct device *dev)
 	/* Frames can arrive between DMA start (in ->start) and this
 	 * point: those filled RX descriptors while the interrupt was
 	 * still masked, so no IRQ will ever fire for them, and the
-	 * ring fills up into RBU suspend.  Harvest them once now (the
-	 * board main registers the net_if before calling init, so the
-	 * lookup succeeds) and clear the stale status. */
+	 * ring fills up into RBU suspend.  Harvest them once now
+	 * (the registration above made the iface resolvable) and
+	 * clear the stale status. */
 	wr(d, ETH_DMASR, 0xFFFFFFFFu);
-	{
-		struct net_if *iface = net_if_get_by_dev(dev);
-
-		if (iface != NULL)
-			eth_recv(iface, d);
-	}
+	eth_recv(&d->iface, d);
 
 	return 0;
 }

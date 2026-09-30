@@ -48,6 +48,7 @@
 #include <eas/sys/printk.h>
 #include <sys_io.h>
 
+#include <eas/net/ethernet.h>
 #include <eas/net/net_if.h>
 
 #include <eas/drivers/ethernet.h>
@@ -325,21 +326,17 @@ static void e1000_irq_entry(int irq, void *arg)
 {
 	const struct device *dev = arg;
 	struct e1000_data *d = data_of(dev);
-	struct net_if *iface = d->iface;
 
 	(void)irq;
-	if (iface == NULL) {
-		iface = net_if_get_by_dev(dev);
-		if (iface == NULL)
-			return;
-		d->iface = iface;
-	}
+
+	/* The interface is embedded here and claimed before the IRQ
+	 * is connected (see the init hook), so it is always bound. */
 
 	/* Ack all causes (ICR is write-1-to-clear); without this the
 	 * e1000 won't raise further interrupts. */
 	e1000_wr(d, E1000_ICR, 0xffffffffu);
 
-	e1000_recv(iface, d);
+	e1000_recv(&d->iface, d);
 }
 
 /* ---------------- ops table ------------------------------------------ */
@@ -369,9 +366,16 @@ int e1000_device_init(struct device *dev)
 	dev->state = EAS_DEVICE_STATE_READY;
 	printk("e1000: net device up (mmio %p)\n", d->regs);
 
+	/* Claim the interface BEFORE the RX interrupt opens: the ISR
+	 * resolves frames through it.  The ethernet subsystem binds it
+	 * unaddressed -- the board applies the deployment addresses
+	 * and brings it up after dt_init_late() returns. */
+	if (net_eth_register(dev, &d->iface) == NULL)
+		return -1;
+
 	/* Register the ISR with the kernel IRQ table.  The handler
-	 * receives the device pointer and looks up the bound net_if
-	 * at runtime via net_if_get_by_dev(). */
+	 * receives the device pointer; the interface is embedded in
+	 * the data and claimed above, before this connect. */
 	eas_irq_connect(cfg_of(dev)->irq, 1, e1000_irq_entry, dev);
 
 	/* Unmask RX interrupts now that the handler is in place. */

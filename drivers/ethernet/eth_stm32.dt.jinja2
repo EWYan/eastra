@@ -8,16 +8,18 @@
  # driver, which also owns the SYSCFG RMII selection and the RCC
  # gates; the PHY hard-reset line stays board policy.
  #
- # init = "manual": the init hook opens RX DMA/IRQ and harvests
- # early frames through the registered net_if, so the board must run
- # it from thread context after net_init()/net_if_add() (and the PHY
- # reset release).  dt_init_all() skips it; DT_<label>_INIT() is the
- # board's handle.
+ # init = "late": the init hook claims the net_if (unaddressed) and
+ # opens RX DMA/IRQ, so it must run from thread context after the
+ # board brought the net stack up (net_init()) and released the PHY
+ # reset -- dt_init_late(), called at exactly that point, is the
+ # driver's home.  Addresses are NOT DT facts (they change with the
+ # deployment, not the board): the board applies them after
+ # dt_init_late() via the net_if setters.
  #}
 {% set compatible = ["st,stm32-eth"] %}
 {% set required = ["reg", "interrupts"] %}
 {% set phandle_props = ["bank"] %}
-{% set init = "manual" %}
+{% set init = "late" %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
 #include <eas/config.h>

@@ -20,8 +20,7 @@
 
 #include <eas/device.h>
 #include <eas/drivers/ethernet.h>
-
-struct net_if;
+#include <eas/net/net_if.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -75,7 +74,7 @@ struct eth_stm32_config {
  */
 struct eth_stm32_data {
 	volatile uint32_t *regs; /* MMIO register window                 */
-	struct net_if *iface;    /* cached net_if (looked up on first IRQ) */
+	struct net_if iface;     /* the interface this driver registers  */
 	int phy_addr;            /* resolved MDIO PHY address            */
 	unsigned int tx_head;    /* next descriptor to fill              */
 	unsigned int rx_next;    /* next descriptor to harvest           */

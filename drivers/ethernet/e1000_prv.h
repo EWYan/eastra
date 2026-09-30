@@ -20,8 +20,7 @@
 
 #include <eas/device.h>
 #include <eas/drivers/ethernet.h>
-
-struct net_if;
+#include <eas/net/net_if.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -71,7 +70,7 @@ struct e1000_config {
  */
 struct e1000_data {
 	volatile uint32_t *regs; /* MMIO register window        */
-	struct net_if *iface;    /* cached net_if (looked up on first IRQ) */
+	struct net_if iface;     /* the interface this driver registers */
 	struct e1000_tx_desc tx_ring[E1000_TX_RING_SIZE] __attribute__((aligned(16)));
 	struct e1000_rx_desc rx_ring[E1000_RX_RING_SIZE] __attribute__((aligned(16)));
 	uint8_t tx_bufs[E1000_TX_RING_SIZE][E1000_TX_BUF_SIZE] __attribute__((aligned(16)));

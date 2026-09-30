@@ -38,6 +38,17 @@ void net_eth_dev_init(struct net_if *iface)
 	net_if_set_link_up(iface);
 }
 
+struct net_if *net_eth_register(const struct device *dev, struct net_if *iface)
+{
+	/* The ethernet-subsystem claim on a NIC: bind @p iface to
+	 * @p dev (L2 setup, MAC, MTU, output hook) with no addresses
+	 * -- address configuration is a deployment concern the board
+	 * applies afterwards via net_if_set_addr()/net_if_set_up().
+	 * Drivers call this from their init hook so the interface
+	 * exists before their RX path opens. */
+	return net_if_add(iface, dev, net_eth_dev_init, NULL, 0u, 0u, 0u);
+}
+
 void net_ethernet_in(struct nbuf *nb, struct net_if *iface)
 {
 	if (nb == NULL || iface == NULL) {

@@ -22,6 +22,7 @@
 
 #include <eas/net/ethernet.h>
 #include <eas/net/net.h>
+#include <eas/net/net_config.h>
 #include <eas/net/net_if.h>
 
 #include <generated/dt_devices.h>
@@ -38,18 +39,17 @@ static void main_entry(void *arg)
 	eas_shell_init();
 
 #ifdef CONFIG_E1000
-	/* Bring up the net stack first (net thread + protocol state),
-	 * then the NIC via its generated init macro (dt_devices.h);
-	 * the macro returns the dev->init() errno, 0 on success. */
+	/* Late-phase DT bring-up (the e1000 template declares "late"):
+	 * the driver claims the interface and opens the RX path now
+	 * that the net stack is up.  Deployment addresses come from
+	 * Kconfig; net_config_init() also brings the interface up as
+	 * the default route. */
 	net_init();
 
-	if (DT_ETH0_INIT() == 0) {
-		static struct net_if e1000_if;
-		net_if_add(&e1000_if, DT_ETH0, net_eth_dev_init, NULL, NET_MAKE_IP(10, 0, 2, 15),
-			   NET_MAKE_IP(255, 255, 255, 0), 0);
-		net_if_set_up(&e1000_if);
-		net_if_set_default(&e1000_if);
-	}
+	if (dt_init_late() == 0 && net_config_init() == 0)
+		printk("[eastra] eth0 up\n");
+	else
+		printk("[eastra] eth0 init failed\n");
 #endif
 
 	for (;;) {
