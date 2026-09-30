@@ -39,17 +39,19 @@ static void main_entry(void *arg)
 	eas_shell_init();
 
 #ifdef CONFIG_E1000
-	/* Late-phase DT bring-up (the e1000 template declares "late"):
-	 * the driver claims the interface and opens the RX path now
-	 * that the net stack is up.  Deployment addresses come from
-	 * Kconfig; net_config_init() also brings the interface up as
-	 * the default route. */
-	net_init();
-
-	if (dt_init_late() == 0 && net_config_init() == 0)
-		printk("[eastra] eth0 up\n");
-	else
+	/* Stack first, then the late DT phase (the e1000 template
+	 * declares "late": the driver claims the interface and opens
+	 * the RX path), then the deployment configuration.  No
+	 * board-level NIC facts here (no PHY to sequence), so no
+	 * board_eth_init step between them. */
+	if (net_init() != 0)
+		printk("[eastra] net stack init failed\n");
+	else if (dt_init_late() != 0)
 		printk("[eastra] eth0 init failed\n");
+	else if (net_config_init() != 0)
+		printk("[eastra] eth0 config failed\n");
+	else
+		printk("[eastra] eth0 up\n");
 #endif
 
 	for (;;) {

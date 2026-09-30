@@ -33,20 +33,16 @@ static struct eas_thread g_main_thread;
 static char g_main_stack[CONFIG_MAIN_STACK_SIZE];
 
 #ifdef CONFIG_ETH_STM32
-/** Thread-context Ethernet bring-up: everything the PHY and NIC
- *  need after eas_board_init() has pinned the hardware in place.
- *  The PHY release timing must run here -- eas_board_init() runs
+/** Thread-context Ethernet hardware bring-up: the board's facts
+ *  only -- the PHY hard-reset release and the late DT phase.  The
+ *  PHY release timing must run here -- eas_board_init() runs
  *  before the scheduler, where eas_thread_sleep() is unavailable.
- *  The interface itself (binding, RX open) is the driver's; the
- *  addresses are this network's deployment facts, applied after
- *  the hardware is up. */
-static void board_eth_init(void)
+ *  Stack lifecycle (net_init/net_config_init) belongs to the
+ *  caller.
+ *
+ *  @return 0 on success, nonzero on late-phase init failure. */
+static int board_eth_init(void)
 {
-	if (net_init() != 0) {
-		printk("[eastra] net stack init failed\n");
-		return;
-	}
-
 	/* Release the PHY from the hard reset asserted by
 	 * eas_board_init(): the YT8512C needs the pulse held long
 	 * enough (the RC on the line stretches it anyway) and then
@@ -61,17 +57,7 @@ static void board_eth_init(void)
 	 * "late", and this is the exact right moment for it -- net
 	 * stack up, PHY released and settled.  The driver claims the
 	 * interface (unaddressed) and opens the RX path. */
-	if (dt_init_late() != 0) {
-		printk("[eastra] eth0 init failed\n");
-		return;
-	}
-
-	/* Deployment addresses from Kconfig; brings the interface up
-	 * as the default route. */
-	if (net_config_init() == 0)
-		printk("[eastra] eth0 up\n");
-	else
-		printk("[eastra] eth0 config failed\n");
+	return dt_init_late();
 }
 #endif
 
@@ -84,7 +70,16 @@ static void main_entry(void *arg)
 	eas_shell_init();
 
 #ifdef CONFIG_ETH_STM32
-	board_eth_init();
+	/* Stack first, then the board's NIC facts (PHY release + the
+	 * late DT phase), then the deployment configuration. */
+	if (net_init() != 0)
+		printk("[eastra] net stack init failed\n");
+	else if (board_eth_init() != 0)
+		printk("[eastra] eth0 init failed\n");
+	else if (net_config_init() != 0)
+		printk("[eastra] eth0 config failed\n");
+	else
+		printk("[eastra] eth0 up\n");
 #endif
 
 	for (;;) {
