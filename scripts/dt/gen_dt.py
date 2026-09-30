@@ -93,6 +93,16 @@ Board code (system.c / main.c) picks per-instance macros when it
 needs its own ordering, dt_init_early()/dt_init_late() for the
 common case.
 
+Contributions: a template may declare {% set contributes = "eth"
+%}, aggregating its instances (across templates) into a class
+table.  The "eth" class pairs every device with a companion
+struct net_if the template defines (<prefix>_<unit>_iface) --
+dt_devices.h exposes DT_ETH_DEVICES[] / DT_ETH_DEVICE_COUNT and
+the externs, and net_init() binds the pairs.  Driver and stack
+then share one link-time object per instance: no runtime
+registration, no registry lookups (the Zephyr NET_DEVICE_INIT /
+linker-section shape, generated).
+
 Template context (what the template sees):
 
   nodes     list of matched DT nodes (status="okay" only), each with:
@@ -512,6 +522,19 @@ def load_template_declarations(env, source, tmpl_path, default_prefix):
         phandle_props = [phandle_props]
     prefix = getattr(module, "prefix", None) or default_prefix
     output = getattr(module, "output", None) or default_output_name(tmpl_path)
+    # Contribution class: a template may declare that its instances
+    # join a named aggregate table (e.g. {% set contributes = "eth"
+    # %}), collected across ALL templates into DT_<CLASS>_DEVICES[]
+    # + DT_<CLASS>_DEVICE_COUNT in dt_devices.h.  The consumer of a
+    # class owns its semantics and storage (the net stack binds
+    # ethernet devices from DT_ETH_DEVICES in net_init()).
+    contributes = getattr(module, "contributes", None)
+    if contributes is not None:
+        if not isinstance(contributes, str) or not contributes.replace("_", "a").isalnum():
+            sys.exit(
+                f"gen_dt.py: template {tmpl_path}: 'contributes' must be a "
+                f"[a-z0-9_] class name"
+            )
     # Init mode: true/"auto"/"early" -- instances init through the
     # generated dt_init_early() (called from the board's early
     # bring-up, before the scheduler); "late" -- through
@@ -535,7 +558,7 @@ def load_template_declarations(env, source, tmpl_path, default_prefix):
             f'"late", "manual" or "none"'
         )
     declares = getattr(module, "declares", None) or "struct device"
-    return compatible, required, prefix, output, init, declares, phandle_props
+    return compatible, required, prefix, output, init, declares, phandle_props, contributes
 
 
 # Phandle-property resolution --------------------------------------------------
@@ -693,6 +716,7 @@ def main():
     externs = []
     file_decls = []  # (output file name, declaring driver directory)
     instances = []   # (stem, prefix, out_name, init, ctx_nodes)
+    contribs = {}    # class -> [{sym, iface, name}, ...] (contributes)
     extra_sources = []  # generated sources without a declaring driver
     decls = []       # plain (non-#define) declarations for dt_devices.h
 
@@ -701,7 +725,7 @@ def main():
         with open(tmpl_path) as f:
             tmpl_src = f.read()
 
-        compatibles, required, prefix, out_name, init, declares, phandle_props = (
+        compatibles, required, prefix, out_name, init, declares, phandle_props, contributes = (
             load_template_declarations(env, tmpl_src, tmpl_path, default_prefix(tmpl_path))
         )
 
@@ -788,6 +812,23 @@ def main():
             externs.append(f"extern {declares} {prefix}_{ctx['unit']}")
         stem = os.path.basename(tmpl_path)[: -len(".dt.jinja2")]
         instances.append((stem, prefix, out_name, init, declares, ctx_nodes))
+
+        # Contribution collection: instances of templates declaring
+        # 'contributes' join their class table.  The companion
+        # symbol convention (an instance contributing to a class
+        # defines <prefix>_<unit>_<companion>) is documented with
+        # the class; "eth" pairs each device with its net_if
+        # storage so driver and stack share one link-time object
+        # without any runtime registration.
+        if contributes:
+            for ctx in ctx_nodes:
+                contribs.setdefault(contributes, []).append(
+                    {
+                        "sym": f"{prefix}_{ctx['unit']}",
+                        "iface": f"{prefix}_{ctx['unit']}_iface",
+                        "name": ctx["name"],
+                    }
+                )
         print(f"gen_dt.py: {out_path} ({len(nodes)} instance(s))")
 
     # Aggregate header: extern declarations plus the stable
@@ -964,6 +1005,59 @@ def main():
         )
         print(f"gen_dt.py: {out_path} "
               f"(early {len(early_ordered)}, late {len(late_ordered)})")
+
+    # Contribution tables: instances aggregated across templates by
+    # their 'contributes' class.  The "eth" class pairs every NIC
+    # with its companion net_if storage (the template defines
+    # <prefix>_<unit>_iface), so the consumer (net_init) and the
+    # drivers share one link-time object per instance -- no runtime
+    # registration, no registry lookups (the Zephyr
+    # NET_DEVICE_INIT/linker-section shape, generated).
+    known_contrib_classes = {"eth"}
+    for cls in contribs:
+        if cls not in known_contrib_classes:
+            sys.exit(f"gen_dt.py: unknown 'contributes' class \"{cls}\" "
+                     f"(known: {', '.join(sorted(known_contrib_classes))})")
+    if contribs:
+        table_lines = [
+            "/* Generated by gen_dt.py -- do not edit.  Cross-template",
+            " * contribution tables (see the templates' 'contributes'",
+            " * declaration). */",
+            "#include <eas/device.h>",
+            "#include <generated/dt_devices.h>",
+            "",
+        ]
+        for cls in sorted(contribs):
+            entries = contribs[cls]
+            upper = cls.upper()
+            decls.append(
+                "/* " + f"Instances contributed as \"{cls}\" (aggregated across\n"
+                f" * templates); consumer: the {cls} subsystem.  Companion\n"
+                f" * net_if storage follows the instances. */\n"
+                "struct net_if;\n"
+                f"struct dt_{cls}_device {{\n"
+                "\tconst struct device *dev;\n"
+                "\tstruct net_if *iface;\n"
+                "};\n"
+                f"#define DT_{upper}_DEVICE_COUNT {len(entries)}\n"
+                f"extern const struct dt_{cls}_device DT_{upper}_DEVICES[DT_{upper}_DEVICE_COUNT];\n"
+            )
+            for e in entries:
+                externs.append(f"extern struct net_if {e['iface']}")
+            table_lines += [
+                f"const struct dt_{cls}_device DT_{upper}_DEVICES[DT_{upper}_DEVICE_COUNT] = {{",
+            ]
+            for e in entries:
+                table_lines.append(
+                    f"\t{{ .dev = &{e['sym']}, .iface = &{e['iface']} }},"
+                )
+            table_lines += ["};", ""]
+        out_path = os.path.join(out_dir, "dt_table.c")
+        with open(out_path, "w") as f:
+            f.write("\n".join(table_lines))
+        extra_sources.append(out_path)
+        n = sum(len(v) for v in contribs.values())
+        print(f"gen_dt.py: {out_path} ({n} contributed instance(s))")
 
     stdout_alias = chosen_stdout_alias(root)
     if stdout_alias is not None:
