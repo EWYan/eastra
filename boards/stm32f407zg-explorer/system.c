@@ -170,25 +170,25 @@ void eas_board_init(void)
 
 	clock_init();
 
-	/* Ethernet init is manual (declared in the driver's DT
-	 * template): dt_init_all() skips it, and board_eth_init()
-	 * (main.c) brings it up in thread context -- the PHY reset
-	 * release and the net_if registration must happen first.  The
-	 * PHY stays held in reset until then. */
+	/* Ethernet init is "late" (declared in the driver's DT
+	 * template): dt_init_early() skips it, and board_eth_init()
+	 * (main.c) runs dt_init_late() in thread context -- the PHY
+	 * reset release and the net_if registration must happen
+	 * first.  The PHY stays held in reset until then. */
 #ifdef CONFIG_ETH_STM32
 	board_phy_reset_assert();
 #endif
 
-	/* Every DT instance, dependencies first: the generator orders
-	 * by the phandle edges each template declared, so the DMA
-	 * controllers init before the UART/I2S that reference them,
-	 * the soft-I2C bus before the ES8388 codec, and the codec +
-	 * I2S port before the sound card.  Drivers own their RCC
-	 * gates and their DT-described pins.  Every instance runs
-	 * even when one fails; dt_ret keeps the first error (the
-	 * root cause, since providers init first) for after the
-	 * console exists. */
-	dt_ret = dt_init_all();
+	/* Every early-phase DT instance, dependencies first: the
+	 * generator orders by the phandle edges each template
+	 * declared, so the DMA controllers init before the UART/I2S
+	 * that reference them, the soft-I2C bus before the ES8388
+	 * codec, and the codec + I2S port before the sound card.
+	 * Drivers own their RCC gates and their DT-described pins.
+	 * Every instance runs even when one fails; dt_ret keeps the
+	 * first error (the root cause, since providers init first)
+	 * for after the console exists. */
+	dt_ret = dt_init_early();
 
 	/* Console path on top of the (already inited) console device:
 	 * USART1 on PA9/PA10 (AF7) via the onboard CH340 USB-serial

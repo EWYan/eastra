@@ -40,44 +40,58 @@ Driver authors provide, inside their driver directory:
                 "DT_GPIOA") before rendering, so a template can wire
                 device pointers at generation time.
 
-Init: a template that sets {% set init = "auto" %} marks its
-instances as bring-up-able.  {% set init = "none" %} (or omitting
-it) means the driver has no init hook at all -- no DT_*_INIT()
-macros are emitted (e.g. GPIO banks are born ready).  dt_devices.h
-then provides macros named after the
-board's own identifiers (node label / alias), never the driver, so
-board code survives swapping a device for another compatible:
+Init: a template that sets {% set init = "early" %} marks its
+instances for the generated bring-up functions.  {% set init =
+"none" %} (or omitting it) means the driver has no init hook at
+all -- no DT_*_INIT() macros are emitted (e.g. GPIO banks are born
+ready).  dt_devices.h then provides macros named after the board's
+own identifiers (node label / alias), never the driver, so board
+code survives swapping a device for another compatible:
 
   DT_UART0_INIT()             call init on that instance
   DT_ALIAS_SERIAL0_INIT()     same, by /aliases name
-  dt_init_all()               generated function (dt_init_all.c in
-                              the eas_dt library, declared in
-                              dt_devices.h) bringing up every
-                              instance, dependencies first: each
-                              phandle reference the template
-                              declared (dma, bus, codec, dai, pin
-                              banks, ...) is an ordering edge, so a
-                              provider inits before its consumers.
-                              Original DT order breaks ties; a
-                              phandle cycle fails the generation
-                              with its members.  Each instance's own
-                              DT_*_INIT() macro is invoked where one
-                              exists (raw call for label-less,
-                              alias-less nodes); every instance runs
-                              even when one fails, and the return
-                              value is the first nonzero init errno
-                              (0 = all succeeded).  A template may
-                              instead declare {% set init = "manual"
-                              %}: its instances still get their
-                              DT_*_INIT() macros but dt_init_all()
-                              skips them -- the driver's bring-up
-                              needs board-sequenced context the early
-                              pass cannot offer (e.g. ethernet inits
-                              after the net stack, from thread
-                              context).
+
+  dt_init_early()             generated functions (dt_init.c in the
+  dt_init_late()              eas_dt library, declared in
+                              dt_devices.h) bringing up the
+                              instances of their PHASE, in
+                              dependency order: each phandle
+                              reference the template declared (dma,
+                              bus, codec, dai, pin banks, ...) is an
+                              ordering edge, so a provider inits
+                              before its consumers.  Original DT
+                              order breaks ties; a phandle cycle
+                              fails the generation with its members;
+                              an early-phase instance depending on a
+                              late-phase one fails it too.  Each
+                              instance's own DT_*_INIT() macro is
+                              invoked where one exists (raw call for
+                              label-less, alias-less nodes); every
+                              instance runs even when one fails, and
+                              the return value is the first nonzero
+                              init errno (0 = all succeeded).
+
+                              The phases are the template's choice
+                              ({% set init = "early" %} or "late")
+                              and the CALL TIMING is the board's:
+                              dt_init_early() from eas_board_init()
+                              (no kernel services -- drivers must
+                              not sleep), dt_init_late() from thread
+                              context once the board's prerequisites
+                              are up (drivers may sleep).  Both
+                              functions are emitted whenever any
+                              auto-init instance exists, so board
+                              call sites stay valid as drivers move
+                              between phases.
+
+  "manual"                    per-instance DT_*_INIT() macros only:
+                              the board sequences the bring-up
+                              itself (raw call for label-less,
+                              alias-less nodes).
 
 Board code (system.c / main.c) picks per-instance macros when it
-needs its own phases, or dt_init_all() for the common case.
+needs its own ordering, dt_init_early()/dt_init_late() for the
+common case.
 
 Template context (what the template sees):
 
@@ -498,21 +512,27 @@ def load_template_declarations(env, source, tmpl_path, default_prefix):
         phandle_props = [phandle_props]
     prefix = getattr(module, "prefix", None) or default_prefix
     output = getattr(module, "output", None) or default_output_name(tmpl_path)
-    # Init mode: true/"auto" -- instances init via dt_init_all() and
-    # per-instance macros; "manual" -- macros only, dt_init_all()
-    # skips them (board-sequenced bring-up); "none"/false/absent --
-    # no init hook, nothing emitted.
+    # Init mode: true/"auto"/"early" -- instances init through the
+    # generated dt_init_early() (called from the board's early
+    # bring-up, before the scheduler); "late" -- through
+    # dt_init_late() (called by the board from thread context
+    # whenever its prerequisites are up); "manual" -- per-instance
+    # DT_*_INIT() macros only; "none"/false -- no init hook, nothing
+    # emitted.  Per-instance macros exist for every mode except
+    # "none".
     init = getattr(module, "init", False)
-    if init is True or init == "auto":
-        init = "auto"
+    if init is True or init in ("auto", "early"):
+        init = "early"
+    elif init == "late":
+        init = "late"
     elif init == "manual":
         init = "manual"
     elif not init or init == "none":
         init = ""
     else:
         sys.exit(
-            f"gen_dt.py: template {tmpl_path}: 'init' must be \"auto\", "
-            f'"manual" or "none"'
+            f"gen_dt.py: template {tmpl_path}: 'init' must be \"early\", "
+            f'"late", "manual" or "none"'
         )
     declares = getattr(module, "declares", None) or "struct device"
     return compatible, required, prefix, output, init, declares, phandle_props
@@ -532,7 +552,7 @@ def resolve_phandle_props(ctx, names, symbol_map, root):
     DTS wrote the wrong kind of value there.
 
     Every resolved target is also recorded (by node id) in
-    ctx["deps"]: the dependency edges dt_init_all()'s ordering
+    ctx["deps"]: the dependency edges the phase functions' ordering
     walks.
     """
     deps = []
@@ -781,7 +801,7 @@ def main():
         macros.append((mac, value, comment))
 
     # Bring-up macro pass: per-instance macros in template order,
-    # and dt_init_all() in dependency order (below).
+    # and the phase functions in dependency order (below).
     init_insts = []  # init-bearing instances: sym/macro/name/node/deps
     seen_stems = set()  # one DT_HAS_* macro per template with instances
 
@@ -807,15 +827,15 @@ def main():
             # (label / alias) -- never the driver -- so swapping a
             # device for another compatible keeps board code valid.
             if init:
-                # init == "manual": instances get their DT_*_INIT()
-                # macros but dt_init_all() skips them -- the driver's
-                # bring-up needs board-sequenced context the early
-                # pass cannot offer (ethernet after net_init() and
-                # net_if registration, from thread context).
+                # Per-instance macros exist for every mode except
+                # "none".  "early"/"late" instances are additionally
+                # collected into the matching generated phase
+                # function; "manual" ones are not (the board calls
+                # the macro itself at the exact right moment).
 
                 # The instance's own bring-up macro when one exists
-                # (label preferred over the alias twin), so
-                # dt_init_all() can invoke it instead of repeating
+                # (label preferred over the alias twin), so the
+                # phase functions can invoke it instead of repeating
                 # the raw call.  Nodes with neither identifier have
                 # no macro and fall back to the raw call there.
                 init_macro = None
@@ -823,17 +843,21 @@ def main():
                     init_macro = f"DT_{ctx['label'].upper()}_INIT()"
                 elif ctx["alias"]:
                     init_macro = f"DT_ALIAS_{ctx['alias'].upper()}_INIT()"
-                if init == "auto":
+                if init in ("early", "late"):
                     init_insts.append({
                         "sym": sym,
                         "macro": init_macro,
                         "name": ctx["name"],
                         "node_id": ctx.get("node_id"),
                         "deps": ctx.get("deps", []),
+                        "phase": init,
                     })
                 what_init = f"init {what}"
-                if init == "manual":
-                    what_init += " (manual: board-managed)"
+                if init in ("manual", "early", "late"):
+                    what_init += f" ({init}: "
+                    what_init += ("board-managed" if init == "manual"
+                                  else f"dt_init_{init}()")
+                    what_init += ")"
                 if ctx["label"]:
                     emit(
                         f"DT_{ctx['label'].upper()}_INIT()",
@@ -848,52 +872,98 @@ def main():
                     )
 
     if init_insts:
-        # The common-case bring-up path is a real function, not a
-        # macro: board code gets a usable return value (a plain
-        # comma-expression macro kept only the last instance's
-        # errno).  It lives in its own generated source
-        # compiled into the eas_dt library and invokes each
+        # The common-case bring-up path is a real function per
+        # phase, not a macro: board code gets a usable return value
+        # (a plain comma-expression macro kept only the last
+        # instance's errno).  Both live in one generated source
+        # compiled into the eas_dt library and invoke each
         # instance's own DT_*_INIT() macro where one exists (raw
-        # call for label-less, alias-less nodes).  Every instance
+        # call for label-less, alias-less nodes).  Within a phase
+        # the instances run in dependency order; every instance
         # runs even when one fails -- a dead device must not skip
-        # the rest of the board -- and since dependencies init
-        # first, the first nonzero errno is the root cause.
-        ordered = order_init_instances(init_insts)
-        body = ["\tint ret = 0;", "\tint r;", ""]
-        for i in ordered:
-            call = i["macro"] or f"({i['sym']}.init(&{i['sym']}))"
-            body.append(f"\tr = {call};")
-            body.append("\tif (ret == 0)")
-            body.append("\t\tret = r;")
-            body.append("")
-        body.append("\treturn ret;")
-        out_path = os.path.join(out_dir, "dt_init_all.c")
+        # the rest of the phase -- and the return value is the
+        # first nonzero init errno (the root cause, since
+        # dependencies init first).  Both functions are emitted
+        # whenever any auto-init instance exists, so board call
+        # sites stay valid as drivers move between phases; an
+        # empty phase is a plain "return 0".
+        late_ids = {i["node_id"] for i in init_insts if i["phase"] == "late"}
+        for i in init_insts:
+            if i["phase"] != "early":
+                continue
+            bad = [d for d in i["deps"] if d in late_ids]
+            if bad:
+                sys.exit(
+                    "gen_dt.py: early-phase instance "
+                    f"'{i['name']}' depends on late-phase "
+                    "instances (they only init from thread "
+                    "context after the board calls dt_init_late)"
+                )
+
+        def phase_fn(phase):
+            ordered = order_init_instances(
+                [i for i in init_insts if i["phase"] == phase]
+            )
+            body = ["\tint ret = 0;", "\tint r;", ""]
+            for i in ordered:
+                call = i["macro"] or f"({i['sym']}.init(&{i['sym']}))"
+                body.append(f"\tr = {call};")
+                body.append("\tif (ret == 0)")
+                body.append("\t\tret = r;")
+                body.append("")
+            body.append("\treturn ret;")
+            return body, ordered
+
+        early_body, early_ordered = phase_fn("early")
+        late_body, late_ordered = phase_fn("late")
+        out_path = os.path.join(out_dir, "dt_init.c")
         with open(out_path, "w") as f:
             f.write("\n".join([
                 "/* Generated by gen_dt.py -- do not edit.  Bring-up",
-                " * driver for every DT instance, in dependency order",
-                " * (the phandle edges each template declared; providers",
+                " * drivers for the DT instances, split by phase; each",
+                " * phase runs its instances in dependency order (the",
+                " * phandle edges each template declared; providers",
                 " * before consumers).  All instances run even when one",
-                " * fails; returns the first nonzero init errno",
-                " * (0 = all succeeded).",
+                " * fails; each phase returns its first nonzero init",
+                " * errno (0 = all succeeded).",
+                " *",
+                " * dt_init_early(): called from the board's early",
+                " * bring-up (eas_board_init) -- no kernel services;",
+                " * drivers must not sleep or block.",
+                " * dt_init_late(): called by the board from thread",
+                " * context once its prerequisites are up -- drivers",
+                " * may sleep and wait for settle times.",
                 " */",
                 "#include <eas/device.h>",
                 "#include <generated/dt_devices.h>",
                 "",
-                "int dt_init_all(void)",
+                "int dt_init_early(void)",
                 "{",
-                *body,
+                *early_body,
+                "}",
+                "",
+                "int dt_init_late(void)",
+                "{",
+                *late_body,
                 "}",
                 "",
             ]))
         extra_sources.append(out_path)
         decls.append(
-            "/* Bring up every DT instance, dependencies first;\n"
-            " * returns the first nonzero init errno (0 = all\n"
-            " * succeeded). */\n"
-            "int dt_init_all(void);\n"
+            "/* Bring up the early-phase DT instances (dependencies\n"
+            " * first); call from eas_board_init().  Returns the first\n"
+            " * nonzero init errno (0 = all succeeded). */\n"
+            "int dt_init_early(void);\n"
         )
-        print(f"gen_dt.py: {out_path} ({len(ordered)} instance(s))")
+        decls.append(
+            "/* Bring up the late-phase DT instances (dependencies\n"
+            " * first); call from thread context once the board's\n"
+            " * prerequisites are up.  Returns the first nonzero init\n"
+            " * errno (0 = all succeeded). */\n"
+            "int dt_init_late(void);\n"
+        )
+        print(f"gen_dt.py: {out_path} "
+              f"(early {len(early_ordered)}, late {len(late_ordered)})")
 
     stdout_alias = chosen_stdout_alias(root)
     if stdout_alias is not None:

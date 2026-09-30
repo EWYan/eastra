@@ -10,7 +10,7 @@
 {% set compatible = ["st,stm32-i2c-soft"] %}
 {% set required = ["bank", "scl-pin", "sda-pin", "delay-loops"] %}
 {% set phandle_props = ["bank"] %}
-{% set init = "auto" %}
+{% set init = "early" %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
 #include "i2c_soft_stm32_prv.h"

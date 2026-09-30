@@ -11,7 +11,7 @@
 {% set compatible = ["st,stm32-dac"] %}
 {% set required = ["reg", "vref-mv"] %}
 {% set phandle_props = ["bank"] %}
-{% set init = "auto" %}
+{% set init = "early" %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
 #include "dac_stm32_prv.h"
