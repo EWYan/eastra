@@ -16,19 +16,18 @@
 #include <eas/config.h>
 #include <eas/device.h>
 #include <eas/drivers/hwtimer.h>
+#include <eas/drivers/pinctrl.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/** One wired-up channel: the PWM output pin it leaves the chip on. */
+/** One wired-up channel: which compare channel, which active level
+ *  (the pad lives in the timer's pinctrl group). */
 struct timer_stm32_channel {
-	const struct device *bank; /**< GPIO bank device (a DT_GPIO* macro)  */
-	uint8_t pin;               /**< Pin number within the bank           */
-	uint8_t af;                /**< Alternate function number            */
-	uint8_t channel;           /**< Compare channel (1..4)               */
-	uint8_t polarity_low;      /**< PWM active level (1 = low, e.g. an
-				    *   active-low LED; default active-high) */
+	uint8_t channel;      /**< Compare channel (1..4)               */
+	uint8_t polarity_low; /**< PWM active level (1 = low, e.g. an
+			       *   active-low LED; default active-high) */
 };
 
 /** Immutable per-instance descriptor. */
@@ -39,6 +38,12 @@ struct timer_stm32_config {
 	uint8_t counter_bits; /**< Counter width in bits (16 or 32)  */
 	const struct timer_stm32_channel *channels;
 	uint8_t num_channels;
+
+	/* Pin group (pinctrl-0): the default state muxes the channel
+	 * pads, the "input" state re-times them with a pull-down for
+	 * capture/counting.  NULL: no pads wired -- the output and
+	 * capture/count groups reject their sessions. */
+	const struct pinctrl_group *pins;
 };
 
 /** Runtime state. */
@@ -62,7 +67,8 @@ struct timer_stm32_data {
 /** Driver ops table; instances reference it from device.api. */
 extern const struct timer_driver_ops timer_stm32_driver_ops;
 
-/** Uniform device.init hook: pin configuration and IRQ wiring (the
+/** Uniform device.init hook: channel validation and IRQ wiring
+ *  (the pads were muxed by the board's early pinctrl pass; the
  *  RCC APB1 gate lives in the board's clock bring-up). */
 int timer_stm32_device_init(struct device *dev);
 

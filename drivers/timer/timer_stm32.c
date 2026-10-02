@@ -46,7 +46,6 @@
 
 #include <eas/config.h>
 #include <eas/device.h>
-#include <eas/drivers/gpio.h>
 #include <eas/drivers/hwtimer.h>
 #include <eas/drivers/pinctrl.h>
 #include <eas/drivers/stm32f4_rcc.h>
@@ -354,20 +353,20 @@ static int timer_stm32_pwm_set(const struct device *dev, uint8_t channel, uint32
 	const struct timer_stm32_channel *wired_ch =
 		(channel >= 1u && channel <= TIM_MAX_CHANNEL) ? wired(cfg, channel) : NULL;
 
-	if (wired_ch == NULL)
+	if (wired_ch == NULL || cfg->pins == NULL)
 		return -EINVAL;
 	if (period < 2u || period > max_reload(cfg) || pulse > period)
 		return -EINVAL;
 	if (data->cap_active || data->cnt_active)
 		return -EBUSY; /* capture/counting owns the counter */
 
-	/* Re-assert the AF mux on every wired channel pin: something
-	 * else may have re-muxed one since boot (on the Explorer,
-	 * 'blink' claims PF9/LED0 as GPIO) -- the compare then drives
-	 * nothing and the pin floats.  Last command wins the pin. */
-	for (unsigned i = 0; i < cfg->num_channels; i++) {
-		const struct timer_stm32_channel *c = &cfg->channels[i];
-		int rc = pinctrl_pin_mux(c->bank, c->pin, c->af, GPIO_PULL_NONE);
+	/* Re-assert the channel pads (the group's default state):
+	 * something else may have re-muxed one since boot (on the
+	 * Explorer, 'blink' claims PF9/LED0 as GPIO) -- the compare
+	 * then drives nothing and the pin floats.  Last command wins
+	 * the pin. */
+	{
+		int rc = pinctrl_apply(cfg->pins);
 
 		if (rc != 0)
 			return rc;
@@ -436,8 +435,8 @@ static int timer_stm32_capture_start(const struct device *dev, timer_capture_cb_
 	struct timer_stm32_data *data = data_of(dev);
 	const struct timer_stm32_channel *pin = wired(cfg, 1u);
 
-	if (pin == NULL || cb == NULL)
-		return -EINVAL; /* capture rides the wired channel-1 pin */
+	if (pin == NULL || cb == NULL || cfg->pins == NULL)
+		return -EINVAL; /* capture rides the wired channel-1 pad */
 	if (data->cnt_active)
 		return -EBUSY; /* pulse counting owns the counter */
 
@@ -447,11 +446,12 @@ static int timer_stm32_capture_start(const struct device *dev, timer_capture_cb_
 	wr(dev, REG_CR1, rd(dev, REG_CR1) & ~CR1_CEN);
 	wr(dev, REG_DIER, rd(dev, REG_DIER) & ~DIER_CAP_FLAGS);
 
-	/* The input arrives on the channel-1 pin.  The official
-	 * experiments mux capture/count pins in AF mode (not plain
-	 * input) -- on this board's STM32-compatible part the timer
-	 * input path only sees the pad with MODER = AF. */
-	int rc = pinctrl_pin_mux(pin->bank, pin->pin, pin->af, GPIO_PULL_DOWN);
+	/* The input arrives on the channel-1 pad, switched to the
+	 * group's "input" state: AF muxed like the official
+	 * experiments (on this board's STM32-compatible part the
+	 * timer input path only sees the pad with MODER = AF) and
+	 * pulled down, high only while the button is pressed. */
+	int rc = pinctrl_apply_state(cfg->pins, "input");
 
 	if (rc != 0)
 		return rc;
@@ -499,11 +499,11 @@ static int timer_stm32_capture_stop(const struct device *dev)
 	wr(dev, REG_SMCR, 0); /* disconnect the slave trigger */
 	wr(dev, REG_SR, rd(dev, REG_SR) & ~SR_CAP_FLAGS);
 
-	/* Hand the channel-1 pin back to the alternate function the
-	 * PWM group wired it for. */
+	/* Hand the channel-1 pad back to the group's default state
+	 * (what the PWM group wired it for). */
 	pin = wired(cfg_of(dev), 1u);
 	if (pin != NULL)
-		pinctrl_pin_mux(pin->bank, pin->pin, pin->af, GPIO_PULL_NONE);
+		pinctrl_apply(cfg_of(dev)->pins);
 	return 0;
 }
 
@@ -515,8 +515,8 @@ static int timer_stm32_count_start(const struct device *dev)
 	struct timer_stm32_data *data = data_of(dev);
 	const struct timer_stm32_channel *pin = wired(cfg, 1u);
 
-	if (pin == NULL)
-		return -EINVAL; /* counting rides the wired channel-1 pin */
+	if (pin == NULL || cfg->pins == NULL)
+		return -EINVAL; /* counting rides the wired channel-1 pad */
 	if (data->cap_active)
 		return -EBUSY; /* capture owns the counter */
 
@@ -527,9 +527,9 @@ static int timer_stm32_count_start(const struct device *dev)
 	wr(dev, REG_CR1, rd(dev, REG_CR1) & ~CR1_CEN);
 	wr(dev, REG_DIER, rd(dev, REG_DIER) & ~DIER_CAP_FLAGS);
 
-	/* The pulses arrive on the channel-1 pin, muxed in AF mode
-	 * like the capture pin above. */
-	int rc = pinctrl_pin_mux(pin->bank, pin->pin, pin->af, GPIO_PULL_DOWN);
+	/* The pulses arrive on the channel-1 pad, switched to the
+	 * group's "input" state like the capture session above. */
+	int rc = pinctrl_apply_state(cfg->pins, "input");
 
 	if (rc != 0)
 		return rc;
@@ -566,11 +566,11 @@ static int timer_stm32_count_stop(const struct device *dev)
 	wr(dev, REG_SMCR, 0); /* disconnect the external clock */
 	wr(dev, REG_SR, rd(dev, REG_SR) & ~SR_UIF);
 
-	/* Hand the channel-1 pin back to the alternate function the
-	 * PWM group wired it for. */
+	/* Hand the channel-1 pad back to the group's default state
+	 * (what the PWM group wired it for). */
 	pin = wired(cfg_of(dev), 1u);
 	if (pin != NULL)
-		pinctrl_pin_mux(pin->bank, pin->pin, pin->af, GPIO_PULL_NONE);
+		pinctrl_apply(cfg_of(dev)->pins);
 	return 0;
 }
 
@@ -626,20 +626,13 @@ int timer_stm32_device_init(struct device *dev)
 	wr(dev, REG_PSC, 0);
 	data_of(dev)->psc = 0;
 
-	/* Output pins: alternate function, through the generic GPIO
-	 * driver (bank pointer and AF number wired at generation
-	 * time). */
+	/* Channel numbers only: the pads were muxed by the board's
+	 * early pinctrl pass (the timN_pins groups). */
 	for (unsigned i = 0; i < cfg->num_channels; i++) {
-		const struct timer_stm32_channel *c = &cfg->channels[i];
+		unsigned ch = cfg->channels[i].channel;
 
-		if (c->bank == NULL || c->channel == 0u || c->channel > TIM_MAX_CHANNEL ||
-		    c->af > 15u)
+		if (ch == 0u || ch > TIM_MAX_CHANNEL)
 			return -EINVAL;
-
-		int rc = pinctrl_pin_mux(c->bank, c->pin, c->af, GPIO_PULL_NONE);
-
-		if (rc != 0)
-			return rc;
 	}
 
 	if (cfg->irq != 0u) {

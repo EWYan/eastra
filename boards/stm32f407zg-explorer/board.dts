@@ -39,16 +39,17 @@
 	/* ---- pinctrl groups ---------------------------------------------
 	 *
 	 * One "st,stm32-pinctrl" node per peripheral pin set, one child
-	 * per signal (bank/pin; af and pull default from the group);
-	 * the group name documents which peripheral it feeds.  The
-	 * early pinctrl_apply_all() pass applies every group before
-	 * any device inits (the AUTOSAR Port_Init shape), so most
-	 * drivers are pin-blind and reference nothing here.  A
-	 * peripheral carrying pinctrl-0 = <&group> is the visible
-	 * exception: its driver re-applies that group itself (eth
-	 * owns the RMII ordering, the SD-slot hosts trade their pins
-	 * per session).  The generator fails the build when two
-	 * groups claim the same pad.
+	 * per signal (bank/pin; af, pull and analog default from the
+	 * group or the enclosing state); the group name documents which
+	 * peripheral it feeds.  The early pinctrl_apply_all() pass
+	 * applies every group's default state before any device inits
+	 * (the AUTOSAR Port_Init shape), so most drivers are pin-blind
+	 * and reference nothing here.  A peripheral carrying
+	 * pinctrl-0 = <&group> is the visible exception: its driver
+	 * applies the group's states itself (eth owns the RMII
+	 * ordering, the SD-slot hosts trade their pins per session,
+	 * the timers switch default/input states).  The generator
+	 * fails the build when two groups claim the same pad.
 	 */
 
 	/* Console UART: PA9/PA10 (AF7) ride the CH340 bridge through
@@ -186,6 +187,68 @@
 		analog = <1>;
 
 		out1 { bank = <&gpioa>; pin = <4>; };
+	};
+
+	/* Timer pads, two states each: "default" muxes the channel
+	 * output (AF, group-level default); "input" re-times the same
+	 * pad with a pull-down for pulse capture / counting
+	 * (实验9-3/9-4 -- the WK_UP line reads high only while
+	 * pressed).  The timer driver switches states itself, hence
+	 * the pinctrl-0 references below. */
+	tim2_pins: pinctrl-tim2 {
+		compatible = "st,stm32-pinctrl";
+		af = <1>;
+
+		default {
+			ch1 { bank = <&gpioa>; pin = <0>; };
+		};
+		input {
+			pull = <2>;
+
+			ch1 { bank = <&gpioa>; pin = <0>; };
+		};
+	};
+
+	tim3_pins: pinctrl-tim3 {
+		compatible = "st,stm32-pinctrl";
+		af = <2>;
+
+		default {
+			ch1 { bank = <&gpioa>; pin = <6>; };
+		};
+		input {
+			pull = <2>;
+
+			ch1 { bank = <&gpioa>; pin = <6>; };
+		};
+	};
+
+	tim14_pins: pinctrl-tim14 {
+		compatible = "st,stm32-pinctrl";
+		af = <9>;
+
+		default {
+			ch1 { bank = <&gpiof>; pin = <9>; };
+		};
+		input {
+			pull = <2>;
+
+			ch1 { bank = <&gpiof>; pin = <9>; };
+		};
+	};
+
+	tim9_pins: pinctrl-tim9 {
+		compatible = "st,stm32-pinctrl";
+		af = <3>;
+
+		default {
+			ch2 { bank = <&gpioa>; pin = <3>; };
+		};
+		input {
+			pull = <2>;
+
+			ch2 { bank = <&gpioa>; pin = <3>; };
+		};
 	};
 
 	/* Net-stack buffer pools: one child per size class --
@@ -421,47 +484,39 @@
  * transceivers do not drive the pin.
  */
 &tim2 {
+	pinctrl-0 = <&tim2_pins>;
 	status = "okay";
 
 	ch1 {
 		channel = <1>;
-		bank = <&gpioa>;
-		pin = <0>;
-		af = <1>;
 	};
 };
 
 &tim3 {
+	pinctrl-0 = <&tim3_pins>;
 	status = "okay";
 
 	ch1 {
 		channel = <1>;
-		bank = <&gpioa>;
-		pin = <6>;
-		af = <2>;
 	};
 };
 
 &tim14 {
+	pinctrl-0 = <&tim14_pins>;
 	status = "okay";
 
 	ch1 {
 		channel = <1>;
-		bank = <&gpiof>;
-		pin = <9>;
-		af = <9>;
 		polarity-low = <1>;
 	};
 };
 
 &tim9 {
+	pinctrl-0 = <&tim9_pins>;
 	status = "okay";
 
 	ch2 {
 		channel = <2>;
-		bank = <&gpioa>;
-		pin = <3>;
-		af = <3>;
 	};
 };
 

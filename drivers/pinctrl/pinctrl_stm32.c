@@ -74,10 +74,3 @@ int pinctrl_apply_state(const struct pinctrl_group *group, const char *state)
 	}
 	return -ENOENT;
 }
-
-int pinctrl_pin_mux(const struct device *bank, unsigned int pin, unsigned int af, unsigned int pull)
-{
-	if (bank == NULL || af > 15u)
-		return -EINVAL;
-	return gpio_config(bank, pin, GPIO_ALT(af), (enum gpio_pull)pull);
-}

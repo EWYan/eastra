@@ -128,26 +128,6 @@ int pinctrl_apply(const struct pinctrl_group *group);
 int pinctrl_apply_state(const struct pinctrl_group *group, const char *state);
 
 /**
- * @brief Mux one pin to an alternate function, ad hoc.
- *
- * The escape hatch for what stays outside a group: runtime
- * re-assertions re-timing a single pin (timer capture/count groups
- * retaking their channel pin until they migrate to states).
- * Everything static belongs in a pin group and pinctrl_apply()
- * instead.
- *
- * @param bank GPIO bank device (a DT_GPIO* macro), may not be NULL.
- * @param pin  Pin number within the bank.
- * @param af   Alternate function number, 0..15.
- * @param pull Pull per the enum gpio_pull encoding (0/1/2).
- *
- * @return 0 on success, @c -EINVAL on a NULL bank or an out-of-range
- *         af, else the gpio_config() errno.
- */
-int pinctrl_pin_mux(const struct device *bank, unsigned int pin, unsigned int af,
-		    unsigned int pull);
-
-/**
  * @brief Apply every generated pin group's default state, once.
  *
  * The AUTOSAR Port_Init shape: the board calls this in its

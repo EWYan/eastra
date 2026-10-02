@@ -5,14 +5,16 @@
  # required: reg, interrupts, clock-frequency.  Optional:
  #   counter-width = <16|32> (TIM2/TIM5 carry a 32-bit counter;
  #   default 16).  One child node per wired channel:
- #   channel = <compare channel (1..4)>   bank = <&gpioX> (phandle)
- #   pin = <GPIO pin number>              af = <alternate function>
- # bank is resolved to the bank's DT_GPIO* device-pointer macro at
- # generation time.
+ #   channel = <compare channel (1..4)>
+ #   polarity-low = <1> (active-low output, e.g. LED0)
+ # pinctrl-0 = <&label> (phandle) references the timer's pin group
+ # (the pinctrl-0 marker: this driver switches the group's states
+ # itself -- the default state muxes the channel pads, the "input"
+ # state re-times them with a pull-down for capture/counting).
  #}
 {% set compatible = ["st,stm32-timer"] %}
 {% set required = ["reg", "interrupts", "clock-frequency"] %}
-{% set phandle_props = ["bank"] %}
+{% set phandle_props = ["pinctrl-0"] %}
 {% set init = "early" %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
@@ -22,7 +24,7 @@
 {% for n in nodes -%}
 static const struct timer_stm32_channel {{ prefix }}_{{ n.unit }}_channels[] = {
 {% for c in n.children %}
-	{ .bank = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }}, .af = {{ c.props["af"] }}, .channel = {{ c.props["channel"] }}, .polarity_low = {{ c.props["polarity-low"] | default(0) }} },
+	{ .channel = {{ c.props["channel"] }}, .polarity_low = {{ c.props["polarity-low"] | default(0) }} },
 {% endfor %}
 };
 
@@ -33,6 +35,7 @@ TIMER_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
     .counter_bits = {{ n.props["counter-width"] | default(16) }},
     .channels = {{ prefix }}_{{ n.unit }}_channels,
     .num_channels = {{ n.children | length }},
+    .pins = {{ n.props["pinctrl-0"] if "pinctrl-0" in n.props else "NULL" }},
 );
 
 {% endfor %}
