@@ -17,18 +17,12 @@
 #define EAS_DRIVERS_UART_STM32_PRV_H
 
 #include <eas/device.h>
+#include <eas/drivers/stm32_mux.h>
 #include <eas/drivers/uart.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-/** One muxed signal pin (DT child: bank/pin/af). */
-struct uart_stm32_pin {
-	const struct device *bank; /**< GPIO bank device            */
-	uint8_t pin;               /**< Pin number                  */
-	uint8_t af;                /**< Alternate function          */
-};
 
 /** Immutable hardware descriptor for a USART instance. */
 struct uart_stm32_config {
@@ -41,7 +35,7 @@ struct uart_stm32_config {
 
 	/* Pin children (tx/rx), muxed by the driver at init.  NULL
 	 * (no DT children): the board muxes the pins itself. */
-	const struct uart_stm32_pin *pins;
+	const struct stm32_mux_pin *pins;
 	uint8_t num_pins;
 
 	/* DMA TX wiring (all three or none): the controller device

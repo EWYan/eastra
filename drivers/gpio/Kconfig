@@ -31,4 +31,19 @@ config GPIO_STM32
 	  belongs to board-level bring-up, like the USART driver.
 	  Instances are declared via device-tree generation.
 
+if GPIO_STM32
+
+config GPIO_STM32_CLAIM_CHECK
+	bool "Warn on GPIO pin re-muxing (claim check)"
+	default n
+	help
+	  Debug aid: remember which pins have been muxed out of plain
+	  input and printk a warning when one is configured again --
+	  two board.dts nodes claiming the same pin is the usual
+	  cause.  The new claim still wins (timer groups and the
+	  shared SD-card slot hosts legitimately re-mux pins), so
+	  this only makes conflicts visible.  Costs 36 bytes of RAM.
+
+endif # GPIO_STM32
+
 endif # GPIO

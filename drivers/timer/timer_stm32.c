@@ -48,6 +48,7 @@
 #include <eas/device.h>
 #include <eas/drivers/gpio.h>
 #include <eas/drivers/hwtimer.h>
+#include <eas/drivers/stm32_mux.h>
 #include <eas/drivers/stm32f4_rcc.h>
 #include <eas/irq.h>
 #include <sys_io.h>
@@ -366,7 +367,7 @@ static int timer_stm32_pwm_set(const struct device *dev, uint8_t channel, uint32
 	 * nothing and the pin floats.  Last command wins the pin. */
 	for (unsigned i = 0; i < cfg->num_channels; i++) {
 		const struct timer_stm32_channel *c = &cfg->channels[i];
-		int rc = gpio_config(c->bank, c->pin, GPIO_ALT(c->af), GPIO_PULL_NONE);
+		int rc = stm32_pin_mux(c->bank, c->pin, c->af, GPIO_PULL_NONE);
 
 		if (rc != 0)
 			return rc;
@@ -450,7 +451,7 @@ static int timer_stm32_capture_start(const struct device *dev, timer_capture_cb_
 	 * experiments mux capture/count pins in AF mode (not plain
 	 * input) -- on this board's STM32-compatible part the timer
 	 * input path only sees the pad with MODER = AF. */
-	int rc = gpio_config(pin->bank, pin->pin, GPIO_ALT(pin->af), GPIO_PULL_DOWN);
+	int rc = stm32_pin_mux(pin->bank, pin->pin, pin->af, GPIO_PULL_DOWN);
 
 	if (rc != 0)
 		return rc;
@@ -502,7 +503,7 @@ static int timer_stm32_capture_stop(const struct device *dev)
 	 * PWM group wired it for. */
 	pin = wired(cfg_of(dev), 1u);
 	if (pin != NULL)
-		gpio_config(pin->bank, pin->pin, GPIO_ALT(pin->af), GPIO_PULL_NONE);
+		stm32_pin_mux(pin->bank, pin->pin, pin->af, GPIO_PULL_NONE);
 	return 0;
 }
 
@@ -528,7 +529,7 @@ static int timer_stm32_count_start(const struct device *dev)
 
 	/* The pulses arrive on the channel-1 pin, muxed in AF mode
 	 * like the capture pin above. */
-	int rc = gpio_config(pin->bank, pin->pin, GPIO_ALT(pin->af), GPIO_PULL_DOWN);
+	int rc = stm32_pin_mux(pin->bank, pin->pin, pin->af, GPIO_PULL_DOWN);
 
 	if (rc != 0)
 		return rc;
@@ -569,7 +570,7 @@ static int timer_stm32_count_stop(const struct device *dev)
 	 * PWM group wired it for. */
 	pin = wired(cfg_of(dev), 1u);
 	if (pin != NULL)
-		gpio_config(pin->bank, pin->pin, GPIO_ALT(pin->af), GPIO_PULL_NONE);
+		stm32_pin_mux(pin->bank, pin->pin, pin->af, GPIO_PULL_NONE);
 	return 0;
 }
 
@@ -635,7 +636,7 @@ int timer_stm32_device_init(struct device *dev)
 		    c->af > 15u)
 			return -EINVAL;
 
-		int rc = gpio_config(c->bank, c->pin, GPIO_ALT(c->af), GPIO_PULL_NONE);
+		int rc = stm32_pin_mux(c->bank, c->pin, c->af, GPIO_PULL_NONE);
 
 		if (rc != 0)
 			return rc;

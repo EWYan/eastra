@@ -13,25 +13,19 @@
 #include <stdint.h>
 
 #include <eas/device.h>
+#include <eas/drivers/stm32_mux.h>
 #include <eas/sd/sd.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/** One bus signal: the pin it leaves the chip on. */
-struct sdio_stm32_pin {
-	const struct device *bank; /**< GPIO bank device (a DT_GPIO*)  */
-	uint8_t pin;               /**< pin number within the bank     */
-	uint8_t af;                /**< alternate function (12)        */
-};
-
 /** Immutable per-instance descriptor. */
 struct sdio_stm32_config {
 	uintptr_t base;    /**< SDIO block base (0x40012c00)     */
 	uint32_t clock_hz; /**< SDIOCLK fed to the divider (the
 			    *   48 MHz PLLQ output)             */
-	const struct sdio_stm32_pin *pins;
+	const struct stm32_mux_pin *pins;
 	uint8_t num_pins;
 };
 

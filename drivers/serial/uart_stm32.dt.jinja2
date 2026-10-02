@@ -19,7 +19,7 @@
 
 {% for n in nodes -%}
 {% if n.children %}
-static const struct uart_stm32_pin {{ prefix }}_{{ n.unit }}_pins[] = {
+static const struct stm32_mux_pin {{ prefix }}_{{ n.unit }}_pins[] = {
 {% for c in n.children %}
 	{ .bank = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }}, .af = {{ c.props["af"] }} },
 {% endfor %}

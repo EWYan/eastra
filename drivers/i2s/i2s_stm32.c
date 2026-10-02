@@ -179,10 +179,11 @@ int i2s_stm32_device_init(struct device *dev)
 	}
 
 	/* Mux the DT pin children (LRCK/SCLK/SD/MCLK, capture SD). */
-	for (unsigned int i = 0; i < cfg_of(dev)->num_pins; i++) {
-		const struct i2s_stm32_pin *p = &cfg_of(dev)->pins[i];
+	{
+		int rc = stm32_pins_mux(cfg_of(dev)->pins, cfg_of(dev)->num_pins, GPIO_PULL_NONE);
 
-		gpio_config(p->bank, p->pin, GPIO_ALT(p->af), GPIO_PULL_NONE);
+		if (rc != 0)
+			return rc;
 	}
 	/* DMA stream numbers are the DT values as-is (DMA1_StreamN):
 	 * 1..7 for TX (0 is rejected), 1..7 for RX (0 = no capture).

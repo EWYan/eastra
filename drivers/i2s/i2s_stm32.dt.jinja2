@@ -19,7 +19,7 @@
 #include <generated/dt_devices.h>
 
 {% for n in nodes -%}
-static const struct i2s_stm32_pin {{ prefix }}_{{ n.unit }}_pins[] = {
+static const struct stm32_mux_pin {{ prefix }}_{{ n.unit }}_pins[] = {
 {% for c in n.children %}
 	{ .bank = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }}, .af = {{ c.props["af"] }} },
 {% endfor %}

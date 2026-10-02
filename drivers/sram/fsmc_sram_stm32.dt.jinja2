@@ -6,8 +6,8 @@
  # required: reg (the CPU window), fsmc-bank (bank selector 1..4;
  # "bank" is reserved for GPIO-bank phandles in pin children)
  # optional: addset, datast (BTR timings in HCLK cycles)
- # Pin children (bank/pin, one per signal) are muxed AF12 with
- # pull-ups by the driver at init.
+ # Pin children (bank/pin, one per signal); the template renders
+ # the fixed AF12, the driver muxes them with pull-ups at init.
  #}
 {% set compatible = ["st,stm32-fsmc-sram"] %}
 {% set required = ["reg", "fsmc-bank"] %}
@@ -19,9 +19,9 @@
 #include <generated/dt_devices.h>
 
 {% for n in nodes -%}
-static const struct fsmc_sram_pin {{ prefix }}_{{ n.unit }}_pins[] = {
+static const struct stm32_mux_pin {{ prefix }}_{{ n.unit }}_pins[] = {
 {% for c in n.children %}
-	{ .bank = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }} },
+	{ .bank = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }}, .af = 12 },
 {% endfor %}
 };
 

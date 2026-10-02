@@ -20,6 +20,7 @@
 
 #include <eas/device.h>
 #include <eas/drivers/ethernet.h>
+#include <eas/drivers/stm32_mux.h>
 #include <eas/net/net_if.h>
 
 #ifdef __cplusplus
@@ -50,13 +51,6 @@ struct eth_stm32_rx_desc {
 	volatile uint32_t rdes3; /* buffer 2 / next descriptor address */
 };
 
-/** One muxed RMII signal pin (DT child: bank/pin/af). */
-struct eth_stm32_pin {
-	const struct device *bank; /* GPIO bank device */
-	uint8_t pin;               /* Pin number       */
-	uint8_t af;                /* Alternate function (RMII = 11) */
-};
-
 /** Compile-time hardware descriptor for an ETH instance. */
 struct eth_stm32_config {
 	uintptr_t base;                   /* ETH register block base (MAC + DMA)  */
@@ -64,7 +58,7 @@ struct eth_stm32_config {
 	struct net_if *iface;             /* companion storage (DT-generated)     */
 	int phy_addr;                     /* MDIO PHY address, -1 = scan 0..31    */
 	uint16_t mtu;                     /* Frame MTU (payload, no header)       */
-	const struct eth_stm32_pin *pins; /* DT pin children, muxed at init */
+	const struct stm32_mux_pin *pins; /* DT pin children, muxed at init */
 	uint8_t num_pins;                 /**< their count                    */
 };
 

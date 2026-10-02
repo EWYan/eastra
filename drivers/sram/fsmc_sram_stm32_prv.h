@@ -18,16 +18,11 @@
 #include <eas/device.h>
 #include <eas/drivers/gpio.h>
 #include <eas/drivers/sram.h>
+#include <eas/drivers/stm32_mux.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-/** One FSMC signal pin (DT child: bank/pin; AF12 is fixed). */
-struct fsmc_sram_pin {
-	const struct device *bank; /**< GPIO bank device */
-	uint8_t pin;               /**< Pin number       */
-};
 
 /** Immutable hardware descriptor for one FSMC NORSRAM instance. */
 struct fsmc_sram_config {
@@ -36,7 +31,8 @@ struct fsmc_sram_config {
 	unsigned int bank;                /**< FSMC NE bank (1..4)                    */
 	unsigned int addset;              /**< BTR ADDSET: address setup, HCLK cycles */
 	unsigned int datast;              /**< BTR DATAST: data setup, HCLK cycles    */
-	const struct fsmc_sram_pin *pins; /**< DT pin children, muxed at init */
+	const struct stm32_mux_pin *pins; /**< DT pin children (af = 12, fixed by
+					   *   the template), muxed at init        */
 	uint8_t num_pins;                 /**< their count                     */
 };
 

@@ -29,9 +29,12 @@
  * Configuration policy (keep the driver board-agnostic): the
  * peripheral clock (RCC AHB1ENR on F4 / AHB2ENR on L4) belongs to
  * board-level bring-up, exactly like the USART driver; outputs are
- * always push-pull at the reset low speed, and analog mode is not
- * modeled.  Pin muxing is exclusive by nature: configuring a pin
- * that belongs to a peripheral breaks that peripheral.
+ * always push-pull, the slew rate stays at the reset default until
+ * the optional set_speed op runs, and analog mode arrives as
+ * GPIO_DIR_ANALOG (MODER = 11).  Pin muxing is exclusive by nature:
+ * configuring a pin that belongs to a peripheral breaks that
+ * peripheral -- CONFIG_GPIO_STM32_CLAIM_CHECK makes such overlaps
+ * visible (a printk warning, the new claim still wins).
  */
 
 #include <errno.h>
@@ -48,13 +51,14 @@
 
 /* ---------------- register map (byte offsets) ---------------- */
 
-#define REG_MODER  0x00u /* 2 bits per pin: mode                    */
-#define REG_OTYPER 0x04u /* 1 bit per pin: 0 push-pull, 1 open-drain */
-#define REG_PUPDR  0x0Cu /* 2 bits per pin: pull                    */
-#define REG_IDR    0x10u /* pin levels (ro)                         */
-#define REG_BSRR   0x18u /* atomic set/reset                        */
-#define REG_AFRL   0x20u /* AF number, pins 0..7                    */
-#define REG_AFRH   0x24u /* AF number, pins 8..15                   */
+#define REG_MODER   0x00u /* 2 bits per pin: mode                    */
+#define REG_OTYPER  0x04u /* 1 bit per pin: 0 push-pull, 1 open-drain */
+#define REG_OSPEEDR 0x08u /* 2 bits per pin: slew rate             */
+#define REG_PUPDR   0x0Cu /* 2 bits per pin: pull                    */
+#define REG_IDR     0x10u /* pin levels (ro)                         */
+#define REG_BSRR    0x18u /* atomic set/reset                        */
+#define REG_AFRL    0x20u /* AF number, pins 0..7                    */
+#define REG_AFRH    0x24u /* AF number, pins 8..15                   */
 
 /* MODER encodings. */
 #define MODER_INPUT  0u
@@ -91,6 +95,45 @@ static void wr_pin_field(const struct device *dev, unsigned reg, unsigned pin, u
 	wr(dev, reg, v);
 }
 
+/* ---------------- claim check (debug aid) ------------------------ */
+
+#ifdef CONFIG_GPIO_STM32_CLAIM_CHECK
+#include <eas/sys/printk.h>
+
+/* F4 AHB1 (GPIOA 0x40020000..) and L4 AHB2 (0x48000000..) place the
+ * banks +0x400 apart; GPIO_STM32_NUM_BANKS covers the widest family
+ * member (F4: GPIOA..I). */
+#define GPIO_STM32_NUM_BANKS 9u
+
+static uint32_t gpio_stm32_claims[GPIO_STM32_NUM_BANKS];
+
+static unsigned gpio_stm32_bank_index(uintptr_t base)
+{
+	uintptr_t origin = base >= 0x48000000u ? 0x48000000u : 0x40020000u;
+
+	return (unsigned)((base - origin) >> 10);
+}
+
+/* Warn when a pin already muxed out of plain input is configured
+ * again: two board.dts nodes claiming the same pin is the usual
+ * cause.  Legitimate re-takers exist (timer capture groups, the
+ * shared SD-slot hosts), so the new claim wins -- this only makes
+ * the overlap visible.  Plain-input configs claim nothing, so
+ * peeking a claimed pin (the 'gpio get' debug path) stays silent. */
+static void gpio_stm32_claim(const struct device *dev, unsigned pin)
+{
+	unsigned bi = gpio_stm32_bank_index(cfg_of(dev)->base);
+
+	if (bi >= GPIO_STM32_NUM_BANKS)
+		return;
+	if (gpio_stm32_claims[bi] & (1u << pin))
+		printk("gpio: %c%u re-muxed while claimed -- "
+		       "board.dts pin overlap?\n",
+		       (char)('A' + bi), pin);
+	gpio_stm32_claims[bi] |= 1u << pin;
+}
+#endif /* CONFIG_GPIO_STM32_CLAIM_CHECK */
+
 /* ---------------- ops --------------------------------------------- */
 
 static int gpio_stm32_config(const struct device *dev, unsigned pin, enum gpio_mode mode,
@@ -100,6 +143,11 @@ static int gpio_stm32_config(const struct device *dev, unsigned pin, enum gpio_m
 		return -EINVAL;
 	if ((unsigned)pull > GPIO_PULL_DOWN)
 		return -EINVAL;
+
+#ifdef CONFIG_GPIO_STM32_CLAIM_CHECK
+	if (mode != GPIO_DIR_INPUT)
+		gpio_stm32_claim(dev, pin);
+#endif
 
 	/* Decode the mode into the MODER field plus, for alternate
 	 * functions, the AF number in AFRL/AFRH.  GPIO_DIR_INPUT (0)
@@ -153,6 +201,18 @@ static int gpio_stm32_set_open_drain(const struct device *dev, unsigned pin, boo
 	return 0;
 }
 
+static int gpio_stm32_set_speed(const struct device *dev, unsigned pin, enum gpio_speed speed)
+{
+	if (pin >= GPIO_STM32_PINS_PER_PORT)
+		return -EINVAL;
+	if ((unsigned)speed > GPIO_SPEED_VERY_HIGH)
+		return -EINVAL;
+
+	/* OSPEEDR carries the enum encoding verbatim (2 bits/pin). */
+	wr_pin_field(dev, REG_OSPEEDR, pin, (uint32_t)speed);
+	return 0;
+}
+
 static int gpio_stm32_set(const struct device *dev, unsigned pin, bool value)
 {
 	if (pin >= GPIO_STM32_PINS_PER_PORT)
@@ -178,6 +238,7 @@ static int gpio_stm32_get(const struct device *dev, unsigned pin)
 const struct gpio_driver_ops gpio_stm32_driver_ops = {
 	.config = gpio_stm32_config,
 	.set_open_drain = gpio_stm32_set_open_drain,
+	.set_speed = gpio_stm32_set_speed,
 	.set = gpio_stm32_set,
 	.get = gpio_stm32_get,
 };

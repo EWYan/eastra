@@ -167,10 +167,11 @@ int uart_stm32_device_init(struct device *dev)
 	/* Pin children (tx/rx): mux them here.  Without children the
 	 * board muxes them itself (SoCs the RCC table does not
 	 * cover, e.g. the L4). */
-	for (unsigned int i = 0; i < cfg->num_pins; i++) {
-		const struct uart_stm32_pin *p = &cfg->pins[i];
+	{
+		int rc = stm32_pins_mux(cfg->pins, cfg->num_pins, GPIO_PULL_NONE);
 
-		gpio_config(p->bank, p->pin, GPIO_ALT(p->af), GPIO_PULL_NONE);
+		if (rc != 0)
+			return rc;
 	}
 
 	/* BRR = PCLK / baud (oversampling by 16); rounded. */

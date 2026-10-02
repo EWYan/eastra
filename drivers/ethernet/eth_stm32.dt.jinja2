@@ -32,7 +32,7 @@
 
 {% for n in nodes -%}
 struct net_if {{ prefix }}_{{ n.unit }}_iface;
-static const struct eth_stm32_pin {{ prefix }}_{{ n.unit }}_pins[] = {
+static const struct stm32_mux_pin {{ prefix }}_{{ n.unit }}_pins[] = {
 {% for c in n.children %}
 	{ .bank = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }}, .af = {{ c.props["af"] }} },
 {% endfor %}

@@ -14,17 +14,11 @@
 
 #include <eas/device.h>
 #include <eas/drivers/i2s.h>
+#include <eas/drivers/stm32_mux.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-/** One muxed signal pin (DT child: bank/pin/af). */
-struct i2s_stm32_pin {
-	const struct device *bank; /**< GPIO bank device            */
-	uint8_t pin;               /**< Pin number                  */
-	uint8_t af;                /**< Alternate function          */
-};
 
 /** Immutable hardware descriptor for one I2S instance. */
 struct i2s_stm32_config {
@@ -35,7 +29,7 @@ struct i2s_stm32_config {
 	unsigned int tx_channel;          /**< DMA channel select (0..7)                  */
 	unsigned int rx_stream;           /**< DMA stream for capture (0 = no capture)    */
 	unsigned int rx_channel;          /**< DMA capture channel select (0..7)         */
-	const struct i2s_stm32_pin *pins; /**< DT pin children, muxed at init  */
+	const struct stm32_mux_pin *pins; /**< DT pin children, muxed at init  */
 	uint8_t num_pins;                 /**< their count                      */
 };
 

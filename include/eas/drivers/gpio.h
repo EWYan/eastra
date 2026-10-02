@@ -83,6 +83,21 @@ enum gpio_pull {
 };
 
 /**
+ * Output slew rate, for controllers with a per-pin speed field (the
+ * STM32 OSPEEDR: the values below carry its 2-bit encoding
+ * verbatim).  Applies to output and alternate-function modes; until
+ * gpio_set_speed() is called the pin stays at the controller reset
+ * default (low).  Controllers without the concept (BCM2711) leave
+ * the hook NULL and the wrapper returns @c -ENOSYS.
+ */
+enum gpio_speed {
+	GPIO_SPEED_LOW = 0,       /**< Low slew, reset default.        */
+	GPIO_SPEED_MEDIUM = 1,    /**< Medium slew.                    */
+	GPIO_SPEED_HIGH = 2,      /**< Fast slew.                      */
+	GPIO_SPEED_VERY_HIGH = 3, /**< Maximum slew (50 MHz-class I/O). */
+};
+
+/**
  * Driver ops table.  The generic wrappers return @c -ENOSYS when a
  * hook is @c NULL.
  */
@@ -100,6 +115,16 @@ struct gpio_driver_ops {
 	 * the hook NULL; the wrapper returns @c -ENOSYS.
 	 */
 	int (*set_open_drain)(const struct device *dev, unsigned pin, bool od);
+
+	/**
+	 * @brief Set the output slew rate of one pin (optional).
+	 *
+	 * Meaningful only on controllers with a per-pin speed field
+	 * (STM32 OSPEEDR); it applies to output and alternate-function
+	 * modes.  Controllers without the concept (BCM2711) leave the
+	 * hook NULL; the wrapper returns @c -ENOSYS.
+	 */
+	int (*set_speed)(const struct device *dev, unsigned pin, enum gpio_speed speed);
 
 	/** Drive an output pin to @p value (no effect on inputs). */
 	int (*set)(const struct device *dev, unsigned pin, bool value);
@@ -140,6 +165,18 @@ static inline int gpio_set_open_drain(const struct device *dev, unsigned pin, bo
 	if (ops == NULL || ops->set_open_drain == NULL)
 		return -ENOSYS;
 	return ops->set_open_drain(dev, pin, od);
+}
+
+/**
+ * @brief Set the output slew rate of a pin (where supported).
+ * @return 0, or @c -ENOSYS when the controller has no speed concept.
+ */
+static inline int gpio_set_speed(const struct device *dev, unsigned pin, enum gpio_speed speed)
+{
+	const struct gpio_driver_ops *ops = gpio_ops(dev);
+	if (ops == NULL || ops->set_speed == NULL)
+		return -ENOSYS;
+	return ops->set_speed(dev, pin, speed);
 }
 
 /** @brief Drive an output pin. */

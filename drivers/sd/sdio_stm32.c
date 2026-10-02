@@ -318,16 +318,9 @@ static int stm32_host_set_clock(const struct device *dev, unsigned hz)
 	 * SPI-mode host on this board drives them as plain GPIO,
 	 * so every session start re-asserts the alternate
 	 * function.  AF12 with pull-ups, the BSP convention. */
-	for (unsigned i = 0u; i < cfg->num_pins; i++) {
-		const struct sdio_stm32_pin *p = &cfg->pins[i];
-
-		if (p->bank == NULL || p->af > 15u)
-			return -EINVAL;
-
-		rc = gpio_config(p->bank, p->pin, GPIO_ALT(p->af), GPIO_PULL_UP);
-		if (rc != 0)
-			return rc;
-	}
+	rc = stm32_pins_mux(cfg->pins, cfg->num_pins, GPIO_PULL_UP);
+	if (rc != 0)
+		return rc;
 
 	rc = clock_set(dev, hz);
 
