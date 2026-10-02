@@ -33,7 +33,6 @@
 #include <eas/config.h>
 #include <eas/device.h>
 #include <eas/drivers/dma.h>
-#include <eas/drivers/gpio.h>
 #include <eas/drivers/uart.h>
 #include <eas/irq.h>
 #include <sys_io.h>
@@ -163,16 +162,6 @@ int uart_stm32_device_init(struct device *dev)
 
 	if (dev == NULL || cfg == NULL || cfg->base == 0 || cfg->clk_hz == 0 || cfg->baudrate == 0)
 		return -1;
-
-	/* Pin group (pinctrl-0): apply it here.  Without one the
-	 * board muxes the pins itself (SoCs the RCC table does not
-	 * cover, e.g. the L4). */
-	{
-		int rc = pinctrl_apply(cfg->pins);
-
-		if (rc != 0)
-			return rc;
-	}
 
 	/* BRR = PCLK / baud (oversampling by 16); rounded. */
 	brr = (cfg->clk_hz + cfg->baudrate / 2u) / cfg->baudrate;

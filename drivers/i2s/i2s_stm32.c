@@ -46,7 +46,6 @@
 #include <eas/config.h>
 #include <eas/device.h>
 #include <eas/drivers/dma.h>
-#include <eas/drivers/gpio.h>
 #include <eas/drivers/i2s.h>
 #include <eas/drivers/stm32f4_rcc.h>
 #include <eas/irq.h>
@@ -178,13 +177,6 @@ int i2s_stm32_device_init(struct device *dev)
 			return rc;
 	}
 
-	/* Apply the DT pin group (LRCK/SCLK/SD/MCLK, capture SD). */
-	{
-		int rc = pinctrl_apply(cfg_of(dev)->pins);
-
-		if (rc != 0)
-			return rc;
-	}
 	/* DMA stream numbers are the DT values as-is (DMA1_StreamN):
 	 * 1..7 for TX (0 is rejected), 1..7 for RX (0 = no capture).
 	 * Stream 8 does not exist -- dma_base() would compute garbage. */

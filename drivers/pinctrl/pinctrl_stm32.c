@@ -25,7 +25,6 @@ int pinctrl_apply(const struct pinctrl_group *group)
 {
 	if (group == NULL)
 		return 0;
-
 	for (unsigned int i = 0; i < group->num_pins; i++) {
 		const struct pinctrl_pin *p = &group->pins[i];
 
@@ -37,7 +36,7 @@ int pinctrl_apply(const struct pinctrl_group *group)
 			return rc;
 		if (p->speed == PINCTRL_SPEED_KEEP)
 			continue;
-		rc = gpio_set_speed(p->bank, p->pin, (enum gpio_speed)p->speed);
+		rc = gpio_set_speed(p->bank, p->pin, (enum gpio_speed)(p->speed - 1u));
 		if (rc != 0 && rc != -ENOSYS)
 			return rc;
 	}

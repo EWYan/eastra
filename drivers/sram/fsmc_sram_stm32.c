@@ -106,16 +106,6 @@ int fsmc_sram_device_init(struct device *dev)
 			return rc;
 	}
 
-	/* Apply the DT pin group: every FSMC signal is AF12 and the
-	 * 16-bit SRAM wants the byte-lane pulls up (both come from
-	 * the group's defaults). */
-	{
-		int rc = pinctrl_apply(cfg_of(dev)->pins);
-
-		if (rc != 0)
-			return rc;
-	}
-
 	/* Program the bank timing right here: after DT_x_INIT() the
 	 * controller is fully usable -- memory-mapped .ext_ram
 	 * buffers need no runtime enable from anyone.  The .enable

@@ -10,12 +10,15 @@
  * needs muxed: a "st,stm32-pinctrl" node with one child per signal
  * (bank/pin/af, plus optional pull and speed), rendered by
  * drivers/pinctrl/pinctrl_stm32.dt.jinja2 into a const @c struct
- * pinctrl_group referenced through its DT label (usart1_pins ->
- * DT_USART1_PINS).  The peripheral claims its group with
- * @c pinctrl-0 = <&usart1_pins> and its driver applies it at init
- * via pinctrl_apply() -- drivers stop carrying pin tables of their
- * own, and the pull/speed policy moves from driver code into the
- * board description where it belongs.
+ * pinctrl_group; the group name documents which peripheral it
+ * feeds.  The board's earliest bring-up applies every group at
+ * once (pinctrl_apply_all(), the AUTOSAR Port_Init shape), so
+ * most drivers are pin-blind and carry no pin data at all -- the
+ * pull/speed policy lives in the board description where it
+ * belongs.  A peripheral whose pads have a lifecycle beyond boot
+ * (ordering contracts, pads shared at runtime) marks itself with
+ * pinctrl-0 = <&label>: its driver re-applies that group through
+ * pinctrl_apply() -- the Port_SetPinMode role.
  *
  * The generator fails the build (#error in the rendered file) when
  * two groups claim the same (bank, pin) pair: overlaps are
@@ -56,7 +59,7 @@ extern "C" {
 #endif
 
 /** Speed value that leaves the pin at the controller reset slew rate. */
-#define PINCTRL_SPEED_KEEP 0xFFu
+#define PINCTRL_SPEED_KEEP 0u
 
 /** One signal pad from a DT pin-group child. */
 struct pinctrl_pin {
@@ -65,8 +68,10 @@ struct pinctrl_pin {
 	uint8_t af;                /**< Alternate function (0..15)           */
 	uint8_t pull;              /**< Pull: 0 none, 1 up, 2 down (the
 				    *   enum gpio_pull encoding)           */
-	uint8_t speed;             /**< 0..3: the enum gpio_speed encoding,
-				    *   or PINCTRL_SPEED_KEEP              */
+	uint8_t speed;             /**< PINCTRL_SPEED_KEEP (0, the field
+				    *   default) keeps the reset slew rate;
+				    *   otherwise one above the enum
+				    *   gpio_speed value (LOW=1..VHIGH=4)  */
 };
 
 /** One DT pin group ("st,stm32-pinctrl" node); DT-generated. */
@@ -106,6 +111,24 @@ int pinctrl_apply(const struct pinctrl_group *group);
  */
 int pinctrl_pin_mux(const struct device *bank, unsigned int pin, unsigned int af,
 		    unsigned int pull);
+
+/**
+ * @brief Apply every generated pin group, once.
+ *
+ * The AUTOSAR Port_Init shape: the board calls this in its
+ * earliest bring-up (before dt_init_early()), one deterministic
+ * pass muxing every pad the board description claims -- devices
+ * then init with their pins already set and their drivers stay
+ * pin-blind.  Defined by the enabled backend's generated group
+ * set; a board without pin groups has neither caller nor
+ * definition.  Drivers that own pin timing (ethernet RMII
+ * ordering) or share pads at runtime (the SD-slot hosts) keep
+ * re-applying their own groups -- that is pinctrl_apply()'s job,
+ * the Port_SetPinMode role.
+ *
+ * @return 0 on success, else the first failing group's errno.
+ */
+int pinctrl_apply_all(void);
 
 #ifdef __cplusplus
 }

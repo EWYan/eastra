@@ -6,13 +6,19 @@
  #   bank = <&gpioX> (phandle, resolved to a DT_GPIO* macro at
  #   generation time)   pin = <pin number>   af = <alternate function>
  # Optional per child: pull = <0 none | 1 up | 2 down>,
- # speed = <0..3, enum gpio_speed>; each defaults to the group-level
+ # speed = <0..3, enum gpio_speed>.  Each defaults to the group-level
  # property of the same name (af too -- the FSMC group fixes af = <12>
- # once for its forty pins), pull further defaulting to none and
- # speed to "leave at the controller reset value".
+ # once for its forty pins); pull further defaults to none, speed to
+ # "leave at the controller reset value" (stored as 0; an explicit
+ # speed is stored one above its enum value).
  #
- # Peripheral nodes reference a group through pinctrl-0 = <&label>;
- # the claiming driver applies it at init (pinctrl_apply()).
+ # Peripherals are pin-blind by default: pinctrl_apply_all()
+ # below applies every group in the board's earliest bring-up (the
+ # AUTOSAR Port_Init shape), and the group name documents which
+ # peripheral it feeds.  A peripheral carrying
+ # pinctrl-0 = <&label> is the visible exception -- its driver
+ # re-applies that group itself (ethernet RMII ordering, the
+ # SD-slot session hosts) and resolves the phandle into its config.
  #
  # Build-time conflict check: a (bank, pin) pair claimed by two
  # groups -- or twice in one group -- fails the build with #error.
@@ -46,10 +52,15 @@
 {% for n in nodes -%}
 static const struct pinctrl_pin {{ prefix }}_{{ n.unit }}_pins[] = {
 {% for c in n.children %}
-	{ .bank = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }},
-	  .af = {{ c.props["af"] | default(n.props["af"]) }},
-	  .pull = {{ c.props["pull"] | default(n.props["pull"]) | default(0) }},
-	  .speed = {{ c.props["speed"] | default(n.props["speed"]) | default(255) }} },
+{% set af = c.props["af"] | default(n.props["af"]) %}
+{% set pull = c.props["pull"] | default(n.props["pull"]) | default(0) %}
+{% set speed = c.props["speed"] | default(n.props["speed"]) %}
+{% set fields = [".bank = " ~ c.props["bank"],
+                 ".pin = " ~ c.props["pin"],
+                 ".af = " ~ af] %}
+{% if pull %}{% set _ = fields.append(".pull = " ~ pull) %}{% endif %}
+{% if speed is defined %}{% set _ = fields.append(".speed = " ~ (speed + 1)) %}{% endif %}
+	{ {{ fields | join(", ") }} },
 {% endfor %}
 };
 
@@ -59,3 +70,14 @@ const struct pinctrl_group {{ prefix }}_{{ n.unit }} = {
 };
 
 {% endfor %}
+int pinctrl_apply_all(void)
+{
+	int ret = 0;
+	int r;
+{% for n in nodes %}
+	r = pinctrl_apply(&{{ prefix }}_{{ n.unit }});
+	if (ret == 0)
+		ret = r;
+{% endfor %}
+	return ret;
+}

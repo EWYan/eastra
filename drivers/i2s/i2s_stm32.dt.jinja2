@@ -6,12 +6,13 @@
  # required: reg, dma (controller, phandle), tx-stream, tx-channel
  # optional: rx-ext-reg, rx-stream, rx-channel (capture via I2Sxext)
  # dma is resolved to the controller's device-pointer macro at
- # generation time.  pinctrl-0 = <&label> (phandle) references a
- # "st,stm32-pinctrl" pin group applied by the driver at init.
+ # generation time.  Pin blind: the pads are applied by the
+ # board's early pinctrl_apply_all() pass; the group named after
+ # this instance documents the association.
  #}
 {% set compatible = ["st,stm32-i2s"] %}
 {% set required = ["reg", "dma", "tx-stream", "tx-channel"] %}
-{% set phandle_props = ["dma", "pinctrl-0"] %}
+{% set phandle_props = ["dma"] %}
 {% set init = "early" %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
@@ -27,7 +28,6 @@ I2S_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
     .ext_base  = {{ n.props.get("rx-ext-reg", "0") }},
     .rx_stream  = {{ n.props.get("rx-stream", "0") }},
     .rx_channel = {{ n.props.get("rx-channel", "0") }},
-    .pins      = {{ n.props["pinctrl-0"] if "pinctrl-0" in n.props else "NULL" }},
 );
 
 {% endfor %}

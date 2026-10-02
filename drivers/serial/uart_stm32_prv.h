@@ -17,7 +17,6 @@
 #define EAS_DRIVERS_UART_STM32_PRV_H
 
 #include <eas/device.h>
-#include <eas/drivers/pinctrl.h>
 #include <eas/drivers/uart.h>
 
 #ifdef __cplusplus
@@ -32,10 +31,6 @@ struct uart_stm32_config {
 	uint32_t clk_hz;   /**< PCLK feeding the USART                */
 	uint32_t baudrate; /**< Target line rate                      */
 	uint8_t legacy;    /**< 1: F1-era register layout (SR/DR)     */
-
-	/* Pin group (pinctrl-0), applied by the driver at init.  NULL
-	 * (no group wired): the board muxes the pins itself. */
-	const struct pinctrl_group *pins;
 
 	/* DMA TX wiring (all three or none): the controller device
 	 * and the stream/channel carrying the transmitter. */

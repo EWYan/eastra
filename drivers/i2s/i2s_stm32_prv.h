@@ -14,7 +14,6 @@
 
 #include <eas/device.h>
 #include <eas/drivers/i2s.h>
-#include <eas/drivers/pinctrl.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -22,21 +21,20 @@ extern "C" {
 
 /** Immutable hardware descriptor for one I2S instance. */
 struct i2s_stm32_config {
-	uintptr_t base;                   /**< SPI/I2S register block (SPI2 = 0x40003800) */
-	uintptr_t ext_base;               /**< companion I2Sxext block (RX; 0 if none)    */
-	const struct device *dma;         /**< DMA controller device (generation time)   */
-	unsigned int tx_stream;           /**< DMA stream used for TX (stream index 0..7) */
-	unsigned int tx_channel;          /**< DMA channel select (0..7)                  */
-	unsigned int rx_stream;           /**< DMA stream for capture (0 = no capture)    */
-	unsigned int rx_channel;          /**< DMA capture channel select (0..7)         */
-	const struct pinctrl_group *pins; /**< DT pin group (pinctrl-0), applied at init */
+	uintptr_t base;           /**< SPI/I2S register block (SPI2 = 0x40003800) */
+	uintptr_t ext_base;       /**< companion I2Sxext block (RX; 0 if none)    */
+	const struct device *dma; /**< DMA controller device (generation time)   */
+	unsigned int tx_stream;   /**< DMA stream used for TX (stream index 0..7) */
+	unsigned int tx_channel;  /**< DMA channel select (0..7)                  */
+	unsigned int rx_stream;   /**< DMA stream for capture (0 = no capture)    */
+	unsigned int rx_channel;  /**< DMA capture channel select (0..7)         */
 };
 
 /** Driver ops table; instances reference it from device.api. */
 extern const struct i2s_driver_ops i2s_stm32_driver_ops;
 
-/** Uniform device.init hook: opens the RCC gate, applies the DT pin
- *  group, validates config, leaves the peripheral disabled. */
+/** Uniform device.init hook: opens the RCC gate, validates config,
+ *  leaves the peripheral disabled. */
 int i2s_stm32_device_init(struct device *dev);
 
 /**

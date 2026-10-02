@@ -16,8 +16,6 @@
 #include <stdint.h>
 
 #include <eas/device.h>
-#include <eas/drivers/gpio.h>
-#include <eas/drivers/pinctrl.h>
 #include <eas/drivers/sram.h>
 
 #ifdef __cplusplus
@@ -26,20 +24,19 @@ extern "C" {
 
 /** Immutable hardware descriptor for one FSMC NORSRAM instance. */
 struct fsmc_sram_config {
-	uintptr_t base;                   /**< CPU address the bank window maps at    */
-	size_t size;                      /**< Window size in bytes                   */
-	unsigned int bank;                /**< FSMC NE bank (1..4)                    */
-	unsigned int addset;              /**< BTR ADDSET: address setup, HCLK cycles */
-	unsigned int datast;              /**< BTR DATAST: data setup, HCLK cycles    */
-	const struct pinctrl_group *pins; /**< DT pin group (pinctrl-0; af = 12 and pull-ups
-					   *   come from the group), applied at init */
+	uintptr_t base;      /**< CPU address the bank window maps at    */
+	size_t size;         /**< Window size in bytes                   */
+	unsigned int bank;   /**< FSMC NE bank (1..4)                    */
+	unsigned int addset; /**< BTR ADDSET: address setup, HCLK cycles */
+	unsigned int datast; /**< BTR DATAST: data setup, HCLK cycles    */
 };
 
 /** Driver ops table; instances reference it from device.api. */
 extern const struct sram_driver_ops fsmc_sram_driver_ops;
 
-/** Uniform device.init hook: validates config, opens the RCC gate
- *  and applies the DT pin group (AF12, pull-ups). */
+/** Uniform device.init hook: validates config and opens the RCC
+ *  gate (the AF12/pull-up pins come from the board's early
+ *  pinctrl_apply_all() pass). */
 int fsmc_sram_device_init(struct device *dev);
 
 /**

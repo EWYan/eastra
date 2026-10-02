@@ -6,13 +6,12 @@
  # required: reg (the CPU window), fsmc-bank (bank selector 1..4;
  # "bank" is reserved for GPIO-bank phandles in pin groups)
  # optional: addset, datast (BTR timings in HCLK cycles)
- # pinctrl-0 = <&label> (phandle) references a "st,stm32-pinctrl"
- # pin group whose group-level defaults typically carry af = <12>
- # and pull = <1> for the whole byte-lane-heavy pin set.
+ # Pin blind: the pads are applied by the board's early
+ # pinctrl_apply_all() pass; the group named after this instance
+ # documents the association.
  #}
 {% set compatible = ["st,stm32-fsmc-sram"] %}
 {% set required = ["reg", "fsmc-bank"] %}
-{% set phandle_props = ["pinctrl-0"] %}
 {% set init = "early" %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
@@ -26,7 +25,6 @@ FSMC_SRAM_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
     .bank     = {{ n.props["fsmc-bank"] }},
     .addset   = {{ n.props.get("addset", "2") }},
     .datast   = {{ n.props.get("datast", "8") }},
-    .pins     = {{ n.props["pinctrl-0"] if "pinctrl-0" in n.props else "NULL" }},
 );
 
 {% endfor %}

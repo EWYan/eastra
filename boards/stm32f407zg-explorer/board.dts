@@ -39,9 +39,15 @@
 	/* ---- pinctrl groups ---------------------------------------------
 	 *
 	 * One "st,stm32-pinctrl" node per peripheral pin set, one child
-	 * per signal (bank/pin; af and pull default from the group).
-	 * Peripherals claim their group with pinctrl-0 and the driver
-	 * applies it at init; the generator fails the build when two
+	 * per signal (bank/pin; af and pull default from the group);
+	 * the group name documents which peripheral it feeds.  The
+	 * early pinctrl_apply_all() pass applies every group before
+	 * any device inits (the AUTOSAR Port_Init shape), so most
+	 * drivers are pin-blind and reference nothing here.  A
+	 * peripheral carrying pinctrl-0 = <&group> is the visible
+	 * exception: its driver re-applies that group itself (eth
+	 * owns the RMII ordering, the SD-slot hosts trade their pins
+	 * per session).  The generator fails the build when two
 	 * groups claim the same pad.
 	 */
 
@@ -260,14 +266,14 @@
 	 * the 1 MB 16-bit IS62WV51216 on NE3 (CS PG10), address
 	 * window 0x68000000, ADDSET=2/DATAST=8 HCLK like the
 	 * ALIENTEK reference sram_init().  The forty pins (AF12,
-	 * pulled up) come from the sram1_pins group above. */
+	 * pulled up) come from the sram1_pins group above, applied
+	 * by the early pinctrl pass. */
 	sram1: sram@68000000 {
 		compatible = "st,stm32-fsmc-sram";
 		reg = <0x68000000 0x100000>;
 		fsmc-bank = <3>;
 		addset = <2>;
 		datast = <8>;
-		pinctrl-0 = <&sram1_pins>;
 		status = "okay";
 	};
 
@@ -310,20 +316,21 @@
  * the F1-era USART register layout (SR/DR at 0x00/0x04, CR1 at
  * 0x0C) instead of the F4 one; the driver selects the generation
  * by this compatible.  Pins come from the usart1_pins group
- * above.
+ * above, applied by the early pinctrl pass.
  */
 &usart1 {
 	compatible = "st,stm32-usart-f1", "st,stm32f407";
-	pinctrl-0 = <&usart1_pins>;
 	current-speed = <115200>;
 	status = "okay";
 };
 
 /* ---- Ethernet -----------------------------------------------------------
  *
- * The RMII pins come from the eth0_pins group; the SYSCFG RMII
- * selection and the MAC clock gates are the driver's own.
- * phy-address = -1 scans MDIO.
+ * The RMII pins come from the eth0_pins group, re-applied by the
+ * driver inside its ordered bring-up (SYSCFG RMII selection
+ * before the MAC clocks) -- hence the pinctrl-0 reference, the
+ * visible mark of a pin-aware driver.  phy-address = -1 scans
+ * MDIO.
  */
 &eth0 {
 	pinctrl-0 = <&eth0_pins>;
@@ -335,10 +342,10 @@
  *
  * I2S2 as audio master TX to the ES8388 codec; the companion
  * I2S2ext RX block carries capture, both through the generic dma
- * driver.  Pins come from the i2s2_pins group above.
+ * driver.  Pins come from the i2s2_pins group above, applied by
+ * the early pinctrl pass.
  */
 &i2s2 {
-	pinctrl-0 = <&i2s2_pins>;
 	status = "okay";
 };
 
@@ -451,7 +458,9 @@
  * part's SDIO block is known to drop (identification times out
  * at CMD2), while sdcard0 above proves the SPI host through the
  * same code.  The bus pins (AF12, pulled up) come from the
- * sdio1_pins group above.
+ * sdio1_pins group above; the pinctrl-0 reference marks the
+ * driver re-applying them at every session start (the slot is
+ * traded with sdcard0, which drives the same pads as plain GPIO).
  */
 &sdio1 {
 	pinctrl-0 = <&sdio1_pins>;
