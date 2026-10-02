@@ -14,7 +14,7 @@
 
 #include <eas/device.h>
 #include <eas/drivers/i2s.h>
-#include <eas/drivers/stm32_mux.h>
+#include <eas/drivers/pinctrl.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -29,15 +29,14 @@ struct i2s_stm32_config {
 	unsigned int tx_channel;          /**< DMA channel select (0..7)                  */
 	unsigned int rx_stream;           /**< DMA stream for capture (0 = no capture)    */
 	unsigned int rx_channel;          /**< DMA capture channel select (0..7)         */
-	const struct stm32_mux_pin *pins; /**< DT pin children, muxed at init  */
-	uint8_t num_pins;                 /**< their count                      */
+	const struct pinctrl_group *pins; /**< DT pin group (pinctrl-0), applied at init */
 };
 
 /** Driver ops table; instances reference it from device.api. */
 extern const struct i2s_driver_ops i2s_stm32_driver_ops;
 
-/** Uniform device.init hook: opens the RCC gate, muxes the DT pin
- *  children, validates config, leaves the peripheral disabled. */
+/** Uniform device.init hook: opens the RCC gate, applies the DT pin
+ *  group, validates config, leaves the peripheral disabled. */
 int i2s_stm32_device_init(struct device *dev);
 
 /**

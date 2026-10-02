@@ -20,7 +20,7 @@
 
 #include <eas/device.h>
 #include <eas/drivers/ethernet.h>
-#include <eas/drivers/stm32_mux.h>
+#include <eas/drivers/pinctrl.h>
 #include <eas/net/net_if.h>
 
 #ifdef __cplusplus
@@ -58,8 +58,7 @@ struct eth_stm32_config {
 	struct net_if *iface;             /* companion storage (DT-generated)     */
 	int phy_addr;                     /* MDIO PHY address, -1 = scan 0..31    */
 	uint16_t mtu;                     /* Frame MTU (payload, no header)       */
-	const struct stm32_mux_pin *pins; /* DT pin children, muxed at init */
-	uint8_t num_pins;                 /**< their count                    */
+	const struct pinctrl_group *pins; /* DT pin group (pinctrl-0), applied at init */
 };
 
 /**

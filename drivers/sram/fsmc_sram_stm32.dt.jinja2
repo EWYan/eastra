@@ -4,14 +4,15 @@
  #
  # STM32 FSMC NORSRAM DT configuration template.
  # required: reg (the CPU window), fsmc-bank (bank selector 1..4;
- # "bank" is reserved for GPIO-bank phandles in pin children)
+ # "bank" is reserved for GPIO-bank phandles in pin groups)
  # optional: addset, datast (BTR timings in HCLK cycles)
- # Pin children (bank/pin, one per signal); the template renders
- # the fixed AF12, the driver muxes them with pull-ups at init.
+ # pinctrl-0 = <&label> (phandle) references a "st,stm32-pinctrl"
+ # pin group whose group-level defaults typically carry af = <12>
+ # and pull = <1> for the whole byte-lane-heavy pin set.
  #}
 {% set compatible = ["st,stm32-fsmc-sram"] %}
 {% set required = ["reg", "fsmc-bank"] %}
-{% set phandle_props = ["bank"] %}
+{% set phandle_props = ["pinctrl-0"] %}
 {% set init = "early" %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
@@ -19,20 +20,13 @@
 #include <generated/dt_devices.h>
 
 {% for n in nodes -%}
-static const struct stm32_mux_pin {{ prefix }}_{{ n.unit }}_pins[] = {
-{% for c in n.children %}
-	{ .bank = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }}, .af = 12 },
-{% endfor %}
-};
-
 FSMC_SRAM_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
     .base     = {{ n.reg[0].addr | hex }},
     .size     = {{ n.reg[0].size }},
     .bank     = {{ n.props["fsmc-bank"] }},
     .addset   = {{ n.props.get("addset", "2") }},
     .datast   = {{ n.props.get("datast", "8") }},
-    .pins     = {{ prefix }}_{{ n.unit }}_pins,
-    .num_pins = {{ n.children | length }},
+    .pins     = {{ n.props["pinctrl-0"] if "pinctrl-0" in n.props else "NULL" }},
 );
 
 {% endfor %}

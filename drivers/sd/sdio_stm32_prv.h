@@ -13,7 +13,7 @@
 #include <stdint.h>
 
 #include <eas/device.h>
-#include <eas/drivers/stm32_mux.h>
+#include <eas/drivers/pinctrl.h>
 #include <eas/sd/sd.h>
 
 #ifdef __cplusplus
@@ -22,11 +22,10 @@ extern "C" {
 
 /** Immutable per-instance descriptor. */
 struct sdio_stm32_config {
-	uintptr_t base;    /**< SDIO block base (0x40012c00)     */
-	uint32_t clock_hz; /**< SDIOCLK fed to the divider (the
-			    *   48 MHz PLLQ output)             */
-	const struct stm32_mux_pin *pins;
-	uint8_t num_pins;
+	uintptr_t base;                   /**< SDIO block base (0x40012c00)     */
+	uint32_t clock_hz;                /**< SDIOCLK fed to the divider (the
+					   *   48 MHz PLLQ output)             */
+	const struct pinctrl_group *pins; /**< DT pin group (pinctrl-0), re-applied per session */
 };
 
 /** Driver ops table; instances reference it from device.api. */

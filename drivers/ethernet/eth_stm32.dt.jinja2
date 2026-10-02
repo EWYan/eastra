@@ -4,9 +4,10 @@
  # STM32 MAC+DMA Ethernet DT configuration template.
  # required: reg, interrupts
  # optional: max-frame-size (MTU), phy-address (-1 scans the MDIO bus)
- # Pin children (bank/pin/af, one per RMII signal) are muxed by the
- # driver, which also owns the SYSCFG RMII selection and the RCC
- # gates; the PHY hard-reset line stays board policy.
+ # pinctrl-0 = <&label> (phandle) references a "st,stm32-pinctrl"
+ # pin group (the RMII pins) applied by the driver, which also owns
+ # the SYSCFG RMII selection and the RCC gates; the PHY hard-reset
+ # line stays board policy.
  #
  # Each instance contributes to the "eth" class: this template
  # defines <prefix>_<unit>_iface next to the device, and gen_dt
@@ -20,7 +21,7 @@
  #}
 {% set compatible = ["st,stm32-eth"] %}
 {% set required = ["reg", "interrupts"] %}
-{% set phandle_props = ["bank"] %}
+{% set phandle_props = ["pinctrl-0"] %}
 {% set init = "late" %}
 {% set contributes = "eth" %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
@@ -32,11 +33,6 @@
 
 {% for n in nodes -%}
 struct net_if {{ prefix }}_{{ n.unit }}_iface;
-static const struct stm32_mux_pin {{ prefix }}_{{ n.unit }}_pins[] = {
-{% for c in n.children %}
-	{ .bank = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }}, .af = {{ c.props["af"] }} },
-{% endfor %}
-};
 
 ETH_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
     .base     = {{ n.reg[0].addr | hex }},
@@ -44,8 +40,7 @@ ETH_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
     .iface    = &{{ prefix }}_{{ n.unit }}_iface,
     .phy_addr = {{ n.props["phy-address"] | default(-1) }},
     .mtu      = {{ n.props["max-frame-size"] | default(1500) }},
-    .pins     = {{ prefix }}_{{ n.unit }}_pins,
-    .num_pins = {{ n.children | length }},
+    .pins     = {{ n.props["pinctrl-0"] if "pinctrl-0" in n.props else "NULL" }},
 );
 
 {% endfor %}

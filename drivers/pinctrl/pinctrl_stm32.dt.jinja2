@@ -1,0 +1,61 @@
+{#
+ # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ #
+ # STM32 pin-group ("pinctrl") template: one "st,stm32-pinctrl" node
+ # per peripheral pin set, one child per signal:
+ #   bank = <&gpioX> (phandle, resolved to a DT_GPIO* macro at
+ #   generation time)   pin = <pin number>   af = <alternate function>
+ # Optional per child: pull = <0 none | 1 up | 2 down>,
+ # speed = <0..3, enum gpio_speed>; each defaults to the group-level
+ # property of the same name (af too -- the FSMC group fixes af = <12>
+ # once for its forty pins), pull further defaulting to none and
+ # speed to "leave at the controller reset value".
+ #
+ # Peripheral nodes reference a group through pinctrl-0 = <&label>;
+ # the claiming driver applies it at init (pinctrl_apply()).
+ #
+ # Build-time conflict check: a (bank, pin) pair claimed by two
+ # groups -- or twice in one group -- fails the build with #error.
+ # Overlapping pin assignments must be resolved in board.dts, not on
+ # the bench.  Runtime-only pin sharers (bit-banged drivers muxing
+ # plain GPIO) never appear here and are not checked.
+ #}
+{% set compatible = ["st,stm32-pinctrl"] %}
+{% set phandle_props = ["bank"] %}
+{% set declares = "const struct pinctrl_group" %}
+{% set init = "none" %}
+/* Generated from board.dts by gen_dt.py -- do not edit. */
+
+#include <eas/drivers/pinctrl.h>
+#include <generated/dt_devices.h>
+
+{% set ns = namespace(seen=[]) %}
+{% for n in nodes %}{% for c in n.children %}
+{% set bank = c.props["bank"] %}
+{% set pin = c.props["pin"] %}
+{% set af = c.props["af"] | default(n.props["af"]) %}
+{% set key = bank ~ ":" ~ pin %}
+{% if bank is not defined or pin is not defined or af is not defined %}
+#error pinctrl: {{ n.label or n.name }}/{{ c.name }} lacks bank, pin or af (own or group level)
+{% elif key in ns.seen %}
+#error pinctrl: {{ bank }} pin {{ pin }} ({{ n.label or n.name }}/{{ c.name }}) is already claimed by another pin group -- board.dts overlap
+{% endif %}
+{% set ns.seen = ns.seen + [key] %}
+{% endfor %}{% endfor %}
+
+{% for n in nodes -%}
+static const struct pinctrl_pin {{ prefix }}_{{ n.unit }}_pins[] = {
+{% for c in n.children %}
+	{ .bank = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }},
+	  .af = {{ c.props["af"] | default(n.props["af"]) }},
+	  .pull = {{ c.props["pull"] | default(n.props["pull"]) | default(0) }},
+	  .speed = {{ c.props["speed"] | default(n.props["speed"]) | default(255) }} },
+{% endfor %}
+};
+
+const struct pinctrl_group {{ prefix }}_{{ n.unit }} = {
+	.pins = {{ prefix }}_{{ n.unit }}_pins,
+	.num_pins = {{ n.children | length }},
+};
+
+{% endfor %}

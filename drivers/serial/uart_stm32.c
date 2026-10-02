@@ -164,11 +164,11 @@ int uart_stm32_device_init(struct device *dev)
 	if (dev == NULL || cfg == NULL || cfg->base == 0 || cfg->clk_hz == 0 || cfg->baudrate == 0)
 		return -1;
 
-	/* Pin children (tx/rx): mux them here.  Without children the
-	 * board muxes them itself (SoCs the RCC table does not
+	/* Pin group (pinctrl-0): apply it here.  Without one the
+	 * board muxes the pins itself (SoCs the RCC table does not
 	 * cover, e.g. the L4). */
 	{
-		int rc = stm32_pins_mux(cfg->pins, cfg->num_pins, GPIO_PULL_NONE);
+		int rc = pinctrl_apply(cfg->pins);
 
 		if (rc != 0)
 			return rc;

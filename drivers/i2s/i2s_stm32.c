@@ -178,9 +178,9 @@ int i2s_stm32_device_init(struct device *dev)
 			return rc;
 	}
 
-	/* Mux the DT pin children (LRCK/SCLK/SD/MCLK, capture SD). */
+	/* Apply the DT pin group (LRCK/SCLK/SD/MCLK, capture SD). */
 	{
-		int rc = stm32_pins_mux(cfg_of(dev)->pins, cfg_of(dev)->num_pins, GPIO_PULL_NONE);
+		int rc = pinctrl_apply(cfg_of(dev)->pins);
 
 		if (rc != 0)
 			return rc;

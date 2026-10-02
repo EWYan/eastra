@@ -738,7 +738,7 @@ int eth_stm32_device_init(struct device *dev)
 	sys_set_bits(0x40013804u, 1u << 23);
 	stm32f4_rcc_enable((uint32_t)cfg_of(dev)->base);
 	{
-		int rc = stm32_pins_mux(cfg_of(dev)->pins, cfg_of(dev)->num_pins, GPIO_PULL_NONE);
+		int rc = pinctrl_apply(cfg_of(dev)->pins);
 
 		if (rc != 0)
 			return rc;

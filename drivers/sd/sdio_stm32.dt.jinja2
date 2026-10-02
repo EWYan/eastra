@@ -3,15 +3,15 @@
  #
  # STM32 SDIO DT configuration template.  required: reg,
  # clock-frequency (the SDIOCLK the card clock divider runs on --
- # the 48 MHz PLLQ output on this family).  One child node per bus
- # signal: bank = <&gpioX> (phandle), pin = <pin number>,
- # af = <alternate function> -- bank is resolved to the bank's
- # DT_GPIO* device-pointer macro at generation time.  Interrupts
- # are not required: the driver is polling-only today.
+ # the 48 MHz PLLQ output on this family).  pinctrl-0 = <&label>
+ # (phandle) references a "st,stm32-pinctrl" pin group (bus pins,
+ # AF12 with pull-ups by convention), re-applied by the driver at
+ # every session start.  Interrupts are not required: the driver is
+ # polling-only today.
  #}
 {% set compatible = ["st,stm32-sdio"] %}
 {% set required = ["reg", "clock-frequency"] %}
-{% set phandle_props = ["bank"] %}
+{% set phandle_props = ["pinctrl-0"] %}
 {% set init = "early" %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
@@ -19,17 +19,10 @@
 #include <generated/dt_devices.h>
 
 {% for n in nodes -%}
-static const struct stm32_mux_pin {{ prefix }}_{{ n.unit }}_pins[] = {
-{% for c in n.children %}
-	{ .bank = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }}, .af = {{ c.props["af"] }} },
-{% endfor %}
-};
-
 SDIO_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
     .base = {{ n.reg[0].addr | hex }},
     .clock_hz = {{ n.props["clock-frequency"] }},
-    .pins = {{ prefix }}_{{ n.unit }}_pins,
-    .num_pins = {{ n.children | length }},
+    .pins = {{ n.props["pinctrl-0"] if "pinctrl-0" in n.props else "NULL" }},
 );
 
 {% endfor %}

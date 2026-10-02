@@ -36,6 +36,134 @@
 		sdcard1 = &sdio1;
 	};
 
+	/* ---- pinctrl groups ---------------------------------------------
+	 *
+	 * One "st,stm32-pinctrl" node per peripheral pin set, one child
+	 * per signal (bank/pin; af and pull default from the group).
+	 * Peripherals claim their group with pinctrl-0 and the driver
+	 * applies it at init; the generator fails the build when two
+	 * groups claim the same pad.
+	 */
+
+	/* Console UART: PA9/PA10 (AF7) ride the CH340 bridge through
+	 * the P6 jumpers. */
+	usart1_pins: pinctrl-usart1 {
+		compatible = "st,stm32-pinctrl";
+		af = <7>;
+
+		tx { bank = <&gpioa>; pin = <9>; };
+		rx { bank = <&gpioa>; pin = <10>; };
+	};
+
+	/* RMII pins to the onboard YT8512C PHY (TX on GPIOG, AF11):
+	 *   PA1 REF_CLK  PA2 MDIO  PA7 CRS_DV
+	 *   PC1 MDC      PC4 RXD0  PC5 RXD1
+	 *   PG11 TX_EN   PG13 TXD0 PG14 TXD1
+	 */
+	eth0_pins: pinctrl-eth0 {
+		compatible = "st,stm32-pinctrl";
+		af = <11>;
+
+		ref_clk { bank = <&gpioa>; pin = <1>; };
+		mdio { bank = <&gpioa>; pin = <2>; };
+		crs_dv { bank = <&gpioa>; pin = <7>; };
+		mdc { bank = <&gpioc>; pin = <1>; };
+		rxd0 { bank = <&gpioc>; pin = <4>; };
+		rxd1 { bank = <&gpioc>; pin = <5>; };
+		tx_en { bank = <&gpiog>; pin = <11>; };
+		txd0 { bank = <&gpiog>; pin = <13>; };
+		txd1 { bank = <&gpiog>; pin = <14>; };
+	};
+
+	/* I2S2 to the ES8388: LRCK PB12, SCLK PB13, SD PC3, MCLK PC6
+	 * (AF5); PC2 (AF6) is the I2S2ext capture data pin. */
+	i2s2_pins: pinctrl-i2s2 {
+		compatible = "st,stm32-pinctrl";
+		af = <5>;
+
+		lrck { bank = <&gpiob>; pin = <12>; };
+		sclk { bank = <&gpiob>; pin = <13>; };
+		sd { bank = <&gpioc>; pin = <3>; };
+		mclk { bank = <&gpioc>; pin = <6>; };
+		ext-sd { bank = <&gpioc>; pin = <2>; af = <6>; };
+	};
+
+	/* External SRAM behind FSMC (all AF12, pulled up): the
+	 * ALIENTEK Explorer maps the 1 MB 16-bit IS62WV51216 on NE3
+	 * (CS PG10), address window 0x68000000, per the RM0090 AF12
+	 * table:
+	 *   CS  PG10 (NE3), NOE PD4, NWE PD5
+	 *   A0..A5    PF0..PF5
+	 *   A6..A9    PF12..PF15
+	 *   A10..A15  PG0..PG5
+	 *   A16..A18  PD11..PD13
+	 *   NBL0/1    PE0/PE1    (byte lanes -- without these the
+	 *                         SRAM never latches anything)
+	 *   D0..D3    PD14, PD15, PD0, PD1
+	 *   D4..D12   PE7..PE15
+	 *   D13..D15  PD8..PD10 */
+	sram1_pins: pinctrl-sram1 {
+		compatible = "st,stm32-pinctrl";
+		af = <12>;
+		pull = <1>;
+
+		cs { bank = <&gpiog>; pin = <10>; };
+		noe { bank = <&gpiod>; pin = <4>; };
+		nwe { bank = <&gpiod>; pin = <5>; };
+		a0 { bank = <&gpiof>; pin = <0>; };
+		a1 { bank = <&gpiof>; pin = <1>; };
+		a2 { bank = <&gpiof>; pin = <2>; };
+		a3 { bank = <&gpiof>; pin = <3>; };
+		a4 { bank = <&gpiof>; pin = <4>; };
+		a5 { bank = <&gpiof>; pin = <5>; };
+		a6 { bank = <&gpiof>; pin = <12>; };
+		a7 { bank = <&gpiof>; pin = <13>; };
+		a8 { bank = <&gpiof>; pin = <14>; };
+		a9 { bank = <&gpiof>; pin = <15>; };
+		a10 { bank = <&gpiog>; pin = <0>; };
+		a11 { bank = <&gpiog>; pin = <1>; };
+		a12 { bank = <&gpiog>; pin = <2>; };
+		a13 { bank = <&gpiog>; pin = <3>; };
+		a14 { bank = <&gpiog>; pin = <4>; };
+		a15 { bank = <&gpiog>; pin = <5>; };
+		a16 { bank = <&gpiod>; pin = <11>; };
+		a17 { bank = <&gpiod>; pin = <12>; };
+		a18 { bank = <&gpiod>; pin = <13>; };
+		nbl0 { bank = <&gpioe>; pin = <0>; };
+		nbl1 { bank = <&gpioe>; pin = <1>; };
+		d0 { bank = <&gpiod>; pin = <14>; };
+		d1 { bank = <&gpiod>; pin = <15>; };
+		d2 { bank = <&gpiod>; pin = <0>; };
+		d3 { bank = <&gpiod>; pin = <1>; };
+		d4 { bank = <&gpioe>; pin = <7>; };
+		d5 { bank = <&gpioe>; pin = <8>; };
+		d6 { bank = <&gpioe>; pin = <9>; };
+		d7 { bank = <&gpioe>; pin = <10>; };
+		d8 { bank = <&gpioe>; pin = <11>; };
+		d9 { bank = <&gpioe>; pin = <12>; };
+		d10 { bank = <&gpioe>; pin = <13>; };
+		d11 { bank = <&gpioe>; pin = <14>; };
+		d12 { bank = <&gpioe>; pin = <15>; };
+		d13 { bank = <&gpiod>; pin = <8>; };
+		d14 { bank = <&gpiod>; pin = <9>; };
+		d15 { bank = <&gpiod>; pin = <10>; };
+	};
+
+	/* Native SDIO slot pins (AF12, pulled up per the BSP
+	 * convention): CLK PC12, CMD PD2, DAT0..3 PC8..PC11. */
+	sdio1_pins: pinctrl-sdio1 {
+		compatible = "st,stm32-pinctrl";
+		af = <12>;
+		pull = <1>;
+
+		d0 { bank = <&gpioc>; pin = <8>; };
+		d1 { bank = <&gpioc>; pin = <9>; };
+		d2 { bank = <&gpioc>; pin = <10>; };
+		d3 { bank = <&gpioc>; pin = <11>; };
+		clk { bank = <&gpioc>; pin = <12>; };
+		cmd { bank = <&gpiod>; pin = <2>; };
+	};
+
 	/* Net-stack buffer pools: one child per size class --
 	 * payload = usable bytes per block (protocol headroom rides on
 	 * top), blocks = block count.  Served smallest-fit first, heap
@@ -131,67 +259,16 @@
 	/* External SRAM behind FSMC: the ALIENTEK Explorer maps
 	 * the 1 MB 16-bit IS62WV51216 on NE3 (CS PG10), address
 	 * window 0x68000000, ADDSET=2/DATAST=8 HCLK like the
-	 * ALIENTEK reference sram_init().  One child per pin
-	 * (bank/pin): the driver muxes them all AF12 with
-	 * pull-ups, per the RM0090 AF12 table:
-	 *   CS  PG10 (NE3), NOE PD4, NWE PD5
-	 *   A0..A5    PF0..PF5
-	 *   A6..A9    PF12..PF15
-	 *   A10..A15  PG0..PG5
-	 *   A16..A18  PD11..PD13
-	 *   NBL0/1    PE0/PE1    (byte lanes -- without these the
-	 *                         SRAM never latches anything)
-	 *   D0..D3    PD14, PD15, PD0, PD1
-	 *   D4..D12   PE7..PE15
-	 *   D13..D15  PD8..PD10 */
+	 * ALIENTEK reference sram_init().  The forty pins (AF12,
+	 * pulled up) come from the sram1_pins group above. */
 	sram1: sram@68000000 {
 		compatible = "st,stm32-fsmc-sram";
 		reg = <0x68000000 0x100000>;
 		fsmc-bank = <3>;
 		addset = <2>;
 		datast = <8>;
+		pinctrl-0 = <&sram1_pins>;
 		status = "okay";
-
-		cs { bank = <&gpiog>; pin = <10>; };
-		noe { bank = <&gpiod>; pin = <4>; };
-		nwe { bank = <&gpiod>; pin = <5>; };
-		a0 { bank = <&gpiof>; pin = <0>; };
-		a1 { bank = <&gpiof>; pin = <1>; };
-		a2 { bank = <&gpiof>; pin = <2>; };
-		a3 { bank = <&gpiof>; pin = <3>; };
-		a4 { bank = <&gpiof>; pin = <4>; };
-		a5 { bank = <&gpiof>; pin = <5>; };
-		a6 { bank = <&gpiof>; pin = <12>; };
-		a7 { bank = <&gpiof>; pin = <13>; };
-		a8 { bank = <&gpiof>; pin = <14>; };
-		a9 { bank = <&gpiof>; pin = <15>; };
-		a10 { bank = <&gpiog>; pin = <0>; };
-		a11 { bank = <&gpiog>; pin = <1>; };
-		a12 { bank = <&gpiog>; pin = <2>; };
-		a13 { bank = <&gpiog>; pin = <3>; };
-		a14 { bank = <&gpiog>; pin = <4>; };
-		a15 { bank = <&gpiog>; pin = <5>; };
-		a16 { bank = <&gpiod>; pin = <11>; };
-		a17 { bank = <&gpiod>; pin = <12>; };
-		a18 { bank = <&gpiod>; pin = <13>; };
-		nbl0 { bank = <&gpioe>; pin = <0>; };
-		nbl1 { bank = <&gpioe>; pin = <1>; };
-		d0 { bank = <&gpiod>; pin = <14>; };
-		d1 { bank = <&gpiod>; pin = <15>; };
-		d2 { bank = <&gpiod>; pin = <0>; };
-		d3 { bank = <&gpiod>; pin = <1>; };
-		d4 { bank = <&gpioe>; pin = <7>; };
-		d5 { bank = <&gpioe>; pin = <8>; };
-		d6 { bank = <&gpioe>; pin = <9>; };
-		d7 { bank = <&gpioe>; pin = <10>; };
-		d8 { bank = <&gpioe>; pin = <11>; };
-		d9 { bank = <&gpioe>; pin = <12>; };
-		d10 { bank = <&gpioe>; pin = <13>; };
-		d11 { bank = <&gpioe>; pin = <14>; };
-		d12 { bank = <&gpioe>; pin = <15>; };
-		d13 { bank = <&gpiod>; pin = <8>; };
-		d14 { bank = <&gpiod>; pin = <9>; };
-		d15 { bank = <&gpiod>; pin = <10>; };
 	};
 
 	/* SD card slot wired for SPI mode: SCK PC12, MOSI
@@ -232,124 +309,37 @@
  * F407-compatible aftermarket part populating this board keeps
  * the F1-era USART register layout (SR/DR at 0x00/0x04, CR1 at
  * 0x0C) instead of the F4 one; the driver selects the generation
- * by this compatible.  Pin children (bank/pin/af) are muxed by
- * the driver; PA9/PA10 (AF7) ride the CH340 bridge through P6.
+ * by this compatible.  Pins come from the usart1_pins group
+ * above.
  */
 &usart1 {
 	compatible = "st,stm32-usart-f1", "st,stm32f407";
+	pinctrl-0 = <&usart1_pins>;
 	current-speed = <115200>;
 	status = "okay";
-
-	tx-pins {
-		bank = <&gpioa>;
-		pin = <9>;
-		af = <7>;
-	};
-	rx-pins {
-		bank = <&gpioa>;
-		pin = <10>;
-		af = <7>;
-	};
 };
 
 /* ---- Ethernet -----------------------------------------------------------
  *
- * The RMII pins, the SYSCFG RMII selection and the MAC clock
- * gates are the driver's own (pin children, bank/pin/af); the
- * PHY hard-reset line stays board policy.  The onboard YT8512C
- * maps TX to GPIOG (AF11):
- *   PA1 REF_CLK  PA2 MDIO  PA7 CRS_DV
- *   PC1 MDC      PC4 RXD0  PC5 RXD1
- *   PG11 TX_EN   PG13 TXD0 PG14 TXD1
+ * The RMII pins come from the eth0_pins group; the SYSCFG RMII
+ * selection and the MAC clock gates are the driver's own.
  * phy-address = -1 scans MDIO.
  */
 &eth0 {
+	pinctrl-0 = <&eth0_pins>;
 	max-frame-size = <1500>;
 	status = "okay";
-
-	pa1 {
-		bank = <&gpioa>;
-		pin = <1>;
-		af = <11>;
-	};
-	pa2 {
-		bank = <&gpioa>;
-		pin = <2>;
-		af = <11>;
-	};
-	pa7 {
-		bank = <&gpioa>;
-		pin = <7>;
-		af = <11>;
-	};
-	pg11 {
-		bank = <&gpiog>;
-		pin = <11>;
-		af = <11>;
-	};
-	pg13 {
-		bank = <&gpiog>;
-		pin = <13>;
-		af = <11>;
-	};
-	pg14 {
-		bank = <&gpiog>;
-		pin = <14>;
-		af = <11>;
-	};
-	pc1 {
-		bank = <&gpioc>;
-		pin = <1>;
-		af = <11>;
-	};
-	pc4 {
-		bank = <&gpioc>;
-		pin = <4>;
-		af = <11>;
-	};
-	pc5 {
-		bank = <&gpioc>;
-		pin = <5>;
-		af = <11>;
-	};
 };
 
 /* ---- audio data port ----------------------------------------------------
  *
  * I2S2 as audio master TX to the ES8388 codec; the companion
  * I2S2ext RX block carries capture, both through the generic dma
- * driver.  Pin children (bank/pin/af) are muxed by the driver:
- * LRCK PB12, SCLK PB13, SD PC3, MCLK PC6 (AF5); PC2 (AF6) is the
- * I2S2ext data pin.
+ * driver.  Pins come from the i2s2_pins group above.
  */
 &i2s2 {
+	pinctrl-0 = <&i2s2_pins>;
 	status = "okay";
-
-	lrck {
-		bank = <&gpiob>;
-		pin = <12>;
-		af = <5>;
-	};
-	sclk {
-		bank = <&gpiob>;
-		pin = <13>;
-		af = <5>;
-	};
-	sd {
-		bank = <&gpioc>;
-		pin = <3>;
-		af = <5>;
-	};
-	mclk {
-		bank = <&gpioc>;
-		pin = <6>;
-		af = <5>;
-	};
-	ext-sd {
-		bank = <&gpioc>;
-		pin = <2>;
-		af = <6>;
-	};
 };
 
 /* ---- ADC / DAC -----------------------------------------------------------
@@ -460,41 +450,10 @@
  * -- this one exercises the long-response (R2) path the clone
  * part's SDIO block is known to drop (identification times out
  * at CMD2), while sdcard0 above proves the SPI host through the
- * same code.  One child per signal: bank = the GPIO bank
- * (phandle), pin = pin number, af = alternate function (the BSP
- * pulls every SDIO pin up).
+ * same code.  The bus pins (AF12, pulled up) come from the
+ * sdio1_pins group above.
  */
 &sdio1 {
+	pinctrl-0 = <&sdio1_pins>;
 	status = "okay";
-
-	d0 {
-		bank = <&gpioc>;
-		pin = <8>;
-		af = <12>;
-	};
-	d1 {
-		bank = <&gpioc>;
-		pin = <9>;
-		af = <12>;
-	};
-	d2 {
-		bank = <&gpioc>;
-		pin = <10>;
-		af = <12>;
-	};
-	d3 {
-		bank = <&gpioc>;
-		pin = <11>;
-		af = <12>;
-	};
-	clk {
-		bank = <&gpioc>;
-		pin = <12>;
-		af = <12>;
-	};
-	cmd {
-		bank = <&gpiod>;
-		pin = <2>;
-		af = <12>;
-	};
 };

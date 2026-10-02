@@ -106,11 +106,11 @@ int fsmc_sram_device_init(struct device *dev)
 			return rc;
 	}
 
-	/* Mux the DT pin children: every FSMC signal is AF12 (fixed
-	 * by the template), and the 16-bit SRAM wants the byte-lane
-	 * pulls up. */
+	/* Apply the DT pin group: every FSMC signal is AF12 and the
+	 * 16-bit SRAM wants the byte-lane pulls up (both come from
+	 * the group's defaults). */
 	{
-		int rc = stm32_pins_mux(cfg_of(dev)->pins, cfg_of(dev)->num_pins, GPIO_PULL_UP);
+		int rc = pinctrl_apply(cfg_of(dev)->pins);
 
 		if (rc != 0)
 			return rc;
