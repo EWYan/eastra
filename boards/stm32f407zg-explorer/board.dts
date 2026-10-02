@@ -170,6 +170,24 @@
 		cmd { bank = <&gpiod>; pin = <2>; };
 	};
 
+	/* ADC/DAC pads: analog mode instead of an af.  RP1 the
+	 * potentiometer on PA5 (ADC1_IN5), DAC OUT1 on PA4.  OUT2
+	 * would share PA5 with the ADC -- the overlap check above now
+	 * guards that at build time. */
+	adc1_pins: pinctrl-adc1 {
+		compatible = "st,stm32-pinctrl";
+		analog = <1>;
+
+		pot { bank = <&gpioa>; pin = <5>; };
+	};
+
+	dac1_pins: pinctrl-dac1 {
+		compatible = "st,stm32-pinctrl";
+		analog = <1>;
+
+		out1 { bank = <&gpioa>; pin = <4>; };
+	};
+
 	/* Net-stack buffer pools: one child per size class --
 	 * payload = usable bytes per block (protocol headroom rides on
 	 * top), blocks = block count.  Served smallest-fit first, heap
@@ -353,11 +371,12 @@
  *
  * ADC1: the board potentiometer RP1 hangs off PA5 (ADC1_IN5).
  * The converter clock is PCLK2 divided by adc-clock-div;
- * vref-mv scales read_mv.  One child per wired channel:
- * channel = ADC channel, bank/pin = the pin it arrives on.
+ * vref-mv scales read_mv.  One child per wired channel (the
+ * channel number only -- the pads are analog-muxed by the early
+ * pinctrl pass, see the adc1_pins group).
  *
  * DAC1: OUT1 on PA4 wired to the board header.  OUT2 (PA5)
- * shares its pin with the RP1 potentiometer (ADC1_IN5 above), so
+ * shares its pad with the RP1 potentiometer (ADC1_IN5 above), so
  * only channel 1 is wired.
  */
 &adc1 {
@@ -367,8 +386,6 @@
 
 	pot {
 		channel = <5>;
-		bank = <&gpioa>;
-		pin = <5>;
 	};
 };
 
@@ -378,8 +395,6 @@
 
 	out1 {
 		channel = <1>;
-		bank = <&gpioa>;
-		pin = <4>;
 	};
 };
 

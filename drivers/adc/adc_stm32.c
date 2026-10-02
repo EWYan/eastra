@@ -30,7 +30,6 @@
 #include <eas/config.h>
 #include <eas/device.h>
 #include <eas/drivers/adc.h>
-#include <eas/drivers/gpio.h>
 #include <eas/drivers/stm32f4_rcc.h>
 #include <sys_io.h>
 
@@ -221,19 +220,11 @@ int adc_stm32_device_init(struct device *dev)
 	wr(base, REG_CR1, CR1_RES_12B);
 	wr(base, REG_CR2, CR2_ADON);
 
-	/* Channel pins: analog, no pull, through the generic GPIO
-	 * driver (the bank device pointer is wired at generation
-	 * time). */
+	/* Channel numbers only: the pads are analog-muxed by the
+	 * board's early pinctrl pass (the adc1_pins group). */
 	for (unsigned i = 0; i < cfg->num_channels; i++) {
-		const struct adc_stm32_channel *c = &cfg->channels[i];
-
-		if (c->bank == NULL || c->channel > ADC_MAX_CHANNEL)
+		if (cfg->channels[i].channel > ADC_MAX_CHANNEL)
 			return -EINVAL;
-
-		int rc = gpio_config(c->bank, c->pin, GPIO_DIR_ANALOG, GPIO_PULL_NONE);
-
-		if (rc != 0)
-			return rc;
 	}
 
 	dev->state = EAS_DEVICE_STATE_READY;

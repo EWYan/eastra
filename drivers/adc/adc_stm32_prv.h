@@ -21,12 +21,10 @@
 extern "C" {
 #endif
 
-/** One wired-up channel: the ADC channel number and the pin it
- *  arrives on (configured to analog at init). */
+/** One wired-up channel: the ADC channel number (the pad is
+ *  analog-muxed by the board's early pinctrl pass). */
 struct adc_stm32_channel {
-	const struct device *bank; /**< GPIO bank device (a DT_GPIO* macro) */
-	uint8_t pin;               /**< Pin number within the bank          */
-	uint8_t channel;           /**< ADC channel number (0..18)          */
+	uint8_t channel; /**< ADC channel number (0..18) */
 };
 
 /** Immutable per-instance descriptor. */

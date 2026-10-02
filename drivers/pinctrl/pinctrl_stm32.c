@@ -25,12 +25,26 @@ int pinctrl_apply(const struct pinctrl_group *group)
 {
 	if (group == NULL)
 		return 0;
+
 	for (unsigned int i = 0; i < group->num_pins; i++) {
 		const struct pinctrl_pin *p = &group->pins[i];
 
-		if (p->bank == NULL || p->af > 15u)
+		if (p->bank == NULL)
 			return -EINVAL;
-		int rc = gpio_config(p->bank, p->pin, GPIO_ALT(p->af), (enum gpio_pull)p->pull);
+		int rc;
+
+		if (p->analog) {
+			/* ADC/DAC pad: the digital transceiver
+			 * disconnects entirely; af and speed do not
+			 * apply. */
+			rc = gpio_config(p->bank, p->pin, GPIO_DIR_ANALOG, (enum gpio_pull)p->pull);
+			if (rc != 0)
+				return rc;
+			continue;
+		}
+		if (p->af > 15u)
+			return -EINVAL;
+		rc = gpio_config(p->bank, p->pin, GPIO_ALT(p->af), (enum gpio_pull)p->pull);
 
 		if (rc != 0)
 			return rc;

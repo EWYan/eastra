@@ -3,14 +3,13 @@
  #
  # STM32 DAC DT configuration template.
  # required: reg, vref-mv.  One child node per wired channel:
- #   channel = <DAC channel number (1..2)>   bank = <&gpioX> (phandle)
- #   pin = <GPIO pin number>
- # bank is resolved to the bank's DT_GPIO* device-pointer macro at
- # generation time.
+ #   channel = <DAC channel number (1..2)>
+ # Pin blind: the pads are analog-muxed by the board's early
+ # pinctrl_apply_all() pass; the group named after this instance
+ # documents the association.
  #}
 {% set compatible = ["st,stm32-dac"] %}
 {% set required = ["reg", "vref-mv"] %}
-{% set phandle_props = ["bank"] %}
 {% set init = "early" %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
@@ -20,7 +19,7 @@
 {% for n in nodes -%}
 static const struct dac_stm32_channel {{ prefix }}_{{ n.unit }}_channels[] = {
 {% for c in n.children %}
-	{ .bank = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }}, .channel = {{ c.props["channel"] }} },
+	{ .channel = {{ c.props["channel"] }} },
 {% endfor %}
 };
 

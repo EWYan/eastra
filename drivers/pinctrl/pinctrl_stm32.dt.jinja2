@@ -6,11 +6,13 @@
  #   bank = <&gpioX> (phandle, resolved to a DT_GPIO* macro at
  #   generation time)   pin = <pin number>   af = <alternate function>
  # Optional per child: pull = <0 none | 1 up | 2 down>,
- # speed = <0..3, enum gpio_speed>.  Each defaults to the group-level
- # property of the same name (af too -- the FSMC group fixes af = <12>
- # once for its forty pins); pull further defaults to none, speed to
- # "leave at the controller reset value" (stored as 0; an explicit
- # speed is stored one above its enum value).
+ # speed = <0..3, enum gpio_speed>, analog = <1> (switch the pad
+ # to analog mode instead of an af: ADC/DAC channels).  Each
+ # defaults to the group-level property of the same name (af too --
+ # the FSMC group fixes af = <12> once for its forty pins); pull
+ # further defaults to none, speed to "leave at the controller
+ # reset value" (stored as 0; an explicit speed is stored one above
+ # its enum value).  Every pin needs af or analog, own or group.
  #
  # Peripherals are pin-blind by default: pinctrl_apply_all()
  # below applies every group in the board's earliest bring-up (the
@@ -40,9 +42,10 @@
 {% set bank = c.props["bank"] %}
 {% set pin = c.props["pin"] %}
 {% set af = c.props["af"] | default(n.props["af"]) %}
+{% set analog = c.props["analog"] | default(n.props["analog"]) | default(0) %}
 {% set key = bank ~ ":" ~ pin %}
-{% if bank is not defined or pin is not defined or af is not defined %}
-#error pinctrl: {{ n.label or n.name }}/{{ c.name }} lacks bank, pin or af (own or group level)
+{% if bank is not defined or pin is not defined or (af is not defined and not analog) %}
+#error pinctrl: {{ n.label or n.name }}/{{ c.name }} lacks bank, pin or af/analog (own or group level)
 {% elif key in ns.seen %}
 #error pinctrl: {{ bank }} pin {{ pin }} ({{ n.label or n.name }}/{{ c.name }}) is already claimed by another pin group -- board.dts overlap
 {% endif %}
@@ -53,11 +56,13 @@
 static const struct pinctrl_pin {{ prefix }}_{{ n.unit }}_pins[] = {
 {% for c in n.children %}
 {% set af = c.props["af"] | default(n.props["af"]) %}
+{% set analog = c.props["analog"] | default(n.props["analog"]) | default(0) %}
 {% set pull = c.props["pull"] | default(n.props["pull"]) | default(0) %}
 {% set speed = c.props["speed"] | default(n.props["speed"]) %}
 {% set fields = [".bank = " ~ c.props["bank"],
-                 ".pin = " ~ c.props["pin"],
-                 ".af = " ~ af] %}
+                 ".pin = " ~ c.props["pin"]] %}
+{% if af is defined %}{% set _ = fields.append(".af = " ~ af) %}{% endif %}
+{% if analog %}{% set _ = fields.append(".analog = 1") %}{% endif %}
 {% if pull %}{% set _ = fields.append(".pull = " ~ pull) %}{% endif %}
 {% if speed is defined %}{% set _ = fields.append(".speed = " ~ (speed + 1)) %}{% endif %}
 	{ {{ fields | join(", ") }} },

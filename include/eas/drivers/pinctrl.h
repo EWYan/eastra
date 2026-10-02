@@ -8,10 +8,10 @@
  *
  * A pin group is the DT description of every pad one peripheral
  * needs muxed: a "st,stm32-pinctrl" node with one child per signal
- * (bank/pin/af, plus optional pull and speed), rendered by
- * drivers/pinctrl/pinctrl_stm32.dt.jinja2 into a const @c struct
- * pinctrl_group; the group name documents which peripheral it
- * feeds.  The board's earliest bring-up applies every group at
+ * (bank/pin, with af or analog plus optional pull and speed),
+ * rendered by drivers/pinctrl/pinctrl_stm32.dt.jinja2 into a const
+ * @c struct pinctrl_group; the group name documents which
+ * peripheral it feeds.  The board's earliest bring-up applies every group at
  * once (pinctrl_apply_all(), the AUTOSAR Port_Init shape), so
  * most drivers are pin-blind and carry no pin data at all -- the
  * pull/speed policy lives in the board description where it
@@ -65,13 +65,16 @@ extern "C" {
 struct pinctrl_pin {
 	const struct device *bank; /**< GPIO bank device                     */
 	uint8_t pin;               /**< Pin number                           */
-	uint8_t af;                /**< Alternate function (0..15)           */
+	uint8_t af;                /**< Alternate function (0..15; unused
+				    *   when analog is set)                */
 	uint8_t pull;              /**< Pull: 0 none, 1 up, 2 down (the
 				    *   enum gpio_pull encoding)           */
 	uint8_t speed;             /**< PINCTRL_SPEED_KEEP (0, the field
 				    *   default) keeps the reset slew rate;
 				    *   otherwise one above the enum
 				    *   gpio_speed value (LOW=1..VHIGH=4)  */
+	uint8_t analog;            /**< 1: switch the pad to analog mode
+				    *   (ADC/DAC) instead of an af          */
 };
 
 /** One DT pin group ("st,stm32-pinctrl" node); DT-generated. */

@@ -32,7 +32,6 @@
 #include <eas/config.h>
 #include <eas/device.h>
 #include <eas/drivers/dac.h>
-#include <eas/drivers/gpio.h>
 #include <eas/drivers/stm32f4_rcc.h>
 #include <sys_io.h>
 
@@ -202,19 +201,13 @@ int dac_stm32_device_init(struct device *dev)
 	if (dev->state == EAS_DEVICE_STATE_READY)
 		return 0;
 
-	/* Output pins: analog, no pull, through the generic GPIO
-	 * driver (the bank device pointer is wired at generation
-	 * time). */
+	/* Channel numbers only: the pads are analog-muxed by the
+	 * board's early pinctrl pass (the dac1_pins group). */
 	for (unsigned i = 0; i < cfg->num_channels; i++) {
-		const struct dac_stm32_channel *c = &cfg->channels[i];
+		uint8_t channel = cfg->channels[i].channel;
 
-		if (c->bank == NULL || c->channel < DAC_MIN_CHANNEL || c->channel > DAC_MAX_CHANNEL)
+		if (channel < DAC_MIN_CHANNEL || channel > DAC_MAX_CHANNEL)
 			return -EINVAL;
-
-		int rc = gpio_config(c->bank, c->pin, GPIO_DIR_ANALOG, GPIO_PULL_NONE);
-
-		if (rc != 0)
-			return rc;
 	}
 
 	dev->state = EAS_DEVICE_STATE_READY;
