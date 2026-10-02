@@ -14,20 +14,19 @@
  * overlap detection live.  A family whose pin control does not
  * ride a gpio driver ships its own backend file instead.
  */
-
 #include <errno.h>
+#include <string.h>
 
 #include <eas/device.h>
 #include <eas/drivers/gpio.h>
 #include <eas/drivers/pinctrl.h>
 
-int pinctrl_apply(const struct pinctrl_group *group)
+/** Apply one state's pin list (validation and the analog/af/speed
+ *  split live here, the single funnel into gpio_config()). */
+static int apply_pins(const struct pinctrl_pin *pins, uint8_t num_pins)
 {
-	if (group == NULL)
-		return 0;
-
-	for (unsigned int i = 0; i < group->num_pins; i++) {
-		const struct pinctrl_pin *p = &group->pins[i];
+	for (unsigned int i = 0; i < num_pins; i++) {
+		const struct pinctrl_pin *p = &pins[i];
 
 		if (p->bank == NULL)
 			return -EINVAL;
@@ -55,6 +54,25 @@ int pinctrl_apply(const struct pinctrl_group *group)
 			return rc;
 	}
 	return 0;
+}
+
+int pinctrl_apply(const struct pinctrl_group *group)
+{
+	if (group == NULL || group->num_states == 0)
+		return 0;
+	return apply_pins(group->states[0].pins, group->states[0].num_pins);
+}
+
+int pinctrl_apply_state(const struct pinctrl_group *group, const char *state)
+{
+	if (group == NULL)
+		return 0;
+
+	for (unsigned int i = 0; i < group->num_states; i++) {
+		if (strcmp(group->states[i].name, state) == 0)
+			return apply_pins(group->states[i].pins, group->states[i].num_pins);
+	}
+	return -ENOENT;
 }
 
 int pinctrl_pin_mux(const struct device *bank, unsigned int pin, unsigned int af, unsigned int pull)

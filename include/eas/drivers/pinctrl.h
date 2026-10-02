@@ -11,34 +11,42 @@
  * (bank/pin, with af or analog plus optional pull and speed),
  * rendered by drivers/pinctrl/pinctrl_stm32.dt.jinja2 into a const
  * @c struct pinctrl_group; the group name documents which
- * peripheral it feeds.  The board's earliest bring-up applies every group at
- * once (pinctrl_apply_all(), the AUTOSAR Port_Init shape), so
- * most drivers are pin-blind and carry no pin data at all -- the
- * pull/speed policy lives in the board description where it
- * belongs.  A peripheral whose pads have a lifecycle beyond boot
- * (ordering contracts, pads shared at runtime) marks itself with
- * pinctrl-0 = <&label>: its driver re-applies that group through
- * pinctrl_apply() -- the Port_SetPinMode role.
+ * peripheral it feeds.  The board's earliest bring-up applies every
+ * group at once (pinctrl_apply_all(), the AUTOSAR Port_Init
+ * shape), so most drivers are pin-blind and carry no pin data at
+ * all -- the pull/speed policy lives in the board description
+ * where it belongs.  A peripheral whose pads have a lifecycle
+ * beyond boot (ordering contracts, pads shared or re-timed at
+ * runtime) marks itself with pinctrl-0 = <&label>: its driver
+ * applies the group's states itself -- the Port_SetPinMode role.
+ *
+ * A group carries one or more named states, each a full pin list:
+ * the common single-state group has just "default", while a
+ * peripheral whose pads change configuration at runtime declares
+ * siblings (the timer groups' "input" state re-times the channel
+ * pad with a pull-down for capture/counting -- Linux encodes the
+ * same thing as sleep/idle states).  pinctrl_apply() applies the
+ * default state; pinctrl_apply_state() picks one by name.
  *
  * The generator fails the build (#error in the rendered file) when
- * two groups claim the same (bank, pin) pair: overlaps are
- * board.dts bugs, and finding them at build time beats finding them
- * with a scope.  Runtime-only pin sharers (bit-banged drivers
- * driving plain GPIO, timer groups re-taking their pin with a
- * different pull) keep their own configuration and do not join
- * groups.
+ * two groups claim the same (bank, pin) pair -- the same pad in
+ * several states of one group is the point of states, the same pad
+ * in two groups is a board.dts bug.  Runtime-only pin sharers
+ * (bit-banged drivers driving plain GPIO) keep their own
+ * configuration and do not join groups.
  *
- * Group children default their af, pull and speed from group-level
- * properties -- the FSMC group covers its forty pins with
- * @c af = <12>; pull = <1>; -- and an unlisted speed leaves the pin
- * at the controller reset slew rate.
+ * Pin children default their af, pull, speed and analog from the
+ * enclosing state (or the group itself in the single-state form)
+ * -- the FSMC group covers its forty pins with af = <12>;
+ * pull = <1>; -- and an unlisted speed leaves the pin at the
+ * controller reset slew rate.
  *
  * Wide-AF controllers only (STM32 F4/L4): the af number feeds
  * GPIO_ALT(n) in the implementation.  Other controller families
  * pass their raw function selects straight to gpio_config().
  *
  * Layering (deliberate, keep it): this header is the interface --
- * the pin data model and the two entry points -- and depends on
+ * the pin data model and the entry points -- and depends on
  * nothing but @c struct device.  Backends live next to their DT
  * bindings under drivers/pinctrl/: the STM32 one (pinctrl_stm32.c)
  * rides the gpio driver API for the register writes, so every
@@ -77,15 +85,24 @@ struct pinctrl_pin {
 				    *   (ADC/DAC) instead of an af          */
 };
 
-/** One DT pin group ("st,stm32-pinctrl" node); DT-generated. */
+/** One named state of a DT pin-group node: a pin list. */
+struct pinctrl_state {
+	const char *name;               /**< State name ("default", ...) */
+	const struct pinctrl_pin *pins; /**< The state's pads            */
+	uint8_t num_pins;               /**< Their count                 */
+};
+
+/** One DT pin group ("st,stm32-pinctrl" node); DT-generated.  The
+ *  common single-state group carries exactly "default". */
 struct pinctrl_group {
-	const struct pinctrl_pin *pins; /**< The group's pins */
-	uint8_t num_pins;               /**< Their count     */
+	const struct pinctrl_state *states; /**< States, "default" first */
+	uint8_t num_states;                 /**< Their count             */
 };
 
 /**
- * @brief Apply a pin group: mux every pin to its af with its pull,
- * and set the slew rate where the group asks for one.
+ * @brief Apply a pin group's default state: mux every pin to its
+ * af (or analog) with its pull, and set the slew rate where the
+ * state asks for one.
  *
  * @param group The peripheral's DT pin group (pinctrl-0), or NULL
  *              when it has none -- the board muxes the pins itself
@@ -97,12 +114,27 @@ struct pinctrl_group {
 int pinctrl_apply(const struct pinctrl_group *group);
 
 /**
+ * @brief Apply one named state of a pin group -- the runtime
+ * re-take (the Port_SetPinMode role): the timer driver switches
+ * its channel pad between the default state and the pull-down
+ * "input" state as capture/counting sessions come and go.
+ *
+ * @param group The peripheral's DT pin group; NULL is a no-op.
+ * @param state State name, e.g. "default".
+ *
+ * @return 0 on success, @c -ENOENT when the group has no state of
+ *         that name, else the state's first failing pin errno.
+ */
+int pinctrl_apply_state(const struct pinctrl_group *group, const char *state);
+
+/**
  * @brief Mux one pin to an alternate function, ad hoc.
  *
  * The escape hatch for what stays outside a group: runtime
- * re-assertions re-timing a single pin with a different pull (timer
- * capture/count groups retaking their channel pin).  Everything
- * static belongs in a pin group and pinctrl_apply() instead.
+ * re-assertions re-timing a single pin (timer capture/count groups
+ * retaking their channel pin until they migrate to states).
+ * Everything static belongs in a pin group and pinctrl_apply()
+ * instead.
  *
  * @param bank GPIO bank device (a DT_GPIO* macro), may not be NULL.
  * @param pin  Pin number within the bank.
@@ -116,7 +148,7 @@ int pinctrl_pin_mux(const struct device *bank, unsigned int pin, unsigned int af
 		    unsigned int pull);
 
 /**
- * @brief Apply every generated pin group, once.
+ * @brief Apply every generated pin group's default state, once.
  *
  * The AUTOSAR Port_Init shape: the board calls this in its
  * earliest bring-up (before dt_init_early()), one deterministic
@@ -125,9 +157,8 @@ int pinctrl_pin_mux(const struct device *bank, unsigned int pin, unsigned int af
  * pin-blind.  Defined by the enabled backend's generated group
  * set; a board without pin groups has neither caller nor
  * definition.  Drivers that own pin timing (ethernet RMII
- * ordering) or share pads at runtime (the SD-slot hosts) keep
- * re-applying their own groups -- that is pinctrl_apply()'s job,
- * the Port_SetPinMode role.
+ * ordering) or share pads at runtime (the SD-slot hosts, the timer
+ * state switches) keep applying their own groups.
  *
  * @return 0 on success, else the first failing group's errno.
  */

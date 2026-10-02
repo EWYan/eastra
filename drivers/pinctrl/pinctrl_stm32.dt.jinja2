@@ -1,32 +1,38 @@
 {#
  # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
  #
- # STM32 pin-group ("pinctrl") template: one "st,stm32-pinctrl" node
- # per peripheral pin set, one child per signal:
+ # STM32 pin-group ("pinctrl") template: one "st,stm32-pinctrl"
+ # node per peripheral pin set.  A child carrying a "pin" property
+ # is one signal pad:
  #   bank = <&gpioX> (phandle, resolved to a DT_GPIO* macro at
- #   generation time)   pin = <pin number>   af = <alternate function>
- # Optional per child: pull = <0 none | 1 up | 2 down>,
- # speed = <0..3, enum gpio_speed>, analog = <1> (switch the pad
- # to analog mode instead of an af: ADC/DAC channels).  Each
- # defaults to the group-level property of the same name (af too --
- # the FSMC group fixes af = <12> once for its forty pins); pull
- # further defaults to none, speed to "leave at the controller
- # reset value" (stored as 0; an explicit speed is stored one above
- # its enum value).  Every pin needs af or analog, own or group.
+ #   generation time)   pin = <pin number>   af = <alternate
+ #   function>   analog = <1> (pad to analog mode, ADC/DAC)
+ # Optional per pad: pull = <0 none | 1 up | 2 down>,
+ # speed = <0..3, enum gpio_speed>.  A child with children instead
+ # is a named STATE -- a sibling pin list for pads re-timed at
+ # runtime (the timer groups' "input" state carries the capture
+ # pull-down); a state-ful node must name one "default", and may
+ # set state-level af/pull/speed/analog defaults for its pads.
+ # Defaults resolve pad > state > group; pull further defaults to
+ # none, speed to "leave at the controller reset value" (stored as
+ # 0; an explicit speed is stored one above its enum value).  Every
+ # pad needs af or analog, own or inherited.  The same pad in
+ # several states of one group is the point of states.
  #
- # Peripherals are pin-blind by default: pinctrl_apply_all()
- # below applies every group in the board's earliest bring-up (the
- # AUTOSAR Port_Init shape), and the group name documents which
- # peripheral it feeds.  A peripheral carrying
+ # Peripherals are pin-blind by default: pinctrl_apply_all() below
+ # applies every group's default state in the board's earliest
+ # bring-up (the AUTOSAR Port_Init shape), and the group name
+ # documents which peripheral it feeds.  A peripheral carrying
  # pinctrl-0 = <&label> is the visible exception -- its driver
- # re-applies that group itself (ethernet RMII ordering, the
- # SD-slot session hosts) and resolves the phandle into its config.
+ # applies the group's states itself (ethernet RMII ordering, the
+ # SD-slot session hosts, the timer state switches) and resolves
+ # the phandle into its config.
  #
  # Build-time conflict check: a (bank, pin) pair claimed by two
- # groups -- or twice in one group -- fails the build with #error.
- # Overlapping pin assignments must be resolved in board.dts, not on
- # the bench.  Runtime-only pin sharers (bit-banged drivers muxing
- # plain GPIO) never appear here and are not checked.
+ # groups -- or twice in one state -- fails the build with #error.
+ # Overlapping pin assignments must be resolved in board.dts, not
+ # on the bench.  Runtime-only pin sharers (bit-banged drivers
+ # muxing plain GPIO) never appear here and are not checked.
  #}
 {% set compatible = ["st,stm32-pinctrl"] %}
 {% set phandle_props = ["bank"] %}
@@ -37,28 +43,46 @@
 #include <eas/drivers/pinctrl.h>
 #include <generated/dt_devices.h>
 
-{% set ns = namespace(seen=[]) %}
-{% for n in nodes %}{% for c in n.children %}
-{% set bank = c.props["bank"] %}
-{% set pin = c.props["pin"] %}
-{% set af = c.props["af"] | default(n.props["af"]) %}
-{% set analog = c.props["analog"] | default(n.props["analog"]) | default(0) %}
+{% set ns = namespace(seen={}) %}
+{% for n in nodes %}
+{% set st = [] %}
+{% for c in n.children %}{% if c.props["pin"] is not defined %}{% set _ = st.append(c) %}{% endif %}{% endfor %}
+{% if st and not (st | selectattr("name", "equalto", "default") | list) %}
+#error pinctrl: {{ n.label or n.name }} carries states but no "default" state
+{% endif %}
+{% for c in n.children %}
+{% if c.props["pin"] is defined %}
+{% set s = n %}{% set pins = [c] %}{% set sname = "default" %}
+{% else %}
+{% set s = c %}{% set pins = c.children %}{% set sname = c.name %}
+{% endif %}
+{% for p in pins %}
+{% set bank = p.props["bank"] %}
+{% set pin = p.props["pin"] %}
+{% set af = p.props["af"] | default(s.props["af"]) | default(n.props["af"]) %}
+{% set analog = p.props["analog"] | default(s.props["analog"]) | default(n.props["analog"]) | default(0) %}
 {% set key = bank ~ ":" ~ pin %}
 {% if bank is not defined or pin is not defined or (af is not defined and not analog) %}
-#error pinctrl: {{ n.label or n.name }}/{{ c.name }} lacks bank, pin or af/analog (own or group level)
-{% elif key in ns.seen %}
-#error pinctrl: {{ bank }} pin {{ pin }} ({{ n.label or n.name }}/{{ c.name }}) is already claimed by another pin group -- board.dts overlap
+#error pinctrl: {{ n.label or n.name }}/{{ sname }}/{{ p.name }} lacks bank, pin or af/analog (own or state/group level)
+{% elif key in ns.seen and ns.seen[key] != (n.label or n.name) %}
+#error pinctrl: {{ bank }} pin {{ pin }} ({{ n.label or n.name }}/{{ sname }}/{{ p.name }}) is already claimed by group {{ ns.seen[key] }} -- board.dts overlap
 {% endif %}
-{% set ns.seen = ns.seen + [key] %}
-{% endfor %}{% endfor %}
+{% set _ = ns.seen.update({key: (n.label or n.name)}) %}
+{% endfor %}
+{% endfor %}
+{% endfor %}
 
 {% for n in nodes -%}
-static const struct pinctrl_pin {{ prefix }}_{{ n.unit }}_pins[] = {
-{% for c in n.children %}
-{% set af = c.props["af"] | default(n.props["af"]) %}
-{% set analog = c.props["analog"] | default(n.props["analog"]) | default(0) %}
-{% set pull = c.props["pull"] | default(n.props["pull"]) | default(0) %}
-{% set speed = c.props["speed"] | default(n.props["speed"]) %}
+{% set st = [] %}
+{% for c in n.children %}{% if c.props["pin"] is not defined %}{% set _ = st.append(c) %}{% endif %}{% endfor %}
+{% set ordered = (st | selectattr("name", "equalto", "default") | list) + (st | rejectattr("name", "equalto", "default") | list) if st else [n] %}
+{% for s in ordered %}
+static const struct pinctrl_pin {{ prefix }}_{{ n.unit }}_{{ loop.index0 }}_pins[] = {
+{% for c in (s.children if st else n.children) %}
+{% set af = c.props["af"] | default(s.props["af"]) | default(n.props["af"]) %}
+{% set analog = c.props["analog"] | default(s.props["analog"]) | default(n.props["analog"]) | default(0) %}
+{% set pull = c.props["pull"] | default(s.props["pull"]) | default(n.props["pull"]) | default(0) %}
+{% set speed = c.props["speed"] | default(s.props["speed"]) | default(n.props["speed"]) %}
 {% set fields = [".bank = " ~ c.props["bank"],
                  ".pin = " ~ c.props["pin"]] %}
 {% if af is defined %}{% set _ = fields.append(".af = " ~ af) %}{% endif %}
@@ -69,9 +93,16 @@ static const struct pinctrl_pin {{ prefix }}_{{ n.unit }}_pins[] = {
 {% endfor %}
 };
 
+{% endfor %}
+static const struct pinctrl_state {{ prefix }}_{{ n.unit }}_states[] = {
+{% for s in ordered %}
+	{ .name = "{{ s.name if st else "default" }}", .pins = {{ prefix }}_{{ n.unit }}_{{ loop.index0 }}_pins, .num_pins = {{ (s.children if st else n.children) | length }} },
+{% endfor %}
+};
+
 const struct pinctrl_group {{ prefix }}_{{ n.unit }} = {
-	.pins = {{ prefix }}_{{ n.unit }}_pins,
-	.num_pins = {{ n.children | length }},
+	.states = {{ prefix }}_{{ n.unit }}_states,
+	.num_states = {{ ordered | length }},
 };
 
 {% endfor %}
