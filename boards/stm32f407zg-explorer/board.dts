@@ -1,4 +1,4 @@
-ï»¿/*
+/*
  * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
  */
 
@@ -18,6 +18,8 @@
 
 #include <stm32f4xx/stm32f407.dtsi>
 
+#include "stm32f407zg-explorer-pinctrl.dtsi"
+
 / {
 	model = "ALIENTEK Explorer STM32F407ZGT6";
 	compatible = "alientek,explorer-stm32f407zg", "st,stm32f407";
@@ -36,220 +38,6 @@
 		sdcard1 = &sdio1;
 	};
 
-	/* ---- pinctrl groups ---------------------------------------------
-	 *
-	 * One "st,stm32-pinctrl" node per peripheral pin set, one child
-	 * per signal (bank/pin; af, pull and analog default from the
-	 * group or the enclosing state); the group name documents which
-	 * peripheral it feeds.  The early pinctrl_apply_all() pass
-	 * applies every group's default state before any device inits
-	 * (the AUTOSAR Port_Init shape), so most drivers are pin-blind
-	 * and reference nothing here.  A peripheral carrying
-	 * pinctrl-0 = <&group> is the visible exception: its driver
-	 * applies the group's states itself (eth owns the RMII
-	 * ordering, the SD-slot hosts trade their pins per session,
-	 * the timers switch default/input states).  The generator
-	 * fails the build when two groups claim the same pad.
-	 */
-
-	/* Console UART: PA9/PA10 (AF7) ride the CH340 bridge through
-	 * the P6 jumpers. */
-	usart1_pins: pinctrl-usart1 {
-		compatible = "st,stm32-pinctrl";
-		af = <7>;
-
-		tx { bank = <&gpioa>; pin = <9>; };
-		rx { bank = <&gpioa>; pin = <10>; };
-	};
-
-	/* RMII pins to the onboard YT8512C PHY (TX on GPIOG, AF11):
-	 *   PA1 REF_CLK  PA2 MDIO  PA7 CRS_DV
-	 *   PC1 MDC      PC4 RXD0  PC5 RXD1
-	 *   PG11 TX_EN   PG13 TXD0 PG14 TXD1
-	 */
-	eth0_pins: pinctrl-eth0 {
-		compatible = "st,stm32-pinctrl";
-		af = <11>;
-
-		ref_clk { bank = <&gpioa>; pin = <1>; };
-		mdio { bank = <&gpioa>; pin = <2>; };
-		crs_dv { bank = <&gpioa>; pin = <7>; };
-		mdc { bank = <&gpioc>; pin = <1>; };
-		rxd0 { bank = <&gpioc>; pin = <4>; };
-		rxd1 { bank = <&gpioc>; pin = <5>; };
-		tx_en { bank = <&gpiog>; pin = <11>; };
-		txd0 { bank = <&gpiog>; pin = <13>; };
-		txd1 { bank = <&gpiog>; pin = <14>; };
-	};
-
-	/* I2S2 to the ES8388: LRCK PB12, SCLK PB13, SD PC3, MCLK PC6
-	 * (AF5); PC2 (AF6) is the I2S2ext capture data pin. */
-	i2s2_pins: pinctrl-i2s2 {
-		compatible = "st,stm32-pinctrl";
-		af = <5>;
-
-		lrck { bank = <&gpiob>; pin = <12>; };
-		sclk { bank = <&gpiob>; pin = <13>; };
-		sd { bank = <&gpioc>; pin = <3>; };
-		mclk { bank = <&gpioc>; pin = <6>; };
-		ext-sd { bank = <&gpioc>; pin = <2>; af = <6>; };
-	};
-
-	/* External SRAM behind FSMC (all AF12, pulled up): the
-	 * ALIENTEK Explorer maps the 1 MB 16-bit IS62WV51216 on NE3
-	 * (CS PG10), address window 0x68000000, per the RM0090 AF12
-	 * table:
-	 *   CS  PG10 (NE3), NOE PD4, NWE PD5
-	 *   A0..A5    PF0..PF5
-	 *   A6..A9    PF12..PF15
-	 *   A10..A15  PG0..PG5
-	 *   A16..A18  PD11..PD13
-	 *   NBL0/1    PE0/PE1    (byte lanes -- without these the
-	 *                         SRAM never latches anything)
-	 *   D0..D3    PD14, PD15, PD0, PD1
-	 *   D4..D12   PE7..PE15
-	 *   D13..D15  PD8..PD10 */
-	sram1_pins: pinctrl-sram1 {
-		compatible = "st,stm32-pinctrl";
-		af = <12>;
-		pull = <1>;
-
-		cs { bank = <&gpiog>; pin = <10>; };
-		noe { bank = <&gpiod>; pin = <4>; };
-		nwe { bank = <&gpiod>; pin = <5>; };
-		a0 { bank = <&gpiof>; pin = <0>; };
-		a1 { bank = <&gpiof>; pin = <1>; };
-		a2 { bank = <&gpiof>; pin = <2>; };
-		a3 { bank = <&gpiof>; pin = <3>; };
-		a4 { bank = <&gpiof>; pin = <4>; };
-		a5 { bank = <&gpiof>; pin = <5>; };
-		a6 { bank = <&gpiof>; pin = <12>; };
-		a7 { bank = <&gpiof>; pin = <13>; };
-		a8 { bank = <&gpiof>; pin = <14>; };
-		a9 { bank = <&gpiof>; pin = <15>; };
-		a10 { bank = <&gpiog>; pin = <0>; };
-		a11 { bank = <&gpiog>; pin = <1>; };
-		a12 { bank = <&gpiog>; pin = <2>; };
-		a13 { bank = <&gpiog>; pin = <3>; };
-		a14 { bank = <&gpiog>; pin = <4>; };
-		a15 { bank = <&gpiog>; pin = <5>; };
-		a16 { bank = <&gpiod>; pin = <11>; };
-		a17 { bank = <&gpiod>; pin = <12>; };
-		a18 { bank = <&gpiod>; pin = <13>; };
-		nbl0 { bank = <&gpioe>; pin = <0>; };
-		nbl1 { bank = <&gpioe>; pin = <1>; };
-		d0 { bank = <&gpiod>; pin = <14>; };
-		d1 { bank = <&gpiod>; pin = <15>; };
-		d2 { bank = <&gpiod>; pin = <0>; };
-		d3 { bank = <&gpiod>; pin = <1>; };
-		d4 { bank = <&gpioe>; pin = <7>; };
-		d5 { bank = <&gpioe>; pin = <8>; };
-		d6 { bank = <&gpioe>; pin = <9>; };
-		d7 { bank = <&gpioe>; pin = <10>; };
-		d8 { bank = <&gpioe>; pin = <11>; };
-		d9 { bank = <&gpioe>; pin = <12>; };
-		d10 { bank = <&gpioe>; pin = <13>; };
-		d11 { bank = <&gpioe>; pin = <14>; };
-		d12 { bank = <&gpioe>; pin = <15>; };
-		d13 { bank = <&gpiod>; pin = <8>; };
-		d14 { bank = <&gpiod>; pin = <9>; };
-		d15 { bank = <&gpiod>; pin = <10>; };
-	};
-
-	/* Native SDIO slot pins (AF12, pulled up per the BSP
-	 * convention): CLK PC12, CMD PD2, DAT0..3 PC8..PC11. */
-	sdio1_pins: pinctrl-sdio1 {
-		compatible = "st,stm32-pinctrl";
-		af = <12>;
-		pull = <1>;
-
-		d0 { bank = <&gpioc>; pin = <8>; };
-		d1 { bank = <&gpioc>; pin = <9>; };
-		d2 { bank = <&gpioc>; pin = <10>; };
-		d3 { bank = <&gpioc>; pin = <11>; };
-		clk { bank = <&gpioc>; pin = <12>; };
-		cmd { bank = <&gpiod>; pin = <2>; };
-	};
-
-	/* ADC/DAC pads: analog mode instead of an af.  RP1 the
-	 * potentiometer on PA5 (ADC1_IN5), DAC OUT1 on PA4.  OUT2
-	 * would share PA5 with the ADC -- the overlap check above now
-	 * guards that at build time. */
-	adc1_pins: pinctrl-adc1 {
-		compatible = "st,stm32-pinctrl";
-		analog = <1>;
-
-		pot { bank = <&gpioa>; pin = <5>; };
-	};
-
-	dac1_pins: pinctrl-dac1 {
-		compatible = "st,stm32-pinctrl";
-		analog = <1>;
-
-		out1 { bank = <&gpioa>; pin = <4>; };
-	};
-
-	/* Timer pads, two states each: "default" muxes the channel
-	 * output (AF, group-level default); "input" re-times the same
-	 * pad with a pull-down for pulse capture / counting
-	 * (å®žéªŒ9-3/9-4 -- the WK_UP line reads high only while
-	 * pressed).  The timer driver switches states itself, hence
-	 * the pinctrl-0 references below. */
-	tim2_pins: pinctrl-tim2 {
-		compatible = "st,stm32-pinctrl";
-		af = <1>;
-
-		default {
-			ch1 { bank = <&gpioa>; pin = <0>; };
-		};
-		input {
-			pull = <2>;
-
-			ch1 { bank = <&gpioa>; pin = <0>; };
-		};
-	};
-
-	tim3_pins: pinctrl-tim3 {
-		compatible = "st,stm32-pinctrl";
-		af = <2>;
-
-		default {
-			ch1 { bank = <&gpioa>; pin = <6>; };
-		};
-		input {
-			pull = <2>;
-
-			ch1 { bank = <&gpioa>; pin = <6>; };
-		};
-	};
-
-	tim14_pins: pinctrl-tim14 {
-		compatible = "st,stm32-pinctrl";
-		af = <9>;
-
-		default {
-			ch1 { bank = <&gpiof>; pin = <9>; };
-		};
-		input {
-			pull = <2>;
-
-			ch1 { bank = <&gpiof>; pin = <9>; };
-		};
-	};
-
-	tim9_pins: pinctrl-tim9 {
-		compatible = "st,stm32-pinctrl";
-		af = <3>;
-
-		default {
-			ch2 { bank = <&gpioa>; pin = <3>; };
-		};
-		input {
-			pull = <2>;
-
-			ch2 { bank = <&gpioa>; pin = <3>; };
-		};
-	};
 
 	/* Net-stack buffer pools: one child per size class --
 	 * payload = usable bytes per block (protocol headroom rides on
@@ -465,21 +253,21 @@
  *
  * TIM2: CH1 lands on PA0 (AF1), the WK_UP button line: the
  * capture group measures button pulses the way the official
- * å®žéªŒ9-3 does (pull-down input, high while pressed), the
- * counting group counts them like å®žéªŒ9-4.
+ * ÊµÑé9-3 does (pull-down input, high while pressed), the
+ * counting group counts them like ÊµÑé9-4.
  *
  * TIM3: CH1 on PA6 (AF2) drives the board header for PWM output;
  * the counter's update interrupt doubles as a periodic tick.
  *
  * TIM14: CH1 lands on PF9 (AF9) -- LED0, so PWM duty shows
- * directly as LED0 brightness (the official å®žéªŒ9-2 breathing
+ * directly as LED0 brightness (the official ÊµÑé9-2 breathing
  * setup; that demo picks this exact timer/pin).  polarity-low:
  * LED0 is an active-low sink, so the compare drives the pin low
  * while active and a larger duty means brighter.  'blink' drives
  * the same pin as plain GPIO: run one or the other, not both.
  *
  * TIM9: CH2 lands on PA3 (AF3) -- the board's PWM DAC pin (the
- * official å®žéªŒ23 drives this exact pin).  The PA3 net also rides
+ * official ÊµÑé23 drives this exact pin).  The PA3 net also rides
  * the P4 RS232/RS485 selection: leave P4 unjumped so the
  * transceivers do not drive the pin.
  */
