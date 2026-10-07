@@ -159,8 +159,9 @@ int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout)
 		mutex_maxtaskpriority_update(mutex, cur->sched_priority);
 		if (EAS_MUTEX_WAIT_FOREVER != timeout)
 			ksched_add_to_delay(cur, deadline - eas_tick_get());
-		eas_sched_yield();
+		/* Registered: release before switching away (see sched.c). */
 		eas_exit_critical(key);
+		eas_sched_yield();
 		wakeup = true;
 	}
 
@@ -195,12 +196,14 @@ int eas_mutex_unlock(struct eas_mutex *mutex)
 		}
 
 		mutex_reset(mutex);
-
-		if (switch_required)
-			eas_sched_yield();
 	}
 
+	/* Release before the wake-up switch (see sched.c). */
 	eas_exit_critical(key);
+
+	if (switch_required)
+		eas_sched_yield();
+
 	return 0;
 }
 

@@ -393,6 +393,8 @@ void eas_thread_sleep(uint32_t ms)
 
 	ksched_remove_from_ready(current);
 	ksched_add_to_delay(current, duration);
-	arch_syscall_yield();
+	/* Release the lock before switching away: the kernel IRQ lock
+	 * must never be held across a context switch (see sched.c). */
 	eas_exit_critical(key);
+	arch_syscall_yield();
 }

@@ -19,6 +19,23 @@
  *
  * The ready state is kept static to this translation unit so only
  * the @ref ksched_* interface can touch it.
+ *
+ * Ordering rule for every blocking/wake path in the kernel:
+ * finish the scheduler-list surgery inside the critical section,
+ * then eas_exit_critical(), and only then eas_sched_yield() /
+ * arch_syscall_yield() -- the kernel IRQ lock must never be held
+ * across a context switch, or the mask leaks into whatever thread
+ * runs next (whose first run is not behind a paired exit, so the
+ * leak poisons every later key snapshot; on the tick being gated
+ * by the leaked mask that is a system deadlock -- the ARM64 boot
+ * hang this rule was extracted from).  The unlocked gap between
+ * registration and the switch is safe: a wake-up racing into it
+ * finds the thread fully registered and readied, and the blocking
+ * APIs' retry loops turn it into an immediate successful
+ * re-check.  The architecture ports still clear the mask at the
+ * switch itself (ARMv7-M exception exit tail, ARM64
+ * arm64_exception_exit) as defense-in-depth against ordering
+ * mistakes.
  */
 
 #include <eas/config.h>
@@ -393,11 +410,11 @@ void eas_sched_unlock(void)
 		}
 	}
 
+	eas_exit_critical(key);
+
 	if (need_resched) {
 		eas_sched_yield();
 	}
-
-	eas_exit_critical(key);
 }
 
 bool eas_sched_locked(void)

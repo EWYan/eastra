@@ -72,8 +72,9 @@ int eas_sem_take(struct eas_sem *sem, eas_tick_t timeout)
 		if (EAS_SEM_WAIT_FOREVER != timeout) {
 			ksched_add_to_delay(cur, deadline - eas_tick_get());
 		}
-		eas_sched_yield();
+		/* Registered: release before switching away (see sched.c). */
 		eas_exit_critical(key);
+		eas_sched_yield();
 		wakeup = true;
 	}
 
@@ -115,15 +116,15 @@ static int eas_sem_give_internal(struct eas_sem *sem, bool give_all)
 		switch_required = ksched_wakeup(thread);
 	}
 
-	if (switch_required) {
-		eas_sched_yield();
-	}
-
 	/* The waiter-wake path used to return without this: the IRQ
 	 * key leaked and interrupts stayed disabled after the first
 	 * give with waiters (hidden on the host stub, fatal on
-	 * target). */
+	 * target).  Release before the wake-up switch (see sched.c). */
 	eas_exit_critical(key);
+
+	if (switch_required) {
+		eas_sched_yield();
+	}
 
 	return 0;
 }
