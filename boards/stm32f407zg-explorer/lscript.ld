@@ -91,22 +91,25 @@ SECTIONS
         __bss_end__ = .;
     } > RAM :data
 
-    /* Boot / ISR stack (handlers run on the MSP).  The RAM below
-     * the stack top stays free for static data (.bss growth). */
-    . = ALIGN(8);
-    __isr_stack_bottom__ = .;
-    . += CONFIG_ISR_STACK_SIZE;
-    __isr_stack_top__ = .;
+    /* .bss growth eats the internal RAM budget: without a check a
+     * few hundred bytes of new static data can silently push past
+     * the end of RAM and the first write there faults before the
+     * boot banner can print.  Fail the LINK, not the boot. */
+    ASSERT(__bss_end__ <= (ORIGIN(RAM) + LENGTH(RAM)),
+           ".bss exceeds internal RAM")
 
-    PROVIDE(end = .);
+    .isr_stack (NOLOAD) : ALIGN(8)
+    {
+        __isr_stack_bottom__ = .;
+        . += CONFIG_ISR_STACK_SIZE;   
+        __isr_stack_top__ = .;
+        . = ALIGN(8);
+        __heap_start__ = .;
+    } > CCM :data
 
-    /* The kernel heap lives in the CCM: core-only (no DMA reach
-     * -- nothing in the heap is ever DMA'd; buffers come from the
-     * static nbuf pools or .ext_ram), which frees the whole
-     * internal-RAM leftover for static data.  The kernel only
-     * ever sees __heap_start__/__heap_end__. */
-    __heap_start__ = ORIGIN(CCM);
     __heap_end__   = ORIGIN(CCM) + LENGTH(CCM);
+
+    ASSERT(__heap_start__ < __heap_end__, "ISR stack consumes the whole CCM")
 
     /* External SRAM: buffers placed via section(".ext_ram").
      * Reserved, never initialized (NOLOAD). */
