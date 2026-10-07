@@ -20,8 +20,6 @@
 #include <eas/net/net.h>
 #include <eas/net/net_if.h>
 
-#include <string.h>
-
 struct dlist net_if_list = DLIST_INIT(net_if_list);
 struct net_if *net_if_default = NULL;
 
