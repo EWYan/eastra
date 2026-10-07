@@ -945,7 +945,13 @@ def main():
             ordered = order_init_instances(
                 [i for i in init_insts if i["phase"] == phase]
             )
-            body = ["\tint ret = 0;", "\tint r;", ""]
+            # "int r" is only consumed by the init calls below; an
+            # empty phase must not declare it (-Werror=unused-variable).
+            body = ["\tint ret = 0;"]
+            if ordered:
+                body += ["\tint r;", ""]
+            else:
+                body.append("")
             for i in ordered:
                 call = i["macro"] or f"({i['sym']}.init(&{i['sym']}))"
                 body.append(f"\tr = {call};")
