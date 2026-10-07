@@ -55,6 +55,10 @@
 #include <eas/net/prot.h>
 #include <eas/net/tcp.h>
 
+/* Internal interface (subsys/net): struct tcp_seg and the retry
+ * constants for the timer-driven tests below. */
+#include "tcp.h"
+
 #include "test_assert.h"
 
 EAS_TEST_DEFINE_COUNTER();
@@ -199,7 +203,7 @@ static void test_tcp_reset_cbs(void)
 	test_tcp_rxlen = 0;
 }
 
-__attribute__((unused)) static void test_tcp_passive_handshake(void)
+static void test_tcp_passive_handshake(void)
 {
 	memset(&tcp_fake_dev, 0, sizeof(tcp_fake_dev));
 	net_if_add(&tcp_fake_if, &tcp_fake_dev, NULL, NULL, NET_MAKE_IP(192, 168, 99, 1),
@@ -549,7 +553,7 @@ static void test_tcp_ooo_recv_cb(void *arg, struct tcp_sock *sock, struct nbuf *
 	nbuf_free(nb);
 }
 
-__attribute__((unused)) static void test_tcp_ooo_receive(void)
+static void test_tcp_ooo_receive(void)
 {
 	struct tcp_sock *child = test_tcp_established(0xFFFF);
 	TEST_ASSERT_NOT_NULL(child, "handshake failed");
@@ -575,7 +579,7 @@ __attribute__((unused)) static void test_tcp_ooo_receive(void)
 
 /* A small peer window throttles sends; the queue drains (with a
  * split) as acks slide the window. */
-__attribute__((unused)) static void test_tcp_flow_control(void)
+static void test_tcp_flow_control(void)
 {
 	struct tcp_sock *child = test_tcp_established(600);
 	TEST_ASSERT_NOT_NULL(child, "handshake failed");
@@ -652,6 +656,117 @@ static void test_tcp_active_close(void)
 		   TCP_FIN | TCP_ACK, 2001, test_tcp_child_isn + 2, NULL, 0, 0xFFFF);
 	TEST_ASSERT_EQ(child->state, (long)TCP_TIME_WAIT, "peer fin -> time-wait");
 	printk("  tcp active close OK\n");
+	test_tcp_teardown(child);
+}
+
+/* ---- Timer-driven paths (deadline surgery + manual tcp_tmr) --------------- */
+
+/* Run one tcp_tmr() pass under the net lock.  The net thread polls
+ * the same function every CONFIG_TCP_TMR_INTERVAL_MS (200 ms); the
+ * test windows are milliseconds, far below that, so the deadline
+ * surgery below is what actually fires (assertions tolerate the net
+ * thread racing us to the same outcome). */
+static void tcp_tmr_poll(void)
+{
+	net_lock();
+	tcp_tmr();
+	net_unlock();
+}
+
+/* The tracked head segment of @p sock (asserted non-empty). */
+static struct tcp_seg *tcp_unacked_head(struct tcp_sock *sock)
+{
+	TEST_ASSERT_TRUE(!dlist_is_empty(&sock->unacked), "nothing tracked for retransmit");
+	if (dlist_is_empty(&sock->unacked))
+		return NULL;
+	return dlist_entry(sock->unacked.head.next, struct tcp_seg, node);
+}
+
+/* RTO expiry retransmits the oldest unacked segment. */
+static void test_tcp_timeout_retx(void)
+{
+	struct tcp_sock *child = test_tcp_established(0xFFFF);
+	TEST_ASSERT_NOT_NULL(child, "handshake failed");
+
+	tcp_send(child, "aaaa", 4);
+	struct tcp_seg *seg = tcp_unacked_head(child);
+	if (seg != NULL) {
+		uint32_t saved = test_rtx_count;
+
+		seg->rtx_deadline = eas_tick_get() - 1;
+		tcp_tmr_poll();
+		TEST_ASSERT_GE(test_rtx_count, saved + 1, "expired deadline did not retransmit");
+		TEST_ASSERT_EQ(test_rtx_seq, test_tcp_child_isn + 1u, "wrong segment resent");
+	}
+
+	printk("  tcp timeout retransmit OK\n");
+	test_tcp_teardown(child);
+}
+
+/* Retries exhausted: the connection aborts to CLOSED and drops
+ * every tracked segment. */
+static void test_tcp_rtx_exhaustion(void)
+{
+	struct tcp_sock *child = test_tcp_established(0xFFFF);
+	TEST_ASSERT_NOT_NULL(child, "handshake failed");
+
+	tcp_send(child, "aaaa", 4);
+	struct tcp_seg *seg = tcp_unacked_head(child);
+	if (seg != NULL) {
+		seg->rtx_retries = TCP_DATA_MAX_RETRIES;
+		seg->rtx_deadline = eas_tick_get() - 1;
+	}
+	tcp_tmr_poll();
+	TEST_ASSERT_EQ(child->state, (long)TCP_CLOSED, "exhausted rtx did not abort");
+	TEST_ASSERT_TRUE(dlist_is_empty(&child->unacked), "abort left tracked segments");
+
+	printk("  tcp rtx exhaustion aborts OK\n");
+	test_tcp_teardown(child);
+}
+
+/* Zero peer window: data stays queued and persist probes sample one
+ * byte until the window reopens. */
+static void test_tcp_persist_probe(void)
+{
+	struct tcp_sock *child = test_tcp_established(0 /* peer window closed */);
+	TEST_ASSERT_NOT_NULL(child, "handshake failed");
+
+	tcp_send(child, "pppp", 4);
+	TEST_ASSERT_TRUE(!dlist_is_empty(&child->unsent), "data not queued at zero window");
+
+	child->persist_deadline = eas_tick_get() - 1;
+	tcp_tmr_poll();
+
+	TEST_ASSERT_NOT_NULL(tcp_tx_capture, "no persist probe emitted");
+	if (tcp_tx_capture != NULL) {
+		TEST_ASSERT_EQ(tcp_tx_capture->len - IPv4_HDR_LEN - TCP_HDR_LEN, 1,
+			       "probe did not sample one byte");
+	}
+	/* The queued segment itself stays queued until the window opens. */
+	TEST_ASSERT_TRUE(!dlist_is_empty(&child->unsent), "queued data vanished");
+
+	printk("  tcp zero-window persist probe OK\n");
+	test_tcp_teardown(child);
+}
+
+/* TIME_WAIT dwell expires into CLOSED. */
+static void test_tcp_time_wait_expiry(void)
+{
+	struct tcp_sock *child = test_tcp_established(0xFFFF);
+	TEST_ASSERT_NOT_NULL(child, "handshake failed");
+
+	TEST_ASSERT_EQ(tcp_close(child), NET_ERR_OK, "tcp_close failed");
+	tcp_inject(&tcp_fake_if, TEST_PEER_IP, TEST_OUR_IP, TEST_PEER_PORT, TEST_OUR_PORT, TCP_ACK,
+		   2001, test_tcp_child_isn + 2, NULL, 0, 0xFFFF);
+	tcp_inject(&tcp_fake_if, TEST_PEER_IP, TEST_OUR_IP, TEST_PEER_PORT, TEST_OUR_PORT,
+		   TCP_FIN | TCP_ACK, 2001, test_tcp_child_isn + 2, NULL, 0, 0xFFFF);
+	TEST_ASSERT_EQ(child->state, (long)TCP_TIME_WAIT, "active close did not reach time-wait");
+
+	child->persist_deadline = eas_tick_get() - 1;
+	tcp_tmr_poll();
+	TEST_ASSERT_EQ(child->state, (long)TCP_CLOSED, "time-wait did not expire");
+
+	printk("  tcp time-wait expiry OK\n");
 	test_tcp_teardown(child);
 }
 
@@ -800,11 +915,15 @@ static void test_tcp_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[]
 	test_tcp_rst_syn_sent();
 	test_tcp_rst_no_listener();
 	test_tcp_dup_ack_fast_rtx();
-	/* test_tcp_ooo_receive(); */
+	test_tcp_ooo_receive();
 	test_tcp_flow_control();
 
 	test_tcp_passive_close();
 	test_tcp_active_close();
+	test_tcp_timeout_retx();
+	test_tcp_rtx_exhaustion();
+	test_tcp_persist_probe();
+	test_tcp_time_wait_expiry();
 	test_tcp_client_handshake(peer_ip);
 	test_tcp_server_handshake();
 

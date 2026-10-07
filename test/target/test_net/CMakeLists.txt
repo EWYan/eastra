@@ -5,10 +5,11 @@
 #
 # Standalone shell commands, one library:
 #
-#   test_net  -- unit tests (nbuf, routing, byte order)
-#   test_udp  -- on-wire UDP echo round-trip
-#   test_tcp  -- TCP handshake/data unit tests + on-wire runs
-#   netstress -- on-wire UDP stress (tx / rx / echo, vs. the PC helper)
+#   test_net    -- unit tests (nbuf, routing, byte order)
+#   test_udp    -- on-wire UDP echo round-trip
+#   test_tcp    -- TCP handshake/data unit tests + on-wire runs
+#   test_socket -- BSD socket layer unit tests (needs NET_SOCKET)
+#   netstress   -- on-wire UDP stress (tx / rx / echo, vs. the PC helper)
 #
 # (The ICMP ping command lives in samples/ping.)
 #
@@ -21,6 +22,7 @@ eas_library(eas_test_net
         test_net.c
         test_udp.c
         test_tcp.c
+        test_socket.c
         netstress.c
     CONFIG TEST
     DEPENDS eas_shell
@@ -29,4 +31,5 @@ eas_library(eas_test_net
 target_include_directories(eas_test_net PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${EAS_ROOT}/test/target
+    ${EAS_ROOT}/subsys/net
 )

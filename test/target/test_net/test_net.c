@@ -8,7 +8,11 @@
  *
  * Loopback-free unit checks of the stack plumbing that need no
  * hardware: nbuf push/pull/put semantics, net_if add/route/
- * broadcast, byte-order helpers.
+ * broadcast (gateway semantics included), byte-order helpers,
+ * IPv4 address parsing, IPv4 input validation (bad checksum,
+ * unknown protocol -> ICMP unreachable), ICMP echo replies, UDP
+ * demux and the ARP resolve flow (request, pending queue, reply,
+ * flush).
  *
  * TCP tests (passive handshake unit test + on-wire client/server
  * handshake) live in test_tcp.c as a separate "test_tcp" shell
@@ -22,11 +26,20 @@
 #include <eas/shell.h>
 #include <eas/sys/printk.h>
 
+#include <eas/net/arp.h>
+#include <eas/net/checksum.h>
 #include <eas/net/err.h>
+#include <eas/net/ethernet.h>
 #include <eas/net/ipv4.h>
 #include <eas/net/net.h>
 #include <eas/net/net_if.h>
 #include <eas/net/nbuf.h>
+#include <eas/net/prot.h>
+#include <eas/net/udp.h>
+
+/* Internal interface (subsys/net): ipv4_input() for the injection
+ * tests below. */
+#include "ipv4.h"
 
 #include "test_assert.h"
 
@@ -75,7 +88,7 @@ static void test_nbuf_refcount(void)
 	TEST_ASSERT_NOT_NULL(nb, "nbuf_alloc failed");
 	TEST_ASSERT_EQ(nb->ref, 1, "initial refcount");
 
-	nb->ref++;
+	nbuf_ref(nb);
 	nbuf_free(nb);
 	TEST_ASSERT_EQ(nb->ref, 1, "refcount after one free");
 	nbuf_free(nb);
@@ -99,6 +112,28 @@ static void test_byteorder(void)
 	printk("  byte-order helpers OK\n");
 }
 
+/* ---- IPv4 address parsing ------------------------------------------------ */
+
+static void test_ipv4_parse(void)
+{
+	uint32_t ip = 0;
+
+	TEST_ASSERT_TRUE(ipv4_parse("192.168.50.7", &ip), "valid address rejected");
+	TEST_ASSERT_EQ(ip, (long)NET_MAKE_IP(192, 168, 50, 7), "parsed value wrong");
+
+	TEST_ASSERT_TRUE(ipv4_parse("0.0.0.0", &ip), "all-zero rejected");
+	TEST_ASSERT_EQ(ip, 0L, "all-zero value wrong");
+	TEST_ASSERT_TRUE(ipv4_parse("255.255.255.255", &ip), "all-ones rejected");
+
+	TEST_ASSERT_FALSE(ipv4_parse("192.168.50.256", &ip), "octet > 255 accepted");
+	TEST_ASSERT_FALSE(ipv4_parse("192.168.50", &ip), "three octets accepted");
+	TEST_ASSERT_FALSE(ipv4_parse("192.168.50.7.9", &ip), "five octets accepted");
+	TEST_ASSERT_FALSE(ipv4_parse("192.168..7", &ip), "empty octet accepted");
+	TEST_ASSERT_FALSE(ipv4_parse("a.b.c.d", &ip), "garbage accepted");
+	TEST_ASSERT_FALSE(ipv4_parse("", &ip), "empty string accepted");
+	printk("  ipv4_parse OK\n");
+}
+
 /* ---- net_if routing ----------------------------------------------------- */
 
 static struct device fake_dev;
@@ -111,6 +146,13 @@ static void test_net_if_route(void)
 	 * net_dev is embedded in the net_if). */
 	memset(&fake_dev, 0, sizeof(fake_dev));
 
+	/* Any pre-existing interface (e.g. a live e1000), captured
+	 * BEFORE the fake joins the list: it is quarantined (set down)
+	 * for the off-subnet cases below, where its configured gateway
+	 * would legitimately serve the route.  NULL on NIC-less boards
+	 * -- set_up/down are no-ops then. */
+	struct net_if *real_if = net_if_first();
+
 	/* First registered interface becomes the default automatically. */
 	TEST_ASSERT_NULL(net_if_get_by_dev(&fake_dev), "no iface bound yet");
 	net_if_add(&fake_if, &fake_dev, NULL, NULL, NET_MAKE_IP(192, 168, 50, 1),
@@ -120,14 +162,35 @@ static void test_net_if_route(void)
 
 	net_if_set_up(&fake_if);
 
-	/* On-subnet destination routes to our only interface. */
+	/* On-subnet destination routes to our only interface, and the
+	 * next hop for ARP is the destination itself. */
 	struct net_if *r = ipv4_route(NET_MAKE_IP(192, 168, 50, 77));
 	TEST_ASSERT_NOT_NULL(r, "no route to on-subnet dst");
 	TEST_ASSERT_EQ(r, (long)&fake_if, "on-subnet dst routed elsewhere");
+	TEST_ASSERT_EQ(ipv4_nexthop(&fake_if, NET_MAKE_IP(192, 168, 50, 77)),
+		       (long)NET_MAKE_IP(192, 168, 50, 77), "on-subnet nexthop not the dst");
 
-	/* Off-subnet destination falls back to the default interface. */
+	/* Quarantine the pre-existing interface for the off-subnet
+	 * cases: the fake interface must own the routing table alone
+	 * for the assertions below. */
+	net_if_set_down(real_if);
+
+	/* Off-subnet needs a gateway: without one there is no route
+	 * (ARPing the unreachable remote would hang forever). */
 	r = ipv4_route(NET_MAKE_IP(8, 8, 8, 8));
-	TEST_ASSERT_NOT_NULL(r, "no default route");
+	TEST_ASSERT_NULL(r, "off-subnet routed without a gateway");
+
+	/* With a gateway set: off-subnet routes through this interface
+	 * and the next hop for ARP is the gateway, not the remote. */
+	fake_if.gw = NET_MAKE_IP(192, 168, 50, 254);
+	r = ipv4_route(NET_MAKE_IP(8, 8, 8, 8));
+	TEST_ASSERT_NOT_NULL(r, "no off-subnet route via gateway");
+	TEST_ASSERT_EQ(r, (long)&fake_if, "off-subnet routed elsewhere");
+	TEST_ASSERT_EQ(ipv4_nexthop(&fake_if, NET_MAKE_IP(8, 8, 8, 8)),
+		       (long)NET_MAKE_IP(192, 168, 50, 254), "off-subnet nexthop not the gw");
+	fake_if.gw = 0;
+
+	net_if_set_up(real_if);
 
 	/* Directed broadcast for our subnet. */
 	TEST_ASSERT_TRUE(ipv4_is_broadcast(&fake_if, NET_MAKE_IP(192, 168, 50, 255)),
@@ -151,6 +214,338 @@ static void test_net_if_route(void)
 	printk("  net_if route/broadcast OK\n");
 }
 
+/* ---- Raw-IP fake interface: IPv4 input validation, ICMP, UDP ------------- */
+
+static struct device ip_fake_dev;
+static struct net_if ip_fake_if;
+static struct nbuf *ip_tx_capture;
+static uint32_t ip_tx_count;
+
+static net_err_t ip_fake_output(struct net_if *iface, struct nbuf *nb, uint32_t dst_ip)
+{
+	(void)iface;
+	(void)dst_ip;
+	if (ip_tx_capture != NULL)
+		nbuf_free(ip_tx_capture);
+	nbuf_ref(nb);
+	ip_tx_capture = nb;
+	ip_tx_count++;
+	nbuf_free(nb);
+	return NET_ERR_OK;
+}
+
+static void ip_fake_setup(uint32_t our_ip)
+{
+	memset(&ip_fake_dev, 0, sizeof(ip_fake_dev));
+	net_if_add(&ip_fake_if, &ip_fake_dev, NULL, NULL, our_ip, NET_MAKE_IP(255, 255, 255, 0), 0);
+	net_if_set_up(&ip_fake_if);
+	ip_fake_if.link_flags = 0;
+	ip_fake_if.output = ip_fake_output;
+}
+
+static void ip_fake_teardown(void)
+{
+	if (ip_tx_capture != NULL) {
+		nbuf_free(ip_tx_capture);
+		ip_tx_capture = NULL;
+	}
+	net_if_remove(&ip_fake_if);
+}
+
+/* Build one IPv4 packet around @p l4 and feed it to ipv4_input() on
+ * the fake interface under the net lock.  @p break_checksum flips
+ * one header-checksum bit to forge corruption. */
+static void ip_inject(uint32_t src, uint32_t dst, uint8_t proto, const void *l4, uint16_t l4_len,
+		      bool break_checksum)
+{
+	uint16_t ip_len = (uint16_t)(IPv4_HDR_LEN + l4_len);
+	struct nbuf *nb = nbuf_alloc(0, ip_len);
+	TEST_ASSERT_NOT_NULL(nb, "inject nbuf_alloc failed");
+
+	struct ipv4_hdr *ip = nbuf_put(nb, IPv4_HDR_LEN);
+	ip->ver_ihl = (4u << 4) | 5u;
+	ip->tos = 0;
+	ip->tot_len = net_htons(ip_len);
+	ip->id = 0;
+	ip->frag_off = 0;
+	ip->ttl = 64;
+	ip->proto = proto;
+	ip->chksum = 0;
+	ip->src = src;
+	ip->dst = dst;
+	ip->chksum = net_chksum_ip(ip, IPv4_HDR_LEN);
+	if (break_checksum)
+		ip->chksum ^= 0x5555u;
+	if (l4_len > 0)
+		memcpy(nbuf_put(nb, l4_len), l4, l4_len);
+
+	net_lock();
+	ipv4_input(nb, &ip_fake_if);
+	net_unlock();
+}
+
+static void test_ipv4_input_negative(void)
+{
+	ip_fake_setup(NET_MAKE_IP(192, 168, 77, 1));
+	uint32_t peer = NET_MAKE_IP(192, 168, 77, 7);
+	uint8_t junk[4] = {0xDE, 0xAD, 0xBE, 0xEF};
+	uint32_t saved = ip_tx_count;
+
+	/* Corrupted header checksum: dropped silently (no ICMP, no
+	 * crash). */
+	ip_inject(peer, NET_MAKE_IP(192, 168, 77, 1), 200, junk, sizeof(junk), true);
+	TEST_ASSERT_EQ(ip_tx_count, saved, "corrupt checksum got a response");
+
+	/* Unknown transport protocol: answered with ICMP destination
+	 * unreachable (code 2, protocol unreachable). */
+	ip_inject(peer, NET_MAKE_IP(192, 168, 77, 1), 200, junk, sizeof(junk), false);
+	TEST_ASSERT_EQ(ip_tx_count, saved + 1, "unknown proto not answered");
+	if (ip_tx_capture != NULL) {
+		struct ipv4_hdr *ip = nbuf_data(ip_tx_capture, 0);
+		TEST_ASSERT_EQ(ip->proto, (long)IPv4_PROTO_ICMP, "reply not ICMP");
+		struct icmp_hdr *icmp = nbuf_data(ip_tx_capture, IPv4_HDR_LEN);
+		TEST_ASSERT_NOT_NULL(icmp, "reply too short for ICMP header");
+		if (icmp != NULL)
+			TEST_ASSERT_EQ(icmp->type, (long)ICMP_TYPE_DST_UNREACH,
+				       "reply not dst-unreach");
+	}
+
+	ip_fake_teardown();
+	printk("  ipv4 input validation OK\n");
+}
+
+static void test_icmp_echo(void)
+{
+	ip_fake_setup(NET_MAKE_IP(192, 168, 77, 1));
+	uint32_t peer = NET_MAKE_IP(192, 168, 77, 7);
+
+	/* Echo request: id 0x1234, seq 7, 4-byte payload. */
+	uint8_t req[ICMP_ECHO_HDR_LEN + 4];
+	struct icmp_echo_hdr *echo = (struct icmp_echo_hdr *)req;
+
+	echo->type = 8; /* echo request */
+	echo->code = 0;
+	echo->chksum = 0;
+	echo->id = net_htons(0x1234);
+	echo->seq = net_htons(7);
+	memcpy(req + ICMP_ECHO_HDR_LEN, "ping", 4);
+	echo->chksum = net_chksum(req, sizeof(req));
+
+	ip_inject(peer, NET_MAKE_IP(192, 168, 77, 1), IPv4_PROTO_ICMP, req, sizeof(req), false);
+
+	TEST_ASSERT_NOT_NULL(ip_tx_capture, "no echo reply emitted");
+	if (ip_tx_capture != NULL) {
+		struct ipv4_hdr *ip = nbuf_data(ip_tx_capture, 0);
+		TEST_ASSERT_EQ(ip->proto, (long)IPv4_PROTO_ICMP, "reply not ICMP");
+		struct icmp_echo_hdr *rep = nbuf_data(ip_tx_capture, IPv4_HDR_LEN);
+		TEST_ASSERT_NOT_NULL(rep, "reply too short");
+		if (rep != NULL) {
+			TEST_ASSERT_EQ(rep->type, (long)ICMP_TYPE_ECHO_REPLY,
+				       "reply type not echo-reply");
+			TEST_ASSERT_EQ(net_ntohs(rep->id), 0x1234, "reply id mismatch");
+			TEST_ASSERT_EQ(net_ntohs(rep->seq), 7, "reply seq mismatch");
+			TEST_ASSERT_EQ(
+				memcmp(nbuf_data(ip_tx_capture,
+						 (uint16_t)(IPv4_HDR_LEN + ICMP_ECHO_HDR_LEN)),
+				       "ping", 4),
+				0, "reply payload mismatch");
+		}
+	}
+
+	ip_fake_teardown();
+	printk("  icmp echo reply OK\n");
+}
+
+static volatile bool udp_got;
+static char udp_rxbuf[16];
+static uint16_t udp_rxlen;
+static uint32_t udp_rx_src;
+static uint16_t udp_rx_port;
+
+static void udp_unit_recv(void *arg, struct udp_sock *sock, struct nbuf *nb, uint32_t src_ip,
+			  uint16_t src_port)
+{
+	(void)arg;
+	(void)sock;
+	size_t n = nb->len;
+
+	if (n > sizeof(udp_rxbuf))
+		n = sizeof(udp_rxbuf);
+	memcpy(udp_rxbuf, nb->payload, n);
+	udp_rxlen = (uint16_t)n;
+	udp_rx_src = src_ip;
+	udp_rx_port = src_port;
+	udp_got = true;
+	nbuf_free(nb);
+}
+
+static void test_udp_demux(void)
+{
+	ip_fake_setup(NET_MAKE_IP(192, 168, 77, 1));
+	uint32_t peer = NET_MAKE_IP(192, 168, 77, 7);
+
+	struct udp_sock *sock = udp_new();
+	TEST_ASSERT_NOT_NULL(sock, "udp_new failed");
+	TEST_ASSERT_EQ(udp_bind(sock, NET_MAKE_IP(192, 168, 77, 1), 7777), NET_ERR_OK,
+		       "udp_bind failed");
+	udp_recv(sock, udp_unit_recv, NULL);
+
+	/* Datagram for our port: delivered with sender and payload. */
+	uint8_t dg[UDP_HDR_LEN + 7];
+	struct udp_hdr *udp = (struct udp_hdr *)dg;
+
+	udp->src_port = net_htons(5555);
+	udp->dst_port = net_htons(7777);
+	udp->len = net_htons(sizeof(dg));
+	udp->chksum = 0; /* none: legal on IPv4 */
+	memcpy(dg + UDP_HDR_LEN, "udp-ok", 7);
+
+	udp_got = false;
+	ip_inject(peer, NET_MAKE_IP(192, 168, 77, 1), IPv4_PROTO_UDP, dg, sizeof(dg), false);
+	TEST_ASSERT_TRUE(udp_got, "datagram not delivered");
+	TEST_ASSERT_EQ(udp_rxlen, 7, "payload length wrong");
+	TEST_ASSERT_EQ(memcmp(udp_rxbuf, "udp-ok", 7), 0, "payload mismatch (truncated)");
+	TEST_ASSERT_EQ(udp_rx_src, (long)peer, "source ip not passed");
+	TEST_ASSERT_EQ(udp_rx_port, 5555, "source port not passed");
+
+	/* Datagram for an unbound port: dropped silently. */
+	udp->dst_port = net_htons(9999);
+	udp_got = false;
+	ip_inject(peer, NET_MAKE_IP(192, 168, 77, 1), IPv4_PROTO_UDP, dg, sizeof(dg), false);
+	TEST_ASSERT_FALSE(udp_got, "unbound port delivered");
+
+	udp_remove(sock);
+	ip_fake_teardown();
+	printk("  udp demux OK\n");
+}
+
+/* ---- ARP resolve flow (Ethernet-level fake interface) -------------------- */
+
+static struct device arp_fake_dev;
+static struct net_if arp_fake_if;
+static struct nbuf *arp_tx_capture; /* complete Ethernet frames */
+static uint32_t arp_tx_count;
+
+static net_err_t arp_fake_dev_output(const struct device *dev, const void *buf, size_t len)
+{
+	(void)dev;
+	struct nbuf *nb = nbuf_alloc(0, (uint16_t)len);
+
+	if (nb == NULL)
+		return NET_ERR_MEM;
+	memcpy(nbuf_put(nb, (uint16_t)len), buf, len);
+	if (arp_tx_capture != NULL)
+		nbuf_free(arp_tx_capture);
+	arp_tx_capture = nb;
+	arp_tx_count++;
+	return NET_ERR_OK;
+}
+
+static void test_arp_resolve(void)
+{
+	memset(&arp_fake_dev, 0, sizeof(arp_fake_dev));
+	net_if_add(&arp_fake_if, &arp_fake_dev, NULL, NULL, NET_MAKE_IP(192, 168, 88, 1),
+		   NET_MAKE_IP(255, 255, 255, 0), 0);
+	net_if_set_up(&arp_fake_if);
+
+	/* Ethernet link layer on the fake interface. */
+	arp_fake_if.link_flags |= NET_IF_FLAG_ETHERNET;
+	uint8_t our_mac[ETH_ADDR_LEN] = {0x02, 0x00, 0x00, 0x00, 0x88, 0x01};
+
+	memset(arp_fake_if.hwaddr, 0, sizeof(arp_fake_if.hwaddr));
+	memcpy(arp_fake_if.hwaddr, our_mac, ETH_ADDR_LEN);
+	arp_fake_if.hwaddr_len = NET_IF_MAC_LEN;
+	arp_fake_if.mtu = 1500;
+	arp_fake_if.output = arp_output;
+	arp_fake_if.dev_output = arp_fake_dev_output;
+
+	uint32_t peer_ip = NET_MAKE_IP(192, 168, 88, 7);
+	uint8_t peer_mac[ETH_ADDR_LEN] = {0x02, 0x00, 0x00, 0x00, 0x88, 0x07};
+	uint8_t mac[ETH_ADDR_LEN];
+
+	/* Cache miss: no mapping yet. */
+	memset(mac, 0, sizeof(mac));
+	TEST_ASSERT_FALSE(arp_lookup(&arp_fake_if, peer_ip, mac), "lookup hit an empty cache");
+
+	/* Sending through ARP: the packet parks on the pending queue and
+	 * a broadcast request goes out.  Real TX packets carry
+	 * NET_NBUF_HEADROOM so the flush can push the Ethernet header. */
+	struct nbuf *pkt = nbuf_alloc(NET_NBUF_HEADROOM, 4);
+	TEST_ASSERT_NOT_NULL(pkt, "pending nbuf_alloc failed");
+	memcpy(nbuf_put(pkt, 4), "TEST", 4);
+
+	uint32_t saved = arp_tx_count;
+	TEST_ASSERT_EQ(arp_output(&arp_fake_if, pkt, peer_ip), NET_ERR_OK, "arp_output failed");
+	TEST_ASSERT_EQ(arp_tx_count, saved + 1, "no arp request emitted");
+	TEST_ASSERT_NOT_NULL(arp_tx_capture, "arp request not captured");
+	if (arp_tx_capture != NULL) {
+		struct eth_hdr *eth = nbuf_data(arp_tx_capture, 0);
+		TEST_ASSERT_EQ(net_ntohs(eth->type), (long)ETH_TYPE_ARP, "request not ARP");
+		struct etharp_hdr *req = nbuf_data(arp_tx_capture, ETH_HDR_LEN);
+		TEST_ASSERT_NOT_NULL(req, "request too short");
+		if (req != NULL) {
+			TEST_ASSERT_EQ(net_ntohs(req->opcode), (long)ARP_REQUEST,
+				       "emitted frame not a request");
+			TEST_ASSERT_EQ(req->dipaddr, (long)peer_ip, "request target ip wrong");
+		}
+	}
+
+	/* Still unresolved: the mapping must not appear before the
+	 * reply. */
+	memset(mac, 0, sizeof(mac));
+	TEST_ASSERT_FALSE(arp_lookup(&arp_fake_if, peer_ip, mac), "pending entry counted stable");
+
+	/* Reply: the entry flips STABLE and the parked packet goes out
+	 * as a complete Ethernet frame. */
+	uint8_t frame[ETH_HDR_LEN + sizeof(struct etharp_hdr)];
+	struct eth_hdr *eth = (struct eth_hdr *)frame;
+	struct etharp_hdr *rep = (struct etharp_hdr *)(frame + ETH_HDR_LEN);
+
+	memset(frame, 0, sizeof(frame));
+	memcpy(eth->dst, our_mac, ETH_ADDR_LEN);
+	memcpy(eth->src, peer_mac, ETH_ADDR_LEN);
+	eth->type = net_htons(ETH_TYPE_ARP);
+	rep->hwtype = net_htons(ARP_HW_ETHERNET);
+	rep->proto = net_htons(ETH_TYPE_IPv4);
+	rep->hwlen = ETH_ADDR_LEN;
+	rep->protolen = 4;
+	rep->opcode = net_htons(ARP_REPLY);
+	memcpy(rep->shwaddr, peer_mac, ETH_ADDR_LEN);
+	rep->sipaddr = peer_ip;
+	memcpy(rep->dhwaddr, our_mac, ETH_ADDR_LEN);
+	rep->dipaddr = NET_MAKE_IP(192, 168, 88, 1);
+
+	struct nbuf *rx = nbuf_alloc(0, sizeof(frame));
+	TEST_ASSERT_NOT_NULL(rx, "reply nbuf_alloc failed");
+	memcpy(nbuf_put(rx, sizeof(frame)), frame, sizeof(frame));
+
+	saved = arp_tx_count;
+	net_lock();
+	net_ethernet_in(rx, &arp_fake_if);
+	net_unlock();
+
+	TEST_ASSERT_EQ(arp_tx_count, saved + 1, "pending packet not flushed");
+	if (arp_tx_capture != NULL) {
+		struct eth_hdr *out = nbuf_data(arp_tx_capture, 0);
+		TEST_ASSERT_EQ(net_ntohs(out->type), (long)ETH_TYPE_IPv4, "flushed frame not IPv4");
+		TEST_ASSERT_EQ(memcmp(out->dst, peer_mac, ETH_ADDR_LEN), 0,
+			       "flushed frame not to the resolved mac");
+		TEST_ASSERT_EQ(memcmp(nbuf_data(arp_tx_capture, ETH_HDR_LEN), "TEST", 4), 0,
+			       "flushed payload wrong");
+	}
+
+	memset(mac, 0, sizeof(mac));
+	TEST_ASSERT_TRUE(arp_lookup(&arp_fake_if, peer_ip, mac), "stable entry not found");
+	TEST_ASSERT_EQ(memcmp(mac, peer_mac, ETH_ADDR_LEN), 0, "resolved mac wrong");
+
+	if (arp_tx_capture != NULL) {
+		nbuf_free(arp_tx_capture);
+		arp_tx_capture = NULL;
+	}
+	net_if_remove(&arp_fake_if);
+	printk("  arp resolve flow OK\n");
+}
+
 /* ---- suite entry --------------------------------------------------------- */
 
 static void test_net_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
@@ -166,7 +561,12 @@ static void test_net_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[]
 	test_nbuf_put_push_pull();
 	test_nbuf_refcount();
 	test_byteorder();
+	test_ipv4_parse();
 	test_net_if_route();
+	test_ipv4_input_negative();
+	test_icmp_echo();
+	test_udp_demux();
+	test_arp_resolve();
 
 	if (EAS_TEST_FAILURES() == 0)
 		printk("\n[test_net] ALL PASSED\n");
