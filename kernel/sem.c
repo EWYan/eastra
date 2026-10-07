@@ -119,6 +119,12 @@ static int eas_sem_give_internal(struct eas_sem *sem, bool give_all)
 		eas_sched_yield();
 	}
 
+	/* The waiter-wake path used to return without this: the IRQ
+	 * key leaked and interrupts stayed disabled after the first
+	 * give with waiters (hidden on the host stub, fatal on
+	 * target). */
+	eas_exit_critical(key);
+
 	return 0;
 }
 
