@@ -27,7 +27,7 @@
  */
 
 #include <generated/autoconf.h>
-#include "armv7m.h"
+#include "cortexm.h"
 
     .syntax unified
     .thumb
@@ -49,13 +49,13 @@ Reset_Handler:
     /* Point VTOR at the table's link address; some cores (and
      * gdb loads) reset with a stale VTOR even with the alias. */
     ldr r0, =g_vector_table
-    ldr r1, =ARMV7M_SCB_VTOR
+    ldr r1, =CORTEXM_SCB_VTOR
     str r0, [r1]
 
     /* PendSV and SysTick at the lowest priority so PendSV can never
      * preempt another handler -- it must tail-chain on exception
      * return to thread mode (SHPR3 byte 2 = PendSV, byte 3 = SysTick). */
-    ldr r1, =ARMV7M_SCB_SHPR3
+    ldr r1, =CORTEXM_SCB_SHPR3
     ldr r0, [r1]
     ldr r2, =0xFFFF0000
     orrs r0, r0, r2
@@ -66,9 +66,9 @@ Reset_Handler:
      * instruction with intermediate zero quotients as part of its
      * long-division algorithm, which would fault if the trap were
      * left enabled. */
-    ldr r1, =ARMV7M_SCB_CCR
+    ldr r1, =CORTEXM_SCB_CCR
     ldr r0, [r1]
-    bic r0, r0, #ARMV7M_CCR_DIV_0_TRP
+    bic r0, r0, #CORTEXM_CCR_DIV_0_TRP
     str r0, [r1]
 
 #ifdef CONFIG_ARMV8_M

@@ -18,24 +18,24 @@
 #include <eas/syscall.h>
 #include <eas/sys/printk.h>
 
-#include "armv7m.h"
+#include "cortexm.h"
 #ifdef CONFIG_ARMV8_M
 #include "armv8m.h"
 #endif
-#include "armv7m_context.h"
-#include "armv7m_irq.h"
+#include "cortexm_context.h"
+#include "cortexm_irq.h"
 
 #include "sched.h"
 
 /* ---------------- SVC / syscall --------------------------------- */
 
-void armv7m_svc_dispatch(uint32_t *frame)
+void cortexm_svc_dispatch(uint32_t *frame)
 {
 	/* The asm entry passes the stacked basic frame; the syscall
 	 * number rides r3 and the argument r0 (see syscall.c).
 	 * Hardware stacks the return pc past the svc instruction, so
 	 * no fixup is needed here. */
-	uint32_t nr = frame[ARMV7M_HW_R3];
+	uint32_t nr = frame[CORTEXM_HW_R3];
 
 	g_isr_nest_count++;
 
@@ -44,7 +44,7 @@ void armv7m_svc_dispatch(uint32_t *frame)
 			ksched_resched();
 			break;
 		case EAS_SYS_START:
-			g_switch_target = (struct eas_thread *)frame[ARMV7M_HW_R0];
+			g_switch_target = (struct eas_thread *)frame[CORTEXM_HW_R0];
 			break;
 		default:
 			printk("[arm] unknown syscall %u\n", nr);
@@ -56,7 +56,7 @@ void armv7m_svc_dispatch(uint32_t *frame)
 
 /* ---------------- SysTick --------------------------------------- */
 
-void armv7m_systick_dispatch(void)
+void cortexm_systick_dispatch(void)
 {
 	g_isr_nest_count++;
 	eas_irq_dispatch(EAS_IRQ_ARM_SYS_TICK);
@@ -65,7 +65,7 @@ void armv7m_systick_dispatch(void)
 
 /* ---------------- external interrupts --------------------------- */
 
-void armv7m_irq_dispatch(unsigned int hw_irq)
+void cortexm_irq_dispatch(unsigned int hw_irq)
 {
 	g_isr_nest_count++;
 	eas_irq_dispatch(EAS_IRQ_ARM_EXT_BASE + hw_irq);
@@ -79,19 +79,19 @@ void armv7m_irq_dispatch(unsigned int hw_irq)
  * asm entry which stack holds the frame (already resolved, passed
  * as @p frame).
  */
-void armv7m_fault(uint32_t *frame, uint32_t exc_return)
+void cortexm_fault(uint32_t *frame, uint32_t exc_return)
 {
-	uint32_t cfsr = sys_read32(ARMV7M_SCB_CFSR);
-	uint32_t hfsr = sys_read32(ARMV7M_SCB_HFSR);
+	uint32_t cfsr = sys_read32(CORTEXM_SCB_CFSR);
+	uint32_t hfsr = sys_read32(CORTEXM_SCB_HFSR);
 
 	printk("\n[arm] fault: exc_return=%08x\n", exc_return);
-	printk("[arm] pc=%08x lr=%08x xpsr=%08x\n", frame[ARMV7M_HW_PC], frame[ARMV7M_HW_LR],
-	       frame[ARMV7M_HW_PSR]);
-	printk("[arm] r0=%08x r1=%08x r2=%08x r3=%08x r12=%08x\n", frame[ARMV7M_HW_R0],
-	       frame[ARMV7M_HW_R1], frame[ARMV7M_HW_R2], frame[ARMV7M_HW_R3],
-	       frame[ARMV7M_HW_R12]);
+	printk("[arm] pc=%08x lr=%08x xpsr=%08x\n", frame[CORTEXM_HW_PC], frame[CORTEXM_HW_LR],
+	       frame[CORTEXM_HW_PSR]);
+	printk("[arm] r0=%08x r1=%08x r2=%08x r3=%08x r12=%08x\n", frame[CORTEXM_HW_R0],
+	       frame[CORTEXM_HW_R1], frame[CORTEXM_HW_R2], frame[CORTEXM_HW_R3],
+	       frame[CORTEXM_HW_R12]);
 	printk("[arm] frame=%08x cfsr=%08x hfsr=%08x bfar=%08x mmfar=%08x\n", (uint32_t)frame, cfsr,
-	       hfsr, sys_read32(ARMV7M_SCB_BFAR), sys_read32(ARMV7M_SCB_MMFAR));
+	       hfsr, sys_read32(CORTEXM_SCB_BFAR), sys_read32(CORTEXM_SCB_MMFAR));
 #ifdef CONFIG_ARMV8_M
 	/* v8-M Mainline: the secure-fault status is the only fault
 	 * class CFSR does not cover; interesting even on a kernel

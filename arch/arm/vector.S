@@ -21,7 +21,7 @@
  * Entries 16.. carry the NVIC external interrupts, one stub per line
  * in .text (vector entries must be addresses, never inline code):
  * each stub loads its 0-based line number into r0 and funnels into
- * armv7m_irq_common, which calls the C dispatcher (trap.c) and
+ * cortexm_irq_common, which calls the C dispatcher (trap.c) and
  * rejoins the shared exception exit tail.
  *
  * Context switching follows the canonical Cortex-M scheme: the C
@@ -56,7 +56,7 @@
  */
 
 #include <generated/autoconf.h>
-#include "armv7m.h"
+#include "cortexm.h"
 
     .syntax unified
     .thumb
@@ -64,10 +64,10 @@
     .extern __isr_stack_top__
     .extern g_current_thread
     .extern g_switch_target
-    .extern armv7m_svc_dispatch
-    .extern armv7m_irq_dispatch
-    .extern armv7m_systick_dispatch
-    .extern armv7m_fault
+    .extern cortexm_svc_dispatch
+    .extern cortexm_irq_dispatch
+    .extern cortexm_systick_dispatch
+    .extern cortexm_fault
 
 /* ---------------- vector table -------------------------------- */
 
@@ -78,12 +78,12 @@ g_vector_table:
     .word __isr_stack_top__
     .word Reset_Handler              /*  1 reset                  */
     .word NMI_Handler                /*  2 NMI                    */
-    .word armv7m_fault_asm           /*  3 hard fault             */
-    .word armv7m_fault_asm           /*  4 memmanage              */
-    .word armv7m_fault_asm           /*  5 bus fault              */
-    .word armv7m_fault_asm           /*  6 usage fault            */
+    .word cortexm_fault_asm           /*  3 hard fault             */
+    .word cortexm_fault_asm           /*  4 memmanage              */
+    .word cortexm_fault_asm           /*  5 bus fault              */
+    .word cortexm_fault_asm           /*  6 usage fault            */
 #ifdef CONFIG_ARMV8_M
-    .word armv7m_fault_asm           /*  7 secure fault (v8-M)    */
+    .word cortexm_fault_asm           /*  7 secure fault (v8-M)    */
 #else
     .word 0                          /*  7                        */
 #endif
@@ -197,7 +197,7 @@ g_vector_table:
     .thumb_func
 irq_\n:
     movs r0, #\n
-    b armv7m_irq_common
+    b cortexm_irq_common
     .endm
 
     IRQ_STUB 0
@@ -284,10 +284,10 @@ irq_\n:
     IRQ_STUB 81
 
     .thumb_func
-armv7m_irq_common:
+cortexm_irq_common:
     push {lr}
-    bl armv7m_irq_dispatch
-    b armv7m_exit_tail
+    bl cortexm_irq_dispatch
+    b cortexm_exit_tail
 
 /* ---------------- SVC / syscall --------------------------------- */
 
@@ -303,8 +303,8 @@ SVC_Handler:
     mrseq r0, msp
     mrsne r0, psp
     push {lr}
-    bl armv7m_svc_dispatch
-    b armv7m_exit_tail
+    bl cortexm_svc_dispatch
+    b cortexm_exit_tail
 
 /* ---------------- PendSV / context switch ----------------------- */
 
@@ -333,7 +333,7 @@ PendSV_Handler:
 3:
     /* Consume the switch request.  A PendSV can also fire with
      * g_switch_target == NULL: ICSR PENDSVSET is level-latched
-     * between the write in armv7m_exit_tail and the actual entry,
+     * between the write in cortexm_exit_tail and the actual entry,
      * so a second request can already be pending again after the
      * first one consumed the target (e.g. back-to-back SysTicks).
      * Running the switch with a NULL target would dereference it
@@ -352,7 +352,7 @@ PendSV_Handler:
     msr psp, r0
 
     /* Always resume thread mode on the PSP with a basic frame. */
-    ldr lr, =ARMV7M_EXC_RETURN_THREAD_PSP
+    ldr lr, =CORTEXM_EXC_RETURN_THREAD_PSP
     bx lr
 
 4:
@@ -368,8 +368,8 @@ PendSV_Handler:
     .thumb_func
 SysTick_Handler:
     push {lr}
-    bl armv7m_systick_dispatch
-    b armv7m_exit_tail
+    bl cortexm_systick_dispatch
+    b cortexm_exit_tail
 
 /* ---------------- shared exception exit ------------------------- */
 
@@ -393,12 +393,12 @@ SysTick_Handler:
  * thread is resumed next time).
  */
     .thumb_func
-armv7m_exit_tail:
+cortexm_exit_tail:
     ldr r1, =g_switch_target
     ldr r1, [r1]
     cbz r1, 1f
-    ldr r2, =ARMV7M_SCB_ICSR
-    ldr r3, =ARMV7M_ICSR_PENDSVSET
+    ldr r2, =CORTEXM_SCB_ICSR
+    ldr r3, =CORTEXM_ICSR_PENDSVSET
     str r3, [r2]
     movs r0, #0
     cpsie i
@@ -425,15 +425,15 @@ DebugMon_Handler:
  * thread context, MSP for faults inside handlers/boot), pass it and
  * the EXC_RETURN to the C printer, which never returns.
  */
-    .global armv7m_fault_asm
-    .type armv7m_fault_asm, %function
+    .global cortexm_fault_asm
+    .type cortexm_fault_asm, %function
     .thumb_func
-armv7m_fault_asm:
+cortexm_fault_asm:
     tst lr, #4
     ite eq
     mrseq r0, msp
     mrsne r0, psp
     mov r1, lr
-    b armv7m_fault
+    b cortexm_fault
 
     .section .note.GNU-stack, "", %progbits

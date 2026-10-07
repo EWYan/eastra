@@ -11,8 +11,8 @@
  * at 16 with their NVIC number as the offset.
  */
 
-#ifndef EAS_ARCH_ARM_ARMV7M_IRQ_H
-#define EAS_ARCH_ARM_ARMV7M_IRQ_H
+#ifndef EAS_ARCH_ARM_CORTEXM_IRQ_H
+#define EAS_ARCH_ARM_CORTEXM_IRQ_H
 
 #ifdef __cplusplus
 extern "C" {
@@ -31,4 +31,4 @@ extern "C" {
 }
 #endif
 
-#endif /* EAS_ARCH_ARM_ARMV7M_IRQ_H */
+#endif /* EAS_ARCH_ARM_CORTEXM_IRQ_H */

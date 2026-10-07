@@ -15,7 +15,7 @@
  *
  *   arch_kernel_irq_lock()/arch_kernel_irq_restore() mask the
  *   interrupts the kernel shares state with, through BASEPRI at
- *   ARMV7M_IRQ_LOCK_BASEPRI: kernel-registered NVIC lines, SysTick
+ *   CORTEXM_IRQ_LOCK_BASEPRI: kernel-registered NVIC lines, SysTick
  *   and PendSV are masked, while the priority-0 tier -- SVC (so
  *   yield syscalls inside a kernel lock still trap immediately)
  *   and board-wired fast ISRs that must not call kernel APIs --
@@ -30,8 +30,8 @@
 #include <eas/config.h>
 #include <eas/arch.h>
 
-#include "armv7m.h"
-#include "armv7m_irq.h"
+#include "cortexm.h"
+#include "cortexm_irq.h"
 
 volatile unsigned int g_isr_nest_count;
 
@@ -55,7 +55,7 @@ void arch_irq_restore(unsigned int key)
 unsigned int arch_kernel_irq_lock(void)
 {
 	unsigned int basepri;
-	unsigned int mask = ARMV7M_IRQ_LOCK_BASEPRI;
+	unsigned int mask = CORTEXM_IRQ_LOCK_BASEPRI;
 
 	__asm volatile("mrs %0, basepri\n"
 		       "msr basepri, %1\n"
@@ -112,8 +112,8 @@ int arch_irq_connect(unsigned int hw_irq, unsigned int prio)
 	if (hw_irq >= CONFIG_NR_IRQS - EAS_IRQ_ARM_EXT_BASE)
 		return -EINVAL;
 
-	armv7m_irq_nvic_set_prio(hw_irq, prio ? prio : 1);
-	armv7m_irq_nvic_enable(hw_irq);
+	cortexm_irq_nvic_set_prio(hw_irq, prio ? prio : 1);
+	cortexm_irq_nvic_enable(hw_irq);
 	return 0;
 }
 
@@ -122,6 +122,6 @@ int arch_irq_disconnect(unsigned int hw_irq)
 	if (hw_irq >= CONFIG_NR_IRQS - EAS_IRQ_ARM_EXT_BASE)
 		return -EINVAL;
 
-	armv7m_irq_nvic_disable(hw_irq);
+	cortexm_irq_nvic_disable(hw_irq);
 	return 0;
 }

@@ -19,7 +19,7 @@
 #include <eas/config.h>
 #include <eas/arch.h>
 
-#include "armv7m.h"
+#include "cortexm.h"
 
 void arch_timer_init(void)
 {
@@ -38,21 +38,21 @@ void arch_timer_init(void)
 	 * lowest implemented level: the deferred context switch must
 	 * only run once every other exception has fully unwound (the
 	 * standard Cortex-M scheduling design).  Both bytes go through
-	 * ARMV7M_PRIO_BYTE so the tiers land in the implemented
+	 * CORTEXM_PRIO_BYTE so the tiers land in the implemented
 	 * priority bits (4 on STM32, 3 on the nRF5340). */
-	sys_write32(ARMV7M_SCB_SHPR3,
+	sys_write32(CORTEXM_SCB_SHPR3,
 		    (0xFFu << 16) |                        /* PendSV  (exception 14) */
-			    (ARMV7M_PRIO_BYTE(1) << 24)); /* SysTick (exception 15) */
+			    (CORTEXM_PRIO_BYTE(1) << 24)); /* SysTick (exception 15) */
 
-	sys_write32(ARMV7M_SYST_RVR, reload - 1u);
-	sys_write32(ARMV7M_SYST_CVR, 0);
-	sys_write32(ARMV7M_SYST_CSR, ARMV7M_SYST_CSR_ENABLE | ARMV7M_SYST_CSR_TICKINT |
-					      ARMV7M_SYST_CSR_CLKSOURCE);
+	sys_write32(CORTEXM_SYST_RVR, reload - 1u);
+	sys_write32(CORTEXM_SYST_CVR, 0);
+	sys_write32(CORTEXM_SYST_CSR, CORTEXM_SYST_CSR_ENABLE | CORTEXM_SYST_CSR_TICKINT |
+					      CORTEXM_SYST_CSR_CLKSOURCE);
 }
 
 void arch_timer_rearm(void)
 {
 	/* Periodic mode re-arms itself; read CSR to swallow any
 	 * latched COUNTFLAG. */
-	(void)sys_read32(ARMV7M_SYST_CSR);
+	(void)sys_read32(CORTEXM_SYST_CSR);
 }

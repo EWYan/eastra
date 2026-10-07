@@ -29,12 +29,12 @@ void arch_syscall_yield(void)
 
 	/* Unmask before trapping.  Kernel critical sections mask via
 	 * BASEPRI (arch_kernel_irq_lock), which never blocks SVC
-	 * (priority 0, above the kernel threshold -- see armv7m.h),
+	 * (priority 0, above the kernel threshold -- see cortexm.h),
 	 * so callers may arrive inside a kernel lock and the svc
 	 * still traps immediately.  The cpsie only covers PRIMASK,
 	 * in case the caller holds a hard arch_irq_lock() or board
 	 * early code left it set; the deferred PendSV switch is
-	 * unblocked separately in armv7m_exit_tail.  The cpsie and
+	 * unblocked separately in cortexm_exit_tail.  The cpsie and
 	 * the svc share one asm block so nothing can slip between
 	 * them. */
 	__asm__ volatile("cpsie i\n"

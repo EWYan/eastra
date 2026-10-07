@@ -15,7 +15,7 @@
 #ifndef EAS_ARCH_IRQ_H
 #define EAS_ARCH_IRQ_H
 
-#include "armv7m_irq.h"
+#include "cortexm_irq.h"
 
 #define EAS_CLOCK_IRQ EAS_IRQ_ARM_SYS_TICK
 

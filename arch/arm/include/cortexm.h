@@ -20,48 +20,48 @@
  *                       DT 'interrupts' cells carry this 0-based number)
  */
 
-#ifndef EAS_ARCH_ARM_ARMV7M_H
-#define EAS_ARCH_ARM_ARMV7M_H
+#ifndef EAS_ARCH_ARM_CORTEXM_H
+#define EAS_ARCH_ARM_CORTEXM_H
 
-#define ARMV7M_SCS_BASE 0xE000E000u
+#define CORTEXM_SCS_BASE 0xE000E000u
 
 /* ---- SysTick -------------------------------------------------- */
 
-#define ARMV7M_SYST_CSR 0xE000E010u /* control & status           */
-#define ARMV7M_SYST_RVR 0xE000E014u /* reload value               */
-#define ARMV7M_SYST_CVR 0xE000E018u /* current value              */
+#define CORTEXM_SYST_CSR 0xE000E010u /* control & status           */
+#define CORTEXM_SYST_RVR 0xE000E014u /* reload value               */
+#define CORTEXM_SYST_CVR 0xE000E018u /* current value              */
 
-#define ARMV7M_SYST_CSR_ENABLE    (1u << 0)
-#define ARMV7M_SYST_CSR_TICKINT   (1u << 1)
-#define ARMV7M_SYST_CSR_CLKSOURCE (1u << 2) /* 1 = processor clock */
-#define ARMV7M_SYST_CSR_COUNTFLAG (1u << 16)
+#define CORTEXM_SYST_CSR_ENABLE    (1u << 0)
+#define CORTEXM_SYST_CSR_TICKINT   (1u << 1)
+#define CORTEXM_SYST_CSR_CLKSOURCE (1u << 2) /* 1 = processor clock */
+#define CORTEXM_SYST_CSR_COUNTFLAG (1u << 16)
 
 /* ---- NVIC ----------------------------------------------------- */
 
-#define ARMV7M_NVIC_ISER0 0xE000E100u /* interrupt set-enable 0..31 */
-#define ARMV7M_NVIC_ICER0 0xE000E180u /* interrupt clear-enable      */
-#define ARMV7M_NVIC_IPR0  0xE000E400u /* interrupt priority, bytes   */
+#define CORTEXM_NVIC_ISER0 0xE000E100u /* interrupt set-enable 0..31 */
+#define CORTEXM_NVIC_ICER0 0xE000E180u /* interrupt clear-enable      */
+#define CORTEXM_NVIC_IPR0  0xE000E400u /* interrupt priority, bytes   */
 
 /* ---- SCB ------------------------------------------------------ */
 
-#define ARMV7M_SCB_VTOR  0xE000ED08u /* vector table offset          */
-#define ARMV7M_SCB_ICSR  0xE000ED04u /* interrupt control & state    */
-#define ARMV7M_SCB_SHPR3 0xE000ED20u /* system handler priority 8..11 */
-#define ARMV7M_SCB_CCR   0xE000ED14u /* configuration & control      */
-#define ARMV7M_SCB_SHCSR 0xE000ED24u /* system handler control & state */
-#define ARMV7M_SCB_CFSR  0xE000ED28u /* configurable fault status    */
-#define ARMV7M_SCB_HFSR  0xE000ED2Cu /* hard fault status            */
-#define ARMV7M_SCB_BFAR  0xE000ED38u /* bus fault address            */
-#define ARMV7M_SCB_MMFAR 0xE000ED34u /* memmanage fault address      */
+#define CORTEXM_SCB_VTOR  0xE000ED08u /* vector table offset          */
+#define CORTEXM_SCB_ICSR  0xE000ED04u /* interrupt control & state    */
+#define CORTEXM_SCB_SHPR3 0xE000ED20u /* system handler priority 8..11 */
+#define CORTEXM_SCB_CCR   0xE000ED14u /* configuration & control      */
+#define CORTEXM_SCB_SHCSR 0xE000ED24u /* system handler control & state */
+#define CORTEXM_SCB_CFSR  0xE000ED28u /* configurable fault status    */
+#define CORTEXM_SCB_HFSR  0xE000ED2Cu /* hard fault status            */
+#define CORTEXM_SCB_BFAR  0xE000ED38u /* bus fault address            */
+#define CORTEXM_SCB_MMFAR 0xE000ED34u /* memmanage fault address      */
 
-#define ARMV7M_ICSR_PENDSVSET (1u << 28)
+#define CORTEXM_ICSR_PENDSVSET (1u << 28)
 
 /** CCR bits. */
-#define ARMV7M_CCR_DIV_0_TRP (1u << 4) /* trap divide-by-zero        */
+#define CORTEXM_CCR_DIV_0_TRP (1u << 4) /* trap divide-by-zero        */
 
 /** EXC_RETURN that resumes thread mode on the PSP with a basic
  *  (non-FPU) frame -- PendSV always tail-loads a thread. */
-#define ARMV7M_EXC_RETURN_THREAD_PSP 0xFFFFFFFDu
+#define CORTEXM_EXC_RETURN_THREAD_PSP 0xFFFFFFFDu
 
 /**
  * @brief NVIC priority encoding.
@@ -70,7 +70,7 @@
  * CONFIG_ARM_NVIC_PRIORITY_BITS bits are implemented (4 on STM32,
  * 3 on the nRF5340).  Every priority register value in the port --
  * IPR bytes, the SysTick/PendSV parking and the kernel-lock BASEPRI
- * -- goes through ARMV7M_PRIO_BYTE() so the tiers stay meaningful
+ * -- goes through CORTEXM_PRIO_BYTE() so the tiers stay meaningful
  * regardless of the implemented width: writing raw v7-M-era values
  * (0x10 for tier 1) on a 3-bit part would land in bit 4, read back
  * as priority 0 and silently unmask the kernel lock.
@@ -78,17 +78,17 @@
  * The numeric define must stay a pure assembler expression (head.S
  * uses it in a literal); autoconf.h provides the Kconfig value.
  */
-#define ARMV7M_PRIO_SHIFT (8 - CONFIG_ARM_NVIC_PRIORITY_BITS)
+#define CORTEXM_PRIO_SHIFT (8 - CONFIG_ARM_NVIC_PRIORITY_BITS)
 
 /** Kernel priority tier @p prio (0 = highest) as a register byte. */
-#define ARMV7M_PRIO_BYTE(prio) ((((prio) << ARMV7M_PRIO_SHIFT) & 0xFF))
+#define CORTEXM_PRIO_BYTE(prio) ((((prio) << CORTEXM_PRIO_SHIFT) & 0xFF))
 
 /**
  * @brief BASEPRI value written by arch_kernel_irq_lock() (kernel
  *        critical sections).
  *
  * Priorities on this port: kernel-registered lines get tier
- * 1..15 (IPR bytes via ARMV7M_PRIO_BYTE), SysTick is tier 1,
+ * 1..15 (IPR bytes via CORTEXM_PRIO_BYTE), SysTick is tier 1,
  * PendSV the lowest implemented tier, and SVC keeps its reset
  * priority 0.  A critical section at tier 1 therefore masks every
  * exception that may touch kernel state while leaving the
@@ -103,7 +103,7 @@
  * ARMv6-M (Cortex-M0/M0+) has no BASEPRI register; the port
  * targets ARMv7-M and ARMv8-M Mainline only.
  */
-#define ARMV7M_IRQ_LOCK_BASEPRI ARMV7M_PRIO_BYTE(1)
+#define CORTEXM_IRQ_LOCK_BASEPRI CORTEXM_PRIO_BYTE(1)
 
 #ifndef __ASSEMBLER__
 
@@ -115,35 +115,35 @@
 extern volatile unsigned int g_isr_nest_count;
 
 /** Enable an NVIC external interrupt (0-based). */
-static inline void armv7m_irq_nvic_enable(unsigned int irq)
+static inline void cortexm_irq_nvic_enable(unsigned int irq)
 {
-	sys_write32(ARMV7M_NVIC_ISER0 + (irq / 32u) * 4u, 1u << (irq % 32u));
+	sys_write32(CORTEXM_NVIC_ISER0 + (irq / 32u) * 4u, 1u << (irq % 32u));
 }
 
 /** Disable an NVIC external interrupt (0-based). */
-static inline void armv7m_irq_nvic_disable(unsigned int irq)
+static inline void cortexm_irq_nvic_disable(unsigned int irq)
 {
-	sys_write32(ARMV7M_NVIC_ICER0 + (irq / 32u) * 4u, 1u << (irq % 32u));
+	sys_write32(CORTEXM_NVIC_ICER0 + (irq / 32u) * 4u, 1u << (irq % 32u));
 }
 
 /**
  * @brief Set the priority of an NVIC external interrupt.
  *
  * @p prio is a kernel-level tier (0 = highest), encoded into the
- * implemented MSBs of the IPR byte (ARMV7M_PRIO_BYTE).
+ * implemented MSBs of the IPR byte (CORTEXM_PRIO_BYTE).
  */
-static inline void armv7m_irq_nvic_set_prio(unsigned int irq, unsigned int prio)
+static inline void cortexm_irq_nvic_set_prio(unsigned int irq, unsigned int prio)
 {
-	volatile uint8_t *ipr = (volatile uint8_t *)(ARMV7M_NVIC_IPR0 + irq);
-	*ipr = (uint8_t)ARMV7M_PRIO_BYTE(prio & 0xFu);
+	volatile uint8_t *ipr = (volatile uint8_t *)(CORTEXM_NVIC_IPR0 + irq);
+	*ipr = (uint8_t)CORTEXM_PRIO_BYTE(prio & 0xFu);
 }
 
 /** Raise the PendSV exception (deferred context switch). */
-static inline void armv7m_pendsv_trigger(void)
+static inline void cortexm_pendsv_trigger(void)
 {
-	sys_write32(ARMV7M_SCB_ICSR, ARMV7M_ICSR_PENDSVSET);
+	sys_write32(CORTEXM_SCB_ICSR, CORTEXM_ICSR_PENDSVSET);
 }
 
 #endif /* __ASSEMBLER__ */
 
-#endif /* EAS_ARCH_ARM_ARMV7M_H */
+#endif /* EAS_ARCH_ARM_CORTEXM_H */

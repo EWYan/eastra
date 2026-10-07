@@ -9,7 +9,7 @@
  * The v8-M-only bits the port touches.  Everything else in the
  * Cortex-M programming model -- SCS, NVIC, SysTick, the exception
  * frame and the EXC_RETURN codes -- is shared with ARMv7-M and lives
- * in armv7m.h; include both when building for an ARMv8-M Mainline
+ * in cortexm.h; include both when building for an ARMv8-M Mainline
  * core (CONFIG_ARMV8_M).
  *
  * TrustZone is not modeled: the kernel runs secure-only, exactly as
