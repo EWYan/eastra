@@ -97,7 +97,7 @@ net_err_t tcp_send_con_sync(struct tcp_sock *sock)
 		net_ntohl(sock->remote_ip), sock->remote_port, sock->snd_una);
 	net_err_t ret = tcp_send_tracked_ctl(sock, TCP_SYN, sock->snd_una, 0, CONFIG_TCP_MSS);
 	if (ret == NET_ERR_OK) {
-		sock->state = TCP_SYN_SENT;
+		tcp_set_state(sock, TCP_SYN_SENT);
 		sock->flags |= TCP_FLAGS_CONNECTED;
 	}
 
@@ -245,10 +245,10 @@ void tcp_send_flush_unsent(struct tcp_sock *sock)
 		if (seg->flags & TCP_FIN) {
 			sock->flags &= ~TCP_FLAGS_CLOSING;
 			if (sock->state == TCP_ESTABLISHED) {
-				sock->state = TCP_FIN_WAIT_1;
+				tcp_set_state(sock, TCP_FIN_WAIT_1);
 				NET_DBG("close :%u -> fin-wait-1\n", sock->local_port);
 			} else if (sock->state == TCP_CLOSE_WAIT) {
-				sock->state = TCP_LAST_ACK;
+				tcp_set_state(sock, TCP_LAST_ACK);
 				NET_DBG("close :%u -> last-ack\n", sock->local_port);
 			}
 		}

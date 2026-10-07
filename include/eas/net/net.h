@@ -116,7 +116,6 @@ static inline bool net_is_multicast_mac(const uint8_t *mac)
  */
 enum net_event_type {
 	NET_EVENT_RX = 1, /**< A packet was received by a driver. */
-	NET_EVENT_TIMER,  /**< A periodic timer fired.            */
 };
 
 struct net_event {

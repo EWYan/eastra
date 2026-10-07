@@ -86,6 +86,17 @@ typedef void (*tcp_recv_fn)(void *arg, struct tcp_sock *sock, struct nbuf *nb, u
  */
 typedef void (*tcp_accept_fn)(void *arg, struct tcp_sock *listener, struct tcp_sock *newsock);
 
+/**
+ * Connection-state-change callback.
+ *
+ * Invoked under net_lock on every state transition (see
+ * tcp_state_cb()); the argument is the socket's shared callback
+ * argument (sock->arg).  Runs in net-thread context for RX/timer
+ * driven transitions and in the calling thread's context for
+ * API-driven ones (listen/connect/close).
+ */
+typedef void (*tcp_state_fn)(void *arg, struct tcp_sock *sock);
+
 /* Members are grouped by alignment width (pointers/lists first, then
  * 4-, 2- and 1-byte scalars) so the ABI inserts no interior padding,
  * and by function within each group. */
@@ -99,9 +110,10 @@ struct tcp_sock {
 	 * recv on connections), and children inherit the listener's
 	 * recv/arg at fork time.  The accept callback may overwrite
 	 * newsock->arg when taking ownership of a connection. */
-	tcp_accept_fn accept; /**< Child-established callback (listeners) */
-	tcp_recv_fn recv;     /**< Receive callback.                      */
-	void *arg;            /**< Callback argument.                     */
+	tcp_accept_fn accept;  /**< Child-established callback (listeners) */
+	tcp_recv_fn recv;      /**< Receive callback.                      */
+	tcp_state_fn state_cb; /**< State-transition callback (optional). */
+	void *arg;             /**< Callback argument (shared).            */
 
 	struct tcp_sock *parent; /**< Listener this child was forked from */
 
@@ -229,6 +241,20 @@ void tcp_disconnect(struct tcp_sock *sock);
  * @brief Set the receive callback.
  */
 void tcp_recv(struct tcp_sock *sock, tcp_recv_fn recv, void *arg);
+
+/**
+ * @brief Set the state-change callback.
+ *
+ * The callback receives the socket's shared callback argument
+ * (sock->arg, set through tcp_recv()/tcp_accept()) and fires under
+ * net_lock on every state transition.  Use it to wake threads
+ * blocked on connection progress (e.g. a blocking close) instead
+ * of polling.
+ *
+ * @param sock socket.
+ * @param cb   Callback, or NULL to unregister.
+ */
+void tcp_state_cb(struct tcp_sock *sock, tcp_state_fn cb);
 
 /**
  * @brief Close a TCP connection gracefully (4-way handshake).

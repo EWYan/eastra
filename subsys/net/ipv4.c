@@ -40,10 +40,27 @@ struct net_if *ipv4_route(uint32_t dst_ip)
 			return iface;
 	}
 
-	/* Off-subnet: fall back to the default interface. */
-	if (net_if_default != NULL && net_if_is_up(net_if_default))
+	/* Off-subnet: needs a gateway.  Prefer the default interface
+	 * when it has one, else the first UP interface that does --
+	 * an interface without a gateway cannot deliver off-subnet
+	 * traffic at all (ARP would query the unreachable remote IP
+	 * forever). */
+	if (net_if_default != NULL && net_if_is_up(net_if_default) && net_if_default->gw != 0)
 		return net_if_default;
+	dlist_for_each_entry(&net_if_list, iface, struct net_if, list_node) {
+		if (net_if_is_up(iface) && iface->gw != 0)
+			return iface;
+	}
 	return NULL;
+}
+
+uint32_t ipv4_nexthop(const struct net_if *iface, uint32_t dst_ip)
+{
+	if (iface == NULL)
+		return 0;
+	if ((dst_ip & iface->netmask) == (iface->ip_addr & iface->netmask))
+		return dst_ip; /* on-subnet: the destination itself */
+	return iface->gw;      /* off-subnet: the gateway, 0 = no route out */
 }
 
 bool ipv4_is_broadcast(struct net_if *iface, uint32_t ip)
@@ -188,13 +205,17 @@ net_err_t ipv4_output(struct nbuf *nb, uint32_t src, uint32_t dst, uint8_t proto
 	/* Route: select the outgoing interface if not given, and compute
 	 * the next-hop address (destination itself, or the gateway when
 	 * off-subnet) for ARP.  Callers that pre-route (UDP, TCP) pass
-	 * iface != NULL to skip the lookup; next_hop is still computed
-	 * here so the subnet/gateway logic lives in one place. */
+	 * iface != NULL to skip the lookup; the next hop is still
+	 * computed here so the subnet/gateway logic lives in one place. */
 	if (iface == NULL) {
 		iface = ipv4_route(dst);
 		if (iface == NULL)
 			return NET_ERR_RTE;
 	}
+
+	uint32_t nexthop = ipv4_nexthop(iface, dst);
+	if (nexthop == 0)
+		return NET_ERR_RTE; /* off-subnet with no gateway */
 
 	if (src == 0)
 		src = iface->ip_addr;
@@ -222,5 +243,5 @@ net_err_t ipv4_output(struct nbuf *nb, uint32_t src, uint32_t dst, uint8_t proto
 	net_if_output_fn output = iface->output;
 	if (output == NULL)
 		return NET_ERR_IF; /* no link-layer output installed */
-	return output(iface, nb, dst);
+	return output(iface, nb, nexthop);
 }

@@ -58,17 +58,14 @@ void tcp_seg_retransmit(struct tcp_sock *sock, struct tcp_seg *seg, eas_tick_t n
 		seg->rtx_retries);
 
 	/* Only resend frames that actually reached the wire -- and only
-	 * the ARP/Ethernet egress needs the test: there, a segment still
-	 * parked in an ARP pending queue has no Ethernet header yet
-	 * (payload sits IPv4_HDR_LEN below the TCP header, not
-	 * IPv4_HDR_LEN + ETH_HDR_LEN; ipv4_output always builds the
-	 * minimal 20-byte IP header), and resending it would emit a
-	 * headerless IP packet.  Through a raw-IP output (the unit-test
-	 * fake, a future PPP link) the frame is complete the moment
-	 * ipv4_output succeeds. */
-	bool wire_ready = true;
-	if (seg->iface->output == arp_output)
-		wire_ready = seg->nb->payload == (uint8_t *)seg->tcp - (IPv4_HDR_LEN + ETH_HDR_LEN);
+	 * the ARP/Ethernet egress needs the test: a segment still parked
+	 * in an ARP pending queue has no Ethernet header yet
+	 * (net_ethernet_out sets NBUF_FLAG_ETH_HDR when it builds the
+	 * frame), and resending it would emit a headerless IP packet.
+	 * Through a raw-IP output (the unit-test fake, a future PPP
+	 * link) the frame is complete the moment ipv4_output succeeds. */
+	bool wire_ready =
+		(seg->iface->output != arp_output) || ((seg->nb->flags & NBUF_FLAG_ETH_HDR) != 0);
 
 	if (seg->nb != NULL && seg->tcp != NULL && seg->iface != NULL &&
 	    seg->iface->dev_output != NULL && wire_ready)
@@ -171,7 +168,7 @@ void tcp_tmr(void)
 		 * over, the 4-tuple may be reused.  (The queues are empty in
 		 * this state, so persist_deadline is free for it.) */
 		if (it->state == TCP_TIME_WAIT && CLOCK_EXPIRED(it->persist_deadline, now)) {
-			it->state = TCP_CLOSED;
+			tcp_set_state(it, TCP_CLOSED);
 			it->flags &= ~TCP_FLAGS_CONNECTED;
 			NET_DBG("time-wait :%u done, closed\n", it->local_port);
 			continue;

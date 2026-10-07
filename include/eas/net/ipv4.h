@@ -43,6 +43,21 @@ struct nbuf;
 struct net_if *ipv4_route(uint32_t dst_ip);
 
 /**
+ * @brief Compute the link-layer next-hop IP for a routed destination.
+ *
+ * On-subnet destinations resolve to themselves; off-subnet
+ * destinations resolve to the interface's gateway.  This is the
+ * address ARP must resolve (NOT necessarily the packet's dst), and
+ * what ipv4_output() hands to the link layer.
+ *
+ * @param iface  Egress interface (from ipv4_route()).
+ * @param dst_ip Final destination (network byte order).
+ * @return Next-hop IP, or 0 when off-subnet and no gateway is set
+ *         (undeliverable).
+ */
+uint32_t ipv4_nexthop(const struct net_if *iface, uint32_t dst_ip);
+
+/**
  * @brief Check if @p ip is an IPv4 broadcast address for @p iface.
  *
  * True for the limited broadcast 255.255.255.255 and for the iface's

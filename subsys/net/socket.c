@@ -249,6 +249,16 @@ static void sock_tcp_recv_cb(void *arg, struct tcp_sock *tcp, struct nbuf *nb, u
 	eas_sem_give(&slot->sem);
 }
 
+/* Wake the slot's blocked calls on every connection-state change:
+ * closesocket() sleeps on the semaphore instead of polling. */
+static void sock_tcp_state_cb(void *arg, struct tcp_sock *tcp)
+{
+	struct sock_slot *slot = arg;
+
+	(void)tcp;
+	eas_sem_give(&slot->sem);
+}
+
 static void sock_tcp_accept_cb(void *arg, struct tcp_sock *listener, struct tcp_sock *newsock)
 {
 	struct sock_acc_ent *ent;
@@ -263,6 +273,7 @@ static void sock_tcp_accept_cb(void *arg, struct tcp_sock *listener, struct tcp_
 	slot->tcp = newsock;
 	/* Re-register: children fork with the listener's recv/arg. */
 	tcp_recv(newsock, sock_tcp_recv_cb, slot);
+	tcp_state_cb(newsock, sock_tcp_state_cb);
 
 	ent = memp_alloc(MEMPOOL_DESC(sock_acc_pool));
 	if (ent == NULL)
@@ -335,6 +346,7 @@ int socket(int domain, int type, int protocol)
 		 * the same handler in listen(); accepted children are
 		 * re-registered to their own slot on adoption). */
 		tcp_recv(slot->tcp, sock_tcp_recv_cb, slot);
+		tcp_state_cb(slot->tcp, sock_tcp_state_cb);
 	} else {
 		slot->udp = udp_new();
 		if (slot->udp == NULL) {
@@ -816,14 +828,28 @@ int closesocket(int s)
 		if (err == NET_ERR_OK) {
 			/* Graceful close: wait for the FIN handshake to
 			 * land in CLOSED (TIME_WAIT dwell included) so
-			 * the pcb is safe to release. */
-			unsigned int polls = SOCKET_CLOSE_POLLS;
+			 * the pcb is safe to release.  The state
+			 * callback (sock_tcp_state_cb) gives the slot
+			 * semaphore on every transition, so this wakes
+			 * promptly; the timed take bounds the total wait
+			 * against a lost FIN (never reached on a healthy
+			 * peer). */
+			eas_tick_t deadline =
+				eas_tick_get() +
+				EAS_MS_TO_TICKS(SOCKET_CLOSE_POLLS * SOCKET_CLOSE_POLL_MS);
 
-			while (tcp->state != TCP_CLOSED && polls-- > 0) {
+			while (tcp->state != TCP_CLOSED &&
+			       (int32_t)(eas_tick_get() - deadline) < 0) {
 				net_unlock();
-				eas_thread_sleep(SOCKET_CLOSE_POLL_MS);
+				eas_sem_take(&slot->sem, EAS_MS_TO_TICKS(SOCKET_CLOSE_POLL_MS));
 				net_lock();
 			}
+		} else if (tcp->state == TCP_CLOSED) {
+			/* Already dead (peer RST, refused handshake): no
+			 * FIN to wait for and nothing left to close --
+			 * POSIX close() succeeds; the pcb and slot are
+			 * released below either way. */
+			err = NET_ERR_OK;
 		}
 		tcp_remove(tcp);
 	} else {

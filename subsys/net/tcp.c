@@ -38,22 +38,38 @@
 
 #define TCP_OOO_POOL MEMPOOL_DESC(tcp_ooo_pool)
 
-/* Initial sequence number generator.  A monotonic counter mixed with
- * the tick count is good enough for bring-up; a conformant ISN is
- * crypto-stable per RFC 6528. */
+/* Initial sequence number generator.  A per-boot counter mixed
+ * with the tick count and the connection endpoints: no entropy
+ * source exists on this kernel, so this is not a full RFC 6528
+ * ISN, but mixing the 4-tuple (fork and active open pass the
+ * endpoints; tcp_new passes zeros) at least removes the
+ * trivially-predictable-next-ISN property across different
+ * destinations. */
 static uint32_t tcp_iss_counter;
+
+/* Lightweight integer mix (xorshift-multiply): spreads the
+ * endpoint bits across the counter's low entropy. */
+static uint32_t tcp_iss_mix(uint32_t a, uint32_t b)
+{
+	uint32_t x = (a * 0x9E3779B9u) ^ (b * 0x85EBCA6Bu);
+
+	x ^= x >> 13;
+	x *= 0xC2B2AE35u;
+	x ^= x >> 16;
+	return x;
+}
+
+uint32_t tcp_new_iss(uint32_t local, uint32_t remote)
+{
+	tcp_iss_counter += 65536u; /* ~64 KiB of sequence space per ISN */
+	return tcp_iss_counter + (uint32_t)eas_tick_get() + tcp_iss_mix(local, remote);
+}
 
 MEMPOOL_DECLARE(tcp_segs_pool, CONFIG_TCP_SEGPOOL_SIZE, sizeof(struct tcp_seg));
 /* Static pool for the out-of-order receive queue: its capacity is
  * the queue cap, so exhaustion simply drops the segment (the peer
  * retransmits) -- no heap, no fragmentation, deterministic. */
 MEMPOOL_DECLARE(tcp_ooo_pool, CONFIG_TCP_OOO_QUEUE, sizeof(struct tcp_ooo_entry));
-
-uint32_t tcp_new_iss(void)
-{
-	tcp_iss_counter += 64536u; /* ~ every ISN shift */
-	return tcp_iss_counter + (uint32_t)eas_tick_get();
-}
 
 struct dlist tcp_socks = DLIST_INIT(tcp_socks);
 
@@ -110,7 +126,7 @@ void tcp_conn_abort(struct tcp_sock *sock)
 		return;
 
 	tcp_purge_queues(sock);
-	sock->state = TCP_CLOSED;
+	tcp_set_state(sock, TCP_CLOSED);
 	sock->flags &= ~TCP_FLAGS_CONNECTED;
 	sock->remote_ip = 0;
 	sock->remote_port = 0;
@@ -144,7 +160,7 @@ struct tcp_sock *tcp_new(void)
 	if (sock == NULL)
 		return NULL;
 	dlist_node_init(&sock->list_node);
-	tcp_window_init(sock, tcp_new_iss());
+	tcp_window_init(sock, tcp_new_iss(0, 0)); /* endpoints: refined at fork/connect */
 	sock->snd_mss = CONFIG_TCP_MSS;
 	sock->state = TCP_CLOSED;
 	return sock;
@@ -155,6 +171,9 @@ void tcp_remove(struct tcp_sock *sock)
 	if (sock == NULL)
 		return;
 	net_lock();
+	/* Detach the state hook first: after the free, a late
+	 * transition would fire a callback into freed memory. */
+	sock->state_cb = NULL;
 	tcp_purge_queues(sock);
 
 	/* A listener going away: its handshaking children (SYN_RCVD) can
@@ -238,7 +257,7 @@ net_err_t tcp_listen(struct tcp_sock *sock, uint32_t ip, uint16_t port)
 	else
 		err = tcp_bind(sock, ip, port); /* recursive lock */
 	if (err == NET_ERR_OK)
-		sock->state = TCP_LISTEN;
+		tcp_set_state(sock, TCP_LISTEN);
 	net_unlock();
 	return err;
 }
@@ -263,8 +282,10 @@ net_err_t tcp_connect(struct tcp_sock *sock, uint32_t ip, uint16_t port)
 	sock->remote_ip = ip;
 	sock->remote_port = port;
 
-	/* Active open: pick our ISN, send SYN, move to SYN_SENT. */
+	/* Active open: pick our ISN (mixed with the 4-tuple), send
+	 * SYN, move to SYN_SENT. */
 	net_lock();
+	tcp_window_init(sock, tcp_new_iss(sock->local_ip ^ sock->local_port, ip ^ port));
 	net_err_t err = tcp_send_con_sync(sock);
 	if (err != NET_ERR_OK) {
 		sock->remote_ip = 0;
@@ -336,7 +357,8 @@ net_err_t tcp_close(struct tcp_sock *sock)
 			net_unlock();
 			return err;
 		}
-		sock->state = (sock->state == TCP_ESTABLISHED) ? TCP_FIN_WAIT_1 : TCP_LAST_ACK;
+		tcp_set_state(sock,
+			      (sock->state == TCP_ESTABLISHED) ? TCP_FIN_WAIT_1 : TCP_LAST_ACK);
 	} else {
 		/* Data still queued (window full): append the FIN behind
 		 * it.  The state stays ESTABLISHED/CLOSE_WAIT until the
@@ -377,4 +399,23 @@ void tcp_recv(struct tcp_sock *sock, tcp_recv_fn recv, void *arg)
 	sock->recv = recv;
 	sock->arg = arg;
 	net_unlock();
+}
+
+void tcp_state_cb(struct tcp_sock *sock, tcp_state_fn cb)
+{
+	if (sock == NULL)
+		return;
+	net_lock();
+	sock->state_cb = cb;
+	net_unlock();
+}
+
+void tcp_set_state(struct tcp_sock *sock, enum tcp_state state)
+{
+	if (sock == NULL || sock->state == (uint8_t)state)
+		return;
+	sock->state = (uint8_t)state;
+	NET_DBG("state :%u -> %d\n", sock->local_port, (int)state);
+	if (sock->state_cb != NULL)
+		sock->state_cb(sock->arg, sock);
 }

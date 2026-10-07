@@ -239,7 +239,7 @@ static void tcp_active_open_ack(struct tcp_sock *sock, uint32_t seg_seq, uint32_
 		return;
 
 	tcp_window_seed(sock, seg_seq, seg_ack, seg_wnd, seg_mss);
-	sock->state = TCP_ESTABLISHED;
+	tcp_set_state(sock, TCP_ESTABLISHED);
 	NET_DBG("active open complete: local :%u <-> peer %08x:%u rcv_nxt=%u\n", sock->local_port,
 		net_ntohl(sock->remote_ip), sock->remote_port, sock->rcv_nxt);
 	tcp_unacked_ack(sock, seg_ack, 0, 0, 0);
@@ -263,7 +263,7 @@ static void tcp_simultaneous_open_ack(struct tcp_sock *sock, uint32_t seg_seq, u
 	net_err_t err = tcp_send_tracked_ctl(sock, TCP_SYN | TCP_ACK, sock->snd_una, sock->rcv_nxt,
 					     CONFIG_TCP_MSS);
 	if (err == NET_ERR_OK)
-		sock->state = TCP_SYN_RCVD;
+		tcp_set_state(sock, TCP_SYN_RCVD);
 }
 
 /* Caller must hold net_lock.  Number of a listener's children still
@@ -325,15 +325,19 @@ static void tcp_handle_listen(struct tcp_sock *listener, uint32_t src_ip, uint16
 	child->arg = listener->arg;
 	child->remote_ip = src_ip;
 	child->remote_port = src_port;
-	/* Seed the window state from the client's SYN (it carries no
-	 * ack, so snd_wl2 stays zero). */
+	/* Re-pick the ISN now that the 4-tuple is known (the endpoint
+	 * mix removes predictability across destinations), then seed
+	 * the window state from the client's SYN (it carries no ack,
+	 * so snd_wl2 stays zero). */
+	tcp_window_init(child,
+			tcp_new_iss(listener->local_ip ^ listener->local_port, src_ip ^ src_port));
 	tcp_window_seed(child, seg_seq, 0, seg_wnd, seg_mss);
 	dlist_append(&tcp_socks, &child->list_node);
 
 	net_err_t err = tcp_send_tracked_ctl(child, TCP_SYN | TCP_ACK, child->snd_una,
 					     child->rcv_nxt, CONFIG_TCP_MSS);
 	if (err == NET_ERR_OK) {
-		child->state = TCP_SYN_RCVD;
+		tcp_set_state(child, TCP_SYN_RCVD);
 		NET_DBG("listen :%u forked child for %08x:%u, syn-ack isn=%u rcv_nxt=%u\n",
 			listener->local_port, net_ntohl(src_ip), src_port, child->snd_una,
 			child->rcv_nxt);
@@ -394,7 +398,7 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 		case TCP_SYN_RCVD:
 			/* Expect the ACK to our SYN-ACK. */
 			if ((flags & TCP_ACK) && seg_ack == sock->snd_nxt) {
-				sock->state = TCP_ESTABLISHED;
+				tcp_set_state(sock, TCP_ESTABLISHED);
 				NET_DBG("passive open complete :%u <-> %08x:%u\n", sock->local_port,
 					net_ntohl(sock->remote_ip), sock->remote_port);
 				tcp_unacked_ack(sock, seg_ack, 0, 0, 0);
@@ -487,7 +491,7 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 						       sock->remote_ip, sock->remote_port, TCP_ACK,
 						       sock->snd_nxt, sock->rcv_nxt,
 						       tcp_window_advertise(sock), NULL);
-				sock->state = TCP_CLOSE_WAIT;
+				tcp_set_state(sock, TCP_CLOSE_WAIT);
 			}
 			return true;
 		}
@@ -514,7 +518,7 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 				tcp_send_flush_unsent(sock);
 
 			if (sock->state == TCP_FIN_WAIT_1 && sock->snd_una == sock->snd_nxt)
-				sock->state = TCP_FIN_WAIT_2;
+				tcp_set_state(sock, TCP_FIN_WAIT_2);
 
 			/* Our FIN is out, but the peer may keep streaming
 			 * until its own FIN (half-close): deliver payload
@@ -540,9 +544,9 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 						       sock->snd_nxt, sock->rcv_nxt,
 						       tcp_window_advertise(sock), NULL);
 				if (sock->state == TCP_FIN_WAIT_1) {
-					sock->state = TCP_CLOSING;
+					tcp_set_state(sock, TCP_CLOSING);
 				} else {
-					sock->state = TCP_TIME_WAIT;
+					tcp_set_state(sock, TCP_TIME_WAIT);
 					sock->persist_deadline =
 						eas_tick_get() + TCP_TIME_WAIT_TICKS;
 				}
@@ -559,7 +563,7 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 				tcp_window_update(sock, seg_seq, seg_ack, seg_wnd);
 				if (tcp_unacked_ack(sock, seg_ack, nb->len, flags, prev_wnd) &&
 				    sock->snd_una == sock->snd_nxt) {
-					sock->state = TCP_TIME_WAIT;
+					tcp_set_state(sock, TCP_TIME_WAIT);
 					sock->persist_deadline =
 						eas_tick_get() + TCP_TIME_WAIT_TICKS;
 					NET_DBG("closing :%u fin acked -> time-wait\n",
@@ -571,7 +575,7 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 		case TCP_LAST_ACK:
 			if ((flags & TCP_ACK) && seg_ack == sock->snd_nxt) {
 				NET_DBG("last-ack :%u fin acked -> closed\n", sock->local_port);
-				sock->state = TCP_CLOSED;
+				tcp_set_state(sock, TCP_CLOSED);
 				sock->flags &= ~TCP_FLAGS_CONNECTED;
 			}
 			break;

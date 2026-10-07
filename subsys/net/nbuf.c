@@ -120,7 +120,7 @@ void nbuf_free(struct nbuf *nb)
 	if (nb == NULL)
 		return;
 	nb->ref--;
-	if (nb->ref <= 0) {
+	if (nb->ref == 0) {
 #ifdef DT_HAS_NBUF
 		uint8_t *block = (uint8_t *)nb;
 

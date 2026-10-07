@@ -105,12 +105,20 @@ static struct ntimer tcp_timer;
 
 static eas_tick_t net_process_timers(void)
 {
+	/* Under the core lock: the timer sweeps mutate the same
+	 * protocol state (socket lists, unacked queues) as the
+	 * application-facing APIs, which all take net_lock().  Without
+	 * it a retransmit-exhaustion teardown racing an application's
+	 * tcp_close()/tcp_remove() on the same socket frees memory the
+	 * other side is still walking. */
+	net_lock();
 	if (ntimer_check(&arp_timer)) {
 		arp_tmr();
 	}
 	if (ntimer_check(&tcp_timer)) {
 		tcp_tmr();
 	}
+	net_unlock();
 
 	eas_tick_t now = eas_tick_get();
 	eas_tick_t next_timer_remaining = ntimer_remaining(&arp_timer, now);
@@ -145,8 +153,6 @@ static void net_thread_main(void *arg)
 						net_ethernet_in(evt.nb, evt.iface);
 					else
 						nbuf_free(evt.nb);
-					break;
-				case NET_EVENT_TIMER:
 					break;
 				default:
 					nbuf_free(evt.nb);

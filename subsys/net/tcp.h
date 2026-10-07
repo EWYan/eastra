@@ -51,6 +51,12 @@ struct tcp_ooo_entry {
 
 void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t dst_ip);
 
+/* Set the connection state, firing the registered state callback
+ * (socket.c's blocking close sleeps on it).  Caller must hold
+ * net_lock; tcp_new() initializes the state directly instead (no
+ * callback exists yet, and no transition happened). */
+void tcp_set_state(struct tcp_sock *sock, enum tcp_state state);
+
 bool tcp_port_in_use(uint16_t port, uint32_t ip);
 
 void tcp_tmr(void);
@@ -84,7 +90,7 @@ void tcp_tmr(void);
 /* Global TCP socket list (demux and backlog walk it). */
 extern struct dlist tcp_socks;
 
-uint32_t tcp_new_iss(void);
+uint32_t tcp_new_iss(uint32_t local, uint32_t remote);
 struct tcp_seg *tcp_seg_alloc(void);
 
 /* Allocate/free one out-of-order receive entry from the static ooo

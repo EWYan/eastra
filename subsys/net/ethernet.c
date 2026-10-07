@@ -100,6 +100,10 @@ net_err_t net_ethernet_out(struct net_if *iface, const uint8_t *dst_mac, struct 
 	memcpy(eth->src, iface->hwaddr, ETH_ADDR_LEN);
 	eth->type = net_htons(type);
 
+	/* The frame is wire-complete from here on (see NBUF_FLAG_ETH_HDR:
+	 * retransmits may resend it as-is). */
+	nb->flags |= NBUF_FLAG_ETH_HDR;
+
 	/* Straight to the device's send op; the nbuf is ours to free
 	 * once the frame is accepted (drivers copy internally). */
 	net_err_t err = iface->dev_output(iface->dev, nb->payload, nb->len);

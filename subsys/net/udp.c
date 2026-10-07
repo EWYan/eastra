@@ -70,6 +70,13 @@ net_err_t udp_bind(struct udp_sock *sock, uint32_t ip, uint16_t port)
 		return NET_ERR_ARG;
 
 	net_lock();
+	/* Already bound (or bound-and-connected): re-binding would
+	 * append the list node a second time and corrupt udp_socks --
+	 * refuse like tcp_bind() does. */
+	if (dlist_node_in_list(&sock->list_node)) {
+		net_unlock();
+		return NET_ERR_USE;
+	}
 	if (port == 0) {
 		port = net_ephemeral_port();
 		if (port == 0) {

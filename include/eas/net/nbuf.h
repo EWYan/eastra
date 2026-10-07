@@ -73,7 +73,7 @@ struct nbuf {
 	uint8_t *payload;
 	uint16_t len;
 	uint16_t size;
-	int8_t ref;
+	uint8_t ref;
 	uint8_t flags;
 };
 
@@ -81,6 +81,11 @@ struct nbuf {
 #define NBUF_FLAG_BROADCAST 0x01u
 /** This nbuf carries a multicast Ethernet frame (RX). */
 #define NBUF_FLAG_MULTICAST 0x02u
+/** An Ethernet header has been pushed (TX): the frame is
+ * wire-complete.  Set by net_ethernet_out(); the TCP retransmit
+ * path uses it to skip segments still parked in an ARP pending
+ * queue (no Ethernet header yet). */
+#define NBUF_FLAG_ETH_HDR 0x04u
 
 /**
  * @brief Allocate an nbuf with custom headroom and payload size.
