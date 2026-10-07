@@ -5,9 +5,10 @@
 /*
  * ALIENTEK Explorer STM32F407ZGT6 pad configuration: the
  * "st,stm32-pinctrl" groups the board's early pinctrl_apply_all()
- * pass applies (the AUTOSAR Port_Init form), split out of board.dts
- * per the <board>-pinctrl.dtsi convention (Linux/Zephyr): the
- * mechanical pad tables apart from the board's peripheral story.
+ * pass applies (the AUTOSAR Port_Init form), split out of
+ * board.dts into board-pinctrl.dtsi (the Linux/Zephyr
+ * convention): the mechanical pad tables apart from the board's
+ * peripheral story.
  * Peripheral nodes that re-apply their groups at runtime (eth,
  * sdio, the timers) carry pinctrl-0 references in board.dts.
  */

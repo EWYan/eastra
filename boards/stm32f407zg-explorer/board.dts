@@ -18,7 +18,7 @@
 
 #include <stm32f4xx/stm32f407.dtsi>
 
-#include "stm32f407zg-explorer-pinctrl.dtsi"
+#include "board-pinctrl.dtsi"
 
 / {
 	model = "ALIENTEK Explorer STM32F407ZGT6";
