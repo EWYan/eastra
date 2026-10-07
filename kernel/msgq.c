@@ -71,11 +71,39 @@ int eas_msgq_init(struct eas_msgq *mq, size_t msg_size, uint32_t max_msgs, void 
 
 void eas_msgq_reset(struct eas_msgq *mq)
 {
+	if (mq == NULL)
+		return;
+
+	bool switch_required = false;
 	unsigned int key = eas_enter_critical();
+
 	mq->head = 0;
 	mq->tail = 0;
 	mq->used = 0;
+
+	/* Define the semantics for blocked operations: every waiter is
+	 * woken to re-evaluate against the emptied queue.  Producers
+	 * find space and complete their put on the next loop pass;
+	 * consumers find it still empty and re-block for the remainder
+	 * of their absolute deadline (or fail it if already past). */
+	struct mlist_node *pos;
+	struct mlist_node *tmp;
+
+	mlist_for_each_safe(&mq->send_waiters, pos, tmp) {
+		struct eas_thread *t = mlist_entry(pos, struct eas_thread, wait_node);
+		if (ksched_wakeup(t))
+			switch_required = true;
+	}
+	mlist_for_each_safe(&mq->recv_waiters, pos, tmp) {
+		struct eas_thread *t = mlist_entry(pos, struct eas_thread, wait_node);
+		if (ksched_wakeup(t))
+			switch_required = true;
+	}
+
 	eas_exit_critical(key);
+
+	if (switch_required)
+		eas_sched_yield();
 }
 
 int eas_msgq_put(struct eas_msgq *mq, const void *msg, eas_tick_t timeout)

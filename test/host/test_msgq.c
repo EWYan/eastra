@@ -253,6 +253,36 @@ static void test_get_wakes_send_waiter(void)
 	puts("  get wakes send waiter OK");
 }
 
+static void test_reset_wakes_blocked_waiters(void)
+{
+	static char buf[2 * sizeof(int)];
+	struct eas_msgq mq;
+	eas_msgq_init(&mq, sizeof(int), 2, buf);
+
+	/* Fill the queue, stage a blocked producer on the full side
+	 * and a blocked consumer on the empty side. */
+	int v = 1;
+	eas_msgq_put(&mq, &v, EAS_MSGQ_NO_WAIT);
+	eas_msgq_put(&mq, &v, EAS_MSGQ_NO_WAIT);
+	stage_waiter(&threads[2], &mq.send_waiters);
+	stage_waiter(&threads[3], &mq.recv_waiters);
+	assert(!mlist_is_empty(&mq.send_waiters));
+	assert(!mlist_is_empty(&mq.recv_waiters));
+
+	eas_msgq_reset(&mq);
+
+	/* Every waiter is woken to re-evaluate against the emptied
+	 * queue: the producer finds space on its retry, the consumer
+	 * still nothing (it re-blocks when it really runs). */
+	assert(mlist_is_empty(&mq.send_waiters));
+	assert(mlist_is_empty(&mq.recv_waiters));
+	assert(ksched_thread_is_ready(&threads[2]));
+	assert(ksched_thread_is_ready(&threads[3]));
+	assert(eas_msgq_is_empty(&mq));
+
+	puts("  reset wakes blocked waiters OK");
+}
+
 static void test_blocking_rejected_while_scheduler_locked(void)
 {
 	static char buf[1 * sizeof(int)];
@@ -334,6 +364,7 @@ int main(void)
 	test_put_rejected_in_isr_with_timeout();
 	test_put_wakes_recv_waiter();
 	test_get_wakes_send_waiter();
+	test_reset_wakes_blocked_waiters();
 	test_blocking_rejected_while_scheduler_locked();
 	test_msg_size_greater_than_ptr();
 

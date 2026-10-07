@@ -156,8 +156,13 @@ static inline bool eas_msgq_is_full(const struct eas_msgq *mq)
 /**
  * @brief Reset the queue to empty.
  *
- * Does not wake blocked threads.  Intended for initialization-time
- * or teardown use.
+ * Drops every buffered message and wakes all blocked producers and
+ * consumers so the semantics with pending operations stay defined:
+ * each woken operation re-evaluates against the emptied queue.
+ * Producers find free space and complete their put on the next
+ * retry; consumers find the queue still empty and re-block for the
+ * remainder of their absolute deadline (or fail it if already
+ * past).
  *
  * @param mq Queue descriptor.
  */
