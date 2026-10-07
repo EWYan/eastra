@@ -1,0 +1,43 @@
+/*
+ * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ */
+
+/*
+ * Nordic nRF5340 DK, application core: the peripherals this port
+ * drives.  Console on UARTE0, routed by the DK's interface MCU to
+ * the VCOM USB-serial port (P0.20 TX / P0.22 RX, same wiring
+ * Zephyr's nrf5340dk uses).  Pin numbers are global nRF numbering
+ * (P0.n = n, P1.n = 32 + n); the UARTE driver does the PSEL routing
+ * itself, so there are no pinctrl groups on this board.
+ */
+
+/dts-v1/;
+
+#include <nrf5340/nrf5340_cpuapp.dtsi>
+
+/ {
+	model = "Nordic nRF5340 DK (application core)";
+	compatible = "nordic,nrf5340-dk";
+	#address-cells = <1>;
+	#size-cells = <1>;
+
+	chosen {
+		stdout-path = "serial0:115200n8";
+	};
+
+	aliases {
+		serial0 = &uarte0;
+		gpio0 = &gpio0;
+		gpio1 = &gpio1;
+	};
+
+	soc {
+		/* VCOM0: the interface MCU's USB CDC-ACM port. */
+		uarte0: uart@50008000 {
+			status = "okay";
+			current-speed = <115200>;
+			tx-pin = <20>;
+			rx-pin = <22>;
+		};
+	};
+};

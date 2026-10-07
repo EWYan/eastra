@@ -1,0 +1,31 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# Nordic nRF5340 DK (application core) defaults
+#
+
+CONFIG_RAM_BASE=0x20000000
+CONFIG_RAM_SIZE=524288
+
+# SoC facts (see soc/nrf5340/Kconfig.defconfig for why they live
+# here and not in the SoC Kconfig.defconfig).
+#
+# The app core starts from its 64 MHz reset source (Nordic MDK:
+# "variable System Clock Frequency that starts at 64MHz");
+# system.c's clock_init() switches HCLK to the full 128 MHz before
+# the kernel arms SysTick (errata-64 VREGMAIN setup +
+# CLOCK.HFCLKCTRL=Div1), so the tick counts 128 MHz from the
+# start.
+CONFIG_ARM_SYSTICK_HZ=128000000
+CONFIG_ARM_MCPU="cortex-m33"
+CONFIG_ARM_NVIC_PRIORITY_BITS=3
+
+CONFIG_SERIAL=y
+CONFIG_GPIO=y
+
+# 16 kernel-reserved slots + 82 stub entries in the vector table
+# (the app core implements fewer lines; the surplus stubs never
+# fire).
+CONFIG_NR_IRQS=98
+
+CONFIG_SHELL_STACK_SIZE=4096

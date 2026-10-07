@@ -1,0 +1,21 @@
+{#
+ # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ #
+ # Nordic nRF GPIO DT configuration template.
+ # init is "none": the port needs no bring-up sequence.
+ #}
+{% set compatible = ["nordic,nrf-gpio"] %}
+{% set required = ["reg"] %}
+{% set init = "none" %}
+/* Generated from board.dts by gen_dt.py -- do not edit. */
+
+#include "gpio_nrfx_prv.h"
+
+{% for n in nodes -%}
+GPIO_NRFX_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
+    .name  = "{{ n.label or n.name }}",
+    .base  = {{ n.reg[0].addr | hex }},
+    .npins = {{ n.props["ngpios"] | default(32) }},
+);
+
+{% endfor %}

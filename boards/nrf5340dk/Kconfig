@@ -1,0 +1,23 @@
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# Nordic nRF5340 DK (application core, Cortex-M33) board configuration
+
+config BOARD_NRF5340DK
+	bool
+	default y
+	select ARCH_ARM
+	select SOC_NRF5340
+
+menu "Nordic nRF5340 DK board (application core)"
+
+config RAM_BASE
+	hex "RAM base address"
+	help
+	  Application-core SRAM start.
+
+config RAM_SIZE
+	int "RAM size in bytes"
+	help
+	  Application-core SRAM size (512 KiB on the nRF5340-QKAA).
+
+endmenu

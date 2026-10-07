@@ -15,3 +15,10 @@ if(CONFIG_GPIO_STM32)
             gpio_stm32.c
     )
 endif()
+
+if(CONFIG_GPIO_NRFX)
+    eas_library(eas_gpio_nrfx
+        SOURCES
+            gpio_nrfx.c
+    )
+endif()

@@ -1,0 +1,29 @@
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# Nordic nRF5340 (application core) SoC facts.
+#
+# Kconfig resolves each symbol's value from the first default whose
+# condition holds, in declaration order -- and the arch Kconfig (which
+# carries the unconditional cortex-m4/4-bit/4 MHz fallbacks) is sourced
+# BEFORE this file.  SoC-specific overrides therefore live in the
+# boards/<board>/defconfig, which seeds .config directly and outranks
+# every default.  The values for this SoC, for reference:
+#
+#   CONFIG_ARM_SYSTICK_HZ=128000000    app-core HCLK after the board
+#                                     bring-up switched it from the
+#                                     64 MHz reset source (Nordic MDK:
+#                                     "variable System Clock Frequency
+#                                     ... starts at 64MHz") to the full
+#                                     128 MHz: errata-64 VREGMAIN
+#                                     setup + CLOCK.HFCLKCTRL=Div1
+#                                     (HFCLKSTART only feeds the radio
+#                                     and the LFCLK users)
+#   CONFIG_ARM_MCPU="cortex-m33"      ARMv8-M Mainline compiler model
+#   CONFIG_ARM_NVIC_PRIORITY_BITS=3   nRF53 series implements 3 NVIC
+#                                     priority bits
+
+if SOC_NRF5340
+
+# Nothing default-able here today; see the comment above.
+
+endif # SOC_NRF5340

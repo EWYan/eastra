@@ -1,0 +1,21 @@
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# Nordic nRF5340 SoC configuration.
+#
+# Dual Cortex-M33 (ARMv8-M Mainline): an application core (1 MiB
+# flash at 0x0, 512 KiB RAM at 0x20000000) clocked 64 MHz at reset
+# -- 128 MHz maximum, which needs the errata-64 VREGMAIN setup and
+# CLOCK.HFCLKCTRL=Div1 in the board bring-up -- and a 64 MHz
+# network core.  This port targets the application core, which
+# boots directly from its code flash at 0x0 with TrustZone left
+# unused (secure-only, as reset leaves the core).
+
+config SOC_NRF5340
+	bool "Nordic nRF5340 (Cortex-M33 application core)"
+	select ARMV8_M
+	select ARM_IDLE_NO_WFI
+	help
+	  Nordic Semiconductor nRF5340, application core (cpuapp).
+	  BLE SoC with a Cortex-M33F app core running at its 64 MHz
+	  reset clock (128 MHz maximum); the nRF5340 DK routes its
+	  interface-MCU VCOM to UARTE0 on P0.20 (TX) / P0.22 (RX).

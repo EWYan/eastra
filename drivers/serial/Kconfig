@@ -38,4 +38,16 @@ config UART_STM32
 	  and the B-L475E-IOT01A Discovery kit.  Instances are declared
 	  via device-tree generation.
 
+config UART_NRFX
+	bool "Nordic nRF UARTE driver"
+	default y if SOC_NRF5340
+	help
+	  Driver for the Nordic nRF UARTE block (EasyDMA; the nRF5340
+	  register set, whose event/INTEN layout differs from the
+	  nRF52's).  TX streams through a driver-owned staging buffer,
+	  RX is captured per byte through the ENDRX_STARTRX shortcut
+	  into a software ring.  Pins are muxed by the driver itself
+	  (per-peripheral PSEL routing), so boards carry no pinctrl
+	  groups.  Instances are declared via device-tree generation.
+
 endif # SERIAL

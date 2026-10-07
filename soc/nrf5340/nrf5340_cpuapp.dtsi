@@ -1,0 +1,95 @@
+/*
+ * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ */
+
+/*
+ * nRF5340 application core (cpuapp) SoC skeleton: the on-chip
+ * peripherals this port drives, at their fixed addresses (nRF5340
+ * PS; peripherals of the application core sit in the 0x50000000
+ * secure-access window, the GPIO banks in 0x50842000).  Board files
+ * include this and enable what they wire up:
+ *
+ *     #include <nrf5340/nrf5340_cpuapp.dtsi>
+ *
+ *     &uarte0 { status = "okay"; tx-pin = <20>; rx-pin = <22>; };
+ *
+ * Everything here is disabled except the always-on GPIO banks (pin
+ * muxing is per-pin PSEL routing inside each peripheral, so the
+ * banks are the only shared resource other nodes reference).
+ *
+ * TrustZone is unused: the kernel runs secure-only, so the _S
+ * (secure) peripheral aliases are the ones in play and the SPU is
+ * left in its reset state (everything accessible).
+ */
+
+/ {
+	#address-cells = <1>;
+	#size-cells = <1>;
+
+	soc {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		compatible = "simple-bus";
+		ranges;
+		interrupt-parent = <&nvic>;
+
+		/* Cortex-M33 NVIC: the interrupt controller every
+		 * interrupts = <n> property refers to (0-based
+		 * external line numbers). */
+		nvic: interrupt-controller@e000e100 {
+			compatible = "arm,v7m-nvic";
+			reg = <0xe000e100 0xc00>;
+			interrupt-controller;
+			#interrupt-cells = <1>;
+		};
+
+		/* GPIO banks (P0: 32 pins, P1: 16 pins).  Always-on
+		 * chip resources, no init hook; board.h names them
+		 * through the generic GPIO API. */
+		gpio0: gpio@50842500 {
+			compatible = "nordic,nrf-gpio";
+			reg = <0x50842500 0x300>;
+			ngpios = <32>;
+			status = "okay";
+		};
+
+		gpio1: gpio@50842800 {
+			compatible = "nordic,nrf-gpio";
+			reg = <0x50842800 0x300>;
+			ngpios = <16>;
+			status = "okay";
+		};
+
+		/* UARTE0..3 (SPIM/SPIS/TWIM/TWIS share the same block;
+		 * this port drives the UARTE mode).  Pin routing is
+		 * board wiring: tx-pin/rx-pin carry global nRF pin
+		 * numbers (P0.n = n, P1.n = 32 + n). */
+		uarte0: uart@50008000 {
+			compatible = "nordic,nrf-uarte";
+			reg = <0x50008000 0x1000>;
+			interrupts = <8>;
+			status = "disabled";
+		};
+
+		uarte1: uart@50009000 {
+			compatible = "nordic,nrf-uarte";
+			reg = <0x50009000 0x1000>;
+			interrupts = <9>;
+			status = "disabled";
+		};
+
+		uarte2: uart@5000b000 {
+			compatible = "nordic,nrf-uarte";
+			reg = <0x5000b000 0x1000>;
+			interrupts = <11>;
+			status = "disabled";
+		};
+
+		uarte3: uart@5000c000 {
+			compatible = "nordic,nrf-uarte";
+			reg = <0x5000c000 0x1000>;
+			interrupts = <12>;
+			status = "disabled";
+		};
+	};
+};

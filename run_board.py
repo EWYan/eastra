@@ -65,6 +65,7 @@ USAGE_BOARDS = [
     ("qemu/raspi4b", "QEMU raspi4b (BCM2711, Cortex-A72)"),
     ("raspi4b", "Raspberry Pi 4B (real hardware, QEMU smoke test)"),
     ("stm32f407zg-explorer", "STM32F407ZG-Explorer (Cortex-M4)"),
+    ("nrf5340dk", "Nordic nRF5340 DK, app core (Cortex-M33)"),
 ]
 
 # Where a --app value list ends: options and board names.  Without
@@ -152,7 +153,8 @@ def main():
         opts = ["--build"]
 
     board = rest[0]
-    if not (board.startswith("qemu/") or board == "raspi4b" or board == "stm32f407zg-explorer"):
+    if not (board.startswith("qemu/") or board == "raspi4b"
+            or board == "stm32f407zg-explorer" or board == "nrf5340dk"):
         usage()
 
     build_dir = REPO_ROOT / "build" / board.replace("/", "_")
