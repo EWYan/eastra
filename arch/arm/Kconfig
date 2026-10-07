@@ -1,17 +1,77 @@
 #
 # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
 #
-# ARM (ARMv7-M) architecture configuration.
+# ARM (Cortex-M) architecture configuration.
 #
 # A Cortex-M class port: NVIC + PendSV context switching, SysTick
-# kernel clock, Thumb-2 code.  Selected by boards whose ARCH is arm.
+# kernel clock, Thumb-2 code.  Covers ARMv7-M (Cortex-M3/M4/M7) and
+# ARMv8-M Mainline (Cortex-M33 and friends -- the same SCS/NVIC/
+# SysTick programming model, plus the optional stack-limit and
+# secure-fault registers).  Selected by boards whose ARCH is arm.
 
 config ARCH_ARM
-	bool "ARM (ARMv7-M) architecture"
+	bool "ARM (ARMv7-M / ARMv8-M Mainline) architecture"
 	default y
 	help
-	  ARMv7-M (Cortex-M3/M4/M7) port: NVIC interrupt controller,
-	  PendSV/SVC based context switching, SysTick kernel clock.
+	  Cortex-M port: NVIC interrupt controller, PendSV/SVC based
+	  context switching, SysTick kernel clock.  ARMv7-M parts
+	  (Cortex-M3/M4/M7) and ARMv8-M Mainline parts (Cortex-M33)
+	  run the same code; boards on an ARMv8-M Mainline core select
+	  ARMV8_M to bring in the v8-M-only bits.
+
+config ARMV8_M
+	bool "ARMv8-M Mainline extensions (Cortex-M33)"
+	depends on ARCH_ARM
+	default n
+	help
+	  The target core implements the ARMv8-M Mainline architecture
+	  (Cortex-M33 and friends).  Keeps the port 100% ARMv7-M
+	  compatible when unset; when set, the boot path zeroes the
+	  MSPLIM/PSPLIM stack-limit registers, the vector table wires
+	  the SecureFault exception and the fault dump prints the
+	  secure-fault status.  TrustZone itself is not modeled: the
+	  kernel runs secure-only, exactly as reset leaves the core.
+
+	  Selected by ARMv8-M Mainline SoCs (nRF5340 application core).
+
+config ARM_IDLE_NO_WFI
+	bool "Idle without WFI (spin)"
+	depends on ARCH_ARM
+	default n
+	help
+	  The SoC gates the CPU clock in WFI, which also freezes the
+	  SysTick tick source -- and with no other pending interrupt
+	  there is nothing left to wake the core, so the system stalls
+	  at the first idle (observed on the nRF5340, whose SysTick
+	  counts the gated CPU clock; Nordic's own stacks use the
+	  always-on LFCLK RTC for exactly this reason).  Select this to
+	  spin in the idle thread instead: the tick stays alive, at the
+	  cost of idle power.  The real fix is moving the tick to an
+	  always-running timer; until then this keeps the SoC usable.
+
+config ARM_MCPU
+	string "Cortex-M CPU model (-mcpu)"
+	default "cortex-m4"
+	depends on ARCH_ARM
+	help
+	  Compiler CPU model passed as -mcpu; selects the instruction
+	  set, the multilib (libgcc) variant and the code generation.
+	  ARMv8-M Mainline SoCs set "cortex-m33" (their Kconfig
+	  .defconfig); leave at cortex-m4 for the ARMv7-M boards.
+
+config ARM_NVIC_PRIORITY_BITS
+	int "Implemented NVIC priority bits"
+	default 4
+	depends on ARCH_ARM
+	range 2 8
+	help
+	  Number of MSBs the SoC implements in each NVIC priority byte
+	  (the IPR fields read back left-aligned).  STM32 parts
+	  implement 4; the nRF5340 implements 3.  The kernel derives
+	  every priority register value from this (the kernel-lock
+	  BASEPRI threshold, kernel ISR tiers, the SysTick/PendSV
+	  parking), so a wrong number silently reorders the interrupt
+	  tiers -- leave it to the SoC Kconfig.defconfig.
 
 config ARM_SYSTICK_HZ
 	int "SysTick reference clock (HCLK) in Hz"

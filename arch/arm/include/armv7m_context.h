@@ -4,7 +4,7 @@
 
 /**
  * @file
- * @brief ARMv7-M thread context layout
+ * @brief Cortex-M thread context layout
  *
  * Cortex-M hardware pushes the basic frame (r0-r3, r12, lr, pc, xpsr)
  * onto the thread stack (PSP) on exception entry.  The software part

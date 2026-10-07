@@ -4,9 +4,9 @@
 
 /**
  * @file
- * @brief Architecture IRQ number mapping (ARMv7-M)
+ * @brief Cortex-M architecture IRQ number mapping
  *
- * Kernel IRQ numbers in the ARMv7-M port.  SysTick (a system
+ * Kernel IRQ numbers in the Cortex-M port.  SysTick (a system
  * exception, not an NVIC line) owns slot 1; external devices start
  * at 16 with their NVIC number as the offset.
  */

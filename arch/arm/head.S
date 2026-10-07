@@ -4,7 +4,7 @@
 
 /**
  * @file
- * @brief ARMv7-M boot entry
+ * @brief Cortex-M boot entry (ARMv7-M / ARMv8-M Mainline)
  *
  * The Cortex-M reset hardware fetches the initial MSP and the reset
  * handler from the vector table (vector.S; placed by the board
@@ -15,10 +15,18 @@
  * flash load image, clears .bss and calls eas_boot() (kernel/
  * init.c), which sequences board bring-up and kernel initialization.
  *
+ * On an ARMv8-M Mainline core (CONFIG_ARMV8_M) the boot path also
+ * zeroes the MSPLIM/PSPLIM stack-limit registers: reset already
+ * leaves them 0 (limit checks disabled), but a warm entry from a
+ * bootloader that armed them must not inherit the limits -- they
+ * would trip any exception return whose SP dipped below a stale
+ * threshold.
+ *
  * The vector table, the exception handlers (SVC / PendSV / SysTick /
  * faults) and the context-switch machinery live in vector.S.
  */
 
+#include <generated/autoconf.h>
 #include "armv7m.h"
 
     .syntax unified
@@ -62,6 +70,17 @@ Reset_Handler:
     ldr r0, [r1]
     bic r0, r0, #ARMV7M_CCR_DIV_0_TRP
     str r0, [r1]
+
+#ifdef CONFIG_ARMV8_M
+    /* ARMv8-M Mainline: disarm the stack-limit checking.  Reset
+     * leaves MSPLIM/PSPLIM at 0 (checks disabled); a warm entry
+     * from a bootloader that armed them would fault every exception
+     * return whose SP dipped below the stale threshold.  (These are
+     * MRS/MSR special registers, not memory-mapped.) */
+    movs r0, #0
+    msr msplim, r0
+    msr psplim, r0
+#endif
 
     /* Copy .data from its load image in flash to RAM. */
     ldr r0, =_sidata

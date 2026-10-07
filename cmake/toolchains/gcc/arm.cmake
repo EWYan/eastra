@@ -63,17 +63,25 @@ set(CMAKE_LINK_LIBRARY_USING_WHOLE_ARCHIVE_SUPPORTED TRUE)
 # provides the __aeabi_ helpers (e.g. 64-bit division) with M-profile
 # attributes.
 #
+# The CPU model comes from Kconfig (CONFIG_ARM_MCPU, declared in
+# arch/arm/Kconfig; SoC Kconfig.defconfigs set the part-specific
+# value, e.g. cortex-m33 for the nRF5340 application core), the same
+# way the RISC-V file takes -march/-mabi.  The value must appear on
+# the link line too: the linker selects the multilib variant of
+# libgcc from it (gcc 13.2 ships the thumb/v8-m.main/nofp variant an
+# -mcpu=cortex-m33 build resolves to).
+#
 # -fno-asynchronous-unwind-tables: bare-metal gcc still emits allocatable
 # .ARM.exidx by default; as an unmapped section it would be placed by the
 # linker on top of the stack/heap area carved out of RAM.
 list(APPEND EAS_ARCH_CFLAGS
-    -mcpu=cortex-m4
+    -mcpu=${CONFIG_ARM_MCPU}
     -mthumb
     -mfloat-abi=soft
     -fno-asynchronous-unwind-tables
 )
 list(APPEND EAS_ARCH_LDFLAGS
-    -mcpu=cortex-m4
+    -mcpu=${CONFIG_ARM_MCPU}
     -mthumb
     -mfloat-abi=soft
     -Wl,--build-id=none

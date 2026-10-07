@@ -33,18 +33,21 @@ void arch_timer_init(void)
 	/* System exception priorities (RM0090 B3.4): the reset default
 	 * is 0 -- the HIGHEST level -- for everything, which lets
 	 * PendSV preempt/coalesce arbitrarily against the other
-	 * system handlers during tail-chaining.  Give SysTick the same
-	 * priority as the peripheral IRQs and drop PendSV to the
-	 * lowest level: the deferred context switch must only run
-	 * once every other exception has fully unwound (the standard
-	 * Cortex-M scheduling design). */
-	sys_write32(ARMV7M_SCB_SHPR3, (0xFFu << 16) |         /* PendSV  (exception 14) */
-					      (0x10u << 24)); /* SysTick (exception 15) */
+	 * system handlers during tail-chaining.  Give SysTick the
+	 * same tier as the peripheral IRQs and drop PendSV to the
+	 * lowest implemented level: the deferred context switch must
+	 * only run once every other exception has fully unwound (the
+	 * standard Cortex-M scheduling design).  Both bytes go through
+	 * ARMV7M_PRIO_BYTE so the tiers land in the implemented
+	 * priority bits (4 on STM32, 3 on the nRF5340). */
+	sys_write32(ARMV7M_SCB_SHPR3,
+		    (0xFFu << 16) |                        /* PendSV  (exception 14) */
+			    (ARMV7M_PRIO_BYTE(1) << 24)); /* SysTick (exception 15) */
 
 	sys_write32(ARMV7M_SYST_RVR, reload - 1u);
 	sys_write32(ARMV7M_SYST_CVR, 0);
-	sys_write32(ARMV7M_SYST_CSR,
-		    ARMV7M_SYST_CSR_ENABLE | ARMV7M_SYST_CSR_TICKINT | ARMV7M_SYST_CSR_CLKSOURCE);
+	sys_write32(ARMV7M_SYST_CSR, ARMV7M_SYST_CSR_ENABLE | ARMV7M_SYST_CSR_TICKINT |
+					      ARMV7M_SYST_CSR_CLKSOURCE);
 }
 
 void arch_timer_rearm(void)

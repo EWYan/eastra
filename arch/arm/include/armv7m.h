@@ -4,11 +4,13 @@
 
 /**
  * @file
- * @brief ARMv7-M core peripherals (NVIC / SCB / SysTick)
+ * @brief Cortex-M core peripherals (NVIC / SCB / SysTick)
  *
  * Register map of the SCS (System Control Space) that every
- * Cortex-M3/4/7 implements.  Usable from assembly (plain numeric
- * defines) and from C (inline accessors).
+ * Cortex-M3/4/7 implements -- and every ARMv8-M Mainline core
+ * (Cortex-M33, see armv8m.h for the v8-M-only registers) reuses
+ * unchanged.  Usable from assembly (plain numeric defines) and from
+ * C (inline accessors).
  *
  * The arch maps the kernel IRQ space as:
  *
@@ -62,26 +64,46 @@
 #define ARMV7M_EXC_RETURN_THREAD_PSP 0xFFFFFFFDu
 
 /**
+ * @brief NVIC priority encoding.
+ *
+ * Each NVIC IPR byte reads back left-aligned: only the top
+ * CONFIG_ARM_NVIC_PRIORITY_BITS bits are implemented (4 on STM32,
+ * 3 on the nRF5340).  Every priority register value in the port --
+ * IPR bytes, the SysTick/PendSV parking and the kernel-lock BASEPRI
+ * -- goes through ARMV7M_PRIO_BYTE() so the tiers stay meaningful
+ * regardless of the implemented width: writing raw v7-M-era values
+ * (0x10 for tier 1) on a 3-bit part would land in bit 4, read back
+ * as priority 0 and silently unmask the kernel lock.
+ *
+ * The numeric define must stay a pure assembler expression (head.S
+ * uses it in a literal); autoconf.h provides the Kconfig value.
+ */
+#define ARMV7M_PRIO_SHIFT (8 - CONFIG_ARM_NVIC_PRIORITY_BITS)
+
+/** Kernel priority tier @p prio (0 = highest) as a register byte. */
+#define ARMV7M_PRIO_BYTE(prio) ((((prio) << ARMV7M_PRIO_SHIFT) & 0xFF))
+
+/**
  * @brief BASEPRI value written by arch_kernel_irq_lock() (kernel
  *        critical sections).
  *
- * Priorities on this port: kernel-registered lines get prio 1..15
- * (IPR bytes 0x10..0xF0), SysTick is 0x10, PendSV 0xFF, and SVC
- * keeps its reset priority 0.  A critical section at BASEPRI=0x10
- * therefore masks every exception that may touch kernel state
- * while leaving the priority-0 tier live: SVC (so yield syscalls
- * under a lock still trap immediately) and any board-wired "fast"
- * ISR (nvic priority 0) whose latency the kernel must never
- * affect.
+ * Priorities on this port: kernel-registered lines get tier
+ * 1..15 (IPR bytes via ARMV7M_PRIO_BYTE), SysTick is tier 1,
+ * PendSV the lowest implemented tier, and SVC keeps its reset
+ * priority 0.  A critical section at tier 1 therefore masks every
+ * exception that may touch kernel state while leaving the
+ * priority-0 tier live: SVC (so yield syscalls under a lock still
+ * trap immediately) and any board-wired "fast" ISR (nvic priority
+ * 0) whose latency the kernel must never affect.
  *
  * Contract for that fast tier: a priority-0 ISR must not call any
  * kernel API (it can preempt scheduler dispatch mid-update); it
  * talks to its hardware and pends work for kernel-tier code.
  *
- * ARMv6-M (Cortex-M0/M0+) has no BASEPRI register; this port
- * targets ARMv7-M only.
+ * ARMv6-M (Cortex-M0/M0+) has no BASEPRI register; the port
+ * targets ARMv7-M and ARMv8-M Mainline only.
  */
-#define ARMV7M_IRQ_LOCK_BASEPRI 0x10u
+#define ARMV7M_IRQ_LOCK_BASEPRI ARMV7M_PRIO_BYTE(1)
 
 #ifndef __ASSEMBLER__
 
@@ -107,13 +129,13 @@ static inline void armv7m_irq_nvic_disable(unsigned int irq)
 /**
  * @brief Set the priority of an NVIC external interrupt.
  *
- * STM32L4 implements 4 priority bits; @p prio is a kernel-level
- * number (0 = highest) shifted into the MSBs of the IPR byte.
+ * @p prio is a kernel-level tier (0 = highest), encoded into the
+ * implemented MSBs of the IPR byte (ARMV7M_PRIO_BYTE).
  */
 static inline void armv7m_irq_nvic_set_prio(unsigned int irq, unsigned int prio)
 {
 	volatile uint8_t *ipr = (volatile uint8_t *)(ARMV7M_NVIC_IPR0 + irq);
-	*ipr = (uint8_t)((prio & 0xFu) << 4);
+	*ipr = (uint8_t)ARMV7M_PRIO_BYTE(prio & 0xFu);
 }
 
 /** Raise the PendSV exception (deferred context switch). */

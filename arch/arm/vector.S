@@ -4,13 +4,19 @@
 
 /**
  * @file
- * @brief ARMv7-M vector table, exception handlers and context switch
+ * @brief Cortex-M vector table, exception handlers and context switch
+ *        (ARMv7-M / ARMv8-M Mainline)
  *
  * The Cortex-M reset hardware fetches the initial MSP and the reset
  * handler from this table (placed by the board linker script at the
  * flash base, aliased at 0x0); Reset_Handler (head.S) then points
  * VTOR at its link address.  All handlers run on the MSP (the
  * boot/ISR stack); threads run on the PSP.
+ *
+ * On an ARMv8-M Mainline core (CONFIG_ARMV8_M) vector slot 7 carries
+ * the SecureFault exception instead of a reserved entry; it funnels
+ * into the shared fault path like the other synchronous faults.
+ * (TrustZone itself is not modeled -- the kernel runs secure-only.)
  *
  * Entries 16.. carry the NVIC external interrupts, one stub per line
  * in .text (vector entries must be addresses, never inline code):
@@ -49,6 +55,7 @@
  *                       DT 'interrupts' cells carry this 0-based number)
  */
 
+#include <generated/autoconf.h>
 #include "armv7m.h"
 
     .syntax unified
@@ -75,7 +82,11 @@ g_vector_table:
     .word armv7m_fault_asm           /*  4 memmanage              */
     .word armv7m_fault_asm           /*  5 bus fault              */
     .word armv7m_fault_asm           /*  6 usage fault            */
+#ifdef CONFIG_ARMV8_M
+    .word armv7m_fault_asm           /*  7 secure fault (v8-M)    */
+#else
     .word 0                          /*  7                        */
+#endif
     .word 0                          /*  8                        */
     .word 0                          /*  9                        */
     .word 0                          /* 10                        */
