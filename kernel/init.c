@@ -26,6 +26,9 @@
 #include "sched.h"
 #include "clock.h"
 #include "timer.h"
+#ifdef CONFIG_WORKQUEUE
+#include "work.h"
+#endif
 
 /* ---- Boot (target builds only) -------------------------------------------*/
 
@@ -69,6 +72,12 @@ void eas_kernel_init(void)
 {
 	ktimer_init();
 	ksched_init();
+#ifdef CONFIG_WORKQUEUE
+	/* After ksched_init (thread creation needs the scheduler
+	 * structures), before kclock_init (the first tick must find
+	 * the workqueue ready). */
+	kwork_init();
+#endif
 	kclock_init();
 }
 

@@ -113,4 +113,38 @@ config TIMESLICE_TICKS
 	  Ticks a thread may run before being requeued behind its
 	  equal-priority peers.
 
+config WORKQUEUE
+	bool "Kernel workqueue (thread-context deferred work)"
+	default y
+	help
+	  A dedicated kernel thread executing queued work callbacks in
+	  thread context -- the thread-context companion to the
+	  ISR-context kernel timers (eas_timer).  eas_work_submit()
+	  queues immediate work, eas_dwork_schedule() arms a timer
+	  whose expiry submits the embedded work.  Disabling this
+	  reclaims the workqueue stack and TCB (~2 KiB by default);
+	  nothing in the kernel itself depends on it.
+
+if WORKQUEUE
+
+config WORKQUEUE_STACK_SIZE
+	int "Workqueue thread stack size in bytes"
+	default 2048
+	help
+	  Stack for the workqueue thread.  Sizing depends on the
+	  deepest call chain of the work callbacks registered by
+	  drivers and applications.
+
+config WORKQUEUE_THREAD_PRIORITY
+	int "Workqueue thread priority"
+	default 15
+	help
+	  Priority of the workqueue thread.  15 sits between the shell
+	  (10) and the main thread (20): submitted work preempts the
+	  shell promptly but yields to application threads.  Raise it
+	  for latency-critical bottom halves; it must stay below
+	  CONFIG_NR_PRIORITIES.
+
+endif # WORKQUEUE
+
 endmenu

@@ -7,8 +7,8 @@
  * @brief "test_kernel" shell command -- run every target-side kernel test
  *
  * Single shell entry point that runs all kernel test suites (thread,
- * sem, mm, sched, mutex, event, msgq) in turn.  Each suite owns a
- * file-scope failure counter (reset on entry, returned as its count);
+ * sem, mm, sched, mutex, event, msgq, work) in turn.  Each suite owns
+ * a file-scope failure counter (reset on entry, returned as its count);
  * this file accumulates the grand total.
  *
  * Net stack tests live in separate shell commands:
@@ -39,6 +39,7 @@ static void test_kernel_cmd(struct eas_shell_cmd *self, uint32_t argc, char *arg
 	total += test_mutex_run();
 	total += test_event_run();
 	total += test_msgq_run();
+	total += test_work_run();
 
 	if (total == 0)
 		printk("\n[test_kernel] ALL PASSED\n");

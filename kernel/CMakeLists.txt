@@ -26,3 +26,7 @@ target_include_directories(eas_kernel PRIVATE
 if(CONFIG_MALLOC_DEFAULT_HEAP)
     target_sources(eas_kernel PRIVATE mm.c)
 endif()
+
+if(CONFIG_WORKQUEUE)
+    target_sources(eas_kernel PRIVATE work.c)
+endif()
