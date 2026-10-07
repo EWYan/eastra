@@ -34,6 +34,7 @@
  */
 
 #include "arm64_context.h"
+#include <eas/config.h> /* CONFIG_GICC_BASE for the PMR release below */
 
     .extern arm64_trap_handler
     .extern arm64_irq_handler
@@ -199,6 +200,24 @@ arm64_exception_exit:
 	ldr x19, [x22, #EAS_THREAD_SP_OFFSET]
 	mov sp, x19
 	str xzr, [x20] /* g_switch_target = NULL */
+
+	/* Entering a fresh context: release the kernel priority mask.
+	 * PMR is CPU-global and not part of the saved frame, so the
+	 * interrupted context's kernel critical section (a
+	 * yield-inside-critical-section, e.g. eas_thread_sleep) would
+	 * otherwise leak into the next thread -- whose first run is
+	 * not behind a paired exit_critical, so the mask (and every
+	 * key snapshot taken under it) is poisoned until a tick
+	 * arrives, and the tick itself is gated by the poisoned mask:
+	 * deadlock.  The ARMv7-M port clears PRIMASK/BASEPRI at this
+	 * exact point for the same reason (its exit tail).  The
+	 * resumed thread redoes its own nested state via
+	 * eas_exit_critical(key) after its yield point. */
+	ldr x0, =(CONFIG_GICC_BASE + 4) /* GICC_PMR */
+	mov w1, #0xFF /* GIC_PMR_ALL: every priority passes */
+	str w1, [x0]
+	dsb sy
+	isb 
 8:
 	/* Stage ELR/SPSR first: x21/x22 are scratch here. */
 	ldp x21, x22, [sp, #ARM64_TF_ELR]
