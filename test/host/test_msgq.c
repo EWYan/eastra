@@ -178,6 +178,7 @@ static void test_isr_put_get(void)
 	eas_msgq_put_from_isr(&mq, &v);
 	eas_msgq_put_from_isr(&mq, &v);
 	assert(eas_msgq_put_from_isr(&mq, &v) == -ENOMEM);
+	assert(arch_irq_enabled());
 
 	eas_host_set_isr(false);
 
@@ -225,6 +226,11 @@ static void test_put_wakes_recv_waiter(void)
 	assert(ksched_thread_is_ready(&threads[0]));
 	assert(mlist_is_empty(&mq.recv_waiters));
 
+	/* Every kernel API must return with the (simulated)
+	 * critical section released -- see arch_stub.c.  The
+	 * waiter-wake paths are where a leak would hide. */
+	assert(arch_irq_enabled());
+
 	puts("  put wakes recv waiter OK");
 }
 
@@ -249,6 +255,7 @@ static void test_get_wakes_send_waiter(void)
 	/* The send waiter should have been woken. */
 	assert(ksched_thread_is_ready(&threads[0]));
 	assert(mlist_is_empty(&mq.send_waiters));
+	assert(arch_irq_enabled());
 
 	puts("  get wakes send waiter OK");
 }
@@ -279,6 +286,7 @@ static void test_reset_wakes_blocked_waiters(void)
 	assert(ksched_thread_is_ready(&threads[2]));
 	assert(ksched_thread_is_ready(&threads[3]));
 	assert(eas_msgq_is_empty(&mq));
+	assert(arch_irq_enabled());
 
 	puts("  reset wakes blocked waiters OK");
 }

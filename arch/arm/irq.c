@@ -75,6 +75,14 @@ void arch_kernel_irq_restore(unsigned int key)
 		       : "memory");
 }
 
+bool arch_kernel_irq_enabled(void)
+{
+	unsigned int basepri;
+
+	__asm volatile("mrs %0, basepri" : "=r"(basepri));
+	return basepri == 0;
+}
+
 bool arch_irq_enabled(void)
 {
 	unsigned int primask;

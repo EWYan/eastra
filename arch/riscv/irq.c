@@ -83,6 +83,12 @@ void arch_kernel_irq_restore(unsigned int key)
 	arch_irq_restore(key);
 }
 
+bool arch_kernel_irq_enabled(void)
+{
+	/* The kernel lock is the global MIE mask on this port. */
+	return arch_irq_enabled();
+}
+
 bool arch_in_isr(void)
 {
 	return g_isr_nest_count > 0;

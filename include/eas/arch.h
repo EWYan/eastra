@@ -143,6 +143,21 @@ unsigned int arch_kernel_irq_lock(void);
 void arch_kernel_irq_restore(unsigned int key);
 
 /**
+ * @brief Query whether the kernel critical-section tier is
+ *        currently released.
+ *
+ * Reports the state @ref arch_kernel_irq_lock manipulates
+ * (BASEPRI on ARMv7-M, GICC_PMR on ARM64, mstatus.MIE on RISC-V,
+ * the nesting simulation on the host) -- not the hard
+ * arch_irq_lock() mask.  Lets tests assert that a kernel API
+ * returns with every critical section it entered properly
+ * exited.
+ *
+ * @return true if no kernel critical section is held.
+ */
+bool arch_kernel_irq_enabled(void);
+
+/**
  * @brief Query whether interrupts are currently enabled.
  *
  * @return true if interrupts are enabled, false if masked.

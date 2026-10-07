@@ -76,6 +76,14 @@ void arch_kernel_irq_restore(unsigned int key)
 	gic_pmr_set(key);
 }
 
+bool arch_kernel_irq_enabled(void)
+{
+	/* Unmasked operation runs at the init-time PMR (all
+	 * priorities pass); a kernel critical section holds it down
+	 * at GIC_KERNEL_PMR. */
+	return gic_pmr_get() > GIC_KERNEL_PMR;
+}
+
 bool arch_in_isr(void)
 {
 	return g_isr_nest_count > 0;

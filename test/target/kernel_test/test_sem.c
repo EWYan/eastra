@@ -121,6 +121,7 @@ struct blocking_ctx {
 	struct eas_sem sem;
 	volatile int consumed;
 	volatile int done;
+	volatile int irq_released;
 };
 
 static void consumer_worker(void *arg)
@@ -140,6 +141,11 @@ static void producer_worker(void *arg)
 
 	eas_thread_sleep(20);
 	eas_sem_give(&ctx->sem);
+	/* White-box: give must return with the kernel IRQ lock
+	 * released.  A past bug returned from the waiter-wake path
+	 * with the section still held; the leak self-heals at the
+	 * next trap, so only this direct observation catches it. */
+	ctx->irq_released = arch_kernel_irq_enabled();
 	ctx->done = 1;
 
 	for (;;)
@@ -165,6 +171,7 @@ static void test_blocking_take_and_give(void)
 
 	TEST_ASSERT_TRUE(ctx.done, "producer did not run");
 	TEST_ASSERT_TRUE(ctx.consumed, "consumer did not wake after give");
+	TEST_ASSERT_TRUE(ctx.irq_released, "give returned with the kernel IRQ lock held");
 
 	printk("  blocking take/give OK\n");
 

@@ -199,6 +199,11 @@ static void test_unlock_wakes_one_waiter(void)
 	assert(!ksched_thread_is_ready(&threads[2]));
 	assert(mlist_length(&m.waiters) == 1);
 
+	/* Every kernel API must return with the (simulated)
+	 * critical section released -- see arch_stub.c.  The
+	 * waiter-wake paths are where a leak would hide. */
+	assert(arch_irq_enabled());
+
 	/* Clean up the remaining staged waiter. */
 	mlist_remove(&threads[2].wait_node);
 	ksched_add_to_ready(&threads[2]);
@@ -227,6 +232,7 @@ static void test_lock_rejected_while_scheduler_locked(void)
 	assert(mlist_is_empty(&m.waiters));
 	assert(m.holder == &threads[0]);
 	assert(m.lock_count == 1);
+	assert(arch_irq_enabled());
 
 	/* Recursive lock by the staged holder itself still works
 	 * under the lock (completes without blocking). */

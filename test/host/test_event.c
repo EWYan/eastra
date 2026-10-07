@@ -209,6 +209,11 @@ static void test_set_wakes_satisfied_waiter(void)
 	assert(ksched_thread_is_ready(&threads[1]));
 	assert(mlist_is_empty(&e.waiters));
 
+	/* Every kernel API must return with the (simulated)
+	 * critical section released -- see arch_stub.c.  The
+	 * waiter-wake paths are where a leak would hide. */
+	assert(arch_irq_enabled());
+
 	puts("  set wakes satisfied waiter OK");
 }
 
@@ -273,6 +278,7 @@ static void test_set_wakes_multiple_waiters(void)
 	assert(ksched_thread_is_ready(&threads[1]));
 	assert(ksched_thread_is_ready(&threads[2]));
 	assert(mlist_is_empty(&e.waiters));
+	assert(arch_irq_enabled());
 
 	puts("  set wakes multiple waiters OK");
 }

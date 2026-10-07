@@ -42,14 +42,27 @@ void arch_stack_init(struct eas_thread *thread, void (*entry)(void *arg), void *
 	eas_thread_sp_set(thread, (char *)thread->stack_base + thread->stack_size);
 }
 
+/*
+ * Simulated interrupt state: the host has no hardware mask, so
+ * arch_irq_lock()/arch_irq_restore() track a nesting depth
+ * instead.  The key is the pre-lock depth snapshot, so restore()
+ * re-applies it exactly like the real ports' register keys --
+ * including nesting.  arch_irq_enabled() reports the depth, so
+ * tests can assert that a kernel API returned with every
+ * critical section it entered properly exited (a past sem bug
+ * returned from eas_sem_give() with the section still held --
+ * unobservable without this).
+ */
+static unsigned int g_host_crit_depth;
+
 unsigned int arch_irq_lock(void)
 {
-	return 0;
+	return g_host_crit_depth++;
 }
 
 void arch_irq_restore(unsigned int key)
 {
-	(void)key;
+	g_host_crit_depth = key;
 }
 
 unsigned int arch_kernel_irq_lock(void)
@@ -64,7 +77,12 @@ void arch_kernel_irq_restore(unsigned int key)
 
 bool arch_irq_enabled(void)
 {
-	return true;
+	return g_host_crit_depth == 0;
+}
+
+bool arch_kernel_irq_enabled(void)
+{
+	return arch_irq_enabled();
 }
 
 void arch_cpu_idle(void)

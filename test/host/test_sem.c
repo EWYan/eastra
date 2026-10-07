@@ -102,6 +102,10 @@ static void test_give_increments_count(void)
 	assert(eas_sem_give(&sem) == 0);
 	assert(sem.count == 2);
 
+	/* Every kernel API must return with the (simulated)
+	 * critical section released -- see arch_stub.c. */
+	assert(arch_irq_enabled());
+
 	puts("  give increments OK");
 }
 
@@ -116,6 +120,9 @@ static void test_give_at_limit_returns_error(void)
 
 	assert(eas_sem_give_all(&sem) != 0);
 	assert(sem.count == 5);
+
+	/* Error paths must balance the critical section too. */
+	assert(arch_irq_enabled());
 
 	puts("  give at limit OK");
 }
@@ -190,6 +197,10 @@ static void test_give_wakes_one_waiter(void)
 	assert(ksched_thread_is_ready(&threads[0]));
 	assert(mlist_is_empty(&sem.waiters));
 
+	/* The waiter-wake path once returned with the critical
+	 * section still held; only this observation catches it. */
+	assert(arch_irq_enabled());
+
 	puts("  give wakes one waiter OK");
 }
 
@@ -212,6 +223,8 @@ static void test_give_all_wakes_multiple_waiters(void)
 	assert(ksched_thread_is_ready(&threads[2]));
 	assert(ksched_thread_is_ready(&threads[3]));
 	assert(mlist_is_empty(&sem.waiters));
+
+	assert(arch_irq_enabled());
 
 	puts("  give_all wakes multiple waiters OK");
 }
