@@ -16,8 +16,10 @@
  *   - Input drivers (e.g. the gpio-keys one) sample the hardware,
  *     debounce it, and report state changes with input_report().
  *   - Consumers register a listener with input_listener_register()
- *     and receive every event as a callback in the driver's timer
- *     context (must not block).
+ *     and receive every event as a synchronous callback in the
+ *     reporting driver's context -- with gpio-keys that is the
+ *     kernel workqueue thread (listeners may block, though that
+ *     delays every other queued work).
  *
  * Events are plain (device, code, value) triples.  A button driver
  * reports one event per state change: @p value 1 on press, 0 on
@@ -52,7 +54,8 @@ struct input_event {
 	int8_t value;
 };
 
-/** Listener callback: runs in the reporting driver's timer context. */
+/** Listener callback: runs synchronously in the reporting
+ *  driver's context (gpio-keys: the kernel workqueue thread). */
 typedef void (*input_listener_fn)(const struct input_event *evt, void *user_data);
 
 /** One registered listener (bounded by CONFIG_INPUT_MAX_LISTENERS). */
@@ -81,8 +84,9 @@ static inline const struct input_driver_ops *input_ops(const struct device *dev)
  * @brief Report one input event to every registered listener.
  *
  * Called by input drivers; listeners run synchronously in the
- * caller's context (the driver's scan timer), so listeners must not
- * block.
+ * caller's context.  With gpio-keys that is the kernel workqueue
+ * thread, so listeners may block -- but blocking delays every
+ * other queued work.
  *
  * @return The number of listeners notified, or -ENOSYS if the input
  *         subsystem is not linked in.

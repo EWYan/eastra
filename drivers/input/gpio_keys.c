@@ -7,13 +7,18 @@
  * @brief GPIO keys (push buttons) input driver
  *
  * Polling gpio-keys driver modeled after Zephyr's input_gpio_keys,
- * scaled down to this kernel's primitives: a periodic eas_timer
- * samples every configured pin every CONFIG_INPUT_POLL_MS ticks.
- * A sampled level that differs from the debounced one enters a
- * pending state; the next poll re-reads the pin and only a matching
- * second sample is reported -- two consecutive agrees = stable, so
- * every bounce shorter than one poll interval is filtered and the
- * reported level is always a confirmed steady state.
+ * scaled down to this kernel's primitives: a self-rescheduling
+ * delayed work (kernel workqueue) samples every configured pin
+ * every CONFIG_INPUT_POLL_MS ticks.  A sampled level that differs
+ * from the debounced one enters a pending state; the next poll
+ * re-reads the pin and only a matching second sample is reported
+ * -- two consecutive agrees = stable, so every bounce shorter
+ * than one poll interval is filtered and the reported level is
+ * always a confirmed steady state.
+ *
+ * The scan (and therefore the input listeners it notifies) runs
+ * in workqueue thread context: GPIO reads and listener callbacks
+ * keep the tick ISR and its critical section out of the path.
  *
  * Buttons are described in the device tree as one gpio-keys instance
  * with per-button child nodes (see gpio_keys.dt.jinja2); the driver
@@ -24,7 +29,7 @@
 #include <eas/device.h>
 #include <eas/drivers/gpio.h>
 #include <eas/input.h>
-#include <eas/timer.h>
+#include <eas/work.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -47,11 +52,9 @@ static int gpio_keys_sample(const struct gpio_keys_button *b)
 }
 
 /** One poll over all buttons: sample, debounce, report confirmed
- *  changes.  Runs in the kernel timer (interrupt) context.  The
- *  timer is one-shot: this callback re-arms itself at the end
- *  (remove before the callback runs, re-insert on re-arm -- the
- *  standard wdog pattern, safe because ktimer_process re-reads the
- *  list head every iteration). */
+ *  changes.  Runs in the kernel workqueue (thread) context.  The
+ *  delayed work is one-shot: this callback re-schedules itself at
+ *  the end. */
 static void gpio_keys_scan(void *arg)
 {
 	const struct device *dev = arg;
@@ -85,15 +88,15 @@ static void gpio_keys_scan(void *arg)
 		data->pending[i] = (int8_t)level;
 	}
 
-	/* Re-arm: eas_timer is one-shot. */
-	eas_timer_start(&data->timer, CONFIG_INPUT_POLL_MS);
+	/* Re-schedule: delayed work is one-shot. */
+	eas_dwork_schedule(&data->dwork, CONFIG_INPUT_POLL_MS);
 }
 
 static int gpio_keys_enable(const struct device *dev)
 {
 	struct gpio_keys_data *data = dev->data;
 
-	eas_timer_start(&data->timer, CONFIG_INPUT_POLL_MS);
+	eas_dwork_schedule(&data->dwork, CONFIG_INPUT_POLL_MS);
 	return 0;
 }
 
@@ -125,7 +128,7 @@ int gpio_keys_device_init(struct device *dev)
 		data->pending[i] = -1;
 	}
 
-	eas_timer_init(&data->timer, gpio_keys_scan, dev);
+	eas_dwork_init(&data->dwork, gpio_keys_scan, dev);
 	dev->state = EAS_DEVICE_STATE_READY;
 	return 0;
 }

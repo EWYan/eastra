@@ -16,7 +16,7 @@
 #include <eas/config.h>
 #include <eas/device.h>
 #include <eas/input.h>
-#include <eas/timer.h>
+#include <eas/work.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -35,12 +35,12 @@ struct gpio_keys_config {
 	uint8_t num_buttons;                    /**< Table length     */
 };
 
-/** Runtime state: one self-rearming timer for the instance and
- *  per-button debounce state.  The DEVICE_DEFINE macro instantiates
- *  this struct, so every field the driver accesses through
- *  dev->data must live here. */
+/** Runtime state: one self-rescheduling delayed work for the
+ *  instance and per-button debounce state.  The DEVICE_DEFINE
+ *  macro instantiates this struct, so every field the driver
+ *  accesses through dev->data must live here. */
 struct gpio_keys_data {
-	struct eas_timer timer;
+	struct eas_dwork dwork;
 	/** Confirmed (debounced, normalized) level: 0 or 1. */
 	int8_t level[CONFIG_GPIO_KEYS_MAX_BUTTONS];
 	/** Raw level sampled at the previous poll: 0/1, or -1 when
@@ -54,7 +54,7 @@ struct gpio_keys_data {
 extern const struct input_driver_ops gpio_keys_driver_ops;
 
 /** Uniform device.init hook: configures the pins, latches the
- *  initial levels, arms the scan timer. */
+ *  initial levels, arms the scan work. */
 int gpio_keys_device_init(struct device *dev);
 
 /**

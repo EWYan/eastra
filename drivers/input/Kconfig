@@ -6,13 +6,16 @@
 
 config GPIO_KEYS
 	bool "GPIO buttons driver (polling)"
-	depends on INPUT
+	depends on INPUT && WORKQUEUE
 	default n
 	help
 	  Polling gpio-keys driver over the input event bus: samples
 	  every device-tree button every INPUT_POLL_MS, debounces and
 	  reports press/release events (include/eas/input.h).  The
-	  buttons come from the device tree (gpio-keys node).
+	  buttons come from the device tree (gpio-keys node).  The
+	  scan runs as a self-rescheduling delayed work on the kernel
+	  workqueue, so the GPIO reads and the input listeners fire in
+	  thread context.
 
 config GPIO_KEYS_MAX_BUTTONS
 	int "Maximum buttons per gpio-keys instance"
