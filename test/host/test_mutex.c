@@ -16,7 +16,7 @@
  *   - unlock by non-holder rejected
  *   - lock NO_WAIT when held by another returns error
  *   - lock rejected from ISR context
- *   - lock rejected while preemption is disabled (EDEADLK)
+ *   - lock rejected while preemption is disabled (-EDEADLK)
  *   - priority inheritance: holder's priority raised when a higher-
  *     priority thread blocks
  *   - priority disinheritance: holder's priority restored on release
@@ -118,7 +118,7 @@ static void test_unlock_by_non_holder_rejected(void)
 	mlist_prepend(&threads[0].mutex_list, &m.list_node);
 
 	/* Current thread is not the holder. */
-	assert(eas_mutex_unlock(&m) == EINVAL);
+	assert(eas_mutex_unlock(&m) == -EINVAL);
 	assert(m.lock_count == 1);
 	assert(m.holder == &threads[0]);
 
@@ -139,7 +139,7 @@ static void test_lock_no_wait_when_held_by_another(void)
 	m.lock_count = 1;
 
 	int ret = eas_mutex_lock(&m, EAS_MUTEX_NO_WAIT);
-	assert(ret == EINVAL);
+	assert(ret == -EINVAL);
 	assert(m.lock_count == 1);
 	assert(mlist_is_empty(&m.waiters));
 
@@ -159,7 +159,7 @@ static void test_lock_rejected_in_isr(void)
 	int ret = eas_mutex_lock(&m, EAS_MUTEX_WAIT_FOREVER);
 	eas_host_set_isr(false);
 
-	assert(ret == EINVAL);
+	assert(ret == -EINVAL);
 	assert(m.lock_count == 0);
 	assert(m.holder == NULL);
 
@@ -223,7 +223,7 @@ static void test_lock_rejected_while_scheduler_locked(void)
 	/* Blocking with preemption disabled is rejected outright (the
 	 * holder cannot run to release, and the old wait path
 	 * corrupted the scheduler lists). */
-	assert(ret == EDEADLK);
+	assert(ret == -EDEADLK);
 	assert(mlist_is_empty(&m.waiters));
 	assert(m.holder == &threads[0]);
 	assert(m.lock_count == 1);

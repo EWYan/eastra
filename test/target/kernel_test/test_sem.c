@@ -187,7 +187,7 @@ static void test_take_rejected_while_scheduler_locked(void)
 	/* Blocking with preemption disabled is rejected (no other
 	 * thread could run to give); the caller stays runnable and the
 	 * waiters list untouched. */
-	TEST_ASSERT_EQ(ret, EDEADLK, "blocking take under sched lock not rejected");
+	TEST_ASSERT_EQ(ret, -EDEADLK, "blocking take under sched lock not rejected");
 	TEST_ASSERT_TRUE(mlist_is_empty(&sem.waiters), "waiter staged under sched lock");
 	TEST_ASSERT_EQ(sem.count, 0, "count changed by rejected take");
 

@@ -56,9 +56,9 @@ int eas_mutex_init(struct eas_mutex *mutex);
  *
  * @param mutex   Mutex to lock.
  * @param timeout Ticks to wait (EAS_MUTEX_NO_WAIT or EAS_MUTEX_WAIT_FOREVER).
- * @return 0 on success, EINVAL on bad use (ISR / NO_WAIT miss /
- *         blocking while preemption is disabled), ETIMEDOUT on
- *         timeout, EDEADLK when a wait would be required while the
+ * @return 0 on success, -EINVAL on bad use (ISR / NO_WAIT miss /
+ *         blocking while preemption is disabled), -ETIMEDOUT on
+ *         timeout, -EDEADLK when a wait would be required while the
  *         scheduler is locked (eas_sched_lock) -- no other thread
  *         could run to release the mutex.
  */
@@ -72,7 +72,7 @@ int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout);
  * Only the holder may unlock.
  *
  * @param mutex Mutex to unlock.
- * @return 0 on success, EINVAL if the caller is not the holder.
+ * @return 0 on success, -EINVAL if the caller is not the holder.
  */
 int eas_mutex_unlock(struct eas_mutex *mutex);
 

@@ -14,7 +14,7 @@
  *   - take with NO_WAIT when empty
  *   - give increments and caps at limit
  *   - take rejected from ISR context
- *   - take rejected while preemption is disabled (EDEADLK)
+ *   - take rejected while preemption is disabled (-EDEADLK)
  *   - give wakes a manually staged waiter
  *   - give_all wakes multiple staged waiters
  *   - timed take times out via process_ticks()
@@ -150,7 +150,7 @@ static void test_take_rejected_while_scheduler_locked(void)
 	/* Blocking with preemption disabled is rejected outright: no
 	 * other thread could run to give the semaphore, and the old
 	 * behavior corrupted the scheduler lists. */
-	assert(ret == EDEADLK);
+	assert(ret == -EDEADLK);
 	assert(mlist_is_empty(&sem.waiters));
 	assert(sem.count == 0);
 
@@ -158,7 +158,7 @@ static void test_take_rejected_while_scheduler_locked(void)
 	eas_sched_lock();
 	ret = eas_sem_take(&sem, EAS_SEM_NO_WAIT);
 	eas_sched_unlock();
-	assert(ret == EINVAL);
+	assert(ret == -EINVAL);
 
 	puts("  take rejected while scheduler locked OK");
 }

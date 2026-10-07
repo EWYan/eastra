@@ -257,7 +257,7 @@ static void test_lock_rejected_while_scheduler_locked(void)
 	/* Blocking on a foreign-held mutex under the preemption lock is
 	 * rejected instead of corrupting the scheduler lists. */
 	eas_sched_lock();
-	TEST_ASSERT_EQ(eas_mutex_lock(&edeadlk_other, EAS_MUTEX_WAIT_FOREVER), EDEADLK,
+	TEST_ASSERT_EQ(eas_mutex_lock(&edeadlk_other, EAS_MUTEX_WAIT_FOREVER), -EDEADLK,
 		       "blocking lock under sched lock not rejected");
 	/* A recursive lock by the caller's own mutex completes without
 	 * blocking, so it still works under the lock. */

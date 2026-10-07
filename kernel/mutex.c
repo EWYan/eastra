@@ -101,9 +101,9 @@ int eas_mutex_init(struct eas_mutex *mutex)
 int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout)
 {
 	if (mutex == NULL)
-		return EINVAL;
+		return -EINVAL;
 	if (arch_in_isr())
-		return EINVAL;
+		return -EINVAL;
 
 	struct eas_thread *cur = g_current_thread;
 	bool wakeup = false;
@@ -133,7 +133,7 @@ int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout)
 
 		if (EAS_MUTEX_NO_WAIT == timeout) {
 			eas_exit_critical(key);
-			return EINVAL;
+			return -EINVAL;
 		}
 
 		/* A wait under a preemption lock is a guaranteed
@@ -144,13 +144,13 @@ int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout)
 		 * recursive lock) still work under the lock. */
 		if (eas_sched_locked()) {
 			eas_exit_critical(key);
-			return EDEADLK;
+			return -EDEADLK;
 		}
 
 		if (wakeup && EAS_MUTEX_WAIT_FOREVER != timeout &&
 		    CLOCK_EXPIRED(deadline, eas_tick_get())) {
 			eas_exit_critical(key);
-			return ETIMEDOUT;
+			return -ETIMEDOUT;
 		}
 
 		mutexholder_priority_inherit(mutex, cur->sched_priority);
@@ -170,12 +170,12 @@ int eas_mutex_lock(struct eas_mutex *mutex, eas_tick_t timeout)
 int eas_mutex_unlock(struct eas_mutex *mutex)
 {
 	if (mutex == NULL)
-		return EINVAL;
+		return -EINVAL;
 
 	struct eas_thread *cur = g_current_thread;
 
 	if (cur != mutex->holder)
-		return EINVAL;
+		return -EINVAL;
 
 	bool switch_required = false;
 	unsigned int key = eas_enter_critical();

@@ -7,12 +7,16 @@
 #include "eas/mlist.h"
 #include <eas/config.h>
 #include <eas/semaphore.h>
+#include <errno.h>
 #include <sched.h>
 #include <stdbool.h>
 #include <stdint.h>
 
 int eas_sem_init(struct eas_sem *sem, unsigned int initial_count, unsigned int limit)
 {
+	if (sem == NULL)
+		return -EINVAL;
+
 	mlist_init(&sem->waiters);
 	sem->count = initial_count;
 	sem->limit = limit;
@@ -22,11 +26,13 @@ int eas_sem_init(struct eas_sem *sem, unsigned int initial_count, unsigned int l
 
 int eas_sem_take(struct eas_sem *sem, eas_tick_t timeout)
 {
-	if (arch_in_isr()) {
-		return EINVAL;
-	}
-	bool wakeup = false;
+	if (sem == NULL)
+		return -EINVAL;
+	if (arch_in_isr())
+		return -EINVAL;
+
 	struct eas_thread *cur = g_current_thread;
+	bool wakeup = false;
 	/* Absolute deadline for the whole call (see eas_mutex_lock: a
 	 * shrinking relative timeout double-counts wake-ups that lose
 	 * the race and times out early). */
@@ -34,6 +40,7 @@ int eas_sem_take(struct eas_sem *sem, eas_tick_t timeout)
 
 	for (;;) {
 		unsigned int key = eas_enter_critical();
+
 		if (sem->count > 0) {
 			sem->count--;
 			eas_exit_critical(key);
@@ -42,7 +49,7 @@ int eas_sem_take(struct eas_sem *sem, eas_tick_t timeout)
 
 		if (EAS_SEM_NO_WAIT == timeout) {
 			eas_exit_critical(key);
-			return EINVAL;
+			return -EINVAL;
 		}
 
 		/* A wait under a preemption lock cannot make progress
@@ -51,37 +58,40 @@ int eas_sem_take(struct eas_sem *sem, eas_tick_t timeout)
 		 * switch. */
 		if (eas_sched_locked()) {
 			eas_exit_critical(key);
-			return EDEADLK;
+			return -EDEADLK;
 		}
 
 		if (wakeup && EAS_SEM_WAIT_FOREVER != timeout &&
 		    CLOCK_EXPIRED(deadline, eas_tick_get())) {
 			eas_exit_critical(key);
-			return ETIMEDOUT;
+			return -ETIMEDOUT;
 		}
 
-		{
-			ksched_remove_from_ready(cur);
-			mlist_append(&sem->waiters, &cur->wait_node);
-			if (EAS_SEM_WAIT_FOREVER != timeout) {
-				ksched_add_to_delay(cur, deadline - eas_tick_get());
-			}
-			eas_sched_yield();
-			eas_exit_critical(key);
-			wakeup = true;
+		ksched_remove_from_ready(cur);
+		mlist_append(&sem->waiters, &cur->wait_node);
+		if (EAS_SEM_WAIT_FOREVER != timeout) {
+			ksched_add_to_delay(cur, deadline - eas_tick_get());
 		}
+		eas_sched_yield();
+		eas_exit_critical(key);
+		wakeup = true;
 	}
+
 	return 0;
 }
 
 static int eas_sem_give_internal(struct eas_sem *sem, bool give_all)
 {
+	if (sem == NULL)
+		return -EINVAL;
+
 	bool switch_required = false;
 	unsigned int key = eas_enter_critical();
 	struct mlist *wait_list = &sem->waiters;
+
 	if (sem->count == sem->limit) {
 		eas_exit_critical(key);
-		return EINVAL;
+		return -EINVAL;
 	}
 
 	sem->count++;
@@ -93,9 +103,11 @@ static int eas_sem_give_internal(struct eas_sem *sem, bool give_all)
 	if (give_all) {
 		struct mlist_node *pos;
 		struct mlist_node *tmp;
+
 		mlist_for_each_safe(wait_list, pos, tmp) {
 			struct eas_thread *thread = mlist_entry(pos, struct eas_thread, wait_node);
-			switch_required = ksched_wakeup(thread);
+			if (ksched_wakeup(thread))
+				switch_required = true;
 		}
 	} else {
 		struct eas_thread *thread =

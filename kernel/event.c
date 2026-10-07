@@ -52,9 +52,9 @@ int eas_event_wait(struct eas_event *event, uint32_t event_bits, uint8_t option,
 		   uint32_t *current_event, eas_tick_t timeout)
 {
 	if (event == NULL)
-		return EINVAL;
+		return -EINVAL;
 	if (arch_in_isr())
-		return EINVAL;
+		return -EINVAL;
 
 	struct eas_thread *cur = g_current_thread;
 	bool wakeup = false;
@@ -77,7 +77,7 @@ int eas_event_wait(struct eas_event *event, uint32_t event_bits, uint8_t option,
 
 		if (EAS_EVENT_NO_WAIT == timeout) {
 			eas_exit_critical(key);
-			return EINVAL;
+			return -EINVAL;
 		}
 
 		/* A wait under a preemption lock cannot make progress
@@ -86,13 +86,13 @@ int eas_event_wait(struct eas_event *event, uint32_t event_bits, uint8_t option,
 		 * switch. */
 		if (eas_sched_locked()) {
 			eas_exit_critical(key);
-			return EDEADLK;
+			return -EDEADLK;
 		}
 
 		if (wakeup && EAS_EVENT_WAIT_FOREVER != timeout &&
 		    CLOCK_EXPIRED(deadline, eas_tick_get())) {
 			eas_exit_critical(key);
-			return ETIMEDOUT;
+			return -ETIMEDOUT;
 		}
 
 		/* Stash the wait parameters on the thread so eas_event_set()

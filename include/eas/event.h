@@ -70,10 +70,10 @@ int eas_event_init(struct eas_event *event);
  *                      at the moment of the match (before clearing).
  * @param timeout       Ticks to wait (EAS_EVENT_NO_WAIT or
  *                      EAS_EVENT_WAIT_FOREVER).
- * @return 0 on success, EINVAL on bad use (ISR / NO_WAIT miss),
- *         ETIMEDOUT on timeout, EDEADLK when a wait would be required
- *         while preemption is disabled (eas_sched_lock) -- no other
- *         thread could run to set the bits.
+ * @return 0 on success, -EINVAL on bad use (ISR / NO_WAIT miss),
+ *         -ETIMEDOUT on timeout, -EDEADLK when a wait would be
+ *         required while preemption is disabled (eas_sched_lock)
+ *         -- no other thread could run to set the bits.
  */
 int eas_event_wait(struct eas_event *event, uint32_t event_bits, uint8_t option,
 		   uint32_t *current_event, eas_tick_t timeout);

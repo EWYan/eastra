@@ -64,7 +64,7 @@ static void test_wait_and(void)
 
 	e.event_flag = 0x1;
 	TEST_ASSERT_EQ(eas_event_wait(&e, 0x1 | 0x2, EAS_EVENT_AND, NULL, EAS_EVENT_NO_WAIT),
-		       EINVAL, "wait AND partial should fail");
+		       -EINVAL, "wait AND partial should fail");
 
 	printk("  wait AND OK\n");
 }
@@ -227,7 +227,7 @@ static void test_wait_timeout(void)
 	while (timeout_ret == 0 && (int32_t)(eas_tick_get() - deadline) < 0)
 		eas_thread_sleep(10);
 
-	TEST_ASSERT_EQ(timeout_ret, ETIMEDOUT, "wait did not time out");
+	TEST_ASSERT_EQ(timeout_ret, -ETIMEDOUT, "wait did not time out");
 
 	ksched_remove_from_ready(&timeout_thread);
 	printk("  wait timeout OK\n");
@@ -245,7 +245,7 @@ static void test_wait_rejected_while_scheduler_locked(void)
 	int ret = eas_event_wait(&e, 0x1, EAS_EVENT_OR, NULL, EAS_EVENT_WAIT_FOREVER);
 	eas_sched_unlock();
 
-	TEST_ASSERT_EQ(ret, EDEADLK, "blocking wait under sched lock not rejected");
+	TEST_ASSERT_EQ(ret, -EDEADLK, "blocking wait under sched lock not rejected");
 	TEST_ASSERT_TRUE(mlist_is_empty(&e.waiters), "waiter staged under sched lock");
 	TEST_ASSERT_EQ(e.event_flag, 0, "flag changed by rejected wait");
 
@@ -253,7 +253,7 @@ static void test_wait_rejected_while_scheduler_locked(void)
 	eas_sched_lock();
 	ret = eas_event_wait(&e, 0x1, EAS_EVENT_OR, NULL, EAS_EVENT_NO_WAIT);
 	eas_sched_unlock();
-	TEST_ASSERT_EQ(ret, EINVAL, "unsatisfied NO_WAIT wait succeeded");
+	TEST_ASSERT_EQ(ret, -EINVAL, "unsatisfied NO_WAIT wait succeeded");
 
 	printk("  wait rejected while scheduler locked OK\n");
 }

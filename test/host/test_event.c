@@ -17,7 +17,7 @@
  *   - wait current_event reports the full flag word
  *   - wait NO_WAIT when unsatisfied returns error
  *   - wait rejected from ISR context
- *   - wait rejected while preemption is disabled (EDEADLK)
+ *   - wait rejected while preemption is disabled (-EDEADLK)
  *   - set wakes a staged waiter whose condition is now satisfied
  *   - set leaves a staged waiter whose condition is unmet blocked
  */
@@ -107,7 +107,7 @@ static void test_wait_or_matches_any(void)
 	assert(eas_event_wait(&e, 0x1 | 0x2, EAS_EVENT_OR, NULL, EAS_EVENT_NO_WAIT) == 0);
 
 	/* OR with none set -> no match. */
-	assert(eas_event_wait(&e, 0x4, EAS_EVENT_OR, NULL, EAS_EVENT_NO_WAIT) == EINVAL);
+	assert(eas_event_wait(&e, 0x4, EAS_EVENT_OR, NULL, EAS_EVENT_NO_WAIT) == -EINVAL);
 
 	puts("  wait OR matches any OK");
 }
@@ -123,7 +123,7 @@ static void test_wait_and_requires_all(void)
 
 	/* AND with partial bits -> no match. */
 	e.event_flag = 0x1;
-	assert(eas_event_wait(&e, 0x1 | 0x2, EAS_EVENT_AND, NULL, EAS_EVENT_NO_WAIT) == EINVAL);
+	assert(eas_event_wait(&e, 0x1 | 0x2, EAS_EVENT_AND, NULL, EAS_EVENT_NO_WAIT) == -EINVAL);
 
 	puts("  wait AND requires all OK");
 }
@@ -168,7 +168,7 @@ static void test_wait_no_wait_when_unsatisfied(void)
 	e.event_flag = 0;
 
 	int ret = eas_event_wait(&e, 0x1, EAS_EVENT_OR, NULL, EAS_EVENT_NO_WAIT);
-	assert(ret == EINVAL);
+	assert(ret == -EINVAL);
 	assert(e.event_flag == 0);
 	assert(mlist_is_empty(&e.waiters));
 
@@ -185,7 +185,7 @@ static void test_wait_rejected_in_isr(void)
 	int ret = eas_event_wait(&e, 0x1, EAS_EVENT_OR, NULL, EAS_EVENT_WAIT_FOREVER);
 	eas_host_set_isr(false);
 
-	assert(ret == EINVAL);
+	assert(ret == -EINVAL);
 	assert(e.event_flag == 0x1);
 
 	puts("  wait rejected in ISR OK");
@@ -246,7 +246,7 @@ static void test_wait_rejected_while_scheduler_locked(void)
 	/* Blocking with preemption disabled is rejected outright (no
 	 * other thread could run to set the bits, and the old wait
 	 * path corrupted the scheduler lists). */
-	assert(ret == EDEADLK);
+	assert(ret == -EDEADLK);
 	assert(mlist_is_empty(&e.waiters));
 	assert(e.event_flag == 0);
 
@@ -254,7 +254,7 @@ static void test_wait_rejected_while_scheduler_locked(void)
 	eas_sched_lock();
 	ret = eas_event_wait(&e, 0x1, EAS_EVENT_OR, NULL, EAS_EVENT_NO_WAIT);
 	eas_sched_unlock();
-	assert(ret == EINVAL);
+	assert(ret == -EINVAL);
 
 	puts("  wait rejected while scheduler locked OK");
 }
