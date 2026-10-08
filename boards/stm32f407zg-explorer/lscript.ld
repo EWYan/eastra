@@ -45,7 +45,14 @@ MEMORY
 PHDRS
 {
     text PT_LOAD FLAGS(5);   /* R + X */
-    data PT_LOAD FLAGS(6);   /* R + W */
+    data PT_LOAD FLAGS(6);   /* R + W, internal RAM */
+    /* CCM and the external SRAM sit at addresses disjoint from the
+     * internal RAM, so they cannot share the data segment: newer
+     * binutils reject a PT_LOAD whose sections are not contiguous
+     * ("section `.isr_stack' can't be allocated in segment 2").
+     * Both are NOLOAD, so the segments carry no file image. */
+    ccm  PT_LOAD FLAGS(6);   /* R + W, CCM (NOLOAD) */
+    ext  PT_LOAD FLAGS(6);   /* R + W, external SRAM (NOLOAD) */
 }
 
 SECTIONS
@@ -105,7 +112,7 @@ SECTIONS
         __isr_stack_top__ = .;
         . = ALIGN(8);
         __heap_start__ = .;
-    } > CCM :data
+    } > CCM :ccm
 
     __heap_end__   = ORIGIN(CCM) + LENGTH(CCM);
 
@@ -118,7 +125,7 @@ SECTIONS
         KEEP(*(.ext_ram))
         . = ALIGN(4);
         __ext_ram_end__ = .;
-    } > EXT_SRAM
+    } > EXT_SRAM :ext
 
     /DISCARD/ : { *(.note.GNU-stack) }
 }
