@@ -22,12 +22,19 @@ manifest:
   remotes:
     - name: chan            # upstream git mirror of ChaN's FatFs
       url-base: https://github.com/abbrev
+    - name: apache          # upstream Apache projects
+      url-base: https://github.com/apache
 
   projects:
     - name: fatfs
       remote: chan
       revision: R0.16       # pin: upgrades are deliberate
       path: third_party/fatfs   # clone target: <workspace>/third_party/fatfs
+
+    - name: mynewt-nimble
+      remote: apache
+      revision: nimble_1_10_0_tag-41-g8510f4e9   # pin: 1.10.0 + 41 commits
+      path: third_party/mynewt-nimble
 
   self:
     path: eastra
