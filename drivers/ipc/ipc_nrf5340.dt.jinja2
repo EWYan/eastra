@@ -1,0 +1,21 @@
+{#
+ # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ #
+ # Nordic nRF5340 IPC DT configuration template.
+ #}
+{% set compatible = ["nordic,nrf-ipc"] %}
+{% set required = ["reg", "interrupts"] %}
+{% set init = "early" %}
+/* Generated from board.dts by gen_dt.py -- do not edit. */
+
+#include "ipc_nrf5340_prv.h"
+#include <generated/dt_devices.h>
+
+{% for n in nodes -%}
+IPC_NRFX_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
+    .name = "{{ n.label or n.name }}",
+    .base = {{ n.reg[0].addr | hex }},
+    .irq  = {{ n.interrupts[0] }},
+);
+
+{% endfor %}

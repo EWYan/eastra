@@ -91,5 +91,16 @@
 			interrupts = <12>;
 			status = "disabled";
 		};
+
+		/* IPC: the inter-processor mailbox shared with the network
+		 * core (16 signal channels; data itself travels through
+		 * shared RAM the peers agree on).  Boards enable this when
+		 * they wire cross-core communication. */
+		ipc: ipc@5002a000 {
+			compatible = "nordic,nrf-ipc";
+			reg = <0x5002a000 0x1000>;
+			interrupts = <42>;
+			status = "disabled";
+		};
 	};
 };

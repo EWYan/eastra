@@ -1,0 +1,13 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+config IPC_NRFX
+	bool "Nordic nRF5340 IPC mailbox driver"
+	depends on SOC_NRF5340
+	help
+	  Driver for the nRF5340 IPC peripheral: 16 doorbell channels
+	  between the application and network cores, used as the kick
+	  mechanism by shared-memory transports (e.g. the Bluetooth
+	  subsystem's RPMsg link to the network core's hci_ipc
+	  firmware).
