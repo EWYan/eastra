@@ -36,6 +36,27 @@
 /** CLOCK.HFCLKCTRL: HCLK = HFCLK128M / 2^HCLK. */
 #define NRF_CLOCK_HFCLKCTRL (NRF_CLOCK_BASE + 0x558u)
 #define NRF_CLOCK_HCLK_DIV1 0u /* 128 MHz (1 = Div2: the 64 MHz reset state) */
+#define NRF_SPU_BASE        0x50003000u
+
+/** CLOCK.LFCLKSRC: 0 = LFRC, 1 = LFXO, 2 = synthesized from HFCLK. */
+#define NRF_CLOCK_LFCLKSRC       (NRF_CLOCK_BASE + 0x518u)
+#define NRF_CLOCK_LFCLKSRC_SYNTH 2u
+
+/** CLOCK.HFCLKSRC / HFCLK192MSRC: 0 = internal oscillator, 1 =
+ * XOSC32M (the 32 MHz crystal). */
+#define NRF_CLOCK_HFCLKSRC         (NRF_CLOCK_BASE + 0x514u)
+#define NRF_CLOCK_HFCLK192MSRC     (NRF_CLOCK_BASE + 0x580u)
+#define NRF_CLOCK_HFCLKSRC_XOSC32M 1u
+
+#define NRF_CLOCK_TASKS_HFCLKSTART    (NRF_CLOCK_BASE + 0x000u)
+#define NRF_CLOCK_TASKS_LFCLKSTART    (NRF_CLOCK_BASE + 0x008u)
+#define NRF_CLOCK_EVENTS_HFCLKSTARTED (NRF_CLOCK_BASE + 0x100u)
+#define NRF_CLOCK_EVENTS_LFCLKSTARTED (NRF_CLOCK_BASE + 0x104u)
+
+/** SPU.EXTDOMAIN[0].PERM: bit 4 = SECATTR (network-core bus accesses
+ * carry the Secure attribute, so it may reach the shared RAM). */
+#define NRF_SPU_EXTDOMAIN0_PERM    (NRF_SPU_BASE + 0x440u)
+#define SPU_EXTDOMAIN_PERM_SECATTR (1u << 4)
 
 static bool eng_a_silicon(void)
 {
@@ -63,6 +84,46 @@ static bool eng_a_silicon(void)
  * idle thread spins until the tick moves to the always-on
  * LFCLK-domain RTC, like Nordic's own stacks do.
  */
+/** Busy-wait until @p reg reads non-zero. */
+static void wait_reg_set(uintptr_t reg)
+{
+	while (sys_read32(reg) == 0u)
+		;
+}
+
+/**
+ * Bring up the clocks the whole SoC shares.
+ *
+ * The LF and HF clock sources belong to the application core: the
+ * network core's firmware (e.g. Zephyr's hci_ipc) requests its LFCLK
+ * synthesized from this core's always-on HFCLK192M, which is only
+ * granted while this core itself runs the SYNTH source, and the
+ * radio needs the 32 MHz crystal enabled here.  Zephyr's application
+ * core does the equivalent at boot before releasing the network core
+ * -- without it the network core parks forever in its clock-start
+ * spin loop (observed: z_main_thread never initialized).
+ */
+static void clocks_shared_init(void)
+{
+	/* LFCLK: run SYNTH, derived from the always-on HFCLK192M, so
+	 * it starts instantly and needs no 32 kHz crystal. */
+	sys_write32(NRF_CLOCK_LFCLKSRC, NRF_CLOCK_LFCLKSRC_SYNTH);
+	sys_write32(NRF_CLOCK_TASKS_LFCLKSTART, 1);
+	wait_reg_set(NRF_CLOCK_EVENTS_LFCLKSTARTED);
+
+	/* HFCLK64M/128M source: the 32 MHz crystal.  HCLK stays
+	 * 128 MHz; only the reference moves off the internal
+	 * oscillator. */
+	sys_write32(NRF_CLOCK_HFCLK192MSRC, NRF_CLOCK_HFCLKSRC_XOSC32M);
+	sys_write32(NRF_CLOCK_HFCLKSRC, NRF_CLOCK_HFCLKSRC_XOSC32M);
+	sys_write32(NRF_CLOCK_TASKS_HFCLKSTART, 1);
+	wait_reg_set(NRF_CLOCK_EVENTS_HFCLKSTARTED);
+
+	/* Mark the network core's bus accesses Secure so it can reach
+	 * the shared RAM once released (Zephyr's nrf53_cpunet_init). */
+	sys_write32(NRF_SPU_EXTDOMAIN0_PERM, SPU_EXTDOMAIN_PERM_SECATTR);
+}
+
 static void clock_init(void)
 {
 	if (eng_a_silicon()) {
@@ -76,6 +137,8 @@ static void clock_init(void)
 		sys_write32(0x50039530u, 0xBEEF0044u);
 	}
 	sys_write32(NRF_CLOCK_HFCLKCTRL, NRF_CLOCK_HCLK_DIV1);
+
+	clocks_shared_init();
 }
 
 void eas_board_init(void)

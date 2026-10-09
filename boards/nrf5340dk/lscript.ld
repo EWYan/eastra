@@ -24,8 +24,15 @@ MEMORY
 {
     /* nRF5340-QKAA application core: 1 MiB XIP code flash at 0x0. */
     FLASH (rx)  : ORIGIN = 0x00000000, LENGTH = 1M
-    /* Application-core SRAM. */
+    /* Application-core SRAM.  With the Bluetooth subsystem enabled
+     * the top of RAM is the RPMsg shared memory the network core
+     * co-owns, so the kernel image (and its heap) stop below
+     * CONFIG_BT_HCI_IPC_SHM_BASE. */
+#ifdef CONFIG_BLUETOOTH
+    RAM   (rwx) : ORIGIN = CONFIG_RAM_BASE, LENGTH = (CONFIG_BT_HCI_IPC_SHM_BASE - CONFIG_RAM_BASE)
+#else
     RAM   (rwx) : ORIGIN = CONFIG_RAM_BASE, LENGTH = CONFIG_RAM_SIZE
+#endif
 }
 
 PHDRS

@@ -29,6 +29,7 @@
 		serial0 = &uarte0;
 		gpio0 = &gpio0;
 		gpio1 = &gpio1;
+		ipc0 = &ipc;
 	};
 
 	soc {
@@ -38,6 +39,14 @@
 			current-speed = <115200>;
 			tx-pin = <20>;
 			rx-pin = <22>;
+		};
+
+		/* Doorbell mailbox towards the network core (the
+		 * Bluetooth subsystem's RPMsg transport kicks over
+		 * it; data travels through shared RAM at the top of
+		 * SRAM). */
+		ipc0: ipc@5002a000 {
+			status = "okay";
 		};
 	};
 };
