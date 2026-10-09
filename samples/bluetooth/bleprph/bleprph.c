@@ -1,0 +1,205 @@
+/*
+ * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ */
+
+/**
+ * @file
+ * @brief BLE peripheral sample (NimBLE host, network-core controller)
+ *
+ * Registers the 'bt' shell command on top of the Bluetooth
+ * subsystem:
+ *
+ *   bt init        bring up host + HCI link (once)
+ *   bt adv on|off  start/stop connectable advertising
+ *   bt info        sync state and identity address
+ *
+ * After 'bt init' the host synchronizes with the network-core
+ * controller firmware (see the Bluetooth subsystem Kconfig help
+ * for building/flashing it); on sync the device starts advertising
+ * as CONFIG_BT_DEVICE_NAME and accepts a single connection,
+ * restarting advertising on disconnect.
+ */
+
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+
+#include <eas/bluetooth.h>
+#include <eas/config.h>
+#include <eas/shell.h>
+#include <eas/sys/printk.h>
+
+#include <host/ble_gap.h>
+#include <host/ble_hs.h>
+#include <host/ble_hs_id.h>
+#include <host/util/util.h>
+#include <services/gap/ble_svc_gap.h>
+
+static bool bt_initialized;
+static bool bt_advertising;
+
+/* ---- advertising ---------------------------------------------------- */
+
+static int bleprph_gap_event(struct ble_gap_event *event, void *arg);
+
+static uint8_t bleprph_own_addr_type;
+
+static void bleprph_advertise(void)
+{
+	struct ble_gap_adv_params params;
+	struct ble_hs_adv_fields fields;
+	int rc;
+
+	memset(&fields, 0, sizeof(fields));
+	fields.flags = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP;
+	fields.tx_pwr_lvl_is_present = 1;
+	fields.tx_pwr_lvl = BLE_HS_ADV_TX_PWR_LVL_AUTO;
+	fields.name = (const uint8_t *)ble_svc_gap_device_name();
+	fields.name_len = strlen((const char *)fields.name);
+	fields.name_is_complete = 1;
+
+	rc = ble_gap_adv_set_fields(&fields);
+	if (rc != 0) {
+		printk("[bt] adv fields failed: %d\n", rc);
+		return;
+	}
+
+	memset(&params, 0, sizeof(params));
+	params.conn_mode = BLE_GAP_CONN_MODE_UND;
+	params.disc_mode = BLE_GAP_DISC_MODE_GEN;
+
+	rc = ble_gap_adv_start(bleprph_own_addr_type, NULL, BLE_HS_FOREVER, &params,
+			       bleprph_gap_event, NULL);
+	if (rc == 0) {
+		bt_advertising = true;
+		printk("[bt] advertising as '%s'\n", ble_svc_gap_device_name());
+	} else {
+		printk("[bt] adv start failed: %d\n", rc);
+	}
+}
+
+static int bleprph_gap_event(struct ble_gap_event *event, void *arg)
+{
+	(void)arg;
+
+	switch (event->type) {
+		case BLE_GAP_EVENT_CONNECT:
+			printk("[bt] %s: status=%d\n", "connect", event->connect.status);
+			bt_advertising = false;
+			return 0;
+
+		case BLE_GAP_EVENT_DISCONNECT:
+			printk("[bt] disconnect: reason=%d, restarting advertising\n",
+			       event->disconnect.reason);
+			bleprph_advertise();
+			return 0;
+
+		case BLE_GAP_EVENT_ADV_COMPLETE:
+			bleprph_advertise();
+			return 0;
+
+		default:
+			return 0;
+	}
+}
+
+/* ---- host callbacks -------------------------------------------------- */
+
+static void bleprph_on_sync(void)
+{
+	uint8_t addr[6];
+	int rc;
+
+	/* The controller reports its identity; make sure the host
+	 * has one to advertise with. */
+	rc = ble_hs_util_ensure_addr(0);
+	if (rc != 0) {
+		printk("[bt] no identity address: %d\n", rc);
+		return;
+	}
+	rc = ble_hs_id_infer_auto(0, &bleprph_own_addr_type);
+	if (rc != 0) {
+		printk("[bt] cannot infer own address: %d\n", rc);
+		return;
+	}
+
+	ble_hs_id_copy_addr(bleprph_own_addr_type, addr, NULL);
+	printk("[bt] synced, addr %02x:%02x:%02x:%02x:%02x:%02x\n", addr[5], addr[4], addr[3],
+	       addr[2], addr[1], addr[0]);
+
+	bleprph_advertise();
+}
+
+static void bleprph_on_reset(int reason)
+{
+	printk("[bt] host reset: %d\n", reason);
+}
+
+/* ---- shell ----------------------------------------------------------- */
+
+static int bleprph_start(void)
+{
+	if (bt_initialized)
+		return 0;
+
+	ble_hs_cfg.sync_cb = bleprph_on_sync;
+	ble_hs_cfg.reset_cb = bleprph_on_reset;
+
+	if (eas_bt_init() != 0)
+		return -1;
+	ble_svc_gap_init();
+	if (eas_bt_run() != 0)
+		return -1;
+
+	bt_initialized = true;
+	printk("[bt] host started, waiting for controller sync...\n");
+	return 0;
+}
+
+static void bt_cmd(struct eas_shell_cmd *cmd, uint32_t argc, char *argv[])
+{
+	(void)cmd;
+
+	if (argc < 2) {
+		printk("bt init | adv on|off | info\n");
+		return;
+	}
+
+	if (strcmp(argv[1], "init") == 0) {
+		if (bleprph_start() != 0)
+			printk("[bt] init failed\n");
+		return;
+	}
+
+	/* Everything below needs the stack up. */
+	if (!bt_initialized) {
+		if (bleprph_start() != 0) {
+			printk("[bt] init failed\n");
+			return;
+		}
+	}
+
+	if (strcmp(argv[1], "adv") == 0 && argc >= 3) {
+		if (strcmp(argv[2], "on") == 0) {
+			if (!bt_advertising)
+				bleprph_advertise();
+			else
+				printk("[bt] already advertising\n");
+		} else if (strcmp(argv[2], "off") == 0) {
+			if (bt_advertising) {
+				ble_gap_adv_stop();
+				bt_advertising = false;
+				printk("[bt] advertising stopped\n");
+			}
+		} else {
+			printk("bt adv on|off\n");
+		}
+	} else if (strcmp(argv[1], "info") == 0) {
+		printk("[bt] initialized=%d synced=%d advertising=%d name='%s'\n", bt_initialized,
+		       ble_hs_synced(), bt_advertising, ble_svc_gap_device_name());
+	} else {
+		printk("bt init | adv on|off | info\n");
+	}
+}
+
+EAS_SHELL_CMD_ADD(bt, bt_cmd, "bt init | adv on|off | info: BLE peripheral demo");

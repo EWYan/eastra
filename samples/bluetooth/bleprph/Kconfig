@@ -1,0 +1,18 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+menu "Bluetooth BLE peripheral sample"
+
+config SAMPLE_BT_BLEPRPH
+	bool "BLE peripheral sample"
+	depends on BLUETOOTH
+	help
+	  Register the 'bt' shell command: 'bt init' brings up the
+	  NimBLE host and the HCI link to the network core, 'bt adv
+	  on|off' starts and stops connectable advertising as a
+	  peripheral, 'bt info' prints the sync state and identity
+	  address.  Once synced with the controller the device shows
+	  up as CONFIG_BT_DEVICE_NAME and accepts connections.
+
+endmenu
