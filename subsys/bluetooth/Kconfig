@@ -1,0 +1,146 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# Bluetooth subsystem configuration
+#
+
+menu "Bluetooth"
+
+config BLUETOOTH
+	bool "Bluetooth subsystem (NimBLE host)"
+	depends on IPC_NRFX
+	help
+	  Enable the Bluetooth Low Energy host subsystem, built on the
+	  Apache NimBLE host stack from the west workspace
+	  (third_party/mynewt-nimble).
+
+	  The nRF5340 radio lives on the network core, so the host
+	  talks HCI to a controller firmware running there over the
+	  IPC peripheral and shared RAM (RPMsg static-vrings
+	  transport, wire-compatible with Zephyr's hci_ipc sample).
+
+	  The network core firmware must be built and flashed
+	  separately, e.g. from an nRF Connect SDK checkout:
+
+	    west build -b nrf5340dk/nrf5340/cpunet \
+	        zephyr/samples/bluetooth/hci_ipc
+	    west flash            # device nrf5340_xxaa_net
+
+choice
+	prompt "HCI transport"
+	default BT_HCI_IPC
+	depends on BLUETOOTH
+
+config BT_HCI_IPC
+	bool "HCI over RPMsg/IPC (network core hci_ipc firmware)"
+	help
+	  RPMsg static-vrings host transport towards the network
+	  core.  The shared-memory layout, name-service handshake and
+	  H4 framing match Zephyr's hci_ipc sample (endpoint
+	  "nrf_bt_hci"), so the network core firmware and a Zephyr
+	  application core are interchangeable peers.
+
+endchoice
+
+if BT_HCI_IPC
+
+config BT_HCI_IPC_SHM_BASE
+	hex "Shared memory base address"
+	default 0x20070000
+	help
+	  Start of the RPMsg shared memory, inside application-core
+	  RAM that the linker script must not hand out (reserve it by
+	  shrinking CONFIG_RAM_SIZE accordingly).  The default is the
+	  last 64 KiB of the 512 KiB RAM, matching Zephyr's
+	  sram0_shared partition on nrf5340dk.
+
+config BT_HCI_IPC_SHM_SIZE
+	hex "Shared memory size"
+	default 0x10000
+
+config BT_HCI_IPC_BUF_SIZE
+	int "RPMsg buffer size"
+	default 512
+	help
+	  Size of one RPMsg buffer (payload plus the 16-byte RPMsg
+	  header).  512 is open-amp's RPMSG_BUFFER_SIZE and what the
+	  network-core firmware expects; it fits the largest HCI
+	  packet (ACL/ISO 255 bytes) with room to spare.
+
+config BT_HCI_IPC_TX_CHANNEL
+	int "IPC channel for app->net kicks"
+	default 0
+
+config BT_HCI_IPC_RX_CHANNEL
+	int "IPC channel for net->app events"
+	default 1
+
+endif # BT_HCI_IPC
+
+config BT_DEVICE_NAME
+	string "Bluetooth GAP device name"
+	default "eastra"
+	depends on BLUETOOTH
+
+config BT_BLE_VERSION
+	int "Bluetooth Core Version (50, 51, 52, 53, 54)"
+	default 50
+	range 50 54
+	depends on BLUETOOTH
+
+config BT_MAX_CONN
+	int "Maximum number of simultaneous connections"
+	default 1
+	range 1 16
+	depends on BLUETOOTH
+
+config BT_MSYS_1_BLOCK_COUNT
+	int "NimBLE msys pool block count"
+	default 12
+	depends on BLUETOOTH
+
+config BT_MSYS_1_BLOCK_SIZE
+	int "NimBLE msys pool block size"
+	default 292
+	depends on BLUETOOTH
+
+config BT_EVT_BUF_SIZE
+	int "HCI event buffer size"
+	default 255
+	depends on BLUETOOTH
+	help
+	  Block size of the transport event pools; 255 fits any
+	  event including extended advertising reports.
+
+config BT_RX_STACK_SIZE
+	int "Bluetooth HCI RX thread stack size"
+	default 2048
+	depends on BLUETOOTH
+
+config BT_RX_PRIORITY
+	int "Bluetooth HCI RX thread priority"
+	default 28
+	range 1 NR_PRIORITIES
+	depends on BLUETOOTH
+
+config BT_HOST_STACK_SIZE
+	int "Bluetooth host thread stack size"
+	default 4096
+	depends on BLUETOOTH
+
+config BT_HOST_PRIORITY
+	int "Bluetooth host thread priority"
+	default 26
+	range 1 NR_PRIORITIES
+	depends on BLUETOOTH
+
+config BT_DEBUG_LOG
+	bool "Route NimBLE logs to printk"
+	default n
+	depends on BLUETOOTH
+	help
+	  Compile the NimBLE BLE_NPL_LOG macros down to printk.
+	  Leave off unless debugging: the host logs a line or two per
+	  HCI packet and printk is not per-line atomic across threads.
+
+endmenu
