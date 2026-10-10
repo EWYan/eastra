@@ -4,7 +4,7 @@
 
 /*
  * HCI transport for the NimBLE host over the generic RPMsg
- * subsystem (subsys/ipc/rpmsg.c): one link towards the network
+ * subsystem (subsys/ipc): one link towards the network
  * core's hci_ipc controller firmware, one endpoint carrying H4-
  * framed HCI packets ("nrf_bt_hci", the zephyr,bt-hci-ipc binding
  * default hardcoded in the sample).  The RPMsg link layer owns the
@@ -26,7 +26,7 @@
 #include <nimble/transport.h>
 #include <os/os.h>
 
-#include <eas/ipc/rpmsg.h>
+#include <eas/ipc/ipc.h>
 
 #include "hci_rpmsg.h"
 

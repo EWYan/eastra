@@ -306,7 +306,7 @@ $ bt info
 
 | 文件 | 职责 |
 |------|------|
-| `subsys/ipc/rpmsg.c` | 通用 RPMsg static-vrings 链路层（vring/NS 握手/缓冲池/RX 线程，共享内存就绪后经 `mailbox_release_peer()` 放出 net core） |
+| `subsys/ipc/ipc.c` | 通用 RPMsg static-vrings 链路层（vring/NS 握手/缓冲池/RX 线程，共享内存就绪后经 `mailbox_release_peer()` 放出 net core） |
 | `subsys/bluetooth/nimble/transport/hci_rpmsg.c` | HCI 胶水：H4 组包 + 端点 `nrf_bt_hci` + `ble_transport_*`（基于通用 RPMsg 子系统） |
 | `subsys/bluetooth/nimble/npl/npl_os_eas.c` | NimBLE NPL → eastra 内核适配（eventq/callout/信号量/临界区） |
 | `subsys/bluetooth/nimble/npl/include/syscfg/syscfg.h` | Kconfig → `MYNEWT_VAL_*` 桥（`#include_next` 上游默认值） |

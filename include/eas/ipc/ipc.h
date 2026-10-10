@@ -29,8 +29,8 @@
  * vrings) is handled inside.
  */
 
-#ifndef EAS_IPC_RPMSG_H
-#define EAS_IPC_RPMSG_H
+#ifndef EAS_IPC_IPC_H
+#define EAS_IPC_IPC_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -218,4 +218,4 @@ int rpmsg_ept_send(struct rpmsg_ept *ept, const void *buf, uint16_t len);
 }
 #endif
 
-#endif /* EAS_IPC_RPMSG_H */
+#endif /* EAS_IPC_IPC_H */

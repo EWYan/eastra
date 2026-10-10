@@ -47,7 +47,7 @@
 #include <eas/thread.h>
 #include <sys_io.h>
 
-#include <eas/ipc/rpmsg.h>
+#include <eas/ipc/ipc.h>
 
 /* ---- link geometry (both sides must agree) ------------------------- */
 

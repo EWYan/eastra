@@ -6,7 +6,7 @@
 
 eas_library(eas_ipc_rpmsg
     SOURCES
-        rpmsg.c
+        ipc.c
     CONFIG IPC_RPMSG
     DEPENDS eas_kernel eas_ipc_nrfx
 )
