@@ -18,7 +18,7 @@
  *   sem       eas_sem (give is ISR-safe)
  *   time      eas_tick_get
  *
- * Complex primitives live in port/npl_os_eas.c; the rest is static
+ * Complex primitives live in npl_os_eas.c; the rest is static
  * inline below.
  */
 
@@ -77,7 +77,7 @@ struct ble_npl_sem {
 	struct eas_sem sem;
 };
 
-/* Implemented in port/npl_os_eas.c (need global state or shared
+/* Implemented in npl_os_eas.c (need global state or shared
  * helpers); the inline wrappers below call them. */
 struct ble_npl_event *npl_eas_eventq_get(struct ble_npl_eventq *evq, ble_npl_time_t tmo);
 void npl_eas_eventq_put(struct ble_npl_eventq *evq, struct ble_npl_event *ev);

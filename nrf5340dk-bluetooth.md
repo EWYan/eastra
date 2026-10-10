@@ -6,9 +6,9 @@
 ┌─ Application Core (Cortex-M33) ─────────────┐   ┌─ Network Core ───────────────┐
 │ eastra + NimBLE Host (bleprph 示例)       │   │ NCS hci_ipc 固件              │
 │                                             │   │ (SoftDevice Controller)      │
-│  subsys/bluetooth/                          │   │                              │
-│    port/npl_os_eas.c   NPL OS 适配层          │◄──┤ RPMsg static vrings (openamp)│
-│    port/hci_rpmsg.c    RPMsg HCI 传输 ───────┼─IPC─► endpoint "nrf_bt_hci"     │
+│  subsys/bluetooth/nimble/                   │   │                              │
+│    npl/npl_os_eas.c    NPL OS 适配层          │◄──┤ RPMsg static vrings (openamp)│
+│    transport/hci_rpmsg.c RPMsg HCI 传输 ─────┼─IPC─► endpoint "nrf_bt_hci"     │
 │                                             │ch0 │                              │
 │  共享内存 0x20070000–0x2007FFFF (64 KB)      │ch1 │ HCI 帧 = H4 格式            │
 └─────────────────────────────────────────────┘   └──────────────────────────────┘
@@ -301,10 +301,10 @@ $ bt info
 
 | 文件 | 职责 |
 |------|------|
-| `subsys/bluetooth/transport/hci_rpmsg.c` | RPMsg static-vrings host 传输（NS 握手 + H4 收发） |
-| `subsys/bluetooth/npl/npl_os_eas.c` | NimBLE NPL → eastra 内核适配（eventq/callout/信号量/临界区） |
-| `subsys/bluetooth/npl/include/syscfg/syscfg.h` | Kconfig → `MYNEWT_VAL_*` 桥（`#include_next` 上游默认值） |
-| `subsys/bluetooth/bt_eas.c` | 生命周期：释放 net core、`nimble_port_init/run` |
+| `subsys/bluetooth/nimble/transport/hci_rpmsg.c` | RPMsg static-vrings host 传输（NS 握手 + H4 收发） |
+| `subsys/bluetooth/nimble/npl/npl_os_eas.c` | NimBLE NPL → eastra 内核适配（eventq/callout/信号量/临界区） |
+| `subsys/bluetooth/nimble/npl/include/syscfg/syscfg.h` | Kconfig → `MYNEWT_VAL_*` 桥（`#include_next` 上游默认值） |
+| `subsys/bluetooth/nimble/bt_eas.c` | 生命周期：释放 net core、`nimble_port_init/run` |
 | `boards/nrf5340dk/system.c` | 共享时钟（LFCLK SYNTH + 32M 晶振）+ SPU EXTDOMAIN + net core 释放链 |
 | `drivers/ipc/ipc_nrf5340.c` | nRF5340 IPC 门铃驱动（DT 节点 `nordic,nrf-ipc`） |
 | `samples/bluetooth/bleprph/` | 蓝牙外设示例（`bt` shell 命令，自动广播） |
