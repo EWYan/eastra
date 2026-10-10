@@ -53,6 +53,14 @@ struct ipc_driver_ops {
 	 */
 	int (*subscribe)(const struct device *dev, unsigned int channel, ipc_callback_t cb,
 			 void *user_data);
+
+	/**
+	 * Release the peer processor of this link from reset, when
+	 * the driver controls it.  The peer starts booting as soon
+	 * as this returns; callers sharing memory with the peer must
+	 * have published it fully first.
+	 */
+	int (*release_peer)(const struct device *dev);
 };
 
 static inline const struct ipc_driver_ops *ipc_ops(const struct device *dev)
@@ -87,6 +95,26 @@ static inline int ipc_subscribe(const struct device *dev, unsigned int channel, 
 	if (ops == NULL || ops->subscribe == NULL)
 		return -ENOSYS;
 	return ops->subscribe(dev, channel, cb, user_data);
+}
+
+/**
+ * @brief Release the peer core of this link from reset.
+ *
+ * Optional op: drivers that do not control peer power return
+ * -ENOSYS.  The peer starts booting immediately -- shared memory
+ * it expects must already be initialized (the Bluetooth RPMsg
+ * transport relies on this ordering after a warm reset).
+ *
+ * @return 0 on success, -ENOSYS when the driver has no
+ *         release_peer hook.
+ */
+static inline int ipc_release_peer(const struct device *dev)
+{
+	const struct ipc_driver_ops *ops = ipc_ops(dev);
+
+	if (ops == NULL || ops->release_peer == NULL)
+		return -ENOSYS;
+	return ops->release_peer(dev);
 }
 
 #ifdef __cplusplus

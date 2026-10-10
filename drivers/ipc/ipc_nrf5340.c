@@ -59,6 +59,12 @@
 #define IPC_SEND_CNF(n)       (0x510u + 0x4u * (n))
 #define IPC_RECEIVE_CNF(n)    (0x590u + 0x4u * (n))
 
+/* RESET manager (application core): the network core is held
+ * force-off out of reset; writing 0 to NET.FORCEOFF releases it
+ * to boot its firmware. */
+#define NRF_RESET_BASE         0x50005000u
+#define NRF_RESET_NET_FORCEOFF (NRF_RESET_BASE + 0x614u)
+
 #define IPC_CHAN_BIT(n) (1u << (n))
 
 static const struct ipc_nrf5340_config *cfg_of(const struct device *dev)
@@ -132,9 +138,21 @@ static int ipc_nrf5340_subscribe(const struct device *dev, unsigned int channel,
 	return 0;
 }
 
+static int ipc_nrf5340_release_peer(const struct device *dev)
+{
+	(void)dev;
+
+	/* The peer boots immediately: callers sharing memory with it
+	 * must have it fully published before calling (see the
+	 * Bluetooth transport's bring-up ordering). */
+	sys_write32(NRF_RESET_NET_FORCEOFF, 0);
+	return 0;
+}
+
 const struct ipc_driver_ops ipc_nrf5340_ops = {
 	.signal = ipc_nrf5340_signal,
 	.subscribe = ipc_nrf5340_subscribe,
+	.release_peer = ipc_nrf5340_release_peer,
 };
 
 int ipc_nrf5340_device_init(struct device *dev)
