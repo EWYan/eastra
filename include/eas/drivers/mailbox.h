@@ -6,9 +6,12 @@
  * @file
  * @brief Generic mailbox (doorbell) driver API
  *
- * A thin signal-oriented abstraction over the hardware mailbox an
- * SoC provides between its cores (on the nRF5340: the IPC
- * peripheral).  Channels carry doorbell events only; bulk data
+ * The notification primitive for inter-processor links: a thin,
+ * signal-oriented contract any doorbell source can implement --
+ * a hardware mailbox peripheral (on the nRF5340: the IPC
+ * peripheral), cross-core software-generated interrupts routed
+ * through the interrupt controller, or a dedicated IRQ line
+ * between cores.  Channels carry doorbell events only; bulk data
  * belongs to shared RAM protocols peers agree on themselves (see
  * the RPMsg subsystem).
  *
