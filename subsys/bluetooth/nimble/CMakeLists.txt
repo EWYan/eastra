@@ -27,7 +27,7 @@ eas_library(eas_bluetooth
         npl/npl_os_eas.c
         transport/hci_rpmsg.c
     CONFIG BLUETOOTH
-    DEPENDS eas_kernel eas_ipc_nrfx
+    DEPENDS eas_kernel eas_ipc_rpmsg
 )
 
 # NimBLE include paths, shadow order first.  Exported so applications

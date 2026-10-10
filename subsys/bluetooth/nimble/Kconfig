@@ -31,10 +31,11 @@ choice
 
 config BT_HCI_IPC
 	bool "HCI over RPMsg/IPC (network core hci_ipc firmware)"
+	select IPC_RPMSG
 	help
-	  RPMsg static-vrings host transport towards the network
-	  core.  The shared-memory layout, name-service handshake and
-	  H4 framing match Zephyr's hci_ipc sample (endpoint
+	  HCI transport built on the generic RPMsg subsystem
+	  (subsys/ipc): shared-memory layout, name-service handshake
+	  and H4 framing match Zephyr's hci_ipc sample (endpoint
 	  "nrf_bt_hci"), so the network core firmware and a Zephyr
 	  application core are interchangeable peers.
 

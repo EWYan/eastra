@@ -20,7 +20,8 @@
 - eastra 板级初始化（`boards/nrf5340dk/system.c`）负责启动共享时钟（LFCLK
   SYNTH / 32 MHz 晶振）并将 net core 的总线访问标记为 Secure（SPU EXTDOMAIN），
   这些是 net core 固件正常运行的前提；释放 net core（`RESET.NET.FORCEOFF`）
-  则由 RPMsg 传输在链路建立时执行（`hci_rpmsg.c`），保证 net core 启动时
+  由通用 RPMsg 子系统（`subsys/ipc`）在链路建立时经 `mailbox_release_peer()`
+  执行，保证 net core 启动时
   共享内存已清零并重新发布
 
 ---
@@ -91,7 +92,8 @@ cmake --build build/nrf5340dk
 - 关键配置（`menuconfig` 中 `Bluetooth` 菜单）：共享内存基址/大小
   （`BT_HCI_IPC_SHM_BASE/SIZE`，默认 `0x20070000/0x10000`，须与 net core
   固件一致）、线程栈/优先级等。RPMsg 缓冲大小与 IPC 通道号是对端固件
-  决定的线协议常量（`hci_rpmsg.c` 中的 `BT_RPMSG_*`），不再是配置项
+  决定的线协议常量（`hci_rpmsg.c` 中的 `BT_RPMSG_*`：通道号与缓冲大小），
+  不再是配置项
 
 ### 2.2 烧录（app core）
 
@@ -235,7 +237,7 @@ $ bt init
 [bt] network core released
 [bt] NimBLE host initialized
 [bt] host started, waiting for controller sync...
-$ [bt] endpoint 'nrf_bt_hci' bound (addr 0x400)      ← RPMsg 握手成功
+$ [rpmsg] endpoint 'nrf_bt_hci' bound (addr 0x400)  ← RPMsg 握手成功
 [bt] synced, addr c9:7a:09:a1:fb:e6                  ← 与 controller 同步成功
 [bt] advertising as 'eastra'                       ← 开始广播
 
@@ -304,11 +306,12 @@ $ bt info
 
 | 文件 | 职责 |
 |------|------|
-| `subsys/bluetooth/nimble/transport/hci_rpmsg.c` | RPMsg static-vrings host 传输（共享内存就绪后经 `ipc_release_peer()` 放出 net core + NS 握手 + H4 收发） |
+| `subsys/ipc/rpmsg.c` | 通用 RPMsg static-vrings 链路层（vring/NS 握手/缓冲池/RX 线程，共享内存就绪后经 `mailbox_release_peer()` 放出 net core） |
+| `subsys/bluetooth/nimble/transport/hci_rpmsg.c` | HCI 胶水：H4 组包 + 端点 `nrf_bt_hci` + `ble_transport_*`（基于通用 RPMsg 子系统） |
 | `subsys/bluetooth/nimble/npl/npl_os_eas.c` | NimBLE NPL → eastra 内核适配（eventq/callout/信号量/临界区） |
 | `subsys/bluetooth/nimble/npl/include/syscfg/syscfg.h` | Kconfig → `MYNEWT_VAL_*` 桥（`#include_next` 上游默认值） |
 | `subsys/bluetooth/nimble/bt_eas.c` | 生命周期：`nimble_port_init/run` |
 | `boards/nrf5340dk/system.c` | 共享时钟（LFCLK SYNTH + 32M 晶振）+ SPU EXTDOMAIN（net core 运行前提） |
-| `drivers/ipc/ipc_nrf5340.c` | nRF5340 IPC 门铃驱动（DT 节点 `nordic,nrf-ipc`）+ `ipc_release_peer()` 释放 net core |
+| `drivers/ipc/ipc_nrf5340.c` | nRF5340 IPC 门铃驱动（DT 节点 `nordic,nrf-ipc`，实现通用 mailbox API）+ `mailbox_release_peer()` 释放 net core |
 | `samples/bluetooth/bleprph/` | 蓝牙外设示例（`bt` shell 命令，自动广播） |
 | NCS: `zephyr/samples/bluetooth/hci_ipc` | net core controller 固件 |

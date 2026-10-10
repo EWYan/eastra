@@ -1,0 +1,25 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# IPC subsystem configuration
+#
+
+menu "IPC"
+
+config IPC_RPMSG
+	bool "RPMsg static-vrings link over the IPC mailbox"
+	depends on IPC_NRFX
+	help
+	  Host side of an OpenAMP-style RPMsg link towards the peer
+	  processor: bulk data through a shared-memory window (virtio
+	  vrings, buffer pools), kicks through the IPC mailbox driver,
+	  endpoint discovery through the RPMsg name service.
+	  Wire-compatible with Zephyr's ipc_rpmsg_static_vrings backend
+	  and the hci_ipc sample, so a stock Zephyr peer and a eastra
+	  host are interchangeable.
+
+	  rpmsg_link_init() owns the peer's start (mailbox_release_peer()
+	  after the shared memory is republished), preserving the
+	  warm-reset ordering the doorbell link requires.
+
+endmenu
