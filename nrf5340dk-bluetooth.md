@@ -19,7 +19,9 @@
 - 两核通过 IPC 外设（16 通道门铃）+ 共享 RAM（RPMsg static vrings）交换 HCI 包
 - eastra 板级初始化（`boards/nrf5340dk/system.c`）负责启动共享时钟（LFCLK
   SYNTH / 32 MHz 晶振）并将 net core 的总线访问标记为 Secure（SPU EXTDOMAIN），
-  这些是 net core 固件正常运行的前提
+  这些是 net core 固件正常运行的前提；释放 net core（`RESET.NET.FORCEOFF`）
+  则由 RPMsg 传输在链路建立时执行（`hci_rpmsg.c`），保证 net core 启动时
+  共享内存已清零并重新发布
 
 ---
 
@@ -88,8 +90,8 @@ cmake --build build/nrf5340dk
   不开蓝牙则恢复完整 512 KB —— 无需手工调整
 - 关键配置（`menuconfig` 中 `Bluetooth` 菜单）：共享内存基址/大小
   （`BT_HCI_IPC_SHM_BASE/SIZE`，默认 `0x20070000/0x10000`，须与 net core
-  固件一致）、RPMsg 缓冲大小（`BT_HCI_IPC_BUF_SIZE`，默认 512）、
-  线程栈/优先级等
+  固件一致）、线程栈/优先级等。RPMsg 缓冲大小与 IPC 通道号是对端固件
+  决定的线协议常量（`hci_rpmsg.c` 中的 `BT_RPMSG_*`），不再是配置项
 
 ### 2.2 烧录（app core）
 
@@ -197,7 +199,7 @@ cd C:\repos\ncs\v3.4.1
 . .\activate.ps1
 west flash -d build-hciipc            # 若需 --recover，之后必须回到 ②
 
-# ② 烧 app core（app core 复位后 net core 被 force-off，等待 bt init 释放）
+# ② 烧 app core（app core 复位后 net core 被 force-off，`bt init` 时由传输层释放）
 cd C:\repos\easproject\eastra
 cmake --build build/nrf5340dk --target flash
 ```
@@ -230,7 +232,8 @@ DK 的 debug USB 口枚举出两个 CDC 串口（本机为 COM6/COM7，设备管
 
 ```
 $ bt init
-[bt] NimBLE host initialized (network core released)
+[bt] network core released
+[bt] NimBLE host initialized
 [bt] host started, waiting for controller sync...
 $ [bt] endpoint 'nrf_bt_hci' bound (addr 0x400)      ← RPMsg 握手成功
 [bt] synced, addr c9:7a:09:a1:fb:e6                  ← 与 controller 同步成功
@@ -301,11 +304,11 @@ $ bt info
 
 | 文件 | 职责 |
 |------|------|
-| `subsys/bluetooth/nimble/transport/hci_rpmsg.c` | RPMsg static-vrings host 传输（NS 握手 + H4 收发） |
+| `subsys/bluetooth/nimble/transport/hci_rpmsg.c` | RPMsg static-vrings host 传输（共享内存就绪后经 `ipc_release_peer()` 放出 net core + NS 握手 + H4 收发） |
 | `subsys/bluetooth/nimble/npl/npl_os_eas.c` | NimBLE NPL → eastra 内核适配（eventq/callout/信号量/临界区） |
 | `subsys/bluetooth/nimble/npl/include/syscfg/syscfg.h` | Kconfig → `MYNEWT_VAL_*` 桥（`#include_next` 上游默认值） |
-| `subsys/bluetooth/nimble/bt_eas.c` | 生命周期：释放 net core、`nimble_port_init/run` |
-| `boards/nrf5340dk/system.c` | 共享时钟（LFCLK SYNTH + 32M 晶振）+ SPU EXTDOMAIN + net core 释放链 |
-| `drivers/ipc/ipc_nrf5340.c` | nRF5340 IPC 门铃驱动（DT 节点 `nordic,nrf-ipc`） |
+| `subsys/bluetooth/nimble/bt_eas.c` | 生命周期：`nimble_port_init/run` |
+| `boards/nrf5340dk/system.c` | 共享时钟（LFCLK SYNTH + 32M 晶振）+ SPU EXTDOMAIN（net core 运行前提） |
+| `drivers/ipc/ipc_nrf5340.c` | nRF5340 IPC 门铃驱动（DT 节点 `nordic,nrf-ipc`）+ `ipc_release_peer()` 释放 net core |
 | `samples/bluetooth/bleprph/` | 蓝牙外设示例（`bt` shell 命令，自动广播） |
 | NCS: `zephyr/samples/bluetooth/hci_ipc` | net core controller 固件 |

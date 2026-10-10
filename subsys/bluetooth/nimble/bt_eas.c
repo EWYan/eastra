@@ -9,8 +9,6 @@
  * Brings up the NimBLE host stack on the eastra kernel:
  *
  *   eas_bt_init
- *     -> release the network core from reset (it boots the hci_ipc
- *        controller firmware flashed alongside this image)
  *     -> nimble_port_init: NPL eventq, msys pools, transport pools,
  *        ble_hs_init (reads the caller's ble_hs_cfg) and, through
  *        ble_transport_ll_init, the RPMsg/IPC link
@@ -31,15 +29,8 @@
 #include <eas/kernel.h>
 #include <eas/sys/printk.h>
 #include <eas/thread.h>
-#include <sys_io.h>
 
 #include <nimble/nimble_port.h>
-
-/* RESET peripheral (application core, secure window): the network
- * core is held force-off out of reset; writing 0 to NET.FORCEOFF
- * releases it to boot its firmware. */
-#define NRF_RESET_BASE         0x50005000u
-#define NRF_RESET_NET_FORCEOFF (NRF_RESET_BASE + 0x614u)
 
 static struct eas_thread g_bt_host_thread;
 static char g_bt_host_stack[CONFIG_BT_HOST_STACK_SIZE];
@@ -53,11 +44,9 @@ static void bt_host_entry(void *arg)
 
 int eas_bt_init(void)
 {
-	sys_write32(NRF_RESET_NET_FORCEOFF, 0);
-
 	nimble_port_init();
 
-	printk("[bt] NimBLE host initialized (network core released)\n");
+	printk("[bt] NimBLE host initialized\n");
 	return 0;
 }
 

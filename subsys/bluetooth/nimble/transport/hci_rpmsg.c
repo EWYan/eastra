@@ -66,6 +66,20 @@
 #define HCI_H4_EVT 0x04
 #define HCI_H4_ISO 0x05
 
+/* ---- wire constants fixed by the peer (hci_ipc) firmware ------------- */
+
+/* RPMsg buffer size (payload plus the 16-byte RPMsg header):
+ * open-amp's RPMSG_BUFFER_SIZE, the size the network-core
+ * firmware builds its pools from; fits the largest HCI packet
+ * (ACL/ISO 255 bytes) with room to spare. */
+#define BT_RPMSG_BUF_SIZE 512u
+
+/* Doorbell channels of the hci_ipc pairing: channel 0 carries
+ * app->net kicks, channel 1 net->app (each core wires its own
+ * SEND/RECEIVE registers; see the IPC driver header). */
+#define BT_RPMSG_TX_CHANNEL 0u
+#define BT_RPMSG_RX_CHANNEL 1u
+
 /* ---- virtio wire structures (open-amp layouts, packed) ------------- */
 
 struct vr_desc {
@@ -258,7 +272,7 @@ static struct bt_rpmsg rpm;
 /* The host kicks its single mbox channel whatever vq was updated. */
 static void kick_peer(void)
 {
-	ipc_signal(rpm.ipc, CONFIG_BT_HCI_IPC_TX_CHANNEL);
+	ipc_signal(rpm.ipc, BT_RPMSG_TX_CHANNEL);
 }
 
 /* ---- TX path (host -> network core) --------------------------------- */
@@ -562,7 +576,7 @@ void ble_transport_ll_init(void)
 	rpm.ipc = DT_ALIAS_IPC0;
 	rpm.shm_base = CONFIG_BT_HCI_IPC_SHM_BASE;
 	rpm.shm_size = CONFIG_BT_HCI_IPC_SHM_SIZE;
-	rpm.buf_size = CONFIG_BT_HCI_IPC_BUF_SIZE;
+	rpm.buf_size = BT_RPMSG_BUF_SIZE;
 
 	rpm.num_desc = vr_optimal_num_desc(rpm.shm_size, rpm.buf_size);
 	assert(rpm.num_desc >= 2u && rpm.num_desc <= BT_RPMSG_MAX_DESC);
@@ -574,12 +588,16 @@ void ble_transport_ll_init(void)
 	tx_vq_addr = vr_align_up(rx_vq_addr + vr_vring_size(rpm.num_desc));
 	assert(tx_vq_addr + vr_vring_size(rpm.num_desc) <= rpm.shm_base + rpm.shm_size);
 
+	/* Clear the status word first of all: after a warm reset it
+	 * still says DRIVER_OK from the previous session, and the
+	 * peer would come up on top of the stale vrings below. */
+	sys_write8(rpm.shm_base, 0);
+
 	/* The driver role zeroes both vrings before first use
-	 * (open-amp's virtio_create_virtqueues does this for Zephyr)
-	 * and the status word starts clean. */
+	 * (open-amp's virtio_create_virtqueues does this for
+	 * Zephyr). */
 	memset((void *)rx_vq_addr, 0, vr_vring_size(rpm.num_desc));
 	memset((void *)tx_vq_addr, 0, vr_vring_size(rpm.num_desc));
-	sys_write8(rpm.shm_base, 0);
 
 	/* Bind the queues by ROLE.  Zephyr's ipc_static_vrings vq_setup
 	 * places vrings_info[0] at tx_addr and vrings_info[1] at
@@ -610,7 +628,13 @@ void ble_transport_ll_init(void)
 	eas_thread_create(&rpm.rx_thread, "bt_rx", CONFIG_BT_RX_PRIORITY, rpm.rx_thread_stack,
 			  sizeof(rpm.rx_thread_stack), rx_thread_entry, NULL);
 
-	ipc_subscribe(rpm.ipc, CONFIG_BT_HCI_IPC_RX_CHANNEL, ipc_rx_callback, NULL);
+	ipc_subscribe(rpm.ipc, BT_RPMSG_RX_CHANNEL, ipc_rx_callback, NULL);
+
+	/* The shared memory is clean and fully set up: release the
+	 * network core from force-off now, so it boots straight into
+	 * a consistent link instead of racing stale vrings. */
+	printk("[bt] network core released\n");
+	ipc_release_peer(rpm.ipc);
 
 	/* Last: publish DRIVER_OK; the peer's rpmsg_virtio busy-wait
 	 * releases and the name-service announcement starts flowing. */

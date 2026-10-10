@@ -46,32 +46,17 @@ config BT_HCI_IPC_SHM_BASE
 	hex "Shared memory base address"
 	default 0x20070000
 	help
-	  Start of the RPMsg shared memory, inside application-core
-	  RAM that the linker script must not hand out (reserve it by
-	  shrinking CONFIG_RAM_SIZE accordingly).  The default is the
-	  last 64 KiB of the 512 KiB RAM, matching Zephyr's
-	  sram0_shared partition on nrf5340dk.
+	  Start of the RPMsg shared memory window, inside
+	  application-core RAM.  The board linker script cuts the
+	  kernel image (and its heap) below this address when
+	  BLUETOOTH is on, so the window stays out of the kernel's
+	  hands.  The default is the last 64 KiB of the 512 KiB RAM,
+	  matching Zephyr's sram0_shared partition on nrf5340dk; must
+	  match what the network-core firmware's DT reserves.
 
 config BT_HCI_IPC_SHM_SIZE
 	hex "Shared memory size"
 	default 0x10000
-
-config BT_HCI_IPC_BUF_SIZE
-	int "RPMsg buffer size"
-	default 512
-	help
-	  Size of one RPMsg buffer (payload plus the 16-byte RPMsg
-	  header).  512 is open-amp's RPMSG_BUFFER_SIZE and what the
-	  network-core firmware expects; it fits the largest HCI
-	  packet (ACL/ISO 255 bytes) with room to spare.
-
-config BT_HCI_IPC_TX_CHANNEL
-	int "IPC channel for app->net kicks"
-	default 0
-
-config BT_HCI_IPC_RX_CHANNEL
-	int "IPC channel for net->app events"
-	default 1
 
 endif # BT_HCI_IPC
 
