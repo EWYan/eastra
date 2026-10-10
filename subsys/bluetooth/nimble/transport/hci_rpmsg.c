@@ -44,7 +44,7 @@
 #include <eas/config.h>
 #include <eas/clock.h>
 #include <eas/device.h>
-#include <eas/drivers/ipc.h>
+#include <eas/drivers/mailbox.h>
 #include <eas/mutex.h>
 #include <eas/semaphore.h>
 #include <eas/sys/printk.h>
@@ -272,7 +272,7 @@ static struct bt_rpmsg rpm;
 /* The host kicks its single mbox channel whatever vq was updated. */
 static void kick_peer(void)
 {
-	ipc_signal(rpm.ipc, BT_RPMSG_TX_CHANNEL);
+	mailbox_signal(rpm.ipc, BT_RPMSG_TX_CHANNEL);
 }
 
 /* ---- TX path (host -> network core) --------------------------------- */
@@ -628,13 +628,13 @@ void ble_transport_ll_init(void)
 	eas_thread_create(&rpm.rx_thread, "bt_rx", CONFIG_BT_RX_PRIORITY, rpm.rx_thread_stack,
 			  sizeof(rpm.rx_thread_stack), rx_thread_entry, NULL);
 
-	ipc_subscribe(rpm.ipc, BT_RPMSG_RX_CHANNEL, ipc_rx_callback, NULL);
+	mailbox_subscribe(rpm.ipc, BT_RPMSG_RX_CHANNEL, ipc_rx_callback, NULL);
 
 	/* The shared memory is clean and fully set up: release the
 	 * network core from force-off now, so it boots straight into
 	 * a consistent link instead of racing stale vrings. */
 	printk("[bt] network core released\n");
-	ipc_release_peer(rpm.ipc);
+	mailbox_release_peer(rpm.ipc);
 
 	/* Last: publish DRIVER_OK; the peer's rpmsg_virtio busy-wait
 	 * releases and the name-service announcement starts flowing. */

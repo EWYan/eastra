@@ -4,20 +4,20 @@
 
 /**
  * @file
- * @brief Generic inter-processor communication (IPC) API
+ * @brief Generic mailbox (doorbell) driver API
  *
  * A thin signal-oriented abstraction over the hardware mailbox an
  * SoC provides between its cores (on the nRF5340: the IPC
  * peripheral).  Channels carry doorbell events only; bulk data
  * belongs to shared RAM protocols peers agree on themselves (see
- * the Bluetooth subsystem's RPMsg transport).
+ * the RPMsg subsystem).
  *
  * Drivers publish an ops table in @c device.api; consumers speak
  * only to @c struct device, resolved through devicetree.
  */
 
-#ifndef EAS_DRIVERS_IPC_H
-#define EAS_DRIVERS_IPC_H
+#ifndef EAS_DRIVERS_MAILBOX_H
+#define EAS_DRIVERS_MAILBOX_H
 
 #include <errno.h>
 #include <stdbool.h>
@@ -35,14 +35,14 @@ extern "C" {
  * Invoked in ISR context with interrupts of the same priority
  * masked; keep it short and defer work to a thread.
  *
- * @param dev     IPC device that received the signal.
+ * @param dev     Mailbox device that received the signal.
  * @param channel Channel the signal arrived on.
  * @param user_data Opaque argument given at subscribe time.
  */
-typedef void (*ipc_callback_t)(const struct device *dev, unsigned int channel, void *user_data);
+typedef void (*mailbox_callback_t)(const struct device *dev, unsigned int channel, void *user_data);
 
 /** Driver ops table. */
-struct ipc_driver_ops {
+struct mailbox_driver_ops {
 	/** Pulse the doorbell on @p channel (ISR-safe). */
 	void (*signal)(const struct device *dev, unsigned int channel);
 
@@ -51,7 +51,7 @@ struct ipc_driver_ops {
 	 * callback; registering also enables the channel's receive
 	 * interrupt.
 	 */
-	int (*subscribe)(const struct device *dev, unsigned int channel, ipc_callback_t cb,
+	int (*subscribe)(const struct device *dev, unsigned int channel, mailbox_callback_t cb,
 			 void *user_data);
 
 	/**
@@ -63,9 +63,9 @@ struct ipc_driver_ops {
 	int (*release_peer)(const struct device *dev);
 };
 
-static inline const struct ipc_driver_ops *ipc_ops(const struct device *dev)
+static inline const struct mailbox_driver_ops *mailbox_ops(const struct device *dev)
 {
-	return dev ? (const struct ipc_driver_ops *)dev->api : NULL;
+	return dev ? (const struct mailbox_driver_ops *)dev->api : NULL;
 }
 
 /**
@@ -73,9 +73,9 @@ static inline const struct ipc_driver_ops *ipc_ops(const struct device *dev)
  *
  * Callable from thread and ISR context.
  */
-static inline void ipc_signal(const struct device *dev, unsigned int channel)
+static inline void mailbox_signal(const struct device *dev, unsigned int channel)
 {
-	const struct ipc_driver_ops *ops = ipc_ops(dev);
+	const struct mailbox_driver_ops *ops = mailbox_ops(dev);
 
 	if (ops && ops->signal)
 		ops->signal(dev, channel);
@@ -87,10 +87,10 @@ static inline void ipc_signal(const struct device *dev, unsigned int channel)
  * @return 0 on success, -ENOSYS when the driver has no subscribe
  *         hook, -EINVAL on a bad channel.
  */
-static inline int ipc_subscribe(const struct device *dev, unsigned int channel, ipc_callback_t cb,
-				void *user_data)
+static inline int mailbox_subscribe(const struct device *dev, unsigned int channel,
+				    mailbox_callback_t cb, void *user_data)
 {
-	const struct ipc_driver_ops *ops = ipc_ops(dev);
+	const struct mailbox_driver_ops *ops = mailbox_ops(dev);
 
 	if (ops == NULL || ops->subscribe == NULL)
 		return -ENOSYS;
@@ -102,15 +102,15 @@ static inline int ipc_subscribe(const struct device *dev, unsigned int channel, 
  *
  * Optional op: drivers that do not control peer power return
  * -ENOSYS.  The peer starts booting immediately -- shared memory
- * it expects must already be initialized (the Bluetooth RPMsg
- * transport relies on this ordering after a warm reset).
+ * it expects must already be initialized (the RPMsg link bring-up
+ * relies on this ordering after a warm reset).
  *
  * @return 0 on success, -ENOSYS when the driver has no
  *         release_peer hook.
  */
-static inline int ipc_release_peer(const struct device *dev)
+static inline int mailbox_release_peer(const struct device *dev)
 {
-	const struct ipc_driver_ops *ops = ipc_ops(dev);
+	const struct mailbox_driver_ops *ops = mailbox_ops(dev);
 
 	if (ops == NULL || ops->release_peer == NULL)
 		return -ENOSYS;
@@ -121,4 +121,4 @@ static inline int ipc_release_peer(const struct device *dev)
 }
 #endif
 
-#endif /* EAS_DRIVERS_IPC_H */
+#endif /* EAS_DRIVERS_MAILBOX_H */

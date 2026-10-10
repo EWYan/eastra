@@ -44,7 +44,7 @@
 #include <eas/arch.h>
 #include <eas/config.h>
 #include <eas/device.h>
-#include <eas/drivers/ipc.h>
+#include <eas/drivers/mailbox.h>
 #include <eas/irq.h>
 #include <eas/kernel.h>
 #include <sys_io.h>
@@ -112,8 +112,8 @@ static void ipc_nrf5340_signal(const struct device *dev, unsigned int channel)
 	wr(dev, IPC_TASKS_SEND(channel), 1);
 }
 
-static int ipc_nrf5340_subscribe(const struct device *dev, unsigned int channel, ipc_callback_t cb,
-				 void *arg)
+static int ipc_nrf5340_subscribe(const struct device *dev, unsigned int channel,
+				 mailbox_callback_t cb, void *arg)
 {
 	struct ipc_nrf5340_data *d = data_of(dev);
 
@@ -149,7 +149,7 @@ static int ipc_nrf5340_release_peer(const struct device *dev)
 	return 0;
 }
 
-const struct ipc_driver_ops ipc_nrf5340_ops = {
+const struct mailbox_driver_ops ipc_nrf5340_ops = {
 	.signal = ipc_nrf5340_signal,
 	.subscribe = ipc_nrf5340_subscribe,
 	.release_peer = ipc_nrf5340_release_peer,
