@@ -73,6 +73,11 @@ static void bleprph_advertise(void)
 	if (rc == 0) {
 		bt_advertising = true;
 		printk("[bt] advertising as '%s'\n", ble_svc_gap_device_name());
+	} else if (rc == BLE_HS_EALREADY) {
+		/* Racing the sync callback's auto-start (e.g. 'bt adv
+		 * on' issued as the first command): advertising is
+		 * already running, so treat this as success. */
+		bt_advertising = true;
 	} else {
 		printk("[bt] adv start failed: %d\n", rc);
 	}
