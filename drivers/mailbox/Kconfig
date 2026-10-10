@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
 #
 
-config IPC_NRFX
+config MAILBOX_NRFX
 	bool "Nordic nRF5340 IPC mailbox driver"
 	depends on SOC_NRF5340
 	help

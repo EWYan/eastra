@@ -8,5 +8,5 @@ eas_library(eas_ipc_rpmsg
     SOURCES
         ipc.c
     CONFIG IPC_RPMSG
-    DEPENDS eas_kernel eas_ipc_nrfx
+    DEPENDS eas_kernel eas_mailbox_nrfx
 )

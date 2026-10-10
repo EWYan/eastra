@@ -25,7 +25,7 @@ CONFIG_GPIO=y
 
 # IPC mailbox towards the network core; the Bluetooth subsystem
 # (enabled from app config, needs the west workspace) depends on it.
-CONFIG_IPC_NRFX=y
+CONFIG_MAILBOX_NRFX=y
 
 # 16 kernel-reserved slots + 82 stub entries in the vector table
 # (the app core implements fewer lines; the surplus stubs never

@@ -48,7 +48,7 @@
 #include <eas/irq.h>
 #include <eas/kernel.h>
 #include <sys_io.h>
-#include "ipc_nrf5340_prv.h"
+#include "mailbox_nrf5340_prv.h"
 
 #define IPC_TASKS_SEND(n)     (0x000u + 0x4u * (n))
 #define IPC_EVENTS_RECEIVE(n) (0x100u + 0x4u * (n))
@@ -67,14 +67,14 @@
 
 #define IPC_CHAN_BIT(n) (1u << (n))
 
-static const struct ipc_nrf5340_config *cfg_of(const struct device *dev)
+static const struct mailbox_nrf5340_config *cfg_of(const struct device *dev)
 {
-	return (const struct ipc_nrf5340_config *)dev->config;
+	return (const struct mailbox_nrf5340_config *)dev->config;
 }
 
-static inline struct ipc_nrf5340_data *data_of(const struct device *dev)
+static inline struct mailbox_nrf5340_data *data_of(const struct device *dev)
 {
-	return (struct ipc_nrf5340_data *)dev->data;
+	return (struct mailbox_nrf5340_data *)dev->data;
 }
 
 static inline uint32_t rd(const struct device *dev, unsigned reg)
@@ -87,10 +87,10 @@ static inline void wr(const struct device *dev, unsigned reg, uint32_t v)
 	sys_write32(cfg_of(dev)->base + reg, v);
 }
 
-static void ipc_nrf5340_isr(int irq, void *arg)
+static void mailbox_nrf5340_isr(int irq, void *arg)
 {
 	const struct device *dev = arg;
-	struct ipc_nrf5340_data *d = data_of(dev);
+	struct mailbox_nrf5340_data *d = data_of(dev);
 	uint32_t pending;
 
 	(void)irq;
@@ -105,19 +105,19 @@ static void ipc_nrf5340_isr(int irq, void *arg)
 	}
 }
 
-static void ipc_nrf5340_signal(const struct device *dev, unsigned int channel)
+static void mailbox_nrf5340_signal(const struct device *dev, unsigned int channel)
 {
-	if (channel >= IPC_NRFX_CHANNELS)
+	if (channel >= MAILBOX_NRFX_CHANNELS)
 		return;
 	wr(dev, IPC_TASKS_SEND(channel), 1);
 }
 
-static int ipc_nrf5340_subscribe(const struct device *dev, unsigned int channel,
-				 mailbox_callback_t cb, void *arg)
+static int mailbox_nrf5340_subscribe(const struct device *dev, unsigned int channel,
+				     mailbox_callback_t cb, void *arg)
 {
-	struct ipc_nrf5340_data *d = data_of(dev);
+	struct mailbox_nrf5340_data *d = data_of(dev);
 
-	if (channel >= IPC_NRFX_CHANNELS)
+	if (channel >= MAILBOX_NRFX_CHANNELS)
 		return -EINVAL;
 
 	unsigned int key = eas_enter_critical();
@@ -138,7 +138,7 @@ static int ipc_nrf5340_subscribe(const struct device *dev, unsigned int channel,
 	return 0;
 }
 
-static int ipc_nrf5340_release_peer(const struct device *dev)
+static int mailbox_nrf5340_release_peer(const struct device *dev)
 {
 	(void)dev;
 
@@ -149,16 +149,16 @@ static int ipc_nrf5340_release_peer(const struct device *dev)
 	return 0;
 }
 
-const struct mailbox_driver_ops ipc_nrf5340_ops = {
-	.signal = ipc_nrf5340_signal,
-	.subscribe = ipc_nrf5340_subscribe,
-	.release_peer = ipc_nrf5340_release_peer,
+const struct mailbox_driver_ops mailbox_nrf5340_ops = {
+	.signal = mailbox_nrf5340_signal,
+	.subscribe = mailbox_nrf5340_subscribe,
+	.release_peer = mailbox_nrf5340_release_peer,
 };
 
-int ipc_nrf5340_device_init(struct device *dev)
+int mailbox_nrf5340_device_init(struct device *dev)
 {
-	const struct ipc_nrf5340_config *cfg = cfg_of(dev);
-	struct ipc_nrf5340_data *d = data_of(dev);
+	const struct mailbox_nrf5340_config *cfg = cfg_of(dev);
+	struct mailbox_nrf5340_data *d = data_of(dev);
 
 	if (dev == NULL || cfg == NULL || cfg->base == 0 || cfg->irq == 0)
 		return -1;
@@ -167,7 +167,7 @@ int ipc_nrf5340_device_init(struct device *dev)
 	 * RECEIVE_CNF decides which of its events a channel reaches).
 	 * Clear latched events and disable all receive interrupts
 	 * until a subscriber arrives. */
-	for (unsigned ch = 0; ch < IPC_NRFX_CHANNELS; ch++) {
+	for (unsigned ch = 0; ch < MAILBOX_NRFX_CHANNELS; ch++) {
 		wr(dev, IPC_SEND_CNF(ch), IPC_CHAN_BIT(ch));
 		wr(dev, IPC_EVENTS_RECEIVE(ch), 0);
 		d->cb[ch] = NULL;
@@ -177,7 +177,7 @@ int ipc_nrf5340_device_init(struct device *dev)
 
 	dev->state = EAS_DEVICE_STATE_READY;
 
-	eas_irq_connect(cfg->irq, 1, ipc_nrf5340_isr, dev);
+	eas_irq_connect(cfg->irq, 1, mailbox_nrf5340_isr, dev);
 
 	return 0;
 }

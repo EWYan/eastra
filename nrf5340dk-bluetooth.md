@@ -312,6 +312,6 @@ $ bt info
 | `subsys/bluetooth/nimble/npl/include/syscfg/syscfg.h` | Kconfig → `MYNEWT_VAL_*` 桥（`#include_next` 上游默认值） |
 | `subsys/bluetooth/nimble/bt_eas.c` | 生命周期：`nimble_port_init/run` |
 | `boards/nrf5340dk/system.c` | 共享时钟（LFCLK SYNTH + 32M 晶振）+ SPU EXTDOMAIN（net core 运行前提） |
-| `drivers/ipc/ipc_nrf5340.c` | nRF5340 IPC 门铃驱动（DT 节点 `nordic,nrf-ipc`，实现通用 mailbox API）+ `mailbox_release_peer()` 释放 net core |
+| `drivers/mailbox/mailbox_nrf5340.c` | nRF5340 IPC 门铃驱动（DT 节点 `nordic,nrf-ipc`，实现通用 mailbox API）+ `mailbox_release_peer()` 释放 net core |
 | `samples/bluetooth/bleprph/` | 蓝牙外设示例（`bt` shell 命令，自动广播） |
 | NCS: `zephyr/samples/bluetooth/hci_ipc` | net core controller 固件 |

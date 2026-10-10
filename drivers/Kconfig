@@ -38,7 +38,7 @@ source "drivers/dma/Kconfig"
 
 source "drivers/ethernet/Kconfig"
 
-source "drivers/ipc/Kconfig"
+source "drivers/mailbox/Kconfig"
 
 endmenu
 

@@ -6,7 +6,7 @@
 
 config BLUETOOTH
 	bool "Bluetooth subsystem (NimBLE host)"
-	depends on IPC_NRFX
+	depends on MAILBOX_NRFX
 	help
 	  Enable the Bluetooth Low Energy host subsystem, built on the
 	  Apache NimBLE host stack from the west workspace

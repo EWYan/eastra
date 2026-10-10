@@ -8,7 +8,7 @@ menu "IPC"
 
 config IPC_RPMSG
 	bool "RPMsg static-vrings link over the IPC mailbox"
-	depends on IPC_NRFX
+	depends on MAILBOX_NRFX
 	help
 	  Host side of an OpenAMP-style RPMsg link towards the peer
 	  processor: bulk data through a shared-memory window (virtio
