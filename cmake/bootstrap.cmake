@@ -15,7 +15,7 @@
 # flags read the CONFIG_* variables Kconfig produces here.
 #
 # Expects EAS_ROOT and (see the guard) BOARD; EAS_EXTERNAL_ROOT,
-# EAS_MANIFEST and MODULES may already be set by the entry.  Leaves
+# MANIFEST and MODULES may already be set by the entry.  Leaves
 # behind ARCH, CMAKE_TOOLCHAIN_FILE, the EAS_EXT_* manifest
 # locations, the resolved EAS_MODULES / EAS_MODULE_CONF, and every
 # CONFIG_*.
@@ -55,7 +55,7 @@ if(NOT CMAKE_TOOLCHAIN_FILE AND ARCH)
         ${EAS_ROOT}/cmake/toolchains/${EAS_TOOLCHAIN}/${ARCH}.cmake)
 endif()
 
-# External content first: -DEAS_EXTERNAL_ROOT / EAS_MANIFEST adds
+# External content first: -DEAS_EXTERNAL_ROOT / MANIFEST adds
 # the manifest's third-party locations (EAS_EXT_*) and its module
 # entries to MODULES, so both consumers below see them.
 include(external)

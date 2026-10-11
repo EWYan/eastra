@@ -47,7 +47,7 @@ pin 管理之外**同时**按模块并入构建——须自带 `CMakeLists.txt` 
 
 ```powershell
 $env:EAS_BASE     = "C:/repos/easproject/eastra"      # find_package 找平台
-$env:EAS_MANIFEST = "C:/repos/easproject/manifest.yaml"  # 三方库/应用集成
+$env:MANIFEST = "C:/repos/easproject/manifest.yaml"  # 三方库/应用集成
 ```
 
 ## 多仓库管理（repos.py）
@@ -69,7 +69,7 @@ checkout 到 pin（detached，本地改动被重置——先 status）。
 cmake_minimum_required(VERSION 3.24)
 
 if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
-    # 入口模式：环境（或 -D）提供 EAS_BASE / EAS_MANIFEST
+    # 入口模式：环境（或 -D）提供 EAS_BASE / MANIFEST
     if(NOT EAS_BASE AND NOT DEFINED ENV{EAS_BASE})
         message(FATAL_ERROR "set EAS_BASE (-D or environment)")
     endif()
@@ -96,12 +96,12 @@ cmake --build build/ble_demo
 
 ## 构建入口二：平台直入
 
-平台 checkout 自身也能配置，`-DEAS_MANIFEST` 指认 manifest
+平台 checkout 自身也能配置，`-DMANIFEST` 指认 manifest
 （`run_board.py --ext <manifest.yaml 或目录>` 等价）：
 
 ```powershell
 cmake -S eastra -B build/nrf5340dk -DBOARD=nrf5340dk -GNinja `
-      -DEAS_MANIFEST=C:/repos/easproject/manifest.yaml -DMODULES="samples/bluetooth/bleprph"
+      -DMANIFEST=C:/repos/easproject/manifest.yaml -DMODULES="samples/bluetooth/bleprph"
 ```
 
 ## 框架侧构件（eastra 内，供查阅）

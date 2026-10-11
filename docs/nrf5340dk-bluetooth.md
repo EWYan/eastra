@@ -61,11 +61,11 @@ python C:\repos\easproject\eastra\scripts\external\repos.py `
         C:\repos\easproject\manifest.yaml fetch --force  # clone 缺失 + 对齐 pin（重置本地改动）
 ```
 
-**构建从平台 checkout 进入，用 `-DEAS_MANIFEST` 指认 manifest**（manifest 的 apps 自动并入，无需为产品写任何 CMake）：
+**构建从平台 checkout 进入，用 `-DMANIFEST` 指认 manifest**（manifest 的 apps 自动并入，无需为产品写任何 CMake）：
 
 ```powershell
 cmake -S C:\repos\easproject\eastra -B C:\repos\easproject\build\nrf5340dk `
-      -DBOARD=nrf5340dk -GNinja -DEAS_MANIFEST=C:\repos\easproject\manifest.yaml `
+      -DBOARD=nrf5340dk -GNinja -DMANIFEST=C:\repos\easproject\manifest.yaml `
       -DMODULES="samples/bluetooth/bleprph"
 cmake --build C:\repos\easproject\build\nrf5340dk
 ```

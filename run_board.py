@@ -126,7 +126,7 @@ def main():
 
     opts = []
     modules = []  # --module values, in order (a bare "" clears so far)
-    ext = None   # --ext value: -DEAS_EXTERNAL_ROOT / -DEAS_MANIFEST
+    ext = None   # --ext value: -DEAS_EXTERNAL_ROOT / -DMANIFEST
     rest = []
     i = 0
     while i < len(args):
@@ -190,11 +190,11 @@ def main():
         cmd = ["cmake", "-B", build_dir, f"-DBOARD={board}", "-GNinja"]
         if ext:
             # Absolute so the value does not depend on the caller's cwd.
-            # A manifest file selects -DEAS_MANIFEST (its directory is
+            # A manifest file selects -DMANIFEST (its directory is
             # the external content root); a directory -DEAS_EXTERNAL_ROOT.
             ext = str(Path(ext).resolve())
             if ext.endswith((".yaml", ".yml")):
-                cmd.append(f"-DEAS_MANIFEST={ext}")
+                cmd.append(f"-DMANIFEST={ext}")
             else:
                 cmd.append(f"-DEAS_EXTERNAL_ROOT={ext}")
         if modules:

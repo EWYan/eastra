@@ -26,7 +26,7 @@ app entry.  Knowing where the manifest is, is knowing the layout.
 
 Product apps (directories with CMakeLists.txt + prj.conf + optional
 Kconfig) are built as their own entry, Zephyr-sample style.  The
-assembly is carried by EAS_BASE / EAS_MANIFEST: environment
+assembly is carried by EAS_BASE / MANIFEST: environment
 variables set once per shell, or -D flags per configure (which
 win).  The app's CMakeLists stays as simple as any in-tree sample
 -- find_package(Eas REQUIRED HINTS ${EAS_BASE} $ENV{EAS_BASE}),
@@ -40,7 +40,7 @@ rides along through CMAKE_PROJECT_INCLUDE:
     cmake --build <ext-root>/build/<app>
 
 Alternatively the platform checkout itself can be configured with
--DEAS_MANIFEST=<file> (run_board.py: `--ext <manifest.yaml or
+-DMANIFEST=<file> (run_board.py: `--ext <manifest.yaml or
 dir>`): its directory is the external content root, its platform
 path is validated against the running checkout, and its projects
 become the EAS_EXT_* source locations; a project may set

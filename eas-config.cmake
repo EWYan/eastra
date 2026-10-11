@@ -10,10 +10,10 @@
 #   project(my_product C ASM)
 #   # ... eas_library() calls for the app's own sources ...
 #
-# The assembly is carried by EAS_BASE / EAS_MANIFEST: environment
+# The assembly is carried by EAS_BASE / MANIFEST: environment
 # variables set once per shell, or -D flags per configure (which
 # win).  EAS_BASE names this checkout (the find_package hint, both
-# channels listed so either works); EAS_MANIFEST feeds the external
+# channels listed so either works); MANIFEST feeds the external
 # content pipeline (cmake/external.cmake applies the same -D-over-
 # environment precedence).
 #

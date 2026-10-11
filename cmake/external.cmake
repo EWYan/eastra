@@ -4,7 +4,7 @@
 # External content: named through the environment (set once per
 # shell) or explicitly per configure:
 #
-#   EAS_MANIFEST (env) / -DEAS_MANIFEST=<file>     the manifest file
+#   MANIFEST (env) / -DMANIFEST=<file>     the manifest file
 #   EAS_EXTERNAL_ROOT (env) / -DEAS_EXTERNAL_ROOT=<dir>  root holding
 #                                                   manifest.yaml
 #
@@ -57,21 +57,21 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(EAS_EXT_MODULES "")
 
 # Environment defaults (per-configure -D / cache wins over env).
-if(NOT EAS_MANIFEST AND DEFINED ENV{EAS_MANIFEST})
-    set(EAS_MANIFEST $ENV{EAS_MANIFEST})
+if(NOT MANIFEST AND DEFINED ENV{MANIFEST})
+    set(MANIFEST $ENV{MANIFEST})
 endif()
 if(NOT EAS_EXTERNAL_ROOT AND DEFINED ENV{EAS_EXTERNAL_ROOT})
     set(EAS_EXTERNAL_ROOT $ENV{EAS_EXTERNAL_ROOT})
 endif()
 
 # A direct manifest path wins: its directory is the content root.
-if(EAS_MANIFEST)
-    cmake_path(ABSOLUTE_PATH EAS_MANIFEST NORMALIZE)
-    if(NOT EXISTS ${EAS_MANIFEST})
+if(MANIFEST)
+    cmake_path(ABSOLUTE_PATH MANIFEST NORMALIZE)
+    if(NOT EXISTS ${MANIFEST})
         message(FATAL_ERROR
-            "EAS_MANIFEST '${EAS_MANIFEST}' does not exist.")
+            "MANIFEST '${MANIFEST}' does not exist.")
     endif()
-    cmake_path(GET EAS_MANIFEST PARENT_PATH EAS_EXTERNAL_ROOT)
+    cmake_path(GET MANIFEST PARENT_PATH EAS_EXTERNAL_ROOT)
 endif()
 
 if(EAS_EXTERNAL_ROOT)

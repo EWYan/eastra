@@ -23,7 +23,7 @@
 #
 # --only NAME restricts either command to the named projects.
 #
-# The build locates the manifest through the EAS_MANIFEST
+# The build locates the manifest through the MANIFEST
 # environment variable (see cmake/external.cmake), not through
 # anything this script writes.
 #
