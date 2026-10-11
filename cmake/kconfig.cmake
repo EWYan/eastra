@@ -15,9 +15,9 @@
 #   ARCH       arch directory (set by boards/<board>/board.cmake)
 #   DOTCONFIG  path to a user-supplied .config (defaults to the build
 #              tree's .config if it exists, else the board defconfig)
-#   EAS_APPS / EAS_APP_CONF
-#              the app entries and their .config fragments, resolved
-#              by cmake/apps.cmake from -DAPPS; the fragments are
+#   EAS_MODULES / EAS_MODULE_CONF
+#              the module entries and their .config fragments, resolved
+#              by cmake/modules.cmake from -DMODULES; the fragments are
 #              merged on top of the seed on every regeneration --
 #              values they set are pinned over menuconfig edits.
 
@@ -94,7 +94,7 @@ add_custom_command(
     # The command always reads EAS_DOTCONFIG (the build tree's .config)
     # as input -- not the seed DOTCONFIG (which may be the defconfig).
     # This way menuconfig/defconfig edits to .config are picked up.
-    # The APPS fragments are merged on top every time, so they pin
+    # The MODULES fragments are merged on top every time, so they pin
     # their symbols over menuconfig edits.
     COMMAND ${Python3_EXECUTABLE} ${EAS_KCONFIG_SCRIPT}
             ${EAS_ROOT} ${BOARD} ${ARCH} ${SOC}
@@ -103,10 +103,10 @@ add_custom_command(
             ${EAS_DOTCONFIG}
             ${EAS_AUTOCONF_H}
             ${EAS_KCONFIG_CMAKE}
-            ${EAS_APP_CONF}
-            -- ${EAS_APPS}
+            ${EAS_MODULE_CONF}
+            -- ${EAS_MODULES}
     DEPENDS ${EAS_KCONFIG_FILES} ${EAS_KCONFIG_SCRIPT} ${EAS_DOTCONFIG}
-            ${EAS_APP_CONF}
+            ${EAS_MODULE_CONF}
     COMMENT "Kconfig: generating autoconf.h"
 )
 add_custom_target(eas_kconfig DEPENDS ${EAS_AUTOCONF_H} ${EAS_KCONFIG_CMAKE})
@@ -122,8 +122,8 @@ if(NOT EXISTS ${EAS_AUTOCONF_H})
                 ${EAS_DOTCONFIG}
                 ${EAS_AUTOCONF_H}
                 ${EAS_KCONFIG_CMAKE}
-                ${EAS_APP_CONF}
-                -- ${EAS_APPS}
+                ${EAS_MODULE_CONF}
+                -- ${EAS_MODULES}
         RESULT_VARIABLE _kconfig_rc
     )
     if(NOT _kconfig_rc EQUAL 0)

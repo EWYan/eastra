@@ -2,13 +2,14 @@
 # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
 #
 
-if(CONFIG_FS_FATFS AND NOT EAS_WEST_FATFS)
+if(CONFIG_FS_FATFS AND NOT EAS_EXT_FATFS)
     message(FATAL_ERROR
-        "CONFIG_FS_FATFS needs the west workspace (third_party/fatfs). "
-        "Bootstrap it with: python -m west init -l . && python -m west update")
+        "CONFIG_FS_FATFS needs the external FatFs sources.  Configure "
+        "with -DEAS_EXTERNAL_ROOT=<dir> whose manifest.yaml provides "
+        "EAS_EXT_FATFS to the FatFs checkout (see cmake/external.cmake).")
 endif()
 
-set(EAS_FATFS_SRC ${EAS_WEST_FATFS}/source)
+set(EAS_FATFS_SRC ${EAS_EXT_FATFS}/source)
 
 eas_library(eas_fs_fatfs
     SOURCES

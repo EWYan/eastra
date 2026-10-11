@@ -22,18 +22,24 @@
 #
 # Usage:
 #   python3 run_board.py [--full] [--build] [--run]
-#                        [--app <dir> [<dir> ...]] <board>
+#                        [--module <dir> [<dir> ...]] <board>
 #
-# --app selects what to build on top of the board: an app directory
-# (e.g. a sample, whose prj.conf is merged over the board defconfig)
-# or a .config fragment file -- see the APPS documentation in
-# cmake/apps.cmake.  One --app takes several values (space or
-# comma separated), and --app may repeat; later entries win.
-# "--app ''" clears apps cached from an earlier configure.
+# --module selects what to build on top of the board: a module
+# directory (e.g. a sample, whose prj.conf is merged over the board
+# defconfig) or a .config fragment file -- see the MODULES
+# documentation in cmake/modules.cmake.  One --module takes several
+# values (space or comma separated), and --module may repeat; later
+# entries win.  "--module ''" clears modules cached from an earlier
+# configure.
+#
+# --ext <dir> passes -DEAS_EXTERNAL_ROOT=<dir>: the external content
+# root holding manifest.yaml plus the third-party checkouts and app
+# directories eastra integrates (see cmake/external.cmake).
 #
 # Exit code: 0 on success, 1 on failure (unknown board, build error,
 # QEMU/flash exited non-zero).
 
+import difflib
 import re
 import subprocess
 import sys
@@ -68,14 +74,14 @@ USAGE_BOARDS = [
     ("nrf5340dk", "Nordic nRF5340 DK, app core (Cortex-M33)"),
 ]
 
-# Where a --app value list ends: options and board names.  Without
-# this, the board following an --app list would be swallowed by it.
+# Where a --module value list ends: options and board names.  Without
+# this, the board following an --module list would be swallowed by it.
 KNOWN_BOARDS = {name for name, _ in USAGE_BOARDS}
 
 
 def usage():
     print("Usage: run_board.py [--full] [--build] [--run] "
-          "[--app <dir> ...] <board>")
+          "[--module <dir> ...] [--ext <dir>] <board>")
     print()
     print("Build the given board (QEMU boot or hardware flash needs --run).")
     print()
@@ -83,13 +89,17 @@ def usage():
     print("  --full    full rebuild: wipe build/<board> first")
     print("  --build   incremental build (configure is idempotent)")
     print("  --run     flash & run on hardware / boot under QEMU")
-    print("  --app <dir> [<dir> ...]")
-    print("            app(s) to build on top of the board: sample")
+    print("  --ext <dir>")
+    print("            external content root for -DEAS_EXTERNAL_ROOT:")
+    print("            manifest.yaml + third-party checkouts + modules")
+    print("            (see cmake/external.cmake).")
+    print("  --module <dir> [<dir> ...]")
+    print("            module(s) to build on top of the board: sample")
     print("            directories (their prj.conf merges over the")
     print("            board defconfig) or .config fragment files.")
-    print("            Separate with spaces or commas, repeat --app")
+    print("            Separate with spaces or commas, repeat --module")
     print("            freely; later ones win.  An empty value")
-    print("            (--app '') clears cached ones.")
+    print("            (--module '') clears cached ones.")
     print()
     print("Boards:")
     for name, desc in USAGE_BOARDS:
@@ -115,7 +125,8 @@ def main():
     args = sys.argv[1:]
 
     opts = []
-    apps = []    # --app values, in order (a bare "" clears so far)
+    modules = []  # --module values, in order (a bare "" clears so far)
+    ext = None   # --ext value: -DEAS_EXTERNAL_ROOT / -DEAS_MANIFEST
     rest = []
     i = 0
     while i < len(args):
@@ -123,8 +134,13 @@ def main():
         i += 1
         if a in OPTIONS:
             opts.append(a)
-        elif a == "--app":
-            # One --app may carry several values (space or comma
+        elif a == "--ext":
+            if i >= len(args) or args[i].startswith("--"):
+                usage()
+            ext = args[i]
+            i += 1
+        elif a == "--module":
+            # One --module may carry several values (space or comma
             # separated); the list ends at the next option or board
             # name, which then parses as itself.
             n = 0
@@ -134,17 +150,26 @@ def main():
                 i += 1
                 n += 1
                 if v == "":
-                    apps.clear()
+                    modules.clear()
                 else:
-                    apps.extend(p for p in re.split("[,;]", v) if p)
+                    modules.extend(p for p in re.split("[,;]", v) if p)
             if not n:
                 usage()
         else:
             # Board tokens: --xxx shorthands resolve through
-            # BOARD_ALIASES; anything else is taken as a board name
-            # (unknown --options fail the startswith('--') guard
-            # below).
-            rest.append(BOARD_ALIASES.get(a, a))
+            # BOARD_ALIASES; unknown --options fail loudly here
+            # instead of as a bogus board name below.
+            if a in BOARD_ALIASES:
+                rest.append(BOARD_ALIASES[a])
+            elif a.startswith("--"):
+                known = list(OPTIONS) + ["--module", "--ext"] \
+                    + list(BOARD_ALIASES)
+                near = difflib.get_close_matches(a, known, n=1,
+                                                 cutoff=0.75)
+                hint = f" (did you mean '{near[0]}'?)" if near else ""
+                sys.exit(f"run_board.py: unknown option '{a}'{hint}")
+            else:
+                rest.append(a)
 
     if len(rest) != 1 or any(a.startswith("--") for a in rest):
         usage()
@@ -163,12 +188,22 @@ def main():
         if "--full" in opts:
             shutil.rmtree(build_dir, ignore_errors=True)
         cmd = ["cmake", "-B", build_dir, f"-DBOARD={board}", "-GNinja"]
-        if apps:
+        if ext:
+            # Absolute so the value does not depend on the caller's cwd.
+            # A manifest file selects -DEAS_MANIFEST (its directory is
+            # the external content root); a directory -DEAS_EXTERNAL_ROOT.
+            ext = str(Path(ext).resolve())
+            if ext.endswith((".yaml", ".yml")):
+                cmd.append(f"-DEAS_MANIFEST={ext}")
+            else:
+                cmd.append(f"-DEAS_EXTERNAL_ROOT={ext}")
+        if modules:
             # Absolute paths (against this repo) so the value does not
             # depend on the caller's cwd; "" entries clear fragments
             # cached in the build tree.
-            apps = [str((REPO_ROOT / c).resolve()) if c else "" for c in apps]
-            cmd.append(f"-DAPPS={';'.join(apps)}")
+            modules = [str((REPO_ROOT / c).resolve()) if c else ""
+                       for c in modules]
+            cmd.append(f"-DMODULES={';'.join(modules)}")
         run(cmd)
         run(["cmake", "--build", build_dir])
 

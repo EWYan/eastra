@@ -4,20 +4,22 @@
 # NimBLE host port for eastra (HCI over IPC/RPMsg).
 #
 # Follows the fatfs integration pattern: third-party sources are
-# compiled in place from the west workspace and configured through
-# an own syscfg.h shim (npl/include) that shadows -- and then
-# #include_next's -- the NimBLE default one, so the upstream checkout
-# stays pristine.
+# compiled in place from the external content root
+# (-DEAS_EXTERNAL_ROOT; the manifest sets EAS_EXT_MYNEWT_NIMBLE) and
+# configured through an own syscfg.h shim (npl/include) that shadows
+# -- and then #include_next's -- the NimBLE default one, so the
+# upstream checkout stays pristine.
 #
 
-if(CONFIG_BLUETOOTH AND NOT EAS_WEST_MYNEWT_NIMBLE)
+if(CONFIG_BLUETOOTH AND NOT EAS_EXT_MYNEWT_NIMBLE)
     message(FATAL_ERROR
-        "CONFIG_BLUETOOTH needs the west workspace "
-        "(third_party/mynewt-nimble). Bootstrap one with "
-        "'python -m west init -l .' + 'python -m west update'.")
+        "CONFIG_BLUETOOTH needs the external NimBLE sources.  Configure "
+        "with -DEAS_EXTERNAL_ROOT=<dir> whose manifest.yaml provides "
+        "EAS_EXT_MYNEWT_NIMBLE to the mynewt-nimble checkout (see "
+        "cmake/external.cmake).")
 endif()
 
-set(EAS_BT_NIMBLE ${EAS_WEST_MYNEWT_NIMBLE})
+set(EAS_BT_NIMBLE ${EAS_EXT_MYNEWT_NIMBLE})
 
 # Own glue: NPL kernel adaptation, HCI RPMsg transport, subsystem
 # lifecycle.
