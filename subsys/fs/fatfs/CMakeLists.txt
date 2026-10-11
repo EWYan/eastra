@@ -2,13 +2,13 @@
 # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
 #
 
-if(CONFIG_FS_FATFS AND NOT EAS_WEST_TOPDIR)
+if(CONFIG_FS_FATFS AND NOT EAS_WEST_FATFS)
     message(FATAL_ERROR
         "CONFIG_FS_FATFS needs the west workspace (third_party/fatfs). "
         "Bootstrap it with: python -m west init -l . && python -m west update")
 endif()
 
-set(EAS_FATFS_SRC ${EAS_WEST_TOPDIR}/third_party/fatfs/source)
+set(EAS_FATFS_SRC ${EAS_WEST_FATFS}/source)
 
 eas_library(eas_fs_fatfs
     SOURCES

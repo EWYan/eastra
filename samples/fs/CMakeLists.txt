@@ -18,7 +18,7 @@ eas_library(eas_sample_fs
 # translation unit.
 if(CONFIG_FS_FATFS)
     target_include_directories(eas_sample_fs PRIVATE
-        ${EAS_WEST_TOPDIR}/third_party/fatfs/source
+        ${EAS_WEST_FATFS}/source
     )
     target_compile_options(eas_sample_fs PRIVATE
         "SHELL:-include ${EAS_ROOT}/subsys/fs/fatfs/ffconf.h"

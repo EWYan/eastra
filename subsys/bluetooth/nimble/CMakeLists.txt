@@ -10,14 +10,14 @@
 # stays pristine.
 #
 
-if(CONFIG_BLUETOOTH AND NOT EAS_WEST_TOPDIR)
+if(CONFIG_BLUETOOTH AND NOT EAS_WEST_MYNEWT_NIMBLE)
     message(FATAL_ERROR
         "CONFIG_BLUETOOTH needs the west workspace "
         "(third_party/mynewt-nimble). Bootstrap one with "
         "'python -m west init -l .' + 'python -m west update'.")
 endif()
 
-set(EAS_BT_NIMBLE ${EAS_WEST_TOPDIR}/third_party/mynewt-nimble)
+set(EAS_BT_NIMBLE ${EAS_WEST_MYNEWT_NIMBLE})
 
 # Own glue: NPL kernel adaptation, HCI RPMsg transport, subsystem
 # lifecycle.
