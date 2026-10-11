@@ -91,7 +91,7 @@ def usage():
     print("  --run     flash & run on hardware / boot under QEMU")
     print("  --ext <dir>")
     print("            external content root for -DEAS_EXTERNAL_ROOT:")
-    print("            manifest.yaml + third-party checkouts + modules")
+    print("            manifest.yaml + third-party checkouts + apps")
     print("            (see cmake/external.cmake).")
     print("  --module <dir> [<dir> ...]")
     print("            module(s) to build on top of the board: sample")

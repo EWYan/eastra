@@ -7,16 +7,18 @@ framework-side pieces, lives in docs/external-content.md.)
 
 The repository is a pure platform tree: application code and
 third-party sources live OUTSIDE it, in a user-chosen directory
-(anywhere but inside this checkout), described by a manifest.yaml
-that is the single source of truth -- platform checkout location
-(`platform: path:`), third-party repositories (`projects:`, with
-url/rev pins and paths relative to the manifest), and applications
-(`modules:`).  Knowing where the manifest is, is knowing the layout.
+(anywhere but inside this checkout), described by a manifest.yaml.
+The manifest is the single source of truth for the assembly's DATA
+-- platform checkout location (`platform: path:`) and third-party
+repositories (`projects:`, with url/rev pins and paths relative to
+the manifest).  What to BUILD on top is an invocation concern, not
+a manifest concern: modules are selected with -DMODULES or by the
+app entry.  Knowing where the manifest is, is knowing the layout.
 
     <external root>/           e.g. the checkout's parent
-        manifest.yaml          the assembly manifest
+        manifest.yaml          the assembly manifest (data + pins)
         apps/                  product applications
-            ble_demo/          demo app (declared in the manifest)
+            ble_demo/          demo app (its own build entry)
         third_party/           third-party checkouts, pinned per the
             fatfs/              manifest's url/rev
             mynewt-nimble/
@@ -39,13 +41,12 @@ rides along through CMAKE_PROJECT_INCLUDE:
 
 Alternatively the platform checkout itself can be configured with
 -DEAS_MANIFEST=<file> (run_board.py: `--ext <manifest.yaml or
-dir>`); everything derives from the manifest either way: its
-directory is the external content root, its platform path is
-validated against the running checkout, its projects become the
-EAS_EXT_* source locations and its modules join the -DMODULES
-resolution (prj.conf merged, own Kconfig sourced, eas_library() calls
-register into the image); a project may set `is_eas_module: true`
-to get both treatments.
+dir>`): its directory is the external content root, its platform
+path is validated against the running checkout, and its projects
+become the EAS_EXT_* source locations; a project may set
+`is_eas_module: true` to also join the MODULES resolution (prj.conf
+merged, own Kconfig sourced, eas_library() calls register into the
+image).
 
 `scripts/external/parse_manifest.py` renders the manifest into
 `EAS_EXT_*` variables at configure time (via `cmake/external.cmake`,

@@ -8,16 +8,18 @@
 # Usage:
 #   parse_manifest.py <manifest.yaml> <out.cmake>
 #
-# Emits one variable per project and the module list:
+# Emits one variable per project and the is_eas_module carriers:
 #
 #   set(EAS_EXT_<NAME> "<absolute path>")   name upper-cased, - to _
 #   set(EAS_EXT_PLATFORM "<absolute path>") optional platform path
-#   set(EAS_EXT_MODULES "<absolute path>" ...)
+#   set(EAS_EXT_MODULES "<absolute path>" ...)  projects flagged
+#       is_eas_module (they join the MODULES resolution; must carry
+#       CMakeLists.txt + prj.conf, validated here)
 #
-# A project entry may set "is_eas_module: true": its checkout then
-# also joins EAS_EXT_MODULES (full cmake/kconfig integration -- it
-# must carry CMakeLists.txt + prj.conf, validated here), in
-# addition to its EAS_EXT_<NAME> variable and its url/rev pins.
+# The manifest describes DATA only -- the platform checkout and the
+# pinned third-party repositories.  What to build on top is an
+# invocation concern (-DMODULES / the app entry), not a manifest
+# concern.
 #
 # Relative paths resolve against the manifest's own directory, so
 # the external root is relocatable.  url/rev are the fetch side's
@@ -65,7 +67,9 @@ def main():
         var = "EAS_EXT_" + proj["name"].upper().replace("-", "_")
         lines.append(f'set({var} "{abs_path(proj["path"])}")\n')
 
-    modules = [f'"{abs_path(m)}"' for m in data.get("modules") or []]
+    # is_eas_module projects join the MODULES resolution (validated
+    # here: a module must carry CMakeLists.txt + prj.conf).
+    modules = []
     for proj in data.get("projects") or []:
         if not proj.get("is_eas_module"):
             continue
@@ -75,7 +79,8 @@ def main():
                      f"is_eas_module: true but no prj.conf at '{path}' "
                      "(eas modules need CMakeLists.txt + prj.conf)")
         modules.append(f'"{path}"')
-    lines.append(f"set(EAS_EXT_MODULES {' '.join(modules)})\n")
+    if modules:
+        lines.append(f"set(EAS_EXT_MODULES {' '.join(modules)})\n")
 
     with open(out, "w", encoding="utf-8") as f:
         f.writelines(lines)

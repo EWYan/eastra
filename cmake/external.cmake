@@ -23,8 +23,13 @@
 #       apps/               product applications
 #
 # The manifest is YAML; scripts/external/parse_manifest.py renders
-# it into CMake variables at configure time:
+# it into CMake variables at configure time.  It describes DATA
+# only -- the platform checkout and the pinned third-party
+# repositories; what to build on top is an invocation concern
+# (-DMODULES / the app entry), deliberately not a manifest concern:
 #
+#   platform:               path: the platform checkout (validated
+#                           against the running build)
 #   projects:               one entry per repository --
 #     name                  exported as EAS_EXT_<NAME> (upper case,
 #                           dashes to underscores), the source
@@ -37,13 +42,6 @@
 #                           also joins the MODULES resolution (full
 #                           cmake/kconfig integration; must carry
 #                           CMakeLists.txt + prj.conf)
-#   modules:                module directories; they join the
-#                           -DMODULES resolution (each needs
-#                           CMakeLists.txt + prj.conf, gates itself
-#                           on its own CONFIG_* symbol, and its
-#                           Kconfig -- if any -- is sourced into the
-#                           tree by run_kconfig.py, so nothing in
-#                           eastra knows module names)
 #
 # scripts/external/repos.py manages the checkouts against those pins
 # (status / clone / alignment) -- the build never fetches anything
