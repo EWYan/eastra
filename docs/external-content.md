@@ -69,10 +69,8 @@ checkout 到 pin（detached，本地改动被重置——先 status）。
 cmake_minimum_required(VERSION 3.24)
 
 if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
-    # 入口模式：环境（或 -D）提供 EAS_BASE / MANIFEST
-    if(NOT EAS_BASE AND NOT DEFINED ENV{EAS_BASE})
-        message(FATAL_ERROR "set EAS_BASE (-D or environment)")
-    endif()
+    # 入口模式：环境（或 -D）提供 EAS_BASE；缺失时
+    # find_package(REQUIRED) 自然报错
     find_package(Eas REQUIRED HINTS ${EAS_BASE} $ENV{EAS_BASE})
     project(my_product C ASM)
 endif()
