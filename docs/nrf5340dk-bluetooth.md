@@ -32,33 +32,47 @@
 |------|------|----------|
 | Arm GNU Toolchain (`arm-none-eabi-gcc`) | app core 编译 | 13.x+，需在 PATH |
 | CMake + Ninja | app core 构建 | 3.24+ |
-| Python 3 + west + kconfiglib + jinja2 + pyserial | eastra 构建 / 串口 | `pip install west kconfiglib jinja2 pyserial` |
+| Python 3 + kconfiglib + jinja2 + pyyaml + pyserial | eastra 构建 / 串口 | `pip install kconfiglib jinja2 pyyaml pyserial` |
 | dtc（device tree compiler） | eastra 设备树 | 需在 PATH |
 | nRF Connect SDK v3.4.1 | net core（hci_ipc）源码 | `C:\repos\ncs\v3.4.1`（west workspace） |
 | NCS 工具链 | west build 编译环境 | `C:\ncs\toolchains\...`，见下文激活方式 |
 | SEGGER JLink（≥ V8） | 烧录（板载 JLink OB） | `C:\Program Files\SEGGER\JLink_V924a\JLink.exe` |
 | USB 线 × 1 | 连接 DK 的 **debug 口**（JLink OB + 双 VCOM 串口） | — |
 
-### 1.1 eastra west workspace 布局
+### 1.1 eastra 外部内容根（external content root）
 
 ```
-C:\repos\easproject\           ← west workspace（含 .west/）
-├── eastra/                 ← 本仓库（manifest repo）
-└── third_party/
-    ├── fatfs/
-    └── mynewt-nimble/         ← NimBLE 源码（west update 拉取）
+C:\repos\easproject\           ← 外部根 = manifest 所在目录
+├── manifest.yaml              ← 唯一事实源：platform/projects(name/url/rev/path)/apps
+├── apps\
+│   └── ble_demo\              ← 演示产品应用（manifest 的 apps 列表声明）
+├── eastra\                 ← 平台仓库（构建入口，platform.path 指向它）
+└── third_party\
+    ├── fatfs\
+    └── mynewt-nimble/         ← NimBLE 源码（repos.py 按 manifest 钉定的 rev 管理）
 ```
 
-首次克隆后引导 workspace：
+多仓库管理（clone / 状态 / 对齐 pin）：
 
 ```powershell
-cd C:\repos\easproject\eastra
-python -m west init -l .
-python -m west update          # 拉取 third_party/mynewt-nimble 等项目
+python C:\repos\easproject\eastra\scripts\external\repos.py `
+        C:\repos\easproject\manifest.yaml status    # 每仓库: ok/mismatch/dirty/missing
+python C:\repos\easproject\eastra\scripts\external\repos.py `
+        C:\repos\easproject\manifest.yaml fetch --force  # clone 缺失 + 对齐 pin（重置本地改动）
 ```
 
-> 蓝牙子系统（`CONFIG_BLUETOOTH`）**必须**在 west workspace 内构建；standalone
-> 克隆缺少 `third_party/mynewt-nimble` 时 CMake 会直接报错。
+**构建从平台 checkout 进入，用 `-DEAS_MANIFEST` 指认 manifest**（manifest 的 apps 自动并入，无需为产品写任何 CMake）：
+
+```powershell
+cmake -S C:\repos\easproject\eastra -B C:\repos\easproject\build\nrf5340dk `
+      -DBOARD=nrf5340dk -GNinja -DEAS_MANIFEST=C:\repos\easproject\manifest.yaml `
+      -DMODULES="samples/bluetooth/bleprph"
+cmake --build C:\repos\easproject\build\nrf5340dk
+```
+
+> 蓝牙子系统（`CONFIG_BLUETOOTH`）需要 manifest 指向的克隆存在；
+> 缺失时 CMake 会直接报错并提示用 repos.py 管理。
+> （在 eastra 仓库内用 `run_board.py` 直构时传 `--ext C:\repos\easproject\manifest.yaml`。）
 
 ### 1.2 NCS 环境激活（net core 构建用）
 
@@ -76,8 +90,8 @@ cd C:\repos\ncs\v3.4.1
 ### 2.1 配置 + 编译
 
 ```powershell
-cd C:\repos\easproject\eastra
-cmake -B build/nrf5340dk -DBOARD=nrf5340dk -DAPPS="samples/bluetooth/bleprph" -GNinja
+cd C:\repos\easproject
+cmake -B build/nrf5340dk -DBOARD=nrf5340dk -GNinja -DMODULES="samples/bluetooth/bleprph"
 cmake --build build/nrf5340dk
 ```
 
@@ -85,7 +99,7 @@ cmake --build build/nrf5340dk
 
 要点：
 
-- `-DAPPS="samples/bluetooth/bleprph"` 引入蓝牙外设示例（`bt` shell 命令；
+- `-DMODULES="samples/bluetooth/bleprph"` 引入蓝牙外设示例（`bt` shell 命令；
   示例的 `prj.conf` 会自动打开 `CONFIG_BLUETOOTH=y`）
 - 打开蓝牙后链接脚本自动把内核 RAM 收缩到 `0x20070000`（共享内存下方），
   不开蓝牙则恢复完整 512 KB —— 无需手工调整

@@ -156,11 +156,11 @@ on-target kernel test suite.
 
 Board defconfigs carry hardware facts only (RAM, IRQs, drivers);
 which samples ship in the image is app config, selected with
-`-DAPPS=<sample dir>`:
+`-DMODULES=<sample dir>`:
 
 ```
 cmake -B build/stm32f407zg-explorer -DBOARD=stm32f407zg-explorer ^
-      -DAPPS="samples/audio;samples/blink" -GNinja
+      -DMODULES="samples/audio;samples/blink" -GNinja
 cmake --build build/stm32f407zg-explorer
 cmake --build build/stm32f407zg-explorer --target flash   # OpenOCD + ST-Link
 ```
@@ -187,7 +187,7 @@ Common knobs: `CONFIG_TICKS_PER_SEC`, `CONFIG_MAIN_STACK_SIZE`,
 `CONFIG_NET_*` (mailbox, thread, nbuf pool), `CONFIG_TCP_*` (MSS,
 RTOs, segment pool, ooo queue), `CONFIG_ARP_*`, ...
 
-`APPS` fragments re-apply on every regeneration, so symbols they
+`MODULES` fragments re-apply on every regeneration, so symbols they
 set are pinned over menuconfig edits -- change the fragment, not the
 `.config`.
 

@@ -1,39 +1,73 @@
 # Agent Workflow Notes
 
-## Workspace layout (west)
+## External content root
 
-The repository is a west "manifest repository": builds work as a
-plain standalone clone, but inside a west workspace it gains the
-third-party repositories declared in `west.yml` at the repo root,
-grouped under `third_party/`.  Layout:
+(The full guide, including the manifest.yaml format and the
+framework-side pieces, lives in docs/external-content.md.)
 
-    <workspace>/            any directory holding .west/
-        eastra/          this repository (the manifest repo)
-        third_party/        west-managed third-party (west update)
-            fatfs/
+The repository is a pure platform tree: application code and
+third-party sources live OUTSIDE it, in a user-chosen directory
+(anywhere but inside this checkout), described by a manifest.yaml
+that is the single source of truth -- platform checkout location
+(`platform: path:`), third-party repositories (`projects:`, with
+url/rev pins and paths relative to the manifest), and applications
+(`modules:`).  Knowing where the manifest is, is knowing the layout.
 
-Bootstrap a fresh clone (from the repository checkout):
+    <external root>/           e.g. the checkout's parent
+        manifest.yaml          the assembly manifest
+        apps/                  product applications
+            ble_demo/          demo app (declared in the manifest)
+        third_party/           third-party checkouts, pinned per the
+            fatfs/              manifest's url/rev
+            mynewt-nimble/
+        eastra/             the platform checkout (the build entry)
 
-    pip install --user west
-    python -m west init -l .
-    python -m west update      # clones west.yml projects under third_party/
+Product apps (directories with CMakeLists.txt + prj.conf + optional
+Kconfig) are built as their own entry, Zephyr-sample style.  The
+assembly is carried by EAS_BASE / EAS_MANIFEST: environment
+variables set once per shell, or -D flags per configure (which
+win).  The app's CMakeLists stays as simple as any in-tree sample
+-- find_package(Eas REQUIRED HINTS ${EAS_BASE} $ENV{EAS_BASE}),
+its literal project(), its own eas_library() calls.
+eas-config.cmake runs the pre-project pipeline in the app's scope,
+the project() loads the cross toolchain, and the post-project body
+rides along through CMAKE_PROJECT_INCLUDE:
 
-`cmake/west.cmake` walks up from the source tree looking for
-`.west/` and exports `EAS_WEST_TOPDIR` (empty when built
-standalone).  Configs that compile third-party sources
-(CONFIG_FS_FATFS) require the workspace; everything else ignores
-west.
+    cmake -S <ext-root>/apps/<app> -B <ext-root>/build/<app> \
+          -DBOARD=<board> -GNinja
+    cmake --build <ext-root>/build/<app>
 
-## Configuration (defconfig + APPS)
+Alternatively the platform checkout itself can be configured with
+-DEAS_MANIFEST=<file> (run_board.py: `--ext <manifest.yaml or
+dir>`); everything derives from the manifest either way: its
+directory is the external content root, its platform path is
+validated against the running checkout, its projects become the
+EAS_EXT_* source locations and its modules join the -DMODULES
+resolution (prj.conf merged, own Kconfig sourced, eas_library() calls
+register into the image); a project may set `is_eas_module: true`
+to get both treatments.
+
+`scripts/external/parse_manifest.py` renders the manifest into
+`EAS_EXT_*` variables at configure time (via `cmake/external.cmake`,
+which validates everything and fails early with hints); the build
+never fetches anything itself.  `scripts/external/repos.py` manages
+the checkouts against the pins (`status` / `fetch [--force]` /
+`--only NAME`).  There is deliberately NO module/discovery
+mechanism: directories not named in the manifest do not exist to
+the build.  Configs that compile third-party sources
+(CONFIG_FS_FATFS, CONFIG_BLUETOOTH) require the root, everything
+else ignores it.
+
+## Configuration (defconfig + MODULES)
 
 Board defconfigs under `boards/<board>/defconfig` carry hardware
 facts only (RAM, IRQ lines, which drivers the board wires up).
 What ships on top -- samples, business features -- is app config:
 
     cmake -B build/stm32f407zg-explorer -DBOARD=stm32f407zg-explorer \
-        -DAPPS="samples/audio;samples/blink"
+        -DMODULES="samples/audio;samples/blink"
 
-Each APPS entry is a directory (its prj.conf merges over the seed)
+Each MODULES entry is a directory (its prj.conf merges over the seed)
 or a .config fragment file; later entries win.  Samples live in
 `samples/<name>/` (Kconfig + CMakeLists.txt + a self-enabling
 prj.conf) and are picked up automatically: the directory name maps
