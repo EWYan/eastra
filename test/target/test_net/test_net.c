@@ -7,12 +7,13 @@
  * @brief "test_net" shell command -- net stack unit tests
  *
  * Loopback-free unit checks of the stack plumbing that need no
- * hardware: nbuf push/pull/put semantics, net_if add/route/
- * broadcast (gateway semantics included), byte-order helpers,
- * IPv4 address parsing, IPv4 input validation (bad checksum,
- * unknown protocol -> ICMP unreachable), ICMP echo replies, UDP
- * demux and the ARP resolve flow (request, pending queue, reply,
- * flush).
+ * hardware: nbuf push/pull/put semantics, nbuf chaining (cat/chain,
+ * chain-aware free, pullup, append, copyout, chained checksums),
+ * net_if add/route/broadcast (gateway semantics included), byte-order
+ * helpers, IPv4 address parsing, IPv4 input validation (bad
+ * checksum, unknown protocol -> ICMP unreachable), ICMP echo
+ * replies, UDP demux and the ARP resolve flow (request, pending
+ * queue, reply, flush).
  *
  * TCP tests (passive handshake unit test + on-wire client/server
  * handshake) live in test_tcp.c as a separate "test_tcp" shell
@@ -93,6 +94,226 @@ static void test_nbuf_refcount(void)
 	TEST_ASSERT_EQ(nb->ref, 1, "refcount after one free");
 	nbuf_free(nb);
 	printk("  nbuf refcount OK\n");
+}
+
+/* ---- nbuf chaining ------------------------------------------------------- */
+
+static void test_nbuf_chain_basic(void)
+{
+	uint8_t ref[16], out[16];
+	struct nbuf *a = nbuf_alloc(0, 8);
+	struct nbuf *b = nbuf_alloc(0, 8);
+
+	TEST_ASSERT_NOT_NULL(a, "nbuf_alloc(a) failed");
+	TEST_ASSERT_NOT_NULL(b, "nbuf_alloc(b) failed");
+
+	uint8_t *pa = nbuf_put(a, 8);
+	uint8_t *pb = nbuf_put(b, 8);
+
+	for (int i = 0; i < 8; i++) {
+		pa[i] = (uint8_t)i;
+		pb[i] = (uint8_t)(8 + i);
+		ref[i] = (uint8_t)i;
+	}
+
+	TEST_ASSERT_EQ(nbuf_pktlen(a), 8, "flat pktlen");
+	nbuf_cat(a, b);
+	TEST_ASSERT_EQ(a->next == b, 1, "cat did not link the tail");
+	TEST_ASSERT_EQ(nbuf_pktlen(a), 16, "chained pktlen");
+	TEST_ASSERT_EQ(b->tot_len, 8, "tail node tot_len");
+
+	memset(out, 0xEE, sizeof(out));
+	TEST_ASSERT_EQ(nbuf_copyout(a, 0, out, 16), 16, "copyout full");
+	TEST_ASSERT_EQ(memcmp(out, ref, 16), 0, "copyout bytes wrong");
+
+	memset(out, 0xEE, sizeof(out));
+	TEST_ASSERT_EQ(nbuf_copyout(a, 5, out, 6), 6, "copyout across seam");
+	TEST_ASSERT_EQ(memcmp(out, ref + 5, 6), 0, "seam bytes wrong");
+
+	TEST_ASSERT_EQ(nbuf_copyout(a, 12, out, 8), 4, "copyout clamps at chain end");
+	TEST_ASSERT_EQ(nbuf_copyout(a, 20, out, 4), 0, "copyout past end");
+
+	/* copyin within the existing data region, across the seam */
+	uint8_t patch[4] = {0xA1, 0xA2, 0xA3, 0xA4};
+
+	TEST_ASSERT_EQ(nbuf_copyin(a, 6, patch, 4), NET_ERR_OK, "copyin rejected");
+	nbuf_copyout(a, 6, out, 4);
+	TEST_ASSERT_EQ(memcmp(out, patch, 4), 0, "copyin bytes wrong");
+	TEST_ASSERT_EQ(nbuf_copyin(a, 14, patch, 4), NET_ERR_ARG, "copyin past tot_len accepted");
+
+	/* one free drops the whole chain */
+	nbuf_free(a);
+	printk("  nbuf chain basics OK\n");
+}
+
+static void test_nbuf_chain_refcount(void)
+{
+	struct nbuf *a = nbuf_alloc(0, 4);
+	struct nbuf *t = nbuf_alloc(0, 4);
+
+	TEST_ASSERT_NOT_NULL(a, "nbuf_alloc(a) failed");
+	TEST_ASSERT_NOT_NULL(t, "nbuf_alloc(t) failed");
+
+	nbuf_put(a, 2);
+	nbuf_put(t, 2);
+
+	/* nbuf_chain keeps the caller's tail reference */
+	nbuf_chain(a, t);
+	TEST_ASSERT_EQ(t->ref, 2, "chain did not ref the tail");
+
+	/* freeing the head must stop at the surviving shared tail */
+	nbuf_free(a);
+	TEST_ASSERT_EQ(t->ref, 1, "shared tail died with the head");
+	TEST_ASSERT_EQ(t->len, 2, "tail node mangled");
+
+	/* a reffed head pins its whole chain */
+	struct nbuf *h = nbuf_alloc(0, 4);
+	struct nbuf *tail = nbuf_alloc(0, 4);
+
+	nbuf_put(h, 1);
+	nbuf_put(tail, 1);
+	nbuf_cat(h, tail);
+	nbuf_ref(h);
+	nbuf_free(h);
+	TEST_ASSERT_EQ(h->ref, 1, "reffed head freed");
+	TEST_ASSERT_EQ(nbuf_pktlen(h), 2, "chain behind reffed head collapsed");
+	nbuf_free(h);
+	printk("  nbuf chain refcount OK\n");
+}
+
+static void test_nbuf_pullup(void)
+{
+	uint8_t ref[16];
+	struct nbuf *a = nbuf_alloc(NET_NBUF_HEADROOM, 4);
+	struct nbuf *b = nbuf_alloc(0, 12);
+
+	TEST_ASSERT_NOT_NULL(a, "nbuf_alloc(a) failed");
+	TEST_ASSERT_NOT_NULL(b, "nbuf_alloc(b) failed");
+
+	uint8_t *pa = nbuf_put(a, 4);
+	uint8_t *pb = nbuf_put(b, 12);
+
+	for (int i = 0; i < 16; i++)
+		ref[i] = (uint8_t)i;
+	memcpy(pa, ref, 4);
+	memcpy(pb, ref + 4, 12);
+	nbuf_cat(a, b);
+
+	/* 8 contiguous bytes must gather the 4-byte head plus 4 from the tail */
+	struct nbuf *nb = nbuf_pullup(a, 8);
+
+	TEST_ASSERT_NOT_NULL(nb, "pullup failed");
+	TEST_ASSERT_NE(nb, a, "pullup reused the consumed head");
+	TEST_ASSERT_EQ(nb->len, 8, "head len after pullup");
+	TEST_ASSERT_EQ(nb->next == b, 1, "pullup lost the remainder");
+	TEST_ASSERT_EQ(nbuf_pktlen(nb), 16, "pktlen not preserved");
+	TEST_ASSERT_EQ(memcmp(nb->payload, ref, 8), 0, "prefix not contiguous");
+	TEST_ASSERT_EQ(b->len, 8, "remainder not trimmed");
+	TEST_ASSERT_EQ(nbuf_headroom(nb), NET_NBUF_HEADROOM, "headroom lost");
+
+	uint8_t out[16];
+
+	nbuf_copyout(nb, 0, out, 16);
+	TEST_ASSERT_EQ(memcmp(out, ref, 16), 0, "data mangled by pullup");
+	nbuf_free(nb);
+
+	/* already-contiguous prefix: identity */
+	struct nbuf *c = nbuf_alloc(0, 8);
+
+	nbuf_put(c, 6);
+	TEST_ASSERT_EQ(nbuf_pullup(c, 4) == c, 1, "pullup copied a contiguous prefix");
+	nbuf_free(c);
+
+	/* beyond tot_len: fails, chain untouched */
+	struct nbuf *d = nbuf_alloc(0, 4);
+	struct nbuf *e = nbuf_alloc(0, 4);
+
+	nbuf_put(d, 2);
+	nbuf_put(e, 2);
+	nbuf_cat(d, e);
+	TEST_ASSERT_NULL(nbuf_pullup(d, 8), "pullup beyond tot_len accepted");
+	TEST_ASSERT_EQ(nbuf_pktlen(d), 4, "chain mangled by failed pullup");
+	nbuf_free(d);
+	printk("  nbuf pullup OK\n");
+}
+
+static void test_nbuf_append(void)
+{
+	uint8_t ref[12], out[12];
+	struct nbuf *nb = nbuf_alloc(0, 4);
+
+	TEST_ASSERT_NOT_NULL(nb, "nbuf_alloc failed");
+
+	for (int i = 0; i < 12; i++)
+		ref[i] = (uint8_t)i;
+
+	uint8_t *p = nbuf_put(nb, 2);
+
+	p[0] = ref[0];
+	p[1] = ref[1];
+
+	/* 2 bytes fit the head node's tail room, 8 go to a new tail node */
+	TEST_ASSERT_EQ(nbuf_append(nb, ref + 2, 10) == nb, 1, "append failed");
+	TEST_ASSERT_EQ(nbuf_pktlen(nb), 12, "pktlen after append");
+	TEST_ASSERT_NOT_NULL(nb->next, "append did not chain");
+	TEST_ASSERT_EQ(nb->len, 4, "head node not filled first");
+
+	nbuf_copyout(nb, 0, out, 12);
+	TEST_ASSERT_EQ(memcmp(out, ref, 12), 0, "append bytes wrong");
+
+	/* oversize (> 0xFFFF) or NULL data is rejected without touching the chain */
+	TEST_ASSERT_NULL(nbuf_append(nb, NULL, 0x10000u), "oversize append accepted");
+	TEST_ASSERT_EQ(nbuf_pktlen(nb), 12, "chain mangled by rejected append");
+
+	nbuf_free(nb);
+	printk("  nbuf append OK\n");
+}
+
+static void test_nbuf_chksum_chain(void)
+{
+	uint8_t data[21];
+
+	for (int i = 0; i < (int)sizeof(data); i++)
+		data[i] = (uint8_t)(i * 7u + 3u);
+
+	/* flat reference over the whole stream */
+	struct nbuf *flat = nbuf_alloc(0, sizeof(data));
+
+	TEST_ASSERT_NOT_NULL(flat, "nbuf_alloc(flat) failed");
+	memcpy(nbuf_put(flat, sizeof(data)), data, sizeof(data));
+
+	const uint32_t src = NET_MAKE_IP(10, 0, 2, 15);
+	const uint32_t dst = NET_MAKE_IP(10, 0, 2, 99);
+	uint16_t want = net_chksum_tcp(flat, src, dst, sizeof(data));
+
+	/* two-node chains with even and odd seams must match the flat sum */
+	for (int split = 1; split < (int)sizeof(data); split += 3) {
+		struct nbuf *a = nbuf_alloc(0, split);
+		struct nbuf *b = nbuf_alloc(0, sizeof(data) - split);
+
+		memcpy(nbuf_put(a, split), data, split);
+		memcpy(nbuf_put(b, sizeof(data) - split), data + split, sizeof(data) - split);
+		nbuf_cat(a, b);
+		TEST_ASSERT_EQ(net_chksum_tcp(a, src, dst, sizeof(data)), want,
+			       "chained checksum differs from flat");
+		nbuf_free(a);
+	}
+
+	/* three nodes with two seams */
+	struct nbuf *x = nbuf_alloc(0, 3);
+	struct nbuf *y = nbuf_alloc(0, 8);
+	struct nbuf *z = nbuf_alloc(0, 10);
+
+	memcpy(nbuf_put(x, 3), data, 3);
+	memcpy(nbuf_put(y, 8), data + 3, 8);
+	memcpy(nbuf_put(z, 10), data + 11, 10);
+	nbuf_cat(x, y);
+	nbuf_cat(x, z);
+	TEST_ASSERT_EQ(net_chksum_tcp(x, src, dst, sizeof(data)), want,
+		       "three-node checksum differs from flat");
+	nbuf_free(x);
+	nbuf_free(flat);
+	printk("  nbuf chained checksum OK\n");
 }
 
 /* ---- byte order --------------------------------------------------------- */
@@ -560,6 +781,11 @@ static void test_net_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[]
 
 	test_nbuf_put_push_pull();
 	test_nbuf_refcount();
+	test_nbuf_chain_basic();
+	test_nbuf_chain_refcount();
+	test_nbuf_pullup();
+	test_nbuf_append();
+	test_nbuf_chksum_chain();
 	test_byteorder();
 	test_ipv4_parse();
 	test_net_if_route();

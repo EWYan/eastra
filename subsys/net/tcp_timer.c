@@ -68,8 +68,22 @@ void tcp_seg_retransmit(struct tcp_sock *sock, struct tcp_seg *seg, eas_tick_t n
 		(seg->iface->output != arp_output) || ((seg->nb->flags & NBUF_FLAG_ETH_HDR) != 0);
 
 	if (seg->nb != NULL && seg->tcp != NULL && seg->iface != NULL &&
-	    seg->iface->dev_output != NULL && wire_ready)
-		seg->iface->dev_output(seg->iface->dev, seg->nb->payload, seg->nb->len);
+	    seg->iface->dev_output != NULL && wire_ready) {
+		/* The driver contract is one flat frame; a chained
+		 * segment (none is built today) is linearized into a
+		 * transient clone -- seg->nb keeps its reference and
+		 * stays valid for the next retry. */
+		if (seg->nb->next == NULL) {
+			seg->iface->dev_output(seg->iface->dev, seg->nb->payload, seg->nb->len);
+		} else {
+			struct nbuf *tx = nbuf_clone(seg->nb);
+
+			if (tx != NULL) {
+				seg->iface->dev_output(seg->iface->dev, tx->payload, tx->len);
+				nbuf_free(tx);
+			}
+		}
+	}
 
 	/* The new deadline may no longer be the earliest: re-sort. */
 	struct dlist_node *after = seg->node.next;

@@ -89,7 +89,7 @@ net_err_t net_ethernet_out(struct net_if *iface, const uint8_t *dst_mac, struct 
 	/* Nothing in this stack fragments: a frame beyond the device's
 	 * MTU cannot go out and would corrupt the DMA (TCP sends are
 	 * MSS-clamped; this catches the UDP path, which has no clamp). */
-	if (iface->mtu != 0 && nb->len > (uint32_t)iface->mtu + ETH_HDR_LEN)
+	if (iface->mtu != 0 && nbuf_pktlen(nb) > (uint32_t)iface->mtu + ETH_HDR_LEN)
 		return NET_ERR_VAL;
 
 	struct eth_hdr *eth = nbuf_push(nb, ETH_HDR_LEN);
@@ -104,9 +104,23 @@ net_err_t net_ethernet_out(struct net_if *iface, const uint8_t *dst_mac, struct 
 	 * retransmits may resend it as-is). */
 	nb->flags |= NBUF_FLAG_ETH_HDR;
 
+	/* The driver contract is one flat frame in plain memory.  No TX
+	 * builder produces chains yet, but if one does, linearize into a
+	 * transient clone for the handoff: the original chain (possibly
+	 * still referenced by a tracked TCP segment) stays untouched. */
+	struct nbuf *tx = nb;
+
+	if (nb->next != NULL) {
+		tx = nbuf_clone(nb);
+		if (tx == NULL)
+			return NET_ERR_MEM;
+	}
+
 	/* Straight to the device's send op; the nbuf is ours to free
 	 * once the frame is accepted (drivers copy internally). */
-	net_err_t err = iface->dev_output(iface->dev, nb->payload, nb->len);
+	net_err_t err = iface->dev_output(iface->dev, tx->payload, tx->len);
+	if (tx != nb)
+		nbuf_free(tx);
 	if (err == NET_ERR_OK)
 		nbuf_free(nb);
 	return err;

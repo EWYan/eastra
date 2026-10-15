@@ -7,6 +7,7 @@
  * @brief Internet checksum implementation (RFC 1071)
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -107,14 +108,40 @@ static uint32_t chksum_pseudo(uint32_t src_ip, uint32_t dst_ip, uint8_t proto, u
 }
 
 /**
- * Sum over an nbuf's data starting at head, for @p len bytes.
- * Since our nbufs are contiguous (not chained), this is a simple
- * contiguous sum.
+ * Sum @p len bytes of an nbuf chain starting at the head's payload.
+ * The RFC 1071 sum runs over the byte STREAM, not per node: an
+ * odd-length node's last byte pairs with the next node's first as
+ * one 16-bit word (carried across the seam), and a final odd byte
+ * is zero-padded -- so a chain and its flat image sum identically.
  */
 static uint32_t chksum_nbuf(const struct nbuf *nb, uint16_t len, uint32_t sum)
 {
-	uint16_t actual = (len > nb->len) ? nb->len : len;
-	return chksum_partial(nb->payload, actual, sum);
+	bool have_pending = false;
+	uint16_t pending = 0; /* high byte of a word split at a seam */
+
+	for (; nb != NULL && len != 0; nb = nb->next) {
+		uint16_t take = (nb->len < len) ? nb->len : len;
+		const uint8_t *p = nb->payload;
+
+		len = (uint16_t)(len - take);
+		if (have_pending && take != 0) {
+			sum += (uint16_t)(pending | p[0]);
+			p++;
+			take--;
+			have_pending = false;
+		}
+		if ((take & 1u) != 0) {
+			/* feed the even prefix, keep the last byte pending */
+			sum = chksum_partial(p, (uint16_t)(take - 1u), sum);
+			pending = (uint16_t)((uint16_t)p[take - 1u] << 8);
+			have_pending = true;
+		} else {
+			sum = chksum_partial(p, take, sum);
+		}
+	}
+	if (have_pending)
+		sum += pending; /* zero-pad the stream's final odd byte */
+	return sum;
 }
 
 uint16_t net_chksum_tcp(const struct nbuf *nb, uint32_t src_ip, uint32_t dst_ip, uint16_t tcp_len)
