@@ -214,6 +214,16 @@ python scripts/check_style.py           # C + CMake, report only
 python scripts/check_style.py --fix-c   # rewrite C/C++ files in place
 ```
 
+### 7. Speed up rebuilds with a compiler cache
+
+```
+cmake -B build/qemu_riscv64 -DBOARD=qemu/riscv64 -DEAS_USE_CCACHE=ON -GNinja
+```
+
+`EAS_USE_CCACHE=ON` fronts the cross compiler with `ccache` from
+`PATH`; pass a program name instead (e.g. `-DEAS_USE_CCACHE=sccache`)
+to use another launcher.
+
 ## Licensing
 
 All rights reserved.

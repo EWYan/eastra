@@ -77,16 +77,15 @@ set(EAS_KCONFIG_SCRIPT ${EAS_ROOT}/scripts/kconfig/run_kconfig.py)
 
 # Track every Kconfig file so that edits re-trigger generation.
 # Match both "Kconfig" and "Kconfig.*" (e.g. Kconfig.clint,
-# Kconfig.defconfig, Kconfig.uart_16550) at any depth.
+# Kconfig.defconfig, Kconfig.uart_16550) at any depth: GLOB_RECURSE
+# applies the trailing filename pattern at every depth below each
+# directory the prefix matches, so one "*/" level spans the whole
+# tree (verified: a/b/c/d/Kconfig matches through ${EAS_ROOT}/*/Kconfig).
 file(GLOB_RECURSE EAS_KCONFIG_FILES
     ${EAS_ROOT}/Kconfig
-    ${EAS_ROOT}/*/Kconfig
-    ${EAS_ROOT}/*/*/Kconfig
-    ${EAS_ROOT}/*/*/*/Kconfig
     ${EAS_ROOT}/Kconfig.*
+    ${EAS_ROOT}/*/Kconfig
     ${EAS_ROOT}/*/Kconfig.*
-    ${EAS_ROOT}/*/*/Kconfig.*
-    ${EAS_ROOT}/*/*/*/Kconfig.*
 )
 
 add_custom_command(

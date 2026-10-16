@@ -111,10 +111,39 @@ foreach(EAS_MODULE ${EAS_MODULES})
         # Always give an explicit binary directory: from an app
         # entry's scope even in-tree modules are out-of-tree (the
         # current source directory is the app, not the platform).
-        # build/<name> matches the standalone layout, so build trees
-        # look the same through either entry.
-        get_filename_component(_eas_module_name ${EAS_MODULE} NAME)
-        add_subdirectory(${EAS_MODULE} ${_eas_module_name})
+        # The name derives from the module's location, not its bare
+        # basename -- two modules sharing one (apps/foo vs
+        # samples/foo) would otherwise map to the same binary
+        # directory.  In-tree modules keep their checkout-relative
+        # path (samples/blink), external-root modules their
+        # root-relative one (apps/ble_demo).
+        set(_eas_module_bindir "")
+        cmake_path(IS_PREFIX EAS_ROOT "${EAS_MODULE}" _eas_mod_prefixed)
+        if(_eas_mod_prefixed)
+            cmake_path(RELATIVE_PATH EAS_MODULE
+                       BASE_DIRECTORY ${EAS_ROOT}
+                       OUTPUT_VARIABLE _eas_module_bindir)
+        elseif(EAS_EXTERNAL_ROOT)
+            cmake_path(IS_PREFIX EAS_EXTERNAL_ROOT "${EAS_MODULE}"
+                       _eas_mod_prefixed)
+            if(_eas_mod_prefixed)
+                cmake_path(RELATIVE_PATH EAS_MODULE
+                           BASE_DIRECTORY ${EAS_EXTERNAL_ROOT}
+                           OUTPUT_VARIABLE _eas_module_bindir)
+            endif()
+        endif()
+        if(NOT _eas_module_bindir)
+            # Outside both roots (a bare -DMODULES=<dir> from
+            # anywhere else): a sanitized absolute path keeps the
+            # binary directory unique.  Separators are already
+            # normalized to "/" by cmake/modules.cmake's
+            # get_filename_component(ABSOLUTE), so only the drive
+            # colon needs replacing (on top of the slashes).
+            set(_eas_module_bindir "${EAS_MODULE}")
+            string(REPLACE ":" "_" _eas_module_bindir "${_eas_module_bindir}")
+            string(REPLACE "/" "_" _eas_module_bindir "${_eas_module_bindir}")
+        endif()
+        add_subdirectory(${EAS_MODULE} ${_eas_module_bindir})
     endif()
 endforeach()
 
@@ -158,15 +187,36 @@ set_target_properties(${EAS_ELF_TARGET} PROPERTIES
     LINK_DEPENDS ${EAS_LINKER_SCRIPT}
 )
 
-# Disassembly, sorted symbol table, and compile_commands.json sync.
-# -d (executable sections only, not -D): data-as-code disassembly both
-# bloats the listing and trips binutils assertions on some targets.
-add_custom_command(TARGET ${EAS_ELF_TARGET} POST_BUILD
+# Disassembly and sorted symbol table.  On-demand OUTPUT-based
+# targets instead of POST_BUILD: generating them on every link taxes
+# the edit-build-flash cycle, and a debugging session rarely needs a
+# fresh listing.  -d (executable sections only, not -D):
+# data-as-code disassembly both bloats the listing and trips binutils
+# assertions on some targets.
+add_custom_command(
+    OUTPUT ${CMAKE_BINARY_DIR}/${EAS_IMAGE}.asm
     COMMAND ${CMAKE_OBJDUMP} -d ${EAS_ELF_TARGET} > ${EAS_IMAGE}.asm
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+    DEPENDS ${EAS_ELF_TARGET}
+    COMMENT "Disassembling ${EAS_ELF_TARGET} -> ${EAS_IMAGE}.asm"
+)
+add_custom_command(
+    OUTPUT ${CMAKE_BINARY_DIR}/${EAS_IMAGE}.sym
     COMMAND ${CMAKE_NM} -n ${EAS_ELF_TARGET} > ${EAS_IMAGE}.sym
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+    DEPENDS ${EAS_ELF_TARGET}
+    COMMENT "Sorting symbols of ${EAS_ELF_TARGET} -> ${EAS_IMAGE}.sym"
+)
+add_custom_target(asm DEPENDS ${CMAKE_BINARY_DIR}/${EAS_IMAGE}.asm)
+add_custom_target(sym DEPENDS ${CMAKE_BINARY_DIR}/${EAS_IMAGE}.sym)
+
+# compile_commands.json sync: cheap (copy_if_different), so it stays
+# on every build -- editors find it at the entry's source root without
+# a per-board path.
+add_custom_command(TARGET ${EAS_ELF_TARGET} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${CMAKE_BINARY_DIR}/compile_commands.json
             ${CMAKE_SOURCE_DIR}/compile_commands.json
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
-    COMMENT "Generating ${EAS_IMAGE}.asm / ${EAS_IMAGE}.sym, syncing compile_commands.json"
+    COMMENT "Syncing compile_commands.json"
 )

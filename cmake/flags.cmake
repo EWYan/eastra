@@ -27,6 +27,30 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 # CMAKE_EXPORT_COMPILE_COMMANDS must be set before targets are created.
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# ---- Optional compiler cache -------------------------------------------
+# Opt in per configure:
+#   -DEAS_USE_CCACHE=ON             ccache from PATH
+#   -DEAS_USE_CCACHE=<program>      a specific launcher (e.g. sccache)
+# A -Werror tree rebuilt across boards and configurations recompiles a
+# lot; fronting the compiler with a cache takes that cost out of the
+# edit-build loop.  The launcher only fronts the command line, so the
+# cross compilers are used unchanged.  Runs here, before any target is
+# created, so every eas_library() and the kernel image pick it up.
+if(EAS_USE_CCACHE)
+    if(EAS_USE_CCACHE MATCHES "^(ON|TRUE|1|YES)$")
+        set(EAS_CCACHE_NAME ccache)
+    else()
+        set(EAS_CCACHE_NAME "${EAS_USE_CCACHE}")
+    endif()
+    find_program(EAS_CCACHE_PROGRAM "${EAS_CCACHE_NAME}" REQUIRED)
+    # Launcher variables, not target properties: they initialize each
+    # target created after this point (C and ASM both go through the
+    # same cross gcc).
+    set(CMAKE_C_COMPILER_LAUNCHER   "${EAS_CCACHE_PROGRAM}")
+    set(CMAKE_ASM_COMPILER_LAUNCHER "${EAS_CCACHE_PROGRAM}")
+    message(STATUS "compiler cache: ${EAS_CCACHE_PROGRAM}")
+endif()
+
 # ---- Interface targets (populated by <toolchain>/<toolchain>.cmake) ---
 add_library(eas_include_flags INTERFACE)
 add_library(eas_compile_flags INTERFACE)
