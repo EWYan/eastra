@@ -1,0 +1,29 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# Display driver configuration
+#
+
+menu "Display drivers"
+
+config DISPLAY
+	bool "Display subsystem"
+	default n
+	help
+	  Generic write-only panel API (window addressing + RGB565
+	  pixel push) for MCU-interface TFTs, consumed by graphics
+	  stacks such as the LVGL port (include/eas/drivers/display.h).
+
+config DISPLAY_FSMC_STM32
+	bool "STM32 FSMC 8080-parallel TFT LCD driver"
+	depends on DISPLAY && FSMC
+	default n
+	help
+	  Write-only command-stream panels (NT35510, ILI9806 -- the
+	  ATK-MD0430 4.3" 800x480 family) behind an FSMC NORSRAM bank
+	  in 16-bit mode, the panel D/CX riding one address line.
+	  Register sequences follow ALIENTEK's lcd.c/lcd_ex.c.  The
+	  controller is probed at init; panels outside the supported
+	  ID set are rejected with -ENODEV.
+
+endmenu

@@ -1,0 +1,39 @@
+{#
+ # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ #
+ # STM32 FSMC 8080-interface LCD DT configuration template.
+ # required: reg (bank window), fsmc-bank, rs-addr-bit (FSMC address
+ # line wired to the panel D/CX), bl-bank/bl-pin (backlight GPIO,
+ # phandle + pin), panel-width/panel-height (native portrait),
+ # scan-dir (DISPLAY_SCAN_* as a plain number).
+ # Optional write/read FSMC timings (HCLK cycles): addset/datast
+ # (write, BWTR) and read-addset/read-datast (read, BTR).
+ # bl-bank resolves to the bank's DT_GPIO* macro at generation time.
+ # init runs in the late phase (the bring-up sleeps).
+ #}
+{% set compatible = ["st,stm32-fsmc-lcd"] %}
+{% set required = ["reg", "fsmc-bank", "rs-addr-bit", "bl-bank", "bl-pin", "panel-width", "panel-height"] %}
+{% set phandle_props = ["bl-bank"] %}
+{% set init = "late" %}
+/* Generated from board.dts by gen_dt.py -- do not edit. */
+
+#include "fsmc_lcd_stm32_prv.h"
+#include <generated/dt_devices.h>
+
+{% for n in nodes -%}
+FSMC_LCD_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
+    .base           = {{ n.reg[0].addr | hex }},
+    .bank           = {{ n.props["fsmc-bank"] }},
+    .rs_bit         = {{ n.props["rs-addr-bit"] }},
+    .addset         = {{ n.props.get("addset", "2") }},
+    .datast         = {{ n.props.get("datast", "2") }},
+    .read_addset    = {{ n.props.get("read-addset", "15") }},
+    .read_datast    = {{ n.props.get("read-datast", "60") }},
+    .bl_bank        = {{ n.props["bl-bank"] }},
+    .bl_pin         = {{ n.props["bl-pin"] }},
+    .panel_width    = {{ n.props["panel-width"] }},
+    .panel_height   = {{ n.props["panel-height"] }},
+    .scan_dir       = {{ n.props.get("scan-dir", "0") }},
+);
+
+{% endfor %}

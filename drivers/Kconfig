@@ -24,6 +24,8 @@ source "drivers/codec/Kconfig"
 
 source "drivers/sram/Kconfig"
 
+source "drivers/display/Kconfig"
+
 source "drivers/sd/Kconfig"
 
 source "drivers/input/Kconfig"
