@@ -1,0 +1,67 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# LVGL configuration
+#
+
+menu "LVGL"
+	depends on DISPLAY
+
+config LVGL
+	bool "LVGL graphics library"
+	default n
+	help
+	  LVGL v9 with the eastra port (subsys/lvgl/lv_port.c):
+	  software RGB565 rendering onto a display-API panel, kernel
+	  heap as the allocator, one run thread.  The library sources
+	  live outside the platform tree -- the assembly manifest
+	  pins them (a "lvgl" project entry; EAS_EXT_LVGL must point
+	  at the checkout, see cmake/external.cmake).
+
+config LVGL_HEAP_SIZE
+	int "LVGL private heap size in bytes (external SRAM arena)"
+	default 262144
+	depends on LVGL
+	help
+	  Widgets, styles and draw contexts allocate from a private
+	  eas_heap arena placed in the external FSMC SRAM (.ext_ram
+	  section) -- the kernel's CCM heap is too small for LVGL on
+	  top of the rest of the system.  128-256 KiB covers the demo
+	  UI comfortably.
+
+config LVGL_DRAW_BUF_LINES
+	int "Partial-mode draw buffer, in display lines"
+	default 60
+	depends on LVGL
+	help
+	  Height in lines of the LVGL flush buffer (full display
+	  width, 2 bytes per pixel).  The buffer sits in the external
+	  FSMC SRAM (.ext_ram section) on boards that have one, so it
+	  costs no internal RAM; 40-80 lines balance flush frequency
+	  against tearing granularity.
+
+config LVGL_THREAD_STACK_SIZE
+	int "LVGL run thread stack in bytes"
+	default 8192
+	depends on LVGL
+	help
+	  Stack for the thread that calls lv_timer_handler().  LVGL
+	  rendering and widget callbacks run on it.
+
+config LVGL_THREAD_PRIO
+	int "LVGL run thread priority"
+	default 12
+	depends on LVGL
+	help
+	  Between the shell (10) and main (20): responsive UI without
+	  starving console interaction.
+
+config LVGL_REFRESH_SLEEP_MS
+	int "Sleep between lv_timer_handler passes, in milliseconds"
+	default 2
+	depends on LVGL
+	help
+	  The run thread's idle sleep.  Animation smoothness is
+	  bounded by this and LV_DEF_REFR_PERIOD (subsys/lvgl/lv_conf.h).
+
+endmenu
