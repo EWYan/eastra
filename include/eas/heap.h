@@ -6,15 +6,16 @@
  * @file
  * @brief Heap allocator public API
  *
- * BRT heap is a segregated-fit allocator:
- *   - Free chunks are organized into power-of-two size classes (buckets).
- *   - Each bucket is a doubly-linked list ordered by chunk size, enabling
- *     best-fit selection within the smallest sufficient bucket.
- *   - Allocated/free state and previous-chunk-free hint are encoded in
- *     the low bits of the size field, so per-chunk metadata is compact.
- *   - Freed chunks are immediately merged with physically adjacent free
- *     neighbors in O(1) via the preceding-offset field.
- *   - Supports multiple non-contiguous regions per heap.
+ * BRT heap is a TLSF (Two-Level Segregated Fit) allocator:
+ *   - Free blocks are indexed by a two-level bitmap over size
+ *     classes, giving O(1) malloc/free with a bounded worst case.
+ *   - Allocated/free state and previous-block-free hint are encoded
+ *     in the low bits of the size field, so per-block metadata is
+ *     two words plus a link stored in free blocks only.
+ *   - Freed blocks are immediately merged with physically adjacent
+ *     free neighbors.
+ *   - Supports multiple non-contiguous regions per heap (pools
+ *     sharing one control block).
  *
  * The implementation is not internally synchronized: every @c eas_heap_*
  * function is lock-free and re-entrant only by virtue of being called

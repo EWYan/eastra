@@ -175,6 +175,51 @@ static void test_realloc(void)
 	printf("  OK\n");
 }
 
+static void test_realloc_grow_inplace(void)
+{
+	printf("== test_realloc_grow_inplace ==\n");
+	eas_heap_init(&heap);
+	eas_heap_add_region(&heap, heap_buf, sizeof(heap_buf));
+
+	/* A small allocation at the front, then a growing realloc
+	 * series (the LVGL style-array pattern).  The in-place grow
+	 * path absorbs the following free chunk -- the surplus must
+	 * be split back, or one small realloc swallows the whole
+	 * free space and starves later allocations (regression). */
+	char *p = eas_heap_realloc(&heap, NULL, 5);
+	assert(p != NULL);
+	memset(p, 'A', 5);
+
+	for (size_t n = 10; n <= 100; n += 5) {
+		char *q = eas_heap_realloc(&heap, p, n);
+
+		assert(q != NULL);
+		for (size_t i = 0; i < 5; i++)
+			assert(q[i] == 'A');
+		p = q;
+	}
+
+	void *other = eas_heap_malloc(&heap, 1024);
+
+	assert(other != NULL);
+
+	struct eas_heap_info info;
+
+	eas_heap_info_get(&heap, &info);
+#if CONFIG_HEAP_STATS
+	assert(info.used < 32 * 1024);
+#endif
+
+	eas_heap_free(&heap, p);
+	eas_heap_free(&heap, other);
+	eas_heap_info_get(&heap, &info);
+#if CONFIG_HEAP_STATS
+	assert(info.used == 0);
+#endif
+	assert(eas_heap_validate(&heap));
+	printf("  OK\n");
+}
+
 int main(void)
 {
 	test_basic_alloc_free();
@@ -183,6 +228,7 @@ int main(void)
 	test_calloc();
 	test_exhaustion();
 	test_realloc();
+	test_realloc_grow_inplace();
 
 	printf("\nAll heap tests passed.\n");
 	return 0;
