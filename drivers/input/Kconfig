@@ -26,3 +26,24 @@ config GPIO_KEYS_MAX_BUTTONS
 	  level state.  Each button costs one level byte plus one
 	  table entry (pointer + pin + polarity).
 
+config GT9XXX
+	bool "GT9xxx capacitive touchscreen driver (polled)"
+	depends on INPUT && I2C && WORKQUEUE
+	default n
+	help
+	  Goodix GT9147/GT917S/GT1151/GT9271 single-chip capacitive
+	  touch on an I2C bus, polled from the kernel workqueue and
+	  reported through the input event bus (INPUT_EV_ABS X/Y +
+	  INPUT_BTN_TOUCH, first contact only).  The controller is
+	  probed at init by product id; reset-time INT level selects
+	  the 0x14 address per the ALIENTEK reference.
+
+config GT9XXX_POLL_MS
+	int "GT9xxx scan period in milliseconds"
+	default 15
+	depends on GT9XXX
+	help
+	  Delayed-work rescan period.  The controller latches points
+	  at its own (higher) rate; this is how often the status
+	  register is polled over I2C.
+

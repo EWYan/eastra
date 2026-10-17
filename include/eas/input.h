@@ -41,6 +41,14 @@ extern "C" {
 
 /** Input event types (@c input_event.type). */
 #define INPUT_EV_KEY 1u /**< Key / button: value 1 = pressed, 0 = released. */
+#define INPUT_EV_ABS 3u /**< Absolute axis (Linux-style): value is the position. */
+
+/** Event codes for INPUT_EV_ABS (coordinates in display pixels). */
+#define INPUT_ABS_X 0u
+#define INPUT_ABS_Y 1u
+
+/** INPUT_EV_KEY code: touchpad / touchscreen contact (1 = touching). */
+#define INPUT_BTN_TOUCH 0x100u
 
 /** One input event. */
 struct input_event {
@@ -48,10 +56,12 @@ struct input_event {
 	const struct device *dev;
 	/** Event type (INPUT_EV_*). */
 	uint8_t type;
-	/** Per-driver event code (button index for gpio-keys). */
+	/** Per-driver event code (button index for gpio-keys, INPUT_ABS_*
+	 * for axes). */
 	uint16_t code;
-	/** Event value (1 = pressed, 0 = released for INPUT_EV_KEY). */
-	int8_t value;
+	/** Event value: 1/0 for keys, the axis position for INPUT_EV_ABS
+	 * (needs more than the +/-1 a button carries, hence int16_t). */
+	int16_t value;
 };
 
 /** Listener callback: runs synchronously in the reporting
@@ -91,7 +101,7 @@ static inline const struct input_driver_ops *input_ops(const struct device *dev)
  * @return The number of listeners notified, or -ENOSYS if the input
  *         subsystem is not linked in.
  */
-int input_report(const struct device *dev, uint8_t type, uint16_t code, int8_t value);
+int input_report(const struct device *dev, uint8_t type, uint16_t code, int16_t value);
 
 /**
  * @brief Register an event listener.

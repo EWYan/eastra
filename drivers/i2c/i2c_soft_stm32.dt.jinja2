@@ -2,14 +2,16 @@
  # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
  #
  # STM32 GPIO bit-bang I2C DT configuration template.
- # required: bank (GPIO bank, phandle), scl-pin, sda-pin,
+ # required: bank (SCL GPIO bank, phandle), scl-pin, sda-pin,
  # delay-loops (half-bit busy-loop iterations; ~250 @ 168 MHz for
- # 100 kHz).  bank is resolved to the bank's DT_GPIO* macro at
- # generation time.
+ # 100 kHz).  Optional sda-bank (phandle) places SDA on a
+ # different GPIO bank than SCL -- absent means same bank.
+ # Phandles are resolved to their DT_GPIO* macros at generation
+ # time.
  #}
 {% set compatible = ["st,stm32-i2c-soft"] %}
 {% set required = ["bank", "scl-pin", "sda-pin", "delay-loops"] %}
-{% set phandle_props = ["bank"] %}
+{% set phandle_props = ["bank", "sda-bank"] %}
 {% set init = "early" %}
 /* Generated from board.dts by gen_dt.py -- do not edit. */
 
@@ -18,10 +20,11 @@
 
 {% for n in nodes -%}
 I2C_SOFT_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
-    .bank  = {{ n.props["bank"] }},
-    .scl   = {{ n.props["scl-pin"] }},
-    .sda   = {{ n.props["sda-pin"] }},
-    .delay = {{ n.props["delay-loops"] }},
+    .bank     = {{ n.props["bank"] }},
+    .sda_bank = {{ n.props.get("sda-bank", "NULL") }},
+    .scl      = {{ n.props["scl-pin"] }},
+    .sda      = {{ n.props["sda-pin"] }},
+    .delay    = {{ n.props["delay-loops"] }},
 );
 
 {% endfor %}

@@ -1,0 +1,41 @@
+{#
+ # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ #
+ # GT9xxx capacitive touch DT configuration template.
+ # required: bus (I2C bus, phandle), addr (7-bit), int-bank/int-pin
+ # and rst-bank/rst-pin (GPIO phandles + pins), width/height (the
+ # visible geometry the axes map onto).  Optional: swap-axes,
+ # invert-x (landscape mapping), poll-ms (scan period, default 15).
+ # Phandles resolve to their DT_* macros at generation time; bus,
+ # int-bank and rst-bank also become init ordering edges.
+ # init runs in the late phase (the reset sequence sleeps).
+ #}
+{% set compatible = ["goodix,gt9xxx"] %}
+{% set required = ["bus", "addr", "int-bank", "int-pin", "rst-bank", "rst-pin", "width", "height"] %}
+{% set phandle_props = ["bus", "int-bank", "rst-bank"] %}
+{% set init = "late" %}
+/* Generated from board.dts by gen_dt.py -- do not edit. */
+
+#include "gt9xxx_prv.h"
+#include <generated/dt_devices.h>
+
+{% for n in nodes -%}
+GT9XXX_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
+    .bus      = {{ n.props["bus"] }},
+    .addr     = {{ n.props["addr"] }},
+    .int_bank = {{ n.props["int-bank"] }},
+    .int_pin  = {{ n.props["int-pin"] }},
+    .rst_bank = {{ n.props["rst-bank"] }},
+    .rst_pin  = {{ n.props["rst-pin"] }},
+    .width    = {{ n.props["width"] }},
+    .height   = {{ n.props["height"] }},
+    .swap_axes   = {{ n.props.get("swap-axes", "0") }},
+    .invert_x    = {{ n.props.get("invert-x", "0") }},
+    .cal_x_scale  = {{ n.props.get("cal-x-scale", "1000") }},
+    .cal_x_offset = {{ n.props.get("cal-x-offset", "0") }},
+    .cal_y_scale  = {{ n.props.get("cal-y-scale", "1000") }},
+    .cal_y_offset = {{ n.props.get("cal-y-offset", "0") }},
+    .poll_ms     = {{ n.props.get("poll-ms", "15") }},
+);
+
+{% endfor %}

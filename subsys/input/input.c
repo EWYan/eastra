@@ -54,7 +54,7 @@ int input_listener_unregister(input_listener_fn fn, void *user_data)
 	return -ENOENT;
 }
 
-int input_report(const struct device *dev, uint8_t type, uint16_t code, int8_t value)
+int input_report(const struct device *dev, uint8_t type, uint16_t code, int16_t value)
 {
 	struct input_event evt = {
 		.dev = dev,

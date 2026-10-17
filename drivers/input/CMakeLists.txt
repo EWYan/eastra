@@ -10,3 +10,12 @@ if(CONFIG_GPIO_KEYS)
         DEPENDS eas_input
     )
 endif()
+
+if(CONFIG_GT9XXX)
+    eas_library(eas_gt9xxx
+        SOURCES
+            gt9xxx.c
+        CONFIG GT9XXX
+        DEPENDS eas_input
+    )
+endif()

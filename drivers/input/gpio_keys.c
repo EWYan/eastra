@@ -77,15 +77,15 @@ static void gpio_keys_scan(void *arg)
 		if (level == data->pending[i]) {
 			/* Same raw level as last poll: two consecutive
 			 * samples agree -- the change is real. */
-			data->level[i] = (int8_t)level;
+			data->level[i] = (int16_t)level;
 			data->pending[i] = -1;
-			input_report(dev, INPUT_EV_KEY, (uint16_t)i, (int8_t)level);
+			input_report(dev, INPUT_EV_KEY, (uint16_t)i, (int16_t)level);
 			continue;
 		}
 
 		/* First divergent sample: park it, wait one poll for
 		 * confirmation. */
-		data->pending[i] = (int8_t)level;
+		data->pending[i] = (int16_t)level;
 	}
 
 	/* Re-schedule: delayed work is one-shot. */
@@ -124,7 +124,7 @@ int gpio_keys_device_init(struct device *dev)
 
 		if (level < 0)
 			return -1;
-		data->level[i] = (int8_t)level;
+		data->level[i] = (int16_t)level;
 		data->pending[i] = -1;
 	}
 
