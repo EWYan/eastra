@@ -146,6 +146,75 @@
 		status = "okay";
 	};
 
+	/* ATK-MD0430 4.3" 800x480 TFT (MCU/8080 interface) on FSMC
+	 * NE4 (CS PG12): sixteen shared data lines and NOE/NWE come
+	 * from the sram1_pins group above (same pads, same AF12);
+	 * this node only adds the chip select through lcd_pins and
+	 * the D/CX line, which rides FSMC A6 (PF12, also in
+	 * sram1_pins).  reg[0] is the NE4 window base 0x6C000000;
+	 * the register latch sits at +0x7E and the data latch at
+	 * +0x80 (rs-addr-bit = 6), the ALIENTEK LCD_BASE placement.
+	 * Write timing 2/2 HCLK, read 15/60 for the slow ID probes
+	 * (the driver tightens writes once the IC is known).  The
+	 * panel has no reset GPIO (system reset net); backlight is
+	 * plain GPIO PB15.  Panels: NT35510 or ILI9806 (probed). */
+	lcd: lcd@6c000000 {
+		compatible = "st,stm32-fsmc-lcd";
+		reg = <0x6c000000 0x100000>;
+		fsmc-bank = <4>;
+		rs-addr-bit = <6>;
+		addset = <9>;
+		datast = <9>;
+		read-addset = <15>;
+		read-datast = <60>;
+		bl-bank = <&gpiob>;
+		bl-pin = <15>;
+		panel-width = <480>;
+		panel-height = <800>;
+		scan-dir = <0>; /* L2R_U2D -> landscape 800x480 */
+		status = "okay";
+	};
+
+	/* Touch I2C for the panel's capacitive front glass:
+	 * bit-banged SCL PB0 / SDA PF11 (ALIENTEK's ctiic wiring;
+	 * SDA rides a second bank, hence sda-bank). */
+	touch_i2c: i2c-soft-tp {
+		compatible = "st,stm32-i2c-soft";
+		bank = <&gpiob>;
+		sda-bank = <&gpiof>;
+		scl-pin = <0>;
+		sda-pin = <11>;
+		delay-loops = <250>;
+		status = "okay";
+	};
+
+	/* GT9xxx capacitive touch (GT9147/GT1151 family) at 0x14:
+	 * INT PB1 (held high across reset to select the address),
+	 * RST PC13.  Coordinates arrive native-portrait; the
+	 * landscape 800x480 view maps x = 800 - y_raw, y = x_raw,
+	 * i.e. swap-axes + invert-x.  The affine cal (per-mille
+	 * scale + offset) comes from a five-point bullseye
+	 * calibration (samples/lvgl_demo touchcal). */
+	touch: touch {
+		compatible = "goodix,gt9xxx";
+		bus = <&touch_i2c>;
+		addr = <0x14>;
+		int-bank = <&gpiob>;
+		int-pin = <1>;
+		rst-bank = <&gpioc>;
+		rst-pin = <13>;
+		width = <800>;
+		height = <480>;
+		swap-axes = <1>;
+		invert-x = <1>;
+		cal-x-scale = <1018>;
+		cal-x-offset = <26>;
+		cal-y-scale = <1011>;
+		cal-y-offset = <21>;
+		poll-ms = <8>;
+		status = "okay";
+	};
+
 	/* SD card slot wired for SPI mode: SCK PC12, MOSI
 	 * (CMD) PD2, MISO (DAT0) PC8, CS (DAT3) PC11 -- the
 	 * same pins the native SDIO controller would use,
@@ -253,21 +322,21 @@
  *
  * TIM2: CH1 lands on PA0 (AF1), the WK_UP button line: the
  * capture group measures button pulses the way the official
- * 实验9-3 does (pull-down input, high while pressed), the
- * counting group counts them like 实验9-4.
+ * 实锟斤拷9-3 does (pull-down input, high while pressed), the
+ * counting group counts them like 实锟斤拷9-4.
  *
  * TIM3: CH1 on PA6 (AF2) drives the board header for PWM output;
  * the counter's update interrupt doubles as a periodic tick.
  *
  * TIM14: CH1 lands on PF9 (AF9) -- LED0, so PWM duty shows
- * directly as LED0 brightness (the official 实验9-2 breathing
+ * directly as LED0 brightness (the official 实锟斤拷9-2 breathing
  * setup; that demo picks this exact timer/pin).  polarity-low:
  * LED0 is an active-low sink, so the compare drives the pin low
  * while active and a larger duty means brighter.  'blink' drives
  * the same pin as plain GPIO: run one or the other, not both.
  *
  * TIM9: CH2 lands on PA3 (AF3) -- the board's PWM DAC pin (the
- * official 实验23 drives this exact pin).  The PA3 net also rides
+ * official 实锟斤拷23 drives this exact pin).  The PA3 net also rides
  * the P4 RS232/RS485 selection: leave P4 unjumped so the
  * transceivers do not drive the pin.
  */

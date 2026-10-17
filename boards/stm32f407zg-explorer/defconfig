@@ -1,4 +1,4 @@
-﻿#
+#
 # Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
 #
 # ALIENTEK Explorer STM32F407ZGT6 defaults
@@ -53,6 +53,12 @@ CONFIG_AUDIO_CARD=y
 CONFIG_FSMC=y
 CONFIG_FSMC_SRAM_STM32=y
 
+# ATK-MD0430 4.3" 800x480 TFT on FSMC NE4 + GT9xxx capacitive
+# touch on a second soft-I2C bus (PB0/PF11)
+CONFIG_DISPLAY=y
+CONFIG_DISPLAY_FSMC_STM32=y
+CONFIG_GT9XXX=y
+
 # input: gpio buttons on the input event bus
 CONFIG_INPUT=y
 CONFIG_GPIO_KEYS=y
@@ -82,3 +88,4 @@ CONFIG_DMA_STM32=y
 
 # idle stack guard margin: the idle TCB sits next to driver bss
 CONFIG_IDLE_STACK_SIZE=2048
+

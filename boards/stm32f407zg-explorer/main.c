@@ -32,6 +32,11 @@
 static struct eas_thread g_main_thread;
 static char g_main_stack[CONFIG_MAIN_STACK_SIZE];
 
+/** Application entry (overridden by the linked app; weak default
+ *  defined below).  Runs in the main thread after the shell and
+ *  networking are up. */
+int app_main(void);
+
 #ifdef CONFIG_ETH_STM32
 /** Thread-context Ethernet hardware bring-up: the board's facts
  *  only -- the PHY hard-reset release and the late DT phase.  The
@@ -82,9 +87,23 @@ static void main_entry(void *arg)
 		printk("[eastra] eth0 up\n");
 #endif
 
+	/* Application auto-start: a linked application overrides the
+	 * weak app_main() below (the NuttX board_app_initialize
+	 * pattern) to bring itself up at boot.  The shell stays
+	 * available either way. */
+	if (app_main() != 0)
+		printk("[eastra] app_main failed\n");
+
 	for (;;) {
 		eas_thread_sleep(5000);
 	}
+}
+
+/* Overridden by the linked application (see main_entry); the weak
+ * default makes app-less builds link. */
+__attribute__((weak)) int app_main(void)
+{
+	return 0;
 }
 
 void eas_board_main(void)

@@ -134,6 +134,19 @@
 		d15 { bank = <&gpiod>; pin = <10>; };
 	};
 
+	/* LCD chip select only: the ATK-MD0430 shares FSMC data
+	 * lines D0..D15, NOE and NWE with the external SRAM (same
+	 * pads, same AF12, already in sram1_pins), and its D/CX
+	 * rides FSMC A6 (PF12, also in sram1_pins).  The only pad
+	 * the LCD adds of its own is NE4 on PG12. */
+	lcd_pins: pinctrl-lcd {
+		compatible = "st,stm32-pinctrl";
+		af = <12>;
+		pull = <1>;
+
+		cs { bank = <&gpiog>; pin = <12>; };
+	};
+
 	/* Native SDIO slot pins (AF12, pulled up per the BSP
 	 * convention): CLK PC12, CMD PD2, DAT0..3 PC8..PC11. */
 	sdio1_pins: pinctrl-sdio1 {
