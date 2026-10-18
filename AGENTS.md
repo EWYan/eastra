@@ -88,7 +88,11 @@ Sample groups (`samples/application/` vs `samples/commands/`):
   single one rides along from an application entry the same way.
 
 Third-party-dependent samples (bleprph, fs, lvgl_demo) need
-`-DMANIFEST` when built as standalone entries.
+`-DMANIFEST` when built as standalone entries.  run_board.py
+wraps both entries: `--app <name>` configures
+samples/application/<name> as the build entry (build tree
+build/<name>), without it the platform checkout itself is the
+entry.
 
 ## Boot init (EAS_SYS_INIT) and the application main()
 

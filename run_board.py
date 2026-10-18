@@ -6,8 +6,9 @@
 # run_qemu.sh and run_qemu.py; works on Linux, Windows and macOS
 # hosts).
 #
-# The build lives in build/<board with / -> _>.  Three actions can be
-# selected individually or combined:
+# The build lives in build/<board with / -> _>, or build/<app> when
+# --app selects an application sample as the build entry.  Three
+# actions can be selected individually or combined:
 #
 #   --full    full rebuild: wipe the build directory first, then
 #             configure and build from scratch
@@ -22,7 +23,8 @@
 #
 # Usage:
 #   python3 run_board.py [--full] [--build] [--run]
-#                        [--module <dir> [<dir> ...]] <board>
+#                        [--module <dir> [<dir> ...]]
+#                        [--app <name>] [--ext <dir>] <board>
 #
 # --module selects what to build on top of the board: a module
 # directory (e.g. a sample, whose prj.conf is merged over the board
@@ -31,6 +33,13 @@
 # values (space or comma separated), and --module may repeat; later
 # entries win.  "--module ''" clears modules cached from an earlier
 # configure.
+#
+# --app <name> makes the application sample samples/application/
+# <name> the build entry (cmake -S ...): the sample owns the image
+# through its main() override, and the build lands in build/<name>.
+# At most one application sample may be linked -- never combine
+# --app with an application sample in --module.  Third-party-
+# dependent apps (bleprph, lvgl_demo) need --ext too.
 #
 # --ext <dir> passes -DEAS_EXTERNAL_ROOT=<dir>: the external content
 # root holding manifest.yaml plus the third-party checkouts and app
@@ -81,25 +90,29 @@ KNOWN_BOARDS = {name for name, _ in USAGE_BOARDS}
 
 def usage():
     print("Usage: run_board.py [--full] [--build] [--run] "
-          "[--module <dir> ...] [--ext <dir>] <board>")
+          "[--module <dir> ...] [--app <name>] [--ext <dir>] <board>")
     print()
     print("Build the given board (QEMU boot or hardware flash needs --run).")
     print()
     print("Options (combine freely; default: --build):")
-    print("  --full    full rebuild: wipe build/<board> first")
+    print("  --full    full rebuild: wipe the build directory first")
     print("  --build   incremental build (configure is idempotent)")
     print("  --run     flash & run on hardware / boot under QEMU")
+    print("  --app <name>")
+    print("            make samples/application/<name> the build entry")
+    print("            (cmake -S): the app owns the image through its")
+    print("            main() override, the build lands in build/<name>.")
+    print("            A path works too.  bleprph / lvgl_demo need --ext.")
     print("  --ext <dir>")
     print("            external content root for -DEAS_EXTERNAL_ROOT:")
     print("            manifest.yaml + third-party checkouts + apps")
     print("            (see cmake/external.cmake).")
     print("  --module <dir> [<dir> ...]")
-    print("            module(s) to build on top of the board: sample")
-    print("            directories (their prj.conf merges over the")
-    print("            board defconfig) or .config fragment files.")
-    print("            Separate with spaces or commas, repeat --module")
-    print("            freely; later ones win.  An empty value")
-    print("            (--module '') clears cached ones.")
+    print("            module(s) to build on top: sample directories")
+    print("            (their prj.conf merges over the board defconfig)")
+    print("            or .config fragment files.  Separate with spaces")
+    print("            or commas, repeat --module freely; later ones win.")
+    print("            An empty value (--module '') clears cached ones.")
     print()
     print("Boards:")
     for name, desc in USAGE_BOARDS:
@@ -127,6 +140,7 @@ def main():
     opts = []
     modules = []  # --module values, in order (a bare "" clears so far)
     ext = None   # --ext value: -DEAS_EXTERNAL_ROOT / -DMANIFEST
+    app = None   # --app value: the build entry (samples/application/)
     rest = []
     i = 0
     while i < len(args):
@@ -138,6 +152,11 @@ def main():
             if i >= len(args) or args[i].startswith("--"):
                 usage()
             ext = args[i]
+            i += 1
+        elif a == "--app":
+            if i >= len(args) or args[i].startswith("--"):
+                usage()
+            app = args[i]
             i += 1
         elif a == "--module":
             # One --module may carry several values (space or comma
@@ -162,7 +181,7 @@ def main():
             if a in BOARD_ALIASES:
                 rest.append(BOARD_ALIASES[a])
             elif a.startswith("--"):
-                known = list(OPTIONS) + ["--module", "--ext"] \
+                known = list(OPTIONS) + ["--module", "--ext", "--app"] \
                     + list(BOARD_ALIASES)
                 near = difflib.get_close_matches(a, known, n=1,
                                                  cutoff=0.75)
@@ -182,12 +201,31 @@ def main():
             or board == "stm32f407zg-explorer" or board == "nrf5340dk"):
         usage()
 
-    build_dir = REPO_ROOT / "build" / board.replace("/", "_")
+    # The build entry: --app names an application sample (a bare
+    # name resolves against samples/application/), and the build
+    # tree moves to build/<app>.  Without --app the platform
+    # checkout itself is the entry (no -S), build tree build/<board>.
+    app_dir = None
+    if app is not None:
+        app_dir = Path(app)
+        if not app_dir.is_absolute():
+            app_dir = REPO_ROOT / "samples" / "application" / app
+        app_dir = app_dir.resolve()
+        if not (app_dir / "CMakeLists.txt").exists():
+            sys.exit(f"run_board.py: no application entry at {app_dir} "
+                     f"(expected samples/application/<name> or a path)")
+        build_dir = REPO_ROOT / "build" / app_dir.name
+    else:
+        build_dir = REPO_ROOT / "build" / board.replace("/", "_")
 
     if "--full" in opts or "--build" in opts:
         if "--full" in opts:
             shutil.rmtree(build_dir, ignore_errors=True)
-        cmd = ["cmake", "-B", build_dir, f"-DBOARD={board}", "-GNinja"]
+        if app_dir is not None:
+            cmd = ["cmake", "-S", app_dir, "-B", build_dir,
+                   f"-DBOARD={board}", "-GNinja"]
+        else:
+            cmd = ["cmake", "-B", build_dir, f"-DBOARD={board}", "-GNinja"]
         if ext:
             # Absolute so the value does not depend on the caller's cwd.
             # A manifest file selects -DMANIFEST (its directory is
