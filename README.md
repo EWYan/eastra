@@ -120,15 +120,15 @@ UDP TX, ~40 Mbit/s UDP RX (flood), zero-corruption delivery.
 
 - `samples/application/`: application samples -- each overrides
   the board's weak `main()` (eas/app.h) and self-starts at boot:
-  `blink` (LED), `log_demo` (logging sequence), `lvgl_demo` (UI),
+  `log_demo` (logging sequence), `lvgl_demo` (UI),
   `bleprph` (BLE peripheral advertising).
   At most ONE may be linked into an image (a second one fails the
   link with a duplicate main); build one standalone
-  (`cmake -S samples/application/blink -B build/blink
-  -DBOARD=<board>`) or select it with
-  `-DMODULES=samples/application/blink`.
-- `samples/commands/`: command-driven system demos (`adc`, `audio`,
-  `button`, `ping`, `pwm`, ...) --
+  (`cmake -S samples/application/log_demo -B build/log_demo
+  -DBOARD=<board>`) -- application samples are build entries
+  only, they cannot ride along as modules.
+- `samples/commands/`: command-driven system demos (`blink`,
+  `adc`, `audio`, `button`, `ping`, `pwm`, ...) --
   batchable, `-DMODULES=samples/commands` takes the whole group.
   Every sample is dual-mode: its own build entry or a MODULES
   entry like any other.
@@ -189,7 +189,7 @@ which samples ship in the image is app config, selected with
 
 ```
 cmake -B build/stm32f407zg-explorer -DBOARD=stm32f407zg-explorer ^
-      -DMODULES="samples/commands/audio;samples/application/blink" -GNinja
+      -DMODULES="samples/commands/audio;samples/commands/button" -GNinja
 cmake --build build/stm32f407zg-explorer
 cmake --build build/stm32f407zg-explorer --target flash   # OpenOCD + ST-Link
 ```

@@ -22,7 +22,6 @@
 #include <stdint.h>
 #include <string.h>
 
-#include <eas/app.h>
 #include <eas/clock.h>
 #include <eas/config.h>
 #include <eas/timer.h>
@@ -73,20 +72,6 @@ static void blink_setup(void)
 	gpio_config(BOARD_LED_GPIO_DEV, BOARD_LED_0_PIN, GPIO_DIR_OUTPUT, GPIO_PULL_NONE);
 	gpio_config(BOARD_LED_GPIO_DEV, BOARD_LED_1_PIN, GPIO_DIR_OUTPUT, GPIO_PULL_NONE);
 	eas_timer_init(&blink_timer, blink_tick, NULL);
-}
-
-/* Application entry (eas/app.h): overrides the board's weak
- * main() -- an application sample IS the application, so at most
- * one may be linked into an image (a second one fails the link
- * with a duplicate main).  Arms the blink once the system is up;
- * the "blink" shell command stays available for manual control. */
-int main(void)
-{
-	blink_setup();
-	blink_lit_led = 0u;
-	eas_timer_start(&blink_timer, EAS_MS_TO_TICKS(CONFIG_SAMPLE_BLINK_PERIOD_MS));
-	printk("blink: on\n");
-	return 0;
 }
 
 static void blink_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])

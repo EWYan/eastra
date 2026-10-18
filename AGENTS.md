@@ -66,7 +66,7 @@ facts only (RAM, IRQ lines, which drivers the board wires up).
 What ships on top -- samples, business features -- is app config:
 
     cmake -B build/stm32f407zg-explorer -DBOARD=stm32f407zg-explorer \
-        -DMODULES="samples/commands/audio;samples/application/blink"
+        -DMODULES="samples/commands/audio;samples/commands/button"
 
 Each MODULES entry is a directory (its prj.conf merges over the seed)
 or a .config fragment file; later entries win.  Samples live in
