@@ -15,17 +15,13 @@
 #include "eas/shell.h"
 #include <eas/sys/printk.h>
 
+#include <eas/app.h>
+#include <eas/init.h>
+
 #include <eas/thread.h>
 #include <eas/clock.h>
 #include <eas/arch.h>
 #include <eas/kernel.h>
-
-#include <eas/net/ethernet.h>
-#include <eas/net/net.h>
-#include <eas/net/net_config.h>
-#include <eas/net/net_if.h>
-
-#include <generated/dt_devices.h>
 
 static struct eas_thread g_main_thread;
 static char g_main_stack[CONFIG_MAIN_STACK_SIZE];
@@ -38,25 +34,26 @@ static void main_entry(void *arg)
 
 	eas_shell_init();
 
-#ifdef CONFIG_E1000
-	/* Stack first, then the late DT phase (the e1000 template
-	 * declares "late": the driver claims the interface and opens
-	 * the RX path), then the deployment configuration.  No
-	 * board-level NIC facts here (no PHY to sequence), so no
-	 * board_eth_init step between them. */
-	if (net_init() != 0)
-		printk("[eastra] net stack init failed\n");
-	else if (dt_init_late() != 0)
-		printk("[eastra] eth0 init failed\n");
-	else if (net_config_init() != 0)
-		printk("[eastra] eth0 config failed\n");
-	else
-		printk("[eastra] eth0 up\n");
-#endif
+	/* SYSTEM-level EAS_SYS_INIT entries: thread-context subsystem
+	 * bring-up -- here the net chain (stack init, the late DT
+	 * phase with the e1000, the deployment config), ordered by
+	 * prio.  Then APP-level entries (sample auto-starts) and the
+	 * linked application's main(). */
+	eas_init_run_level(EAS_INIT_SYSTEM);
+	eas_init_run_level(EAS_INIT_APP);
+	if (main() != 0)
+		printk("[eastra] main failed\n");
 
 	for (;;) {
 		eas_thread_sleep(5000);
 	}
+}
+
+/* Overridden by the linked application (see main_entry); the weak
+ * default makes app-less builds link. */
+__attribute__((weak)) int main(void)
+{
+	return 0;
 }
 
 void eas_board_main(void)

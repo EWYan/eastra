@@ -15,6 +15,9 @@
 #include "eas/shell.h"
 #include <eas/sys/printk.h>
 
+#include <eas/app.h>
+#include <eas/init.h>
+
 #include <eas/drivers/gpio.h>
 #include <eas/thread.h>
 #include <eas/clock.h>
@@ -22,31 +25,23 @@
 #include <eas/kernel.h>
 
 #ifdef CONFIG_ETH_STM32
-#include <eas/net/ethernet.h>
-#include <eas/net/net.h>
-#include <eas/net/net_config.h>
-#include <eas/net/net_if.h>
 #include <generated/dt_devices.h>
 #endif
 
 static struct eas_thread g_main_thread;
 static char g_main_stack[CONFIG_MAIN_STACK_SIZE];
 
-/** Application entry (overridden by the linked app; weak default
- *  defined below).  Runs in the main thread after the shell and
- *  networking are up. */
-int app_main(void);
-
 #ifdef CONFIG_ETH_STM32
-/** Thread-context Ethernet hardware bring-up: the board's facts
- *  only -- the PHY hard-reset release and the late DT phase.  The
- *  PHY release timing must run here -- eas_board_init() runs
- *  before the scheduler, where eas_thread_sleep() is unavailable.
- *  Stack lifecycle (net_init/net_config_init) belongs to the
- *  caller.
+/** Thread-context Ethernet hardware fact: the PHY hard-reset
+ *  release.  The PHY release timing must run in thread context --
+ *  eas_board_init() runs before the scheduler, where
+ *  eas_thread_sleep() is unavailable.  Registered as a SYSTEM-level
+ *  EAS_SYS_INIT entry: the stack init (prio 30) has run, the late
+ *  DT phase (eas_dt, prio 50) and the deployment config (prio 60)
+ *  follow.
  *
- *  @return 0 on success, nonzero on late-phase init failure. */
-static int board_eth_init(void)
+ *  @return 0 on success. */
+static int board_eth_phy_release(void)
 {
 	/* Release the PHY from the hard reset asserted by
 	 * eas_board_init(): the YT8512C needs the pulse held long
@@ -57,13 +52,9 @@ static int board_eth_init(void)
 	eas_thread_sleep(20);
 	gpio_set(DT_GPIOD, 3u, true);
 	eas_thread_sleep(100);
-
-	/* Late-phase DT bring-up: the ethernet template declares
-	 * "late", and this is the exact right moment for it -- net
-	 * stack up, PHY released and settled.  The driver claims the
-	 * interface (unaddressed) and opens the RX path. */
-	return dt_init_late();
+	return 0;
 }
+EAS_SYS_INIT(board_eth_phy_release, SYSTEM, 40);
 #endif
 
 static void main_entry(void *arg)
@@ -74,25 +65,18 @@ static void main_entry(void *arg)
 
 	eas_shell_init();
 
-#ifdef CONFIG_ETH_STM32
-	/* Stack first, then the board's NIC facts (PHY release + the
-	 * late DT phase), then the deployment configuration. */
-	if (net_init() != 0)
-		printk("[eastra] net stack init failed\n");
-	else if (board_eth_init() != 0)
-		printk("[eastra] eth0 init failed\n");
-	else if (net_config_init() != 0)
-		printk("[eastra] eth0 config failed\n");
-	else
-		printk("[eastra] eth0 up\n");
-#endif
+	/* SYSTEM-level EAS_SYS_INIT entries: thread-context subsystem
+	 * bring-up -- here the net chain (stack init, this board's PHY
+	 * release, the late DT phase, the deployment config), ordered
+	 * by prio. */
+	eas_init_run_level(EAS_INIT_SYSTEM);
 
-	/* Application auto-start: a linked application overrides the
-	 * weak app_main() below (the NuttX board_app_initialize
-	 * pattern) to bring itself up at boot.  The shell stays
-	 * available either way. */
-	if (app_main() != 0)
-		printk("[eastra] app_main failed\n");
+	/* APP-level entries (sample auto-starts), then the linked
+	 * application's main() (the weak default below makes app-less
+	 * builds link; the shell stays available either way). */
+	eas_init_run_level(EAS_INIT_APP);
+	if (main() != 0)
+		printk("[eastra] main failed\n");
 
 	for (;;) {
 		eas_thread_sleep(5000);
@@ -101,7 +85,7 @@ static void main_entry(void *arg)
 
 /* Overridden by the linked application (see main_entry); the weak
  * default makes app-less builds link. */
-__attribute__((weak)) int app_main(void)
+__attribute__((weak)) int main(void)
 {
 	return 0;
 }

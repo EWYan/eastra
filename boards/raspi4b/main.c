@@ -15,6 +15,9 @@
 #include "eas/shell.h"
 #include <eas/sys/printk.h>
 
+#include <eas/app.h>
+#include <eas/init.h>
+
 #include <eas/thread.h>
 #include <eas/clock.h>
 #include <eas/arch.h>
@@ -31,9 +34,24 @@ static void main_entry(void *arg)
 
 	eas_shell_init();
 
+	/* SYSTEM-level EAS_SYS_INIT entries (thread-context subsystem
+	 * bring-up), then APP-level entries (sample auto-starts) and
+	 * the linked application's main(). */
+	eas_init_run_level(EAS_INIT_SYSTEM);
+	eas_init_run_level(EAS_INIT_APP);
+	if (main() != 0)
+		printk("[eastra] main failed\n");
+
 	for (;;) {
 		eas_thread_sleep(5000);
 	}
+}
+
+/* Overridden by the linked application (see main_entry); the weak
+ * default makes app-less builds link. */
+__attribute__((weak)) int main(void)
+{
+	return 0;
 }
 
 void eas_board_main(void)
