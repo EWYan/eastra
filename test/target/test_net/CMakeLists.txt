@@ -9,9 +9,11 @@
 #   test_udp    -- on-wire UDP echo round-trip
 #   test_tcp    -- TCP handshake/data unit tests + on-wire runs
 #   test_socket -- BSD socket layer unit tests (needs NET_SOCKET)
+#   socktest    -- socket API on-wire runs vs. the host helper
+#                  (socktcp/sockudp/sockpoll; needs NET_SOCKET)
 #   netstress   -- on-wire UDP stress (tx / rx / echo, vs. the PC helper)
 #
-# (The ICMP ping command lives in samples/ping.)
+# (The ICMP ping command lives in samples/commands/ping.)
 #
 # WHOLE_ARCHIVE: the shell commands are registered via a linker
 # section with no symbol reference pointing at these objects, so
@@ -23,6 +25,7 @@ eas_library(eas_test_net
         test_udp.c
         test_tcp.c
         test_socket.c
+        socktest.c
         netstress.c
     CONFIG TEST
     DEPENDS eas_shell

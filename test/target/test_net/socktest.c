@@ -39,6 +39,8 @@
 #include <eas/shell.h>
 #include <eas/sys/printk.h>
 
+#ifdef CONFIG_NET_SOCKET
+
 #define TCP_SRV_PORT  8888u /* host server (we connect as client)  */
 #define OUR_CLI_PORT  9999u /* our listen port (host client hits)  */
 #define UDP_ECHO_PORT 7777u /* host udp echo server                */
@@ -397,3 +399,5 @@ static void sockpoll_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[]
 EAS_SHELL_CMD_ADD(socktcp, socktcp_cmd, "socket TCP tests [a.b.c.d]");
 EAS_SHELL_CMD_ADD(sockudp, sockudp_cmd, "socket UDP echo tests [a.b.c.d]");
 EAS_SHELL_CMD_ADD(sockpoll, sockpoll_cmd, "socket poll/nonblocking tests [a.b.c.d]");
+
+#endif /* CONFIG_NET_SOCKET */
