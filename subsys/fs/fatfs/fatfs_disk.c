@@ -55,7 +55,8 @@ DSTATUS disk_initialize(BYTE pdrv)
 		return STA_NOINIT;
 
 	s_ready = true;
-	EAS_LOG_INF(fs, "disk0 up: %u blocks x %u bytes", s_card.block_count, SD_BLOCK_SIZE);
+	EAS_LOG_INF(fs, "disk0 up: %u blocks x %u bytes", (unsigned)s_card.block_count,
+		    (unsigned)SD_BLOCK_SIZE);
 	return 0u;
 }
 
