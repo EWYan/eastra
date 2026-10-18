@@ -119,6 +119,14 @@ if(EAS_DTC_PROGRAM AND EXISTS ${EAS_BOARD_DTS} AND EAS_DT_TEMPLATES)
     add_custom_target(eas_dt_stamp
         DEPENDS ${EAS_DT_STAMP} ${EAS_DT_GENERATED_SOURCES} ${EAS_DT_HEADER})
 
+    # dt_init.c carries a EAS_SYS_INIT registration (the late DT
+    # phase as a SYSTEM-level entry, emitted by gen_dt.py): nothing
+    # references the entry, so that object must be force-linked.
+    # Keep it OUT of eas_dt (whose members are pulled per reference)
+    # and give it its own WHOLE_ARCHIVE library -- the eas_library
+    # house rule for section-registered content.
+    list(REMOVE_ITEM EAS_DT_GENERATED_SOURCES ${EAS_DT_DIR}/dt_init.c)
+
     add_library(eas_dt STATIC ${EAS_DT_GENERATED_SOURCES})
     target_link_libraries(eas_dt PUBLIC eas_include_flags eas_compile_flags)
     # Each generated file includes driver-private headers (e.g.
@@ -135,6 +143,12 @@ if(EAS_DTC_PROGRAM AND EXISTS ${EAS_BOARD_DTS} AND EAS_DT_TEMPLATES)
     endforeach()
     add_dependencies(eas_dt eas_kconfig eas_dt_stamp)
     set_property(GLOBAL APPEND PROPERTY EAS_KERNEL_LIBS eas_dt)
+
+    add_library(eas_dt_init STATIC ${EAS_DT_DIR}/dt_init.c)
+    target_link_libraries(eas_dt_init PUBLIC eas_include_flags eas_compile_flags)
+    add_dependencies(eas_dt_init eas_kconfig eas_dt_stamp)
+    set_property(GLOBAL APPEND PROPERTY EAS_KERNEL_LIBS
+        "$<LINK_LIBRARY:WHOLE_ARCHIVE,eas_dt_init>")
 
     # dt_devices.h lives in the shared generated include dir that
     # eas_include_flags already exports; make sure it exists before

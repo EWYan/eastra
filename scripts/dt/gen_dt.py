@@ -977,11 +977,12 @@ def main():
                 " * dt_init_early(): called from the board's early",
                 " * bring-up (eas_board_init) -- no kernel services;",
                 " * drivers must not sleep or block.",
-                " * dt_init_late(): called by the board from thread",
-                " * context once its prerequisites are up -- drivers",
-                " * may sleep and wait for settle times.",
+                " * dt_init_late(): registered as a SYSTEM-level",
+                " * EAS_SYS_INIT entry (thread context, prio 50) --",
+                " * drivers may sleep and wait for settle times.",
                 " */",
                 "#include <eas/device.h>",
+                "#include <eas/init.h>",
                 "#include <generated/dt_devices.h>",
                 "",
                 "int dt_init_early(void)",
@@ -994,6 +995,16 @@ def main():
                 *late_body,
                 "}",
                 "",
+                "/* Late-phase auto-start: prio 50 sits between the net",
+                " * stack init (subsys/net, prio 30) and any board NIC",
+                " * facts (prio 40) on one side and the deployment",
+                " * config (subsys/net, prio 60) on the other.  The",
+                " * registration lives in this generated file because",
+                " * only DT builds have dt_init_late(); nothing",
+                " * references the entry, so cmake/dt.cmake force-links",
+                " * this object (its own WHOLE_ARCHIVE library). */",
+                "EAS_SYS_INIT(dt_init_late, SYSTEM, 50);",
+                "",
             ]))
         extra_sources.append(out_path)
         decls.append(
@@ -1004,9 +1015,9 @@ def main():
         )
         decls.append(
             "/* Bring up the late-phase DT instances (dependencies\n"
-            " * first); call from thread context once the board's\n"
-            " * prerequisites are up.  Returns the first nonzero init\n"
-            " * errno (0 = all succeeded). */\n"
+            " * first).  Registered as a SYSTEM-level EAS_SYS_INIT\n"
+            " * entry (thread context, prio 50); returns the first\n"
+            " * nonzero init errno (0 = all succeeded). */\n"
             "int dt_init_late(void);\n"
         )
         print(f"gen_dt.py: {out_path} "

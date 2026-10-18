@@ -48,6 +48,7 @@ add_custom_command(
     COMMAND ${CMAKE_C_COMPILER}
             -x assembler-with-cpp
             -E -P
+            -Wno-trigraphs
             -imacros ${EAS_AUTOCONF_H}
             -I${CMAKE_BINARY_DIR}/include
             -DLINKER_SCRIPT
@@ -149,8 +150,9 @@ endforeach()
 
 add_subdirectory(${EAS_ROOT}/test/target test/target)
 
-# Collect every library registered by eas_library() above.
-eas_kernel_libs(EAS_KERNEL_LIBS)
+# Every library registered by eas_library() is collected into the
+# ELF's link line below (deferred, so late -- entry-mode -- calls
+# are included).
 
 # ---- Kernel image -----------------------------------------------------
 #
@@ -176,13 +178,27 @@ else()
     set(EAS_EXT_LIBC "")
 endif()
 
-target_link_libraries(${EAS_ELF_TARGET} PRIVATE
-    eas_link_flags
-    -Wl,--start-group
-    ${EAS_KERNEL_LIBS}
-    -Wl,--end-group
-    gcc ${EAS_EXT_LIBC}
-)
+# The link line is assembled at the END of the configure.  In entry
+# mode (an app or application sample as the build entry, see
+# eas-config.cmake) the entry's own eas_library() calls run after
+# project() returns -- i.e. after this file -- and their libraries
+# register into EAS_KERNEL_LIBS afterwards; a deferred read sees the
+# complete list and places them INSIDE the --start-group, where they
+# resolve against the other kernel libraries.  (Appending at link
+# time instead would drop them behind --end-group, where ld's
+# left-to-right archive resolution cannot see the group's symbols.)
+function(eas_assemble_elf_link elf_target)
+    eas_kernel_libs(_eas_kernel_libs)
+    target_link_libraries(${elf_target} PRIVATE
+        eas_link_flags
+        -Wl,--start-group
+        ${_eas_kernel_libs}
+        -Wl,--end-group
+        gcc ${EAS_EXT_LIBC}
+    )
+endfunction()
+cmake_language(DEFER CALL eas_assemble_elf_link ${EAS_ELF_TARGET})
+
 set_target_properties(${EAS_ELF_TARGET} PROPERTIES
     LINK_DEPENDS ${EAS_LINKER_SCRIPT}
 )

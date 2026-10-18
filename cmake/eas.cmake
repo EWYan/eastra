@@ -58,7 +58,11 @@ function(eas_library name)
 
     # Register for linking into the kernel image.  WHOLE_ARCHIVE is
     # expressed as a generator expression so the wrapping survives
-    # expansion inside -Wl,--start-group ... --end-group.
+    # expansion inside -Wl,--start-group ... --end-group.  The ELF's
+    # link line reads this property deferred, at the end of the
+    # configure (see cmake/platform.cmake), so registrations from
+    # entry-mode calls -- an app's own eas_library()s, which run
+    # after project() returns -- land inside the group too.
     if(EAS_LIB_WHOLE_ARCHIVE)
         set_property(GLOBAL APPEND PROPERTY EAS_KERNEL_LIBS
             "$<LINK_LIBRARY:WHOLE_ARCHIVE,${name}>")
