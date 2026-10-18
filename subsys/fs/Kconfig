@@ -9,3 +9,12 @@ menu "File systems"
 source "subsys/fs/fatfs/Kconfig"
 
 endmenu
+
+config FATFS_LOG_LEVEL
+	int "FS log module maximum level"
+	range 0 4
+	default 3
+	depends on FS_FATFS && LOG
+	help
+	  Compile-time ceiling for the fs log module (0 off, 1 err,
+	  2 wrn, 3 inf, 4 dbg).

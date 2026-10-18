@@ -27,9 +27,11 @@
 
 #include <eas/config.h>
 #include <eas/heap.h>
-#include <eas/sys/printk.h>
 
 #include "tlsf.h"
+#include <eas/log.h>
+
+EAS_LOG_REGISTER(heap, CONFIG_HEAP_LOG_LEVEL);
 
 /* ---------------- instance state ------------------------------------- */
 
@@ -242,7 +244,7 @@ void eas_heap_free(struct eas_heap *heap, void *ptr)
 		}
 	}
 	if (foreign) {
-		printk("heap: free of foreign pointer %p ignored\n", ptr);
+		EAS_LOG_WRN(heap, "free of foreign pointer %p ignored", ptr);
 		return;
 	}
 #endif

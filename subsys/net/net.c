@@ -45,6 +45,9 @@
 #include "timer.h"
 
 #include <generated/dt_devices.h>
+#include <eas/log.h>
+
+EAS_LOG_REGISTER(net, CONFIG_NET_LOG_LEVEL);
 
 /* ---- Core lock ----------------------------------------------------------*/
 
@@ -132,7 +135,7 @@ static void net_thread_main(void *arg)
 {
 	(void)arg;
 
-	printk("eas_net: thread started\n");
+	EAS_LOG_INF(net, "thread started");
 
 	ntimer_start(&arp_timer, EAS_MS_TO_TICKS(NET_ARP_TMR_INTERVAL_MS),
 		     EAS_MS_TO_TICKS(NET_ARP_TMR_INTERVAL_MS));
@@ -191,7 +194,7 @@ int net_init(void)
 	int ret =
 		eas_msgq_init(&net_mbox, sizeof(struct net_event), NET_MBOX_SIZE, net_mbox_storage);
 	if (ret != 0) {
-		printk("eas_net: mbox init failed\n");
+		EAS_LOG_ERR(net, "mbox init failed");
 		return -ENOMEM;
 	}
 
@@ -221,11 +224,11 @@ int net_init(void)
 			      net_thread_stack, sizeof(net_thread_stack), net_thread_main,
 			      NULL) == NULL) {
 		/* Most likely the priority is outside CONFIG_NR_PRIORITIES. */
-		printk("eas_net: thread create failed (prio %d, NR_PRIORITIES %d)\n",
-		       CONFIG_NET_THREAD_PRIORITY, CONFIG_NR_PRIORITIES);
+		EAS_LOG_ERR(net, "thread create failed (prio %d, NR_PRIORITIES %d)",
+			    CONFIG_NET_THREAD_PRIORITY, CONFIG_NR_PRIORITIES);
 		return -1;
 	}
 
-	printk("eas_net: initialized\n");
+	EAS_LOG_INF(net, "initialized");
 	return 0;
 }

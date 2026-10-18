@@ -25,6 +25,9 @@
 #include <eas/sys/printk.h>
 
 #include "nimble/nimble_npl.h"
+#include <eas/log.h>
+
+EAS_LOG_REGISTER(bt_npl, CONFIG_BLUETOOTH_LOG_LEVEL);
 
 extern volatile unsigned int g_isr_nest_count;
 
@@ -156,8 +159,8 @@ bool npl_eas_hw_is_in_critical(void)
  */
 void __assert_func(const char *file, int line, const char *func, const char *failedexpr)
 {
-	printk("assertion \"%s\" failed: file \"%s\", line %d, func: %s\n", failedexpr, file, line,
-	       func);
+	EAS_LOG_ERR(bt_npl, "assertion \"%s\" failed: file \"%s\", line %d, func: %s", failedexpr,
+		    file, line, func);
 
 	unsigned int key = eas_enter_critical();
 

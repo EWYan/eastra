@@ -41,6 +41,9 @@
 
 #include "port.h"
 #include "lvgl.h"
+#include <eas/log.h>
+
+EAS_LOG_REGISTER(lvgl, CONFIG_LVGL_LOG_LEVEL);
 
 /* ---------------- draw buffer --------------------------------------- */
 
@@ -151,8 +154,8 @@ static void lvgl_flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px
 		rc = display_write(p->display, (const uint16_t *)px_map, count);
 	}
 	if (rc != 0)
-		printk("lvgl: flush (%d;%d)-(%d;%d) failed: %d\n", area->x1, area->y1, area->x2,
-		       area->y2, rc);
+		EAS_LOG_WRN(lvgl, "flush (%d;%d)-(%d;%d) failed: %d", (int)area->x1, (int)area->y1,
+			    (int)area->x2, (int)area->y2, rc);
 
 	lv_display_flush_ready(disp);
 }
@@ -183,7 +186,7 @@ static void lvgl_thread_entry(void *arg)
 	struct display_info info;
 
 	if (display_get_info(p->display, &info) != 0) {
-		printk("lvgl: display get_info failed\n");
+		EAS_LOG_ERR(lvgl, "display get_info failed");
 		return;
 	}
 
@@ -202,13 +205,13 @@ static void lvgl_thread_entry(void *arg)
 		lv_indev_set_user_data(indev, p);
 		input_listener_register(lvgl_touch_listener, p);
 		if (input_enable(p->touch) != 0)
-			printk("lvgl: touch enable failed (display only)\n");
+			EAS_LOG_WRN(lvgl, "touch enable failed (display only)");
 	}
 
 	if (p->ui != NULL)
 		p->ui();
 
-	printk("lvgl: running %ux%u\n", info.width, info.height);
+	EAS_LOG_INF(lvgl, "running %ux%u", info.width, info.height);
 
 	for (;;) {
 		lv_timer_handler();

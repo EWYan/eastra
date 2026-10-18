@@ -48,6 +48,9 @@
 #include <sys_io.h>
 
 #include <eas/ipc/ipc.h>
+#include <eas/log.h>
+
+EAS_LOG_REGISTER(ipc, CONFIG_IPC_LOG_LEVEL);
 
 /* ---- link geometry (both sides must agree) ------------------------- */
 
@@ -252,8 +255,8 @@ static void handle_ns_msg(struct rpmsg_link *l, struct rpmsg_hdr *hdr)
 			 * tells the peer its endpoint has a consumer. */
 			if (tx_frame(l, e->local_addr, e->remote_addr, NULL, 0) == 0) {
 				e->bound = true;
-				printk("[rpmsg] endpoint '%s' bound (addr 0x%02x)\n", e->name,
-				       (unsigned)e->remote_addr);
+				EAS_LOG_INF(ipc, "endpoint '%s' bound (addr 0x%02x)", e->name,
+					    (unsigned)e->remote_addr);
 			}
 			return;
 		}

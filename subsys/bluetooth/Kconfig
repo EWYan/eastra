@@ -9,3 +9,12 @@ menu "Bluetooth"
 source "subsys/bluetooth/nimble/Kconfig"
 
 endmenu
+
+config BLUETOOTH_LOG_LEVEL
+	int "BT log module maximum level"
+	range 0 4
+	default 3
+	depends on BLUETOOTH && LOG
+	help
+	  Compile-time ceiling for the bt log module (0 off, 1 err,
+	  2 wrn, 3 inf, 4 dbg).

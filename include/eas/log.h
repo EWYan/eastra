@@ -74,11 +74,11 @@ struct eas_log_module {
  *               CONFIG_*_LOG_LEVEL); messages above it vanish at
  *               compile time.
  */
-#define EAS_LOG_REGISTER(mod, comp_level)                    \
-	static struct eas_log_module __eas_log_mod_##mod = { \
-		.name = #mod,                                \
-		.runtime_level = (comp_level),               \
-		.compile_level = (comp_level),               \
+#define EAS_LOG_REGISTER(mod, comp_level)                                            \
+	static struct eas_log_module __eas_log_mod_##mod __attribute__((unused)) = { \
+		.name = #mod,                                                        \
+		.runtime_level = (comp_level),                                       \
+		.compile_level = (comp_level),                                       \
 	}
 
 /* Internal: the emit entry point (log.c). */

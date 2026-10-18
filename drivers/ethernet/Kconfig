@@ -49,3 +49,21 @@ config ETH_STM32_CLOCK_FROM_MCO
 	  scans the bus).
 
 endif # ETH_STM32
+
+config ETH_STM32_LOG_LEVEL
+	int "ETH log module maximum level"
+	range 0 4
+	default 3
+	depends on ETH_STM32 && LOG
+	help
+	  Compile-time ceiling for the eth log module (0 off, 1 err,
+	  2 wrn, 3 inf, 4 dbg).
+
+config E1000_LOG_LEVEL
+	int "E1000 log module maximum level"
+	range 0 4
+	default 3
+	depends on E1000 && LOG
+	help
+	  Compile-time ceiling for the e1000 log module (0 off, 1 err,
+	  2 wrn, 3 inf, 4 dbg).

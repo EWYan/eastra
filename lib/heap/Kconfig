@@ -57,3 +57,12 @@ config MALLOC_DEFAULT_HEAP
 	  the multi-instance eas_heap_* API is used.
 
 endmenu
+
+config HEAP_LOG_LEVEL
+	int "HEAP log module maximum level"
+	range 0 4
+	default 3
+	depends on LOG
+	help
+	  Compile-time ceiling for the heap log module (0 off, 1 err,
+	  2 wrn, 3 inf, 4 dbg).

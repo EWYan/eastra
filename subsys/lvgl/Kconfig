@@ -65,3 +65,12 @@ config LVGL_REFRESH_SLEEP_MS
 	  bounded by this and LV_DEF_REFR_PERIOD (subsys/lvgl/lv_conf.h).
 
 endmenu
+
+config LVGL_LOG_LEVEL
+	int "LVGL log module maximum level"
+	range 0 4
+	default 3
+	depends on LVGL && LOG
+	help
+	  Compile-time ceiling for the lvgl log module (0 off, 1 err,
+	  2 wrn, 3 inf, 4 dbg).

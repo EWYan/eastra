@@ -99,6 +99,9 @@ static void wr_pin_field(const struct device *dev, unsigned reg, unsigned pin, u
 
 #ifdef CONFIG_GPIO_STM32_CLAIM_CHECK
 #include <eas/sys/printk.h>
+#include <eas/log.h>
+
+EAS_LOG_REGISTER(gpio, CONFIG_GPIO_STM32_LOG_LEVEL);
 
 /* F4 AHB1 (GPIOA 0x40020000..) and L4 AHB2 (0x48000000..) place the
  * banks +0x400 apart; GPIO_STM32_NUM_BANKS covers the widest family
@@ -127,9 +130,8 @@ static void gpio_stm32_claim(const struct device *dev, unsigned pin)
 	if (bi >= GPIO_STM32_NUM_BANKS)
 		return;
 	if (gpio_stm32_claims[bi] & (1u << pin))
-		printk("gpio: %c%u re-muxed while claimed -- "
-		       "board.dts pin overlap?\n",
-		       (char)('A' + bi), pin);
+		EAS_LOG_WRN(gpio, "%c%u re-muxed while claimed -- board.dts pin overlap?",
+			    (char)('A' + bi), pin);
 	gpio_stm32_claims[bi] |= 1u << pin;
 }
 #endif /* CONFIG_GPIO_STM32_CLAIM_CHECK */

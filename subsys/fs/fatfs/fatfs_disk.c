@@ -21,9 +21,11 @@
 #include <diskio.h>
 
 #include <eas/sd/sd.h>
-#include <eas/sys/printk.h>
 
 #include <generated/dt_devices.h>
+#include <eas/log.h>
+
+EAS_LOG_REGISTER(fs, CONFIG_FATFS_LOG_LEVEL);
 
 #ifndef DT_ALIAS_SDCARD0
 #error "CONFIG_FS_FATFS needs a board SD card alias (DT_ALIAS_SDCARD0)"
@@ -53,7 +55,7 @@ DSTATUS disk_initialize(BYTE pdrv)
 		return STA_NOINIT;
 
 	s_ready = true;
-	printk("fs: disk0 up: %u blocks x %u bytes\n", s_card.block_count, SD_BLOCK_SIZE);
+	EAS_LOG_INF(fs, "disk0 up: %u blocks x %u bytes", s_card.block_count, SD_BLOCK_SIZE);
 	return 0u;
 }
 
@@ -66,7 +68,7 @@ DRESULT disk_read(BYTE pdrv, BYTE *buff, LBA_t sector, UINT count)
 
 	rc = sd_read_blocks(&s_card, buff, (uint32_t)sector, count);
 	if (rc != 0) {
-		printk("fs: disk read lba %u n%u failed (%d)\n", (unsigned)sector, count, rc);
+		EAS_LOG_ERR(fs, "disk read lba %u n%u failed (%d)", (unsigned)sector, count, rc);
 		return RES_ERROR;
 	}
 	return RES_OK;
@@ -81,7 +83,7 @@ DRESULT disk_write(BYTE pdrv, const BYTE *buff, LBA_t sector, UINT count)
 
 	rc = sd_write_blocks(&s_card, buff, (uint32_t)sector, count);
 	if (rc != 0) {
-		printk("fs: disk write lba %u n%u failed (%d)\n", (unsigned)sector, count, rc);
+		EAS_LOG_ERR(fs, "disk write lba %u n%u failed (%d)", (unsigned)sector, count, rc);
 		return RES_ERROR;
 	}
 	return RES_OK;

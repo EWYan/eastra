@@ -27,10 +27,12 @@
 #include <eas/bluetooth.h>
 #include <eas/config.h>
 #include <eas/kernel.h>
-#include <eas/sys/printk.h>
 #include <eas/thread.h>
 
 #include <nimble/nimble_port.h>
+#include <eas/log.h>
+
+EAS_LOG_REGISTER(bt, CONFIG_BLUETOOTH_LOG_LEVEL);
 
 static struct eas_thread g_bt_host_thread;
 static char g_bt_host_stack[CONFIG_BT_HOST_STACK_SIZE];
@@ -46,7 +48,7 @@ int eas_bt_init(void)
 {
 	nimble_port_init();
 
-	printk("[bt] NimBLE host initialized\n");
+	EAS_LOG_INF(bt, "NimBLE host initialized");
 	return 0;
 }
 

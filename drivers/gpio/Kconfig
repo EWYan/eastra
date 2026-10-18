@@ -57,3 +57,12 @@ config GPIO_STM32_CLAIM_CHECK
 endif # GPIO_STM32
 
 endif # GPIO
+
+config GPIO_STM32_LOG_LEVEL
+	int "GPIO log module maximum level"
+	range 0 4
+	default 3
+	depends on GPIO_STM32 && LOG
+	help
+	  Compile-time ceiling for the gpio log module (0 off, 1 err,
+	  2 wrn, 3 inf, 4 dbg).

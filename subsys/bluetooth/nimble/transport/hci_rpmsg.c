@@ -17,7 +17,6 @@
 #include <string.h>
 
 #include <eas/config.h>
-#include <eas/sys/printk.h>
 
 #include <generated/dt_devices.h>
 
@@ -29,6 +28,9 @@
 #include <eas/ipc/ipc.h>
 
 #include "hci_rpmsg.h"
+#include <eas/log.h>
+
+EAS_LOG_REGISTER(bt_hci, CONFIG_BLUETOOTH_LOG_LEVEL);
 
 /* H4 packet type byte (the wire format the hci_ipc firmware uses). */
 #define HCI_H4_CMD 0x01
@@ -192,11 +194,11 @@ void ble_transport_ll_init(void)
 	};
 
 	if (rpmsg_link_init(&link, &cfg) != 0) {
-		printk("[bt] rpmsg link init failed (shared-memory geometry?)\n");
+		EAS_LOG_ERR(bt_hci, "rpmsg link init failed (shared-memory geometry?)");
 		return;
 	}
 
 	rpmsg_ept_open(&hci_ept, &link, BT_RCI_EPT_NAME, hci_recv, NULL);
 
-	printk("[bt] network core released\n");
+	EAS_LOG_INF(bt_hci, "network core released");
 }

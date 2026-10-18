@@ -45,7 +45,6 @@
 #include <eas/device.h>
 #include <eas/irq.h>
 #include <eas/mm.h>
-#include <eas/sys/printk.h>
 #include <sys_io.h>
 
 #include <eas/net/net_if.h>
@@ -53,6 +52,9 @@
 #include <eas/drivers/ethernet.h>
 
 #include "e1000_prv.h"
+#include <eas/log.h>
+
+EAS_LOG_REGISTER(e1000, CONFIG_E1000_LOG_LEVEL);
 
 /* ---------------- e1000 hardware definitions ------------------------ */
 /* Registers, from the Intel 82540EP/EM manual.  Indices are in 32-bit
@@ -193,7 +195,7 @@ static net_err_t e1000_start(const struct device *dev)
 
 	mmio = e1000_pci_probe(cfg);
 	if (mmio == 0) {
-		printk("e1000: PCI device 8086:100e not found\n");
+		EAS_LOG_ERR(e1000, "PCI device 8086:100e not found");
 		return NET_ERR_IF;
 	}
 	d->regs = (volatile uint32_t *)mmio;
@@ -365,7 +367,7 @@ int e1000_device_init(struct device *dev)
 		return -1;
 
 	dev->state = EAS_DEVICE_STATE_READY;
-	printk("e1000: net device up (mmio %p)\n", d->regs);
+	EAS_LOG_INF(e1000, "net device up (mmio %p)", d->regs);
 
 	/* Register the ISR and open the RX path: pure hardware, no
 	 * stack interaction (the interface is the config-wired

@@ -60,6 +60,9 @@
 #include <eas/drivers/ethernet.h>
 
 #include "eth_stm32_prv.h"
+#include <eas/log.h>
+
+EAS_LOG_REGISTER(eth, CONFIG_ETH_STM32_LOG_LEVEL);
 
 /* ---------------- register offsets (RM0090 ch. 34/35) ---------------- */
 
@@ -378,7 +381,7 @@ static int phy_detect(struct eth_stm32_data *d, const struct eth_stm32_config *c
 		uint16_t id2 = phy_rd(d, phy, PHY_PHYIDR2);
 
 		if ((id1 != 0xFFFFu || id2 != 0xFFFFu) && id2 != 0x0000u) {
-			printk("eth_stm32: PHY at MDIO %d: id 0x%04x%04x\n", phy, id1, id2);
+			EAS_LOG_INF(eth, "PHY at MDIO %d: id 0x%04x%04x", phy, id1, id2);
 			return phy;
 		}
 	}
@@ -411,7 +414,7 @@ static bool phy_bring_up(struct eth_stm32_data *d, int phy)
 		if (bmsr & (PHY_BMSR_LINK | PHY_BMSR_ANEG_CPL))
 			return true;
 		if (i % 10 == 0)
-			printk("eth_stm32: waiting for link (bmsr 0x%04x)...\n", bmsr);
+			EAS_LOG_INF(eth, "waiting for link (bmsr 0x%04x)...", bmsr);
 		eas_thread_sleep(100);
 	}
 	return false;
@@ -533,7 +536,7 @@ static net_err_t eth_stm32_start(const struct device *dev)
 	bool link;
 
 	d->regs = (volatile uint32_t *)cfg->base;
-	printk("eth_stm32: start (base %p)\n", d->regs);
+	EAS_LOG_INF(eth, "start (base %p)", d->regs);
 
 	/* MAC + DMA software reset (RM0090 35.2.1); it clears only
 	 * once the ETH core clock (RMII REF_CLK) is running.  A chip
@@ -547,7 +550,7 @@ static net_err_t eth_stm32_start(const struct device *dev)
 
 		while ((rd(d, ETH_DMABMR) & ETH_BMR_SR) != 0) {
 			if (++t > 10000000u) {
-				printk("eth_stm32: warning: MAC soft-reset did not clear\n");
+				EAS_LOG_WRN(eth, "MAC soft-reset did not clear");
 				break;
 			}
 		}
@@ -557,19 +560,19 @@ static net_err_t eth_stm32_start(const struct device *dev)
 	 * bit-bang fallback on clone parts where it never starts. */
 	d->use_bb = !mii_engine_alive(d);
 	if (d->use_bb) {
-		printk("eth_stm32: MAC MDIO engine dead, bit-banging PA2/PC1\n");
+		EAS_LOG_WRN(eth, "MAC MDIO engine dead, bit-banging PA2/PC1");
 		mii_bb_enter();
 	}
 
 	phy = phy_detect(d, cfg);
 	if (phy < 0) {
-		printk("eth_stm32: no PHY found on the MDIO bus\n");
+		EAS_LOG_ERR(eth, "no PHY found on the MDIO bus");
 		if (d->use_bb)
 			mii_bb_exit();
 		return NET_ERR_IF;
 	}
 	d->phy_addr = phy;
-	printk("eth_stm32: PHY %d detected, waiting for link...\n", phy);
+	EAS_LOG_INF(eth, "PHY %d detected, waiting for link...", phy);
 	link = phy_bring_up(d, phy);
 
 	/* Speed/duplex from the auto-negotiation result (YT8512C is
@@ -591,7 +594,7 @@ static net_err_t eth_stm32_start(const struct device *dev)
 		mii_bb_exit();
 
 	if (!link)
-		printk("eth_stm32: no link yet, continuing anyway\n");
+		EAS_LOG_WRN(eth, "no link yet, continuing anyway");
 
 	/* Station address (AE = address enable). */
 	mac_from_uid(d, mac);
@@ -616,8 +619,8 @@ static net_err_t eth_stm32_start(const struct device *dev)
 	wr(d, ETH_DMARPDR, 0);
 	wr(d, ETH_DMATPDR, 0);
 
-	printk("eth_stm32: mac %02x:%02x:%02x:%02x:%02x:%02x, phy %d, link %s\n", mac[0], mac[1],
-	       mac[2], mac[3], mac[4], mac[5], phy, link ? "up" : "down");
+	EAS_LOG_INF(eth, "mac %02x:%02x:%02x:%02x:%02x:%02x, phy %d, link %s", mac[0], mac[1],
+		    mac[2], mac[3], mac[4], mac[5], phy, link ? "up" : "down");
 
 	return NET_ERR_OK;
 }

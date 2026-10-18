@@ -33,6 +33,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <eas/arch.h>
 #include <eas/clock.h>
 #include <eas/config.h>
 #include <eas/console.h>
@@ -142,15 +143,30 @@ static void fmt_putc(struct fmt_out *o, char c)
 		o->overflow = true;
 }
 
-static void fmt_puts(struct fmt_out *o, const char *s)
+static void fmt_pad(struct fmt_out *o, int width, int len, bool zero_pad)
+{
+	for (int p = len; p < width; p++)
+		fmt_putc(o, zero_pad ? '0' : ' ');
+}
+
+static void fmt_puts(struct fmt_out *o, const char *s, int width, bool left)
 {
 	if (s == NULL)
 		s = "(null)";
+	size_t len = 0;
+
+	while (s[len])
+		len++;
+	if (!left)
+		fmt_pad(o, width, (int)len, false);
 	while (*s)
 		fmt_putc(o, *s++);
+	if (left)
+		fmt_pad(o, width, (int)len, false);
 }
 
-static void fmt_uint(struct fmt_out *o, uint64_t v, unsigned int base, bool upper)
+static void fmt_uint(struct fmt_out *o, uint64_t v, unsigned int base, bool upper, int width,
+		     bool zero_pad)
 {
 	char tmp[24];
 	int n = 0;
@@ -160,6 +176,7 @@ static void fmt_uint(struct fmt_out *o, uint64_t v, unsigned int base, bool uppe
 		tmp[n++] = digits[v % base];
 		v /= base;
 	} while (v != 0 && n < (int)sizeof(tmp));
+	fmt_pad(o, width, n, zero_pad);
 	while (n > 0)
 		fmt_putc(o, tmp[--n]);
 }
@@ -180,6 +197,24 @@ static int log_vformat(char *out, size_t outsz, const char *fmt, va_list ap)
 		}
 		if (*f == '\0')
 			break;
+
+		/* flags ('-' left-align, '0' zero-pad) and width */
+		bool left = false;
+		bool zero_pad = false;
+
+		while (*f == '-' || *f == '0') {
+			if (*f == '-')
+				left = true;
+			else
+				zero_pad = true;
+			f++;
+		}
+		int width = 0;
+
+		while (*f >= '0' && *f <= '9') {
+			width = width * 10 + (*f - '0');
+			f++;
+		}
 
 		/* length modifier */
 		enum {
@@ -212,11 +247,12 @@ static int log_vformat(char *out, size_t outsz, const char *fmt, va_list ap)
 				fmt_putc(&o, (char)va_arg(ap, int));
 				break;
 			case 's':
-				fmt_puts(&o, va_arg(ap, const char *));
+				fmt_puts(&o, va_arg(ap, const char *), left ? -width : width, left);
 				break;
 			case 'p':
-				fmt_puts(&o, "0x");
-				fmt_uint(&o, (uintptr_t)va_arg(ap, void *), 16, false);
+				fmt_puts(&o, "0x", 0, false);
+				fmt_uint(&o, (uintptr_t)va_arg(ap, void *), 16, false, width,
+					 zero_pad);
 				break;
 			case 'd':
 			case 'i': {
@@ -238,9 +274,10 @@ static int log_vformat(char *out, size_t outsz, const char *fmt, va_list ap)
 				}
 				if (v < 0) {
 					fmt_putc(&o, '-');
-					fmt_uint(&o, (uint64_t)(-v), 10, false);
+					fmt_uint(&o, (uint64_t)(-v), 10, false, left ? 0 : width,
+						 zero_pad);
 				} else {
-					fmt_uint(&o, (uint64_t)v, 10, false);
+					fmt_uint(&o, (uint64_t)v, 10, false, width, zero_pad);
 				}
 				break;
 			}
@@ -264,7 +301,7 @@ static int log_vformat(char *out, size_t outsz, const char *fmt, va_list ap)
 						v = (uint64_t)va_arg(ap, unsigned int);
 						break;
 				}
-				fmt_uint(&o, v, base, *f == 'X');
+				fmt_uint(&o, v, base, *f == 'X', width, zero_pad);
 				break;
 			}
 			default:
@@ -330,6 +367,22 @@ void eas_log_emit(struct eas_log_module *mod, unsigned int level, const char *fm
 
 /* ---------------- backend + drain thread ------------------------------ */
 
+/** Wire-synchronous line output.  printk writes through
+ *  uart_poll_send (arch_putc) while console_write merely queues
+ *  into the TX ring -- the ISR drains that ring on its own
+ *  schedule, so a locked ring-insert can still interleave with a
+ *  locked polled write ON THE WIRE.  The line lock therefore
+ *  only serializes properly if both paths write the wire
+ *  synchronously; the drain thread polls its bytes out under
+ *  the lock, exactly like printk does. */
+static void emit_line_polled(const char *s, unsigned int len)
+{
+	console_line_lock();
+	for (unsigned int i = 0; i < len; i++)
+		arch_putc(s[i]);
+	console_line_unlock();
+}
+
 static char level_char(unsigned int level)
 {
 	switch (level) {
@@ -346,7 +399,7 @@ static char level_char(unsigned int level)
 	}
 }
 
-static void backend_uint(unsigned int v)
+static void backend_uint(struct fmt_out *o, unsigned int v)
 {
 	char num[10];
 	int n = 0;
@@ -355,23 +408,8 @@ static void backend_uint(unsigned int v)
 		num[n++] = (char)('0' + v % 10u);
 		v /= 10u;
 	} while (v && n < (int)sizeof(num));
-	{
-		char out[10];
-		int m = 0;
-
-		while (n)
-			out[m++] = num[--n];
-		console_write(out, (size_t)m);
-	}
-}
-
-static void backend_str(const char *s)
-{
-	unsigned int len = 0;
-
-	while (s[len])
-		len++;
-	console_write((void *)s, len);
+	while (n > 0)
+		fmt_putc(o, num[--n]);
 }
 
 static void drain_one(void)
@@ -393,47 +431,32 @@ static void drain_one(void)
 		g_log_ring.tail = (g_log_ring.tail + HEADER_BYTES + len) % sizeof(g_log_ring.buf);
 		eas_exit_critical(key);
 
-		/* Build the whole line and issue ONE console_write:
-		 * stream_write inserts a chunk under the IRQ lock, so
-		 * a single call keeps the line intact against other
-		 * writers. */
+		/* Build the whole line, then write it to the wire
+		 * synchronously under the line lock (poll, like
+		 * printk -- see emit_line_polled). */
 		struct fmt_out o = {
 			.buf = g_line_scratch,
 			.cap = sizeof(g_line_scratch),
 		};
 
 		fmt_putc(&o, '[');
-		{
-			char num[12];
-			int n = 0;
-			unsigned int v = tick / CONFIG_TICKS_PER_SEC;
-
-			do {
-				num[n++] = (char)('0' + v % 10u);
-				v /= 10u;
-			} while (v);
-			while (n)
-				fmt_putc(&o, num[--n]);
-			fmt_putc(&o, '.');
-			fmt_putc(&o, (char)('0' + (tick % 1000u) / 100u));
-			fmt_putc(&o, (char)('0' + (tick % 100u) / 10u));
-			fmt_putc(&o, (char)('0' + tick % 10u));
-		}
+		backend_uint(&o, tick / CONFIG_TICKS_PER_SEC);
+		fmt_putc(&o, '.');
+		fmt_putc(&o, (char)('0' + (tick % 1000u) / 100u));
+		fmt_putc(&o, (char)('0' + (tick % 100u) / 10u));
+		fmt_putc(&o, (char)('0' + tick % 10u));
 		fmt_putc(&o, ']');
 		fmt_putc(&o, ' ');
 		fmt_putc(&o, '<');
 		fmt_putc(&o, level_char(hdr[4]));
 		fmt_putc(&o, '>');
 		fmt_putc(&o, ' ');
-		fmt_puts(&o, mod);
-		fmt_puts(&o, ": ");
+		fmt_puts(&o, mod, 0, false);
+		fmt_puts(&o, ": ", 0, false);
 		for (unsigned int i = 0; i < len; i++)
 			fmt_putc(&o, text[i]);
-		fmt_puts(&o, "\r\n");
-		o.buf[o.len] = '\0';
-		console_line_lock();
-		console_write(g_line_scratch, o.len);
-		console_line_unlock();
+		fmt_puts(&o, "\r\n", 0, false);
+		emit_line_polled(g_line_scratch, (unsigned int)o.len);
 	}
 }
 
@@ -448,9 +471,15 @@ static void drain_all(void)
 		eas_exit_critical(key);
 
 		if (dropped != 0) {
-			backend_str("log: ");
-			backend_uint(dropped);
-			backend_str(" message(s) dropped\r\n");
+			struct fmt_out o = {
+				.buf = g_line_scratch,
+				.cap = sizeof(g_line_scratch),
+			};
+
+			fmt_puts(&o, "log: ", 0, false);
+			backend_uint(&o, dropped);
+			fmt_puts(&o, " message(s) dropped\r\n", 0, false);
+			emit_line_polled(g_line_scratch, (unsigned int)o.len);
 		}
 		if (used == 0)
 			return;
