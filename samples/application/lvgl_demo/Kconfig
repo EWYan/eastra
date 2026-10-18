@@ -1,0 +1,19 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+menu "LVGL demo sample"
+
+config SAMPLE_LVGL_DEMO
+	bool "LVGL widget demo on the board panel"
+	depends on LVGL
+	default n
+	help
+	  An application sample: overrides the board's weak main() and
+	  boots LVGL on the board's display (and touch, when one is
+	  wired) -- a title, a tap counter button, a slider-driven bar
+	  and an uptime readout, all driven by the touch front glass.
+	  The "lvgl" shell command stays available for manual restarts.
+	  Only one application sample may be linked into an image.
+
+endmenu

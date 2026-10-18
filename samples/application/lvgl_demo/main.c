@@ -17,6 +17,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include <eas/app.h>
 #include <eas/clock.h>
 #include <eas/config.h>
 #include <eas/device.h>
@@ -143,14 +144,13 @@ static int lvgl_start(void)
 	return rc;
 }
 
-#ifdef CONFIG_SAMPLE_LVGL_DEMO_AUTOSTART
-/** Overrides the board's weak app_main(): the demo UI boots with
- *  the system, no shell command needed. */
-int app_main(void)
+/** Application entry (eas/app.h): overrides the board's weak
+ *  main() -- the demo UI boots with the system.  Only one
+ *  application sample may be linked into an image. */
+int main(void)
 {
 	return lvgl_start();
 }
-#endif
 
 static void lvgl_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 {

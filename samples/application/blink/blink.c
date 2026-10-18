@@ -22,6 +22,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include <eas/app.h>
 #include <eas/clock.h>
 #include <eas/config.h>
 #include <eas/timer.h>
@@ -38,6 +39,7 @@
 
 static struct eas_timer blink_timer;
 static unsigned blink_lit_led;
+static bool blink_ready;
 
 /* Light @p lit_led (0/1), or neither when it matches no LED. */
 static void blink_leds(unsigned lit_led)
@@ -60,6 +62,33 @@ static void blink_tick(void *arg)
 	eas_timer_start(&blink_timer, EAS_MS_TO_TICKS(CONFIG_SAMPLE_BLINK_PERIOD_MS));
 }
 
+/* One-time bring-up (idempotent): push-pull outputs, no pull --
+ * the RCC gate already runs from the board bring-up. */
+static void blink_setup(void)
+{
+	if (blink_ready)
+		return;
+	blink_ready = true;
+
+	gpio_config(BOARD_LED_GPIO_DEV, BOARD_LED_0_PIN, GPIO_DIR_OUTPUT, GPIO_PULL_NONE);
+	gpio_config(BOARD_LED_GPIO_DEV, BOARD_LED_1_PIN, GPIO_DIR_OUTPUT, GPIO_PULL_NONE);
+	eas_timer_init(&blink_timer, blink_tick, NULL);
+}
+
+/* Application entry (eas/app.h): overrides the board's weak
+ * main() -- an application sample IS the application, so at most
+ * one may be linked into an image (a second one fails the link
+ * with a duplicate main).  Arms the blink once the system is up;
+ * the "blink" shell command stays available for manual control. */
+int main(void)
+{
+	blink_setup();
+	blink_lit_led = 0u;
+	eas_timer_start(&blink_timer, EAS_MS_TO_TICKS(CONFIG_SAMPLE_BLINK_PERIOD_MS));
+	printk("blink: on\n");
+	return 0;
+}
+
 static void blink_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 {
 	(void)self;
@@ -70,20 +99,7 @@ static void blink_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 	}
 
 	if (strcmp(argv[1], "on") == 0) {
-		static bool pins_ready;
-
-		if (!pins_ready) {
-			pins_ready = true;
-
-			/* One-time pin bring-up: push-pull outputs, no
-			 * pull.  The RCC gate already runs from the
-			 * board bring-up. */
-			gpio_config(BOARD_LED_GPIO_DEV, BOARD_LED_0_PIN, GPIO_DIR_OUTPUT,
-				    GPIO_PULL_NONE);
-			gpio_config(BOARD_LED_GPIO_DEV, BOARD_LED_1_PIN, GPIO_DIR_OUTPUT,
-				    GPIO_PULL_NONE);
-			eas_timer_init(&blink_timer, blink_tick, NULL);
-		}
+		blink_setup();
 		blink_lit_led = 0u;
 		eas_timer_start(&blink_timer, EAS_MS_TO_TICKS(CONFIG_SAMPLE_BLINK_PERIOD_MS));
 		printk("blink: on\n");

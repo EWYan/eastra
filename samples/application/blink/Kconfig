@@ -7,10 +7,10 @@ menu "Blink sample"
 config SAMPLE_BLINK
 	bool "LED blink sample"
 	help
-	  Register the 'blink' shell command: 'blink on' arms a
-	  kernel tick timer alternating the board user LEDs at a
-	  fixed interval, 'blink off' cancels it and leaves them
-	  dark.
+	  An application sample: overrides the board's weak main() and
+	  starts blinking at boot ('blink on/off' still controls it
+	  from the shell).  Only one application sample may be linked
+	  into an image -- a second one fails the link.
 
 	  The board must provide the LED macros in board.h
 	  (BOARD_LED_GPIO_DEV / BOARD_LED_x_PIN); building it for a

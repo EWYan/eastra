@@ -4,26 +4,28 @@
 
 /**
  * @file
- * @brief BLE peripheral sample (NimBLE host, network-core controller)
+ * @brief BLE peripheral application sample (NimBLE host, network-core controller)
  *
- * Registers the 'bt' shell command on top of the Bluetooth
- * subsystem:
+ * An application sample: overrides the board's weak main()
+ * (eas/app.h) to bring up the NimBLE host at boot -- on controller
+ * sync the device starts advertising as CONFIG_BT_DEVICE_NAME and
+ * accepts a single connection, restarting advertising on
+ * disconnect.  The 'bt' shell command stays available for manual
+ * control:
  *
  *   bt init        bring up host + HCI link (once)
  *   bt adv on|off  start/stop connectable advertising
  *   bt info        sync state and identity address
  *
- * After 'bt init' the host synchronizes with the network-core
- * controller firmware (see the Bluetooth subsystem Kconfig help
- * for building/flashing it); on sync the device starts advertising
- * as CONFIG_BT_DEVICE_NAME and accepts a single connection,
- * restarting advertising on disconnect.
+ * See the Bluetooth subsystem Kconfig help for building/flashing
+ * the network-core controller firmware.
  */
 
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 
+#include <eas/app.h>
 #include <eas/bluetooth.h>
 #include <eas/config.h>
 #include <eas/shell.h>
@@ -159,6 +161,15 @@ static int bleprph_start(void)
 	bt_initialized = true;
 	printk("[bt] host started, waiting for controller sync...\n");
 	return 0;
+}
+
+/* Application entry (eas/app.h): overrides the board's weak
+ * main() -- brings the host up with the system; advertising starts
+ * from the controller-sync callback.  Only one application sample
+ * may be linked into an image. */
+int main(void)
+{
+	return bleprph_start();
 }
 
 static void bt_cmd(struct eas_shell_cmd *cmd, uint32_t argc, char *argv[])

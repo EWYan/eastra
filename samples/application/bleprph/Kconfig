@@ -1,0 +1,19 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+menu "Bluetooth BLE peripheral sample"
+
+config SAMPLE_BT_BLEPRPH
+	bool "BLE peripheral sample"
+	depends on BLUETOOTH
+	help
+	  An application sample: overrides the board's weak main() and
+	  brings up the NimBLE host at boot -- once synced with the
+	  network-core controller the device advertises as
+	  CONFIG_BT_DEVICE_NAME and accepts connections (restarting
+	  advertising on disconnect).  The 'bt' shell command stays
+	  available for manual control ('bt adv on|off', 'bt info').
+	  Only one application sample may be linked into an image.
+
+endmenu

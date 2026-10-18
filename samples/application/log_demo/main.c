@@ -15,6 +15,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include <eas/app.h>
 #include <eas/config.h>
 #include <eas/log.h>
 #include <eas/shell.h>
@@ -45,12 +46,8 @@ static void demo_timer_fn(void *arg)
 	timer_fired = true;
 }
 
-static void logdemo_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
+static void logdemo_run(void)
 {
-	(void)self;
-	(void)argc;
-	(void)argv;
-
 	printk("logdemo: levels from the shell thread\n");
 	EAS_LOG_ERR(demo, "error level message (%d)", 1);
 	EAS_LOG_WRN(demo, "warning level message (%d)", 2);
@@ -79,6 +76,25 @@ static void logdemo_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 	eas_thread_sleep(300);
 
 	printk("logdemo: done -- try 'log list', 'log level demo off', 'log stats'\n");
+}
+
+/* Application entry (eas/app.h): overrides the board's weak
+ * main() -- runs the demo sequence once with the system up (it
+ * sleeps briefly between phases, before the idle loop).  The
+ * "logdemo" shell command stays available for reruns. */
+int main(void)
+{
+	logdemo_run();
+	return 0;
+}
+
+static void logdemo_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
+{
+	(void)self;
+	(void)argc;
+	(void)argv;
+
+	logdemo_run();
 }
 
 EAS_SHELL_CMD_ADD(logdemo, logdemo_cmd, "logdemo: logging demo (levels, contexts, flood)");

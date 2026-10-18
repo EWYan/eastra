@@ -1,0 +1,17 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+menu "Log demo sample"
+
+config SAMPLE_LOG_DEMO
+	bool "Logging subsystem demo"
+	depends on LOG
+	default n
+	help
+	  An application sample: overrides the board's weak main() and
+	  runs the demo sequence at boot; the "logdemo" shell command
+	  stays available for reruns.  Only one application sample may
+	  be linked into an image.
+
+endmenu
