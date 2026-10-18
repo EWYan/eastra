@@ -114,6 +114,7 @@ static void test_nbuf_chain_basic(void)
 		pa[i] = (uint8_t)i;
 		pb[i] = (uint8_t)(8 + i);
 		ref[i] = (uint8_t)i;
+		ref[8 + i] = (uint8_t)(8 + i);
 	}
 
 	TEST_ASSERT_EQ(nbuf_pktlen(a), 8, "flat pktlen");
