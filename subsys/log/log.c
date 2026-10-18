@@ -38,6 +38,7 @@
 #include <eas/clock.h>
 #include <eas/config.h>
 #include <eas/console.h>
+#include <eas/init.h>
 #include <eas/kernel.h>
 #include <eas/log.h>
 #include <eas/semaphore.h>
@@ -608,14 +609,24 @@ EAS_SHELL_CMD_ADD(log, log_cmd, "log: logging control (list/level/stats)");
 
 /* ---------------- init -------------------------------------------------- */
 
-void eas_log_init(void)
+int eas_log_init(void)
 {
 	static bool inited;
 
 	if (inited)
-		return;
+		return 0;
 	inited = true;
 	eas_sem_init(&g_log_drain_sem, 0, UINT32_MAX);
-	eas_thread_create(&g_log_thread, "log", 8, g_log_stack, sizeof(g_log_stack),
-			  log_thread_entry, NULL);
+	if (eas_thread_create(&g_log_thread, "log", 8, g_log_stack, sizeof(g_log_stack),
+			      log_thread_entry, NULL) == NULL)
+		return -1;
+	return 0;
 }
+
+/* SYSTEM-level auto-start (prio 5, before the shell at 10): the
+ * drain thread owns the console output path.  Entries logged
+ * before this point sit in the ring and flush once the thread
+ * runs; before, the shell started this through an extern -- which
+ * also left SHELL=n builds without a drain thread at all.  The
+ * idempotence above keeps a manual call harmless. */
+EAS_SYS_INIT(eas_log_init, SYSTEM, 5);

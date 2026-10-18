@@ -99,10 +99,12 @@ into the section name for SORT).  Levels and their fixed points:
 - EARLY: eas_boot(), right after eas_board_init() -- console up, no
   heap, no kernel objects.
 - PRE_SCHED: after eas_kernel_init(), scheduler not running.
-- SYSTEM: main thread after the shell; the net chain is four
-  entries -- net stack (30), board NIC facts (40, e.g. the STM32
-  PHY release), dt_init_late (50, bridge emitted by gen_dt.py),
-  deployment config (60).
+- SYSTEM: main thread once the console and scheduler are up; the
+  logging drain thread (5) and the shell (10) self-register here,
+  then the net chain -- net stack (30), board NIC facts (40, e.g.
+  the STM32 PHY release), dt_init_late (50, bridge emitted by
+  gen_dt.py), deployment config (60).  Bands: 0-9 core services,
+  10-19 interactive, 30-69 net chain, 70+ modules.
 - APP: right before main(); module auto-starts; N entries coexist.
 
 Drivers do NOT use EAS_SYS_INIT: DT instances keep the generated

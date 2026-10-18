@@ -148,11 +148,12 @@ Non-driver code registers into the boot sequence with
 `EAS_SYS_INIT(fn, level, prio)` (include/eas/init.h): a linker-section
 entry, gathered per level and run at the fixed points -- EARLY
 (eas_boot, after the board, no services), PRE_SCHED (kernel objects
-up, scheduler not yet), SYSTEM (main thread, after the shell:
-subsystems needing thread context; the whole net chain lives here,
-prio 30/40/50/60 = stack / board NIC facts / late DT phase /
- deployment config) and APP (right before `main()` -- module
- auto-starts; N entries may coexist).  Driver instances keep the
+up, scheduler not yet), SYSTEM (main thread, once the console and
+scheduler are up: subsystems needing thread context self-register
+here -- logging drain 5, shell 10, the net chain 30/40/50/60 =
+stack / board NIC facts / late DT phase / deployment config) and
+APP (right before `main()` -- module auto-starts; N entries may
+coexist).  Driver instances keep the
 devicetree-generated bring-up (dt_init_early/dt_init_late, phandle
 dependency order).  The application entry is `int main(void)`
 (eas/app.h): the board's main thread calls it last, a linked app

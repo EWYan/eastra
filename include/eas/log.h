@@ -119,10 +119,14 @@ void eas_log_emit(struct eas_log_module *mod, unsigned int level, const char *fm
 			eas_log_emit(EAS_LOG_MOD_OF(mod), EAS_LOG_LEVEL_DBG, __VA_ARGS__); \
 	} while (0)
 
-/** Bring up the drain thread (idempotent).  Called from
- *  eas_shell_init(); boards that boot without the shell call it
- *  themselves from thread context. */
-void eas_log_init(void);
+/** Bring up the drain thread (idempotent).  Registered as a
+ *  SYSTEM-level EAS_SYS_INIT entry (prio 5), so it starts with
+ *  the system automatically; a manual call from thread context
+ *  stays valid.
+ *
+ *  @return 0 on success (or already up), -1 on thread-create
+ *  failure. */
+int eas_log_init(void);
 
 #ifdef __cplusplus
 }

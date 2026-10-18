@@ -21,6 +21,7 @@
 #include <eas/config.h>
 #include <eas/arch.h>
 #include <eas/console.h>
+#include <eas/init.h>
 #include <eas/thread.h>
 #include <eas/sys/printk.h>
 
@@ -171,16 +172,17 @@ static void shell_cmd_help(struct eas_shell_cmd *self, uint32_t argc, char *argv
 
 EAS_SHELL_CMD_ADD(help, shell_cmd_help, "list registered commands");
 
-void eas_shell_init(void)
+int eas_shell_init(void)
 {
-#ifdef CONFIG_LOG
-	/* The logging drain thread rides along with the shell: both
-	 * live on the console, and the shell starts after the console
-	 * and scheduler are up (board main_entry context). */
-	extern void eas_log_init(void);
-
-	eas_log_init();
-#endif
-	eas_thread_create(&eas_shell_thread, "shell", EAS_THREAD_PRIO_SHELL, eas_shell_stack,
-			  sizeof(eas_shell_stack), shell_entry, NULL);
+	if (eas_thread_create(&eas_shell_thread, "shell", EAS_THREAD_PRIO_SHELL, eas_shell_stack,
+			      sizeof(eas_shell_stack), shell_entry, NULL) == NULL)
+		return -1;
+	return 0;
 }
+
+/* SYSTEM-level auto-start (prio 10): the shell thread needs the
+ * scheduler and the console, both up when the levels run in the
+ * main thread -- the boards used to call this by hand.  The
+ * logging drain thread registers itself (subsys/log, prio 5)
+ * instead of riding along here. */
+EAS_SYS_INIT(eas_shell_init, SYSTEM, 10);

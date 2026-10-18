@@ -12,7 +12,6 @@
  */
 
 #include <eas/config.h>
-#include "eas/shell.h"
 #include <eas/sys/printk.h>
 
 #include <eas/app.h>
@@ -62,8 +61,6 @@ static void main_entry(void *arg)
 	(void)arg;
 
 	printk("[eastra] main_entry... (armv7-m @ 168 MHz)\n");
-
-	eas_shell_init();
 
 	/* SYSTEM-level EAS_SYS_INIT entries: thread-context subsystem
 	 * bring-up -- here the net chain (stack init, this board's PHY

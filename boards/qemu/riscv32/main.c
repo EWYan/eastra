@@ -12,7 +12,6 @@
  */
 
 #include <eas/config.h>
-#include "eas/shell.h"
 #include "board.h"
 #include <eas/sys/printk.h>
 
@@ -32,8 +31,6 @@ static void main_entry(void *arg)
 	(void)arg;
 
 	printk("\n[eastra] main_entry...\n");
-
-	eas_shell_init();
 
 	/* SYSTEM-level EAS_SYS_INIT entries (thread-context subsystem
 	 * bring-up), then APP-level entries (sample auto-starts) and

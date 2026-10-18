@@ -12,7 +12,6 @@
  */
 
 #include <eas/config.h>
-#include "eas/shell.h"
 #include <eas/sys/printk.h>
 
 #include <eas/app.h>
@@ -31,8 +30,6 @@ static void main_entry(void *arg)
 	(void)arg;
 
 	printk("\n[eastra] main_entry...\n");
-
-	eas_shell_init();
 
 	/* SYSTEM-level EAS_SYS_INIT entries: thread-context subsystem
 	 * bring-up -- here the net chain (stack init, the late DT

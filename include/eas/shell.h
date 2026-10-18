@@ -57,9 +57,13 @@ struct eas_shell_cmd {
  * @brief Start the shell task.
  *
  * Spawns a kernel thread that reads a line, tokenises it, and dispatches
- * to a registered command.  Safe to call after the scheduler is running.
+ * to a registered command.  Registered as a SYSTEM-level EAS_SYS_INIT
+ * entry (prio 10), so it starts with the system automatically; calling
+ * it by hand stays valid after the scheduler is running.
+ *
+ * @return 0 on success, -1 when the thread could not be created.
  */
-void eas_shell_init(void);
+int eas_shell_init(void);
 
 #ifdef __cplusplus
 }

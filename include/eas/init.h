@@ -17,11 +17,17 @@
  *  - @c PRE_SCHED:  after eas_kernel_init(), before the scheduler
  *                   starts -- kernel objects exist, threads may be
  *                   created but not run yet.
- *  - @c SYSTEM:     the main thread, after the shell -- subsystems
- *                   needing thread context (may sleep), before the
- *                   application.
- *  - @c APP:        the main thread, right before main() -- sample
- *                   auto-starts and the like; N entries may coexist.
+ *  - @c SYSTEM:     the main thread, once the console and scheduler
+ *                   are up -- subsystems needing thread context (may
+ *                   sleep): the logging drain thread (5), the shell
+ *                   (10), the net chain (30 stack / 40 board NIC
+ *                   facts / 50 late DT phase / 60 deployment config).
+ *  - @c APP:        the main thread, right before main() -- module
+ *                   auto-starts; N entries may coexist.
+ *
+ * Priority bands inside a level (convention, not enforced):
+ * 0-9 core services, 10-19 interactive, 20-29 free, 30-69 the net
+ * chain and friends, 70+ modules and product auto-starts.
  *
  * Driver instances do NOT use this mechanism: they keep the
  * devicetree-generated bring-up (dt_init_early/dt_init_late, ordered
