@@ -28,7 +28,7 @@ config IPC_LOG_LEVEL
 	int "IPC log module maximum level"
 	range 0 4
 	default 3
-	depends on IPC && LOG
+	depends on IPC_RPMSG && LOG
 	help
 	  Compile-time ceiling for the ipc log module (0 off, 1 err,
 	  2 wrn, 3 inf, 4 dbg).
