@@ -246,9 +246,14 @@ typedef enum {
 	/* All allocation sizes and addresses are aligned to 8 bytes. */
 	ALIGN_SIZE_LOG2 = 3,
 #else
-	/* All allocation sizes and addresses are aligned to 8 bytes
-	 * (eastra's heap alignment guarantee, see EAS_HEAP_ALIGN). */
-	ALIGN_SIZE_LOG2 = 3,
+	/* Upstream 32-bit configuration: 4-byte granularity.  The
+	 * eas_heap adapter requests EAS_HEAP_ALIGN (8) alignment via
+	 * tlsf_memalign() instead of widening the engine's layout --
+	 * the ALIGN/overhead/size_min triple is tightly coupled in
+	 * the block-stride arithmetic and keeps upstream's tested
+	 * values here.
+	 */
+	ALIGN_SIZE_LOG2 = 2,
 #endif
 	ALIGN_SIZE = (1 << ALIGN_SIZE_LOG2),
 

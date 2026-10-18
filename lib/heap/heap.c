@@ -171,13 +171,19 @@ int eas_heap_add_region(struct eas_heap *heap, void *start, size_t size)
 
 /* ---------------- allocation ----------------------------------------- */
 
+/* Every allocation rides tlsf_memalign(): the engine's 32-bit
+ * layout is upstream's 4-byte-granularity configuration (kept
+ * verbatim -- its constant triple is tightly coupled), so the
+ * adapter enforces the public EAS_HEAP_ALIGN promise itself via
+ * the engine's proven aligned path.  Costs at most one leading
+ * trim per allocation. */
 void *eas_heap_malloc(struct eas_heap *heap, size_t bytes)
 {
 	if (heap == NULL || heap->impl == NULL || bytes == 0)
 		return NULL;
 
 	struct eas_heap_impl *impl = impl_of(heap);
-	void *p = tlsf_malloc(impl->tlsf, bytes);
+	void *p = tlsf_memalign(impl->tlsf, EAS_HEAP_ALIGN, bytes);
 
 	if (p != NULL)
 		HEAP_STATS_ADD(impl, tlsf_block_size(p));
@@ -189,13 +195,9 @@ void *eas_heap_aligned_alloc(struct eas_heap *heap, size_t align, size_t bytes)
 	if (heap == NULL || heap->impl == NULL || bytes == 0)
 		return NULL;
 	if (align == 0)
-		align = tlsf_align_size();
+		align = EAS_HEAP_ALIGN;
 	if ((align & (align - 1)) != 0)
 		return NULL; /* must be power of two */
-
-	/* The engine's base alignment already satisfies small requests. */
-	if (align <= tlsf_align_size())
-		return eas_heap_malloc(heap, bytes);
 
 	struct eas_heap_impl *impl = impl_of(heap);
 	void *p = tlsf_memalign(impl->tlsf, align, bytes);
@@ -256,8 +258,6 @@ void *eas_heap_realloc(struct eas_heap *heap, void *ptr, size_t bytes)
 	if (heap == NULL || heap->impl == NULL)
 		return NULL;
 
-	struct eas_heap_impl *impl = impl_of(heap);
-
 	/* realloc(NULL, n) == malloc(n); realloc(p, 0) == free(p). */
 	if (ptr == NULL)
 		return eas_heap_malloc(heap, bytes);
@@ -266,22 +266,31 @@ void *eas_heap_realloc(struct eas_heap *heap, void *ptr, size_t bytes)
 		return NULL;
 	}
 
+	/* Grow in place when possible (never moves, alignment kept).
+	 * The engine's realloc would also work, but its move path
+	 * allocates through plain tlsf_malloc -- a 4-byte-aligned
+	 * pointer on 32-bit -- so the adapter handles the move
+	 * itself with the aligned allocation above. */
 	size_t old_payload = tlsf_block_size(ptr);
-	void *p = tlsf_realloc(impl->tlsf, ptr, bytes);
 
-	if (p != NULL) {
-		/* Whether the block grew in place or moved, the net
-		 * accounting is the same: used += (new - old), live
-		 * allocation count unchanged. */
-		size_t new_payload = tlsf_block_size(p);
+	if (tlsf_resize_inplace(heap->impl->tlsf, ptr, bytes) == 0) {
+		size_t new_payload = tlsf_block_size(ptr);
 		long delta = (long)new_payload - (long)old_payload;
 
 #if CONFIG_HEAP_STATS
-		impl->used = (size_t)((long)impl->used + delta);
-		if (impl->used > impl->max_used)
-			impl->max_used = impl->used;
+		heap->impl->used = (size_t)((long)heap->impl->used + delta);
+		if (heap->impl->used > heap->impl->max_used)
+			heap->impl->max_used = heap->impl->used;
 #endif
+		return ptr;
 	}
+
+	void *p = eas_heap_malloc(heap, bytes);
+
+	if (p == NULL)
+		return NULL;
+	memcpy(p, ptr, old_payload < bytes ? old_payload : bytes);
+	eas_heap_free(heap, ptr);
 	return p;
 }
 
