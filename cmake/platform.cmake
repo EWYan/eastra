@@ -227,12 +227,13 @@ add_custom_target(asm DEPENDS ${CMAKE_BINARY_DIR}/${EAS_IMAGE}.asm)
 add_custom_target(sym DEPENDS ${CMAKE_BINARY_DIR}/${EAS_IMAGE}.sym)
 
 # compile_commands.json sync: cheap (copy_if_different), so it stays
-# on every build -- editors find it at the entry's source root without
-# a per-board path.
+# on every build -- editors find it at the platform root for every
+# entry mode (the database carries absolute source paths, so the one
+# file at EAS_ROOT covers app entries as well).
 add_custom_command(TARGET ${EAS_ELF_TARGET} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${CMAKE_BINARY_DIR}/compile_commands.json
-            ${CMAKE_SOURCE_DIR}/compile_commands.json
+            ${EAS_ROOT}/compile_commands.json
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
     COMMENT "Syncing compile_commands.json"
 )
