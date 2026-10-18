@@ -20,8 +20,8 @@
  *   +4  u8  level
  *   +5  u8  text_len
  *   +6  u16 reserved
- *   +8  u32 module-name pointer (stable static storage)
- *   +12 text[text_len]
+ *   +8  module-name pointer (pointer-width, stable static storage)
+ *   text[text_len] follows the header
  *
  * Output format (console backend):
  *
@@ -32,6 +32,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include <eas/arch.h>
 #include <eas/clock.h>
@@ -77,7 +78,10 @@ static void module_register(struct eas_log_module *mod)
 
 /* ---------------- ring ------------------------------------------------ */
 
-#define HEADER_BYTES 12u
+/* 4-byte tick, level, len, 2 pad, then the module-name pointer:
+ * the size must follow the pointer width (16 bytes on 64-bit
+ * targets -- a fixed 12 overran the header buffer there). */
+#define HEADER_BYTES (8u + sizeof(const char *))
 
 struct log_ring {
 	uint8_t buf[CONFIG_LOG_BUFFER_SIZE];
@@ -353,8 +357,10 @@ void eas_log_emit(struct eas_log_module *mod, unsigned int level, const char *fm
 	};
 
 	/* The module-name pointer rides the header as two bytes of
-	 * padding + a 4-byte pointer field. */
-	*(const char **)(void *)&hdr[8] = mod->name;
+	 * padding + a 4-byte pointer field.  memcpy instead of a
+	 * direct punning store: newer GCCs diagnose the latter as an
+	 * out-of-bounds array subscript (-Warray-bounds). */
+	memcpy(&hdr[8], &mod->name, sizeof(mod->name));
 
 	ring_put(g_log_ring.head, hdr, HEADER_BYTES);
 	ring_put((g_log_ring.head + HEADER_BYTES) % sizeof(g_log_ring.buf), text,
@@ -422,7 +428,11 @@ static void drain_one(void)
 		unsigned int len = hdr[5];
 		uint32_t tick = (uint32_t)hdr[0] | ((uint32_t)hdr[1] << 8) |
 				((uint32_t)hdr[2] << 16) | ((uint32_t)hdr[3] << 24);
-		const char *mod = *(const char **)(const void *)&hdr[8];
+		/* memcpy read matching the emit-side store (see
+		 * eas_log_emit): avoids the type-punned pointer load
+		 * newer GCCs diagnose (-Warray-bounds). */
+		const char *mod;
+		memcpy(&mod, &hdr[8], sizeof(mod));
 
 		ring_get((g_log_ring.tail + HEADER_BYTES) % sizeof(g_log_ring.buf), text, len);
 
