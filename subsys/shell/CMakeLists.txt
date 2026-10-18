@@ -14,3 +14,9 @@ eas_library(eas_shell
     # symbols.
     WHOLE_ARCHIVE
 )
+
+# Command history (up/down arrow recall): keep the storage file out
+# of the build entirely when the feature is off.
+if(CONFIG_SHELL_HISTORY)
+    target_sources(eas_shell PRIVATE history.c)
+endif()

@@ -23,4 +23,25 @@ config SHELL_STACK_SIZE
 	  the matching command, so it needs room for the command-line
 	  buffer and the command handler's locals.
 
+config SHELL_HISTORY
+	bool "Command history (up/down arrow keys)"
+	default y
+	depends on SHELL
+	help
+	  Remember executed command lines and recall them with the
+	  up/down arrow keys (VT100 escape sequences ESC[A / ESC[B):
+	  up walks towards older commands, down back towards newer
+	  ones and then the empty prompt.  A lone ESC press is
+	  discarded after a short timeout.
+
+config SHELL_HISTORY_ENTRIES
+	int "Remembered command lines"
+	default 8
+	range 2 32
+	depends on SHELL_HISTORY
+	help
+	  Ring size for the command history; each entry costs
+	  EAS_SHELL_CMDLINE_SIZE bytes of static RAM.  Consecutive
+	  duplicates and empty lines are not remembered.
+
 endmenu

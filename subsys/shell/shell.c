@@ -12,6 +12,11 @@
  * command table.  The table is delimited by the symbols
  * @c __eas_shell_cmd_start__ / @c __eas_shell_cmd_end__ defined in the
  * board linker script.
+ *
+ * With CONFIG_SHELL_HISTORY, the up/down arrow keys (VT100 ESC[A /
+ * ESC[B) walk the remembered command lines -- see history.c for the
+ * storage side; this file owns the escape-sequence parsing and the
+ * line redraw.
  */
 
 #include <stddef.h>
@@ -27,9 +32,10 @@
 
 #include <eas/shell.h>
 
-#define EAS_SHELL_STACK_SIZE   CONFIG_SHELL_STACK_SIZE
-#define EAS_SHELL_CMDLINE_SIZE 128
-#define EAS_SHELL_MAX_ARGC     10
+#include "history.h"
+
+#define EAS_SHELL_STACK_SIZE CONFIG_SHELL_STACK_SIZE
+#define EAS_SHELL_MAX_ARGC   10
 
 extern const struct eas_shell_cmd __eas_shell_cmd_start__[];
 extern const struct eas_shell_cmd __eas_shell_cmd_end__[];
@@ -51,11 +57,46 @@ static inline void shell_echo(char c)
 /*
  * Read one line into @p buf (NUL-terminated), echoing characters as
  * they arrive.  Stops at CR or LF.  Supports backspace / DEL to rub
- * out the last character.
+ * out the last character, and -- with CONFIG_SHELL_HISTORY -- the
+ * up/down arrow keys to walk the command history.
  *
  * @return the line length (>= 0, excluding the NUL); a negative
  *         value signals EOF / read error and tells the caller to stop.
  */
+#ifdef CONFIG_SHELL_HISTORY
+/* Rub out the on-screen line, then print @p s as the new one. */
+static void line_replace(char *buf, int *len, const char *s)
+{
+	while (*len > 0) {
+		shell_echo(0x08);
+		shell_echo(' ');
+		shell_echo(0x08);
+		(*len)--;
+	}
+	while (*len < EAS_SHELL_CMDLINE_SIZE - 1 && s[*len] != '\0') {
+		buf[*len] = s[*len];
+		shell_echo(s[*len]);
+		(*len)++;
+	}
+	buf[*len] = '\0';
+}
+
+/* Read one byte, waiting briefly: arrow keys arrive as back-to-back
+ * escape-sequence bytes, but a lone ESC press must not wedge the
+ * shell, so give up after ~20 ms. */
+static int shell_read_soon(char *c)
+{
+	int waited = 0;
+
+	while (shell_read(c, 1) == 0) {
+		if (++waited > 20)
+			return 0;
+		eas_thread_sleep(1);
+	}
+	return 1;
+}
+#endif /* CONFIG_SHELL_HISTORY */
+
 static int shell_get_cmdline(char *buf, int size)
 {
 	int len = 0;
@@ -73,6 +114,9 @@ static int shell_get_cmdline(char *buf, int size)
 		if (c == '\r' || c == '\n') {
 			shell_echo('\n');
 			shell_echo('\r');
+#ifdef CONFIG_SHELL_HISTORY
+			shell_history_add(buf);
+#endif
 			break;
 		}
 
@@ -87,6 +131,27 @@ static int shell_get_cmdline(char *buf, int size)
 			}
 			continue;
 		}
+
+#ifdef CONFIG_SHELL_HISTORY
+		if (c == 0x1b) {
+			/* ESC [ A -- up: older; ESC [ B -- down: newer.
+			 * A lone ESC is discarded by the timeout. */
+			char seq[2];
+
+			if (shell_read_soon(&seq[0]) == 1 && seq[0] == '[' &&
+			    shell_read_soon(&seq[1]) == 1) {
+				const char *h = NULL;
+
+				if (seq[1] == 'A')
+					h = shell_history_prev();
+				else if (seq[1] == 'B')
+					h = shell_history_next();
+				if (h != NULL)
+					line_replace(buf, &len, h);
+			}
+			continue;
+		}
+#endif
 
 		buf[len++] = c;
 		shell_echo(c);
