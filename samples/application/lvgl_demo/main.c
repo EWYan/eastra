@@ -23,7 +23,6 @@
 #include <eas/device.h>
 #include <eas/drivers/display.h>
 #include <eas/drivers/gpio.h>
-#include <eas/shell.h>
 #include <eas/sys/printk.h>
 
 #include <generated/dt_devices.h>
@@ -151,14 +150,3 @@ int main(void)
 {
 	return lvgl_start();
 }
-
-static void lvgl_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
-{
-	(void)self;
-	(void)argc;
-	(void)argv;
-
-	lvgl_start();
-}
-
-EAS_SHELL_CMD_ADD(lvgl, lvgl_cmd, "lvgl: LVGL demo on the board panel");

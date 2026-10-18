@@ -10,8 +10,9 @@ config SAMPLE_LOG_DEMO
 	default n
 	help
 	  An application sample: overrides the board's weak main() and
-	  runs the demo sequence at boot; the "logdemo" shell command
-	  stays available for reruns.  Only one application sample may
-	  be linked into an image.
+	  runs the demo sequence at boot -- levels from the main
+	  thread, a workqueue callback and a tick-timer ISR, then a
+	  flood that shows the drop accounting.  Only one application
+	  sample may be linked into an image.
 
 endmenu

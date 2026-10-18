@@ -4,10 +4,10 @@
 
 /**
  * @file
- * @brief "logdemo" shell command -- logging subsystem exercise
+ * @brief Logging subsystem exercise (application sample)
  *
  * Fires messages from every context the subsystem claims to
- * support: the shell thread, a workqueue callback, and a one-shot
+ * support: the main thread, a workqueue callback, and a one-shot
  * tick-timer ISR; then floods the ring to demonstrate that
  * overflow drops (and counts) instead of blocking or corrupting.
  */
@@ -18,7 +18,6 @@
 #include <eas/app.h>
 #include <eas/config.h>
 #include <eas/log.h>
-#include <eas/shell.h>
 #include <eas/sys/printk.h>
 #include <eas/thread.h>
 #include <eas/timer.h>
@@ -48,7 +47,7 @@ static void demo_timer_fn(void *arg)
 
 static void logdemo_run(void)
 {
-	printk("logdemo: levels from the shell thread\n");
+	printk("logdemo: levels from the main thread\n");
 	EAS_LOG_ERR(demo, "error level message (%d)", 1);
 	EAS_LOG_WRN(demo, "warning level message (%d)", 2);
 	EAS_LOG_INF(demo, "info level message (%d)", 3);
@@ -79,22 +78,10 @@ static void logdemo_run(void)
 }
 
 /* Application entry (eas/app.h): overrides the board's weak
- * main() -- runs the demo sequence once with the system up (it
- * sleeps briefly between phases, before the idle loop).  The
- * "logdemo" shell command stays available for reruns. */
+ *  main() -- runs the demo sequence once with the system up (it
+ *  sleeps briefly between phases, before the idle loop). */
 int main(void)
 {
 	logdemo_run();
 	return 0;
 }
-
-static void logdemo_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
-{
-	(void)self;
-	(void)argc;
-	(void)argv;
-
-	logdemo_run();
-}
-
-EAS_SHELL_CMD_ADD(logdemo, logdemo_cmd, "logdemo: logging demo (levels, contexts, flood)");
