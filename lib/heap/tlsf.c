@@ -108,7 +108,14 @@ tlsf_decl int tlsf_ffs(unsigned int word)
 
 tlsf_decl int tlsf_ffs(unsigned int word)
 {
-	return __builtin_ffs(word) - 1;
+	/* __builtin_ffs() itself would do: on targets without a
+	 * count-tail-zeros instruction (e.g. rv64imac, no Zbb) GCC
+	 * emits a call to the libc ffs() instead of expanding it --
+	 * and this freestanding build has none.  The reverse-and-clz
+	 * formulation expands to the same software clz GCC inlines
+	 * for tlsf_fls() below. */
+	const unsigned int reverse = word & (~word + 1);
+	return (32 - __builtin_clz(reverse)) - 1;
 }
 
 #endif
