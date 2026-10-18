@@ -24,6 +24,7 @@
 
 #include <eas/clock.h>
 #include <eas/config.h>
+#include <eas/init.h>
 #include <eas/mm.h>
 #include <eas/msgq.h>
 #include <eas/mutex.h>
@@ -232,3 +233,11 @@ int net_init(void)
 	EAS_LOG_INF(net, "initialized");
 	return 0;
 }
+
+/* SYSTEM-level auto-start (prio 30): first step of the net chain.
+ * The board's NIC facts (e.g. a PHY hard-reset release) register
+ * between this and the late DT phase (eas_dt, prio 50); the
+ * deployment config (net_config_init, prio 60) closes it.  The
+ * net library is CONFIG_NET-gated, so boards without the stack
+ * carry no entry at all. */
+EAS_SYS_INIT(net_init, SYSTEM, 30);

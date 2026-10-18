@@ -23,6 +23,12 @@ eas_library(net
         config.c
     CONFIG NET
     DEPENDS eas_kernel
+    # WHOLE_ARCHIVE: net.c and config.c carry the SYSTEM-level
+    # EAS_SYS_INIT entries of the net chain (net_init prio 30,
+    # net_config_entry prio 60); nothing references those objects
+    # otherwise (config.c's net_config_init lost its board-side
+    # caller when the chain became entry-driven).
+    WHOLE_ARCHIVE
 )
 
 eas_library(net_socket

@@ -17,9 +17,13 @@
 #include <stdint.h>
 
 #include <eas/config.h>
+#include <eas/init.h>
 #include <eas/net/net.h>
 #include <eas/net/net_config.h>
 #include <eas/net/net_if.h>
+#include <eas/sys/printk.h>
+
+#include <generated/dt_devices.h>
 
 /** "a.b.c.d" -> u32, host order (NET_MAKE_IP layout).  Returns 0 on
  *  success, -1 on malformed input. */
@@ -76,3 +80,20 @@ int net_config_init(void)
 	net_if_set_default(iface);
 	return 0;
 }
+
+#ifdef DT_ETH_DEVICE_COUNT
+/* SYSTEM-level auto-start (prio 60): the closing step of the net
+ * chain -- stack init (prio 30), board NIC facts (prio 40), late
+ * DT phase (prio 50), then addresses on the first interface.
+ * Registered only when the board's devicetree actually has a NIC,
+ * so NET-without-NIC builds stay quiet. */
+static int net_config_entry(void)
+{
+	int rc = net_config_init();
+
+	if (rc == 0)
+		printk("[eastra] eth0 up\n");
+	return rc;
+}
+EAS_SYS_INIT(net_config_entry, SYSTEM, 60);
+#endif
