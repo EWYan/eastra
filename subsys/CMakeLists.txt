@@ -4,6 +4,7 @@
 
 add_subdirectory(console)
 add_subdirectory(shell)
+add_subdirectory(log)
 add_subdirectory(net)
 add_subdirectory(input)
 add_subdirectory(sd)

@@ -36,12 +36,14 @@
 #include <eas/device.h>
 #include <eas/drivers/display.h>
 #include <eas/drivers/gpio.h>
+#include <eas/log.h>
 #include <eas/drivers/stm32f4_rcc.h>
-#include <eas/sys/printk.h>
 #include <eas/thread.h>
 #include <sys_io.h>
 
 #include "fsmc_lcd_stm32_prv.h"
+
+EAS_LOG_REGISTER(lcd, CONFIG_DISPLAY_FSMC_STM32_LOG_LEVEL);
 
 /* ---------------- controller IDs ----------------------------------- */
 
@@ -458,10 +460,10 @@ int fsmc_lcd_device_init(struct device *dev)
 		 * docs; fall back to bringing that up blind rather
 		 * than declaring the panel absent. */
 		if (lcd_probe_read4(d, 0xD3) == 0x0000u) {
-			printk("lcd: id unreadable, assuming NT35510\n");
+			EAS_LOG_WRN(lcd, "id unreadable, assuming NT35510");
 			d->id = LCD_ID_NT35510;
 		} else {
-			printk("lcd: unsupported controller id 0x%04x\n", d->id);
+			EAS_LOG_ERR(lcd, "unsupported controller id 0x%04x", d->id);
 			return -ENODEV;
 		}
 	}

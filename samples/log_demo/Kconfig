@@ -1,0 +1,17 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+menu "Log demo sample"
+
+config SAMPLE_LOG_DEMO
+	bool "Logging subsystem demo"
+	depends on LOG
+	default n
+	help
+	  Exercises the logging subsystem from every context: shell
+	  thread, workqueue callback and a tick-timer ISR, plus a
+	  flood that shows the drop accounting.  Shell command
+	  "logdemo".
+
+endmenu

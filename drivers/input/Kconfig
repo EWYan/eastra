@@ -47,3 +47,12 @@ config GT9XXX_POLL_MS
 	  at its own (higher) rate; this is how often the status
 	  register is polled over I2C.
 
+config GT9XXX_LOG_LEVEL
+	int "GT9xxx driver maximum log level"
+	range 0 4
+	default 3
+	depends on GT9XXX && LOG
+	help
+	  Compile-time ceiling for the gt9 log module (0 off, 1 err,
+	  2 wrn, 3 inf, 4 dbg).
+

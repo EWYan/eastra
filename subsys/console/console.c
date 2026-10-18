@@ -21,6 +21,7 @@
 #include <eas/config.h>
 #include <eas/console.h>
 #include <eas/device.h>
+#include <eas/mutex.h>
 #include <eas/stream.h>
 
 static struct uart_stream console_stream;
@@ -28,12 +29,34 @@ static struct uart_stream console_stream;
 static uint8_t console_rxbuf[CONFIG_CONSOLE_RX_BUFSIZE];
 static uint8_t console_txbuf[CONFIG_CONSOLE_TX_BUFSIZE];
 
+/* Serializes whole output lines between printk's polled UART
+ * path and console_write()'s TX-ring path (see console.h). */
+static struct eas_mutex console_line_mu;
+static bool console_line_mu_ready;
+
+void console_line_lock(void)
+{
+	if (console_line_mu_ready)
+		eas_mutex_lock(&console_line_mu, EAS_MUTEX_WAIT_FOREVER);
+}
+
+void console_line_unlock(void)
+{
+	if (console_line_mu_ready)
+		eas_mutex_unlock(&console_line_mu);
+}
+
 int console_init(const struct device *uart_dev)
 {
 	if (uart_dev == NULL)
 		return -EINVAL;
 
-	int ret = stream_init(&console_stream, uart_dev);
+	int ret = eas_mutex_init(&console_line_mu);
+
+	if (ret == 0)
+		console_line_mu_ready = true;
+
+	ret = stream_init(&console_stream, uart_dev);
 	if (ret != 0)
 		return ret;
 

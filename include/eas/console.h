@@ -24,6 +24,16 @@ ssize_t console_poll(void *buf, size_t size);
 
 ssize_t console_write(void *buf, size_t size);
 
+/** Line-level output serialization.  printk() writes through the
+ *  polled UART path, console_write() through the TX ring; without
+ *  a shared lock the two interleave mid-line on the wire.  Whole
+ *  logical lines (a printk call, a log line) hold this mutex so
+ *  concurrent writers stay line-atomic.  ISR context must NOT
+ *  take it (a mutex from an ISR is illegal -- fault output
+ *  interleaves and that is accepted). */
+void console_line_lock(void);
+void console_line_unlock(void);
+
 #ifdef __cplusplus
 }
 #endif

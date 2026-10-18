@@ -26,4 +26,13 @@ config DISPLAY_FSMC_STM32
 	  controller is probed at init; panels outside the supported
 	  ID set are rejected with -ENODEV.
 
+config DISPLAY_FSMC_STM32_LOG_LEVEL
+	int "FSMC LCD driver maximum log level"
+	range 0 4
+	default 3
+	depends on DISPLAY_FSMC_STM32 && LOG
+	help
+	  Compile-time ceiling for the lcd log module (0 off, 1 err,
+	  2 wrn, 3 inf, 4 dbg).
+
 endmenu

@@ -173,6 +173,14 @@ EAS_SHELL_CMD_ADD(help, shell_cmd_help, "list registered commands");
 
 void eas_shell_init(void)
 {
+#ifdef CONFIG_LOG
+	/* The logging drain thread rides along with the shell: both
+	 * live on the console, and the shell starts after the console
+	 * and scheduler are up (board main_entry context). */
+	extern void eas_log_init(void);
+
+	eas_log_init();
+#endif
 	eas_thread_create(&eas_shell_thread, "shell", EAS_THREAD_PRIO_SHELL, eas_shell_stack,
 			  sizeof(eas_shell_stack), shell_entry, NULL);
 }

@@ -4,6 +4,7 @@
 
 #include <eas/sys/printk.h>
 #include <eas/arch.h>
+#include <eas/console.h>
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -635,7 +636,18 @@ void vprintk(const char *format, va_list args)
 void printk(const char *format, ...)
 {
 	va_list args;
+
+	/* Whole-line serialization against the log drain thread's
+	 * console writes (see console.h); ISR-context callers (the
+	 * fault reporter) skip the mutex -- their output may
+	 * interleave, which is accepted for panic paths. */
+	bool locked = !arch_in_isr();
+
+	if (locked)
+		console_line_lock();
 	va_start(args, format);
 	vprintk(format, args);
 	va_end(args);
+	if (locked)
+		console_line_unlock();
 }

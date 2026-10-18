@@ -1,0 +1,65 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+# Logging subsystem configuration
+#
+
+menu "Logging"
+
+config LOG
+	bool "Structured logging subsystem"
+	default y
+	help
+	  Levelled, module-tagged, deferred logging (include/eas/log.h).
+	  Messages are pre-formatted into a byte ring and written to
+	  the backend by a low-priority drain thread: log calls never
+	  block and are safe from ISRs and workqueue callbacks.  When
+	  the ring fills, messages are dropped and the loss is
+	  reported (logging must never back-pressure the system).
+	  printk() remains for early boot and panic paths.
+
+if LOG
+
+config LOG_DEFAULT_LEVEL
+	int "Default compile-time module level"
+	range 0 4
+	default 3
+	help
+	  The level modules get when they register with
+	  CONFIG_LOG_DEFAULT_LEVEL instead of their own knob: 0 off,
+	  1 err, 2 wrn, 3 inf, 4 dbg.
+
+config LOG_BUFFER_SIZE
+	int "Message ring size in bytes"
+	default 2048
+	range 256 16384
+	help
+	  Pre-formatted messages queue here between the emitting
+	  context and the drain thread.  Overflow drops messages and
+	  counts them.
+
+config LOG_THREAD_STACK
+	int "Drain thread stack in bytes"
+	default 1024
+
+config LOG_MAX_MODULES
+	int "Maximum tracked log modules"
+	default 16
+	range 4 64
+	help
+	  "log list" walks a write-once registration pool of this
+	  size; modules beyond it still log, they just do not appear
+	  in the listing.
+
+config LOG_MAX_LINE
+	int "Maximum formatted message length"
+	default 128
+	range 64 512
+	help
+	  Messages longer than this are truncated at the call site
+	  (the formatting buffer lives on the caller's stack, so
+	  keep this modest for ISR callers).
+
+endif # LOG
+
+endmenu

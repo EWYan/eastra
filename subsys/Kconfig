@@ -6,6 +6,7 @@
 
 source "subsys/console/Kconfig"
 source "subsys/shell/Kconfig"
+source "subsys/log/Kconfig"
 source "subsys/net/Kconfig"
 source "subsys/input/Kconfig"
 source "subsys/sd/Kconfig"

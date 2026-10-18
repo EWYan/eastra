@@ -37,11 +37,13 @@
 #include <eas/drivers/gpio.h>
 #include <eas/drivers/i2c.h>
 #include <eas/input.h>
-#include <eas/sys/printk.h>
+#include <eas/log.h>
 #include <eas/thread.h>
 #include <eas/work.h>
 
 #include "gt9xxx_prv.h"
+
+EAS_LOG_REGISTER(gt9, CONFIG_GT9XXX_LOG_LEVEL);
 
 /* Register map (16-bit addresses, big endian on the wire). */
 #define GT9XXX_REG_CTRL   0x8040u /* 0x02 = soft reset               */
@@ -160,7 +162,7 @@ static void gt9xxx_scan(void *arg)
 			d->bus_fails = 0;
 			d->contact = false;
 			d->press_seen = false;
-			printk("gt9: bus wedged, resetting controller\n");
+			EAS_LOG_WRN(gt9, "bus wedged, resetting controller");
 			gt9xxx_reset_sequence(dev);
 			gt9xxx_report(dev, false, 0, 0);
 			eas_dwork_schedule(&d->dwork, cfg->poll_ms);
@@ -296,7 +298,7 @@ int gt9xxx_device_init(struct device *dev)
 	uint8_t pid[4];
 
 	if (gt9xxx_read(dev, GT9XXX_REG_PID, pid, sizeof(pid)) != 0) {
-		printk("gt9xxx: no response on i2c addr 0x%02x\n", cfg->addr);
+		EAS_LOG_ERR(gt9, "no response on i2c addr 0x%02x", cfg->addr);
 		return -ENODEV;
 	}
 	bool pid_ok = true;
@@ -305,8 +307,8 @@ int gt9xxx_device_init(struct device *dev)
 		if (pid[i] < '0' || pid[i] > '9')
 			pid_ok = false;
 	if (!pid_ok) {
-		printk("gt9xxx: bad product id %02x %02x %02x %02x\n", pid[0], pid[1], pid[2],
-		       pid[3]);
+		EAS_LOG_ERR(gt9, "bad product id %02x %02x %02x %02x", pid[0], pid[1], pid[2],
+			    pid[3]);
 		return -ENODEV;
 	}
 
