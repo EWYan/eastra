@@ -66,7 +66,7 @@ python C:\repos\easproject\eastra\scripts\external\repos.py `
 ```powershell
 cmake -S C:\repos\easproject\eastra -B C:\repos\easproject\build\nrf5340dk `
       -DBOARD=nrf5340dk -GNinja -DMANIFEST=C:\repos\easproject\manifest.yaml `
-      -DMODULES="samples/bluetooth/bleprph"
+      -DMODULES="samples/application/bleprph"
 cmake --build C:\repos\easproject\build\nrf5340dk
 ```
 
@@ -91,7 +91,7 @@ cd C:\repos\ncs\v3.4.1
 
 ```powershell
 cd C:\repos\easproject
-cmake -B build/nrf5340dk -DBOARD=nrf5340dk -GNinja -DMODULES="samples/bluetooth/bleprph"
+cmake -B build/nrf5340dk -DBOARD=nrf5340dk -GNinja -DMODULES="samples/application/bleprph"
 cmake --build build/nrf5340dk
 ```
 
@@ -99,7 +99,7 @@ cmake --build build/nrf5340dk
 
 要点：
 
-- `-DMODULES="samples/bluetooth/bleprph"` 引入蓝牙外设示例（`bt` shell 命令；
+- `-DMODULES="samples/application/bleprph"` 引入蓝牙外设示例（`bt` shell 命令；
   示例的 `prj.conf` 会自动打开 `CONFIG_BLUETOOTH=y`）
 - 打开蓝牙后链接脚本自动把内核 RAM 收缩到 `0x20070000`（共享内存下方），
   不开蓝牙则恢复完整 512 KB —— 无需手工调整
@@ -327,5 +327,5 @@ $ bt info
 | `subsys/bluetooth/nimble/bt_eas.c` | 生命周期：`nimble_port_init/run` |
 | `boards/nrf5340dk/system.c` | 共享时钟（LFCLK SYNTH + 32M 晶振）+ SPU EXTDOMAIN（net core 运行前提） |
 | `drivers/mailbox/mailbox_nrf5340.c` | nRF5340 IPC 门铃驱动（DT 节点 `nordic,nrf-ipc`，实现通用 mailbox API）+ `mailbox_release_peer()` 释放 net core |
-| `samples/bluetooth/bleprph/` | 蓝牙外设示例（`bt` shell 命令，自动广播） |
+| `samples/application/bleprph/` | 蓝牙外设示例（`bt` shell 命令，自动广播） |
 | NCS: `zephyr/samples/bluetooth/hci_ipc` | net core controller 固件 |

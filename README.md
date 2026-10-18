@@ -118,17 +118,45 @@ UDP TX, ~40 Mbit/s UDP RX (flood), zero-corruption delivery.
 
 ## Samples and tests
 
-- `samples/`: `blink` (LED), `audio` (codec + I2S tone / mic record /
-  SRAM self-test), `button` (gpio-keys via the input event bus),
-  `ping` (ICMP echo).
+- `samples/application/`: application samples -- each overrides
+  the board's weak `main()` (eas/app.h) and self-starts at boot:
+  `blink` (LED), `log_demo` (logging sequence), `lvgl_demo` (UI),
+  `bleprph` (BLE peripheral advertising).
+  At most ONE may be linked into an image (a second one fails the
+  link with a duplicate main); build one standalone
+  (`cmake -S samples/application/blink -B build/blink
+  -DBOARD=<board>`) or select it with
+  `-DMODULES=samples/application/blink`.
+- `samples/commands/`: command-driven system demos (`adc`, `audio`,
+  `button`, `ping`, `pwm`, ...) --
+  batchable, `-DMODULES=samples/commands` takes the whole group.
+  Every sample is dual-mode: its own build entry or a MODULES
+  entry like any other.
 - `test/host/`: kernel data-structure unit tests under CTest, no
   toolchain or QEMU needed.
 - `test/target/`: on-device suites -- `test_kernel` (scheduler/IPC),
   `test_net` (nbuf/routing unit tests + `test_udp`/`test_tcp`
-  on-wire runs + `netstress` UDP tx/rx/echo) and `test_periph`
+  on-wire runs + `socktcp`/`sockudp`/`sockpoll` socket-layer runs +
+  `netstress` UDP tx/rx/echo) and `test_periph`
   (gpio/i2c/spi).  PC-side peers live in `scripts/`:
   `test_net_helper.py` (`--board-ip` for real hardware),
   `netstress_helper.py`.
+
+## Boot-time initialization (EAS_SYS_INIT)
+
+Non-driver code registers into the boot sequence with
+`EAS_SYS_INIT(fn, level, prio)` (include/eas/init.h): a linker-section
+entry, gathered per level and run at the fixed points -- EARLY
+(eas_boot, after the board, no services), PRE_SCHED (kernel objects
+up, scheduler not yet), SYSTEM (main thread, after the shell:
+subsystems needing thread context; the whole net chain lives here,
+prio 30/40/50/60 = stack / board NIC facts / late DT phase /
+ deployment config) and APP (right before `main()` -- module
+ auto-starts; N entries may coexist).  Driver instances keep the
+devicetree-generated bring-up (dt_init_early/dt_init_late, phandle
+dependency order).  The application entry is `int main(void)`
+(eas/app.h): the board's main thread calls it last, a linked app
+overrides the weak default (WHOLE_ARCHIVE library required).
 
 ## Getting started
 
@@ -160,7 +188,7 @@ which samples ship in the image is app config, selected with
 
 ```
 cmake -B build/stm32f407zg-explorer -DBOARD=stm32f407zg-explorer ^
-      -DMODULES="samples/audio;samples/blink" -GNinja
+      -DMODULES="samples/commands/audio;samples/application/blink" -GNinja
 cmake --build build/stm32f407zg-explorer
 cmake --build build/stm32f407zg-explorer --target flash   # OpenOCD + ST-Link
 ```

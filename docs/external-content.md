@@ -99,7 +99,7 @@ cmake --build build/ble_demo
 
 ```powershell
 cmake -S eastra -B build/nrf5340dk -DBOARD=nrf5340dk -GNinja `
-      -DMANIFEST=C:/repos/easproject/manifest.yaml -DMODULES="samples/bluetooth/bleprph"
+      -DMANIFEST=C:/repos/easproject/manifest.yaml -DMODULES="samples/application/bleprph"
 ```
 
 ## 框架侧构件（eastra 内，供查阅）

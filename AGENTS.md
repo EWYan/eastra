@@ -66,16 +66,55 @@ facts only (RAM, IRQ lines, which drivers the board wires up).
 What ships on top -- samples, business features -- is app config:
 
     cmake -B build/stm32f407zg-explorer -DBOARD=stm32f407zg-explorer \
-        -DMODULES="samples/audio;samples/blink"
+        -DMODULES="samples/commands/audio;samples/application/blink"
 
 Each MODULES entry is a directory (its prj.conf merges over the seed)
 or a .config fragment file; later entries win.  Samples live in
-`samples/<name>/` (Kconfig + CMakeLists.txt + a self-enabling
+`samples/<group>/<name>/` (Kconfig + CMakeLists.txt + a self-enabling
 prj.conf) and are picked up automatically: the directory name maps
-to the gating symbol `CONFIG_SAMPLE_<NAME>` and samples/Kconfig
-osources `samples/*/Kconfig`.  Fragments re-apply on every
-regeneration and pin their symbols over menuconfig edits -- change
-the fragment, not the .config.
+to the gating symbol `CONFIG_SAMPLE_<NAME>`.  Fragments re-apply on
+every regeneration and pin their symbols over menuconfig edits --
+change the fragment, not the .config.
+
+Sample groups (`samples/application/` vs `samples/commands/`):
+- `application/` samples override the board's weak `main()`
+  (eas/app.h) and self-start at boot -- **at most one** may be
+  linked per image (a second fails the link with a duplicate
+  main); select one explicitly, never group-expand this dir.
+- `system/` samples are command-driven demos, batchable --
+  `-DMODULES=samples/commands` takes the whole group.
+
+Every sample CMakeLists is dual-mode: its own build entry
+(`cmake -S samples/<group>/<name> -B build/<name> -DBOARD=<board>`;
+third-party-dependent ones -- bluetooth, fs, lvgl_demo -- also need
+`-DMANIFEST`) or a MODULES entry like any other.
+
+## Boot init (EAS_SYS_INIT) and the application main()
+
+`EAS_SYS_INIT(fn, level, prio)` (include/eas/init.h) registers a
+non-driver init into the boot sequence via a linker section; prio
+is a decimal literal 0-999 (no leading zeros -- it is stringified
+into the section name for SORT).  Levels and their fixed points:
+
+- EARLY: eas_boot(), right after eas_board_init() -- console up, no
+  heap, no kernel objects.
+- PRE_SCHED: after eas_kernel_init(), scheduler not running.
+- SYSTEM: main thread after the shell; the net chain is four
+  entries -- net stack (30), board NIC facts (40, e.g. the STM32
+  PHY release), dt_init_late (50, bridge emitted by gen_dt.py),
+  deployment config (60).
+- APP: right before main(); module auto-starts; N entries coexist.
+
+Drivers do NOT use EAS_SYS_INIT: DT instances keep the generated
+dt_init_early()/dt_init_late() bring-up (phandle dependency order).
+
+`int main(void)` (include/eas/app.h) is THE application entry: the
+board's main thread calls it after the shell, networking and APP
+entries; returning does not exit the system.  A linked app overrides
+the board's weak default -- the library carrying the strong
+definition MUST be WHOLE_ARCHIVE, or the weak default wins
+silently.  Any library carrying EAS_SYS_INIT entries needs
+WHOLE_ARCHIVE too (nothing references the entry objects).
 
 ## Commit policy
 
