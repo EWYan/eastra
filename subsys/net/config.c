@@ -18,12 +18,14 @@
 
 #include <eas/config.h>
 #include <eas/init.h>
+#include <eas/log.h>
 #include <eas/net/net.h>
 #include <eas/net/net_config.h>
 #include <eas/net/net_if.h>
-#include <eas/sys/printk.h>
 
 #include <generated/dt_devices.h>
+
+EAS_LOG_MODULE_DECLARE(net);
 
 /** "a.b.c.d" -> u32, host order (NET_MAKE_IP layout).  Returns 0 on
  *  success, -1 on malformed input. */
@@ -92,7 +94,7 @@ static int net_config_entry(void)
 	int rc = net_config_init();
 
 	if (rc == 0)
-		printk("[eastra] eth0 up\n");
+		EAS_LOG_INF(net, "eth0 up");
 	return rc;
 }
 EAS_SYS_INIT(net_config_entry, SYSTEM, 60);

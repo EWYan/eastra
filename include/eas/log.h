@@ -81,6 +81,28 @@ struct eas_log_module {
 		.compile_level = (comp_level),                                       \
 	}
 
+/**
+ * @brief Define a log module shared across translation units.
+ *
+ * Like @ref EAS_LOG_REGISTER, but the module object has external
+ * linkage so sibling files (e.g. other TUs of the same subsystem)
+ * can log through it after @ref EAS_LOG_MODULE_DECLARE -- one
+ * name, one runtime-level filter, one entry in "log list".
+ * Define once, in the owning TU.
+ */
+#define EAS_LOG_MODULE_DEFINE(mod, comp_level)        \
+	struct eas_log_module __eas_log_mod_##mod = { \
+		.name = #mod,                         \
+		.runtime_level = (comp_level),        \
+		.compile_level = (comp_level),        \
+	}
+
+/**
+ * @brief Use a module defined with @ref EAS_LOG_MODULE_DEFINE in
+ *        another translation unit.
+ */
+#define EAS_LOG_MODULE_DECLARE(mod) extern struct eas_log_module __eas_log_mod_##mod
+
 /* Internal: the emit entry point (log.c). */
 void eas_log_emit(struct eas_log_module *mod, unsigned int level, const char *fmt, ...)
 	__attribute__((format(printf, 3, 4)));

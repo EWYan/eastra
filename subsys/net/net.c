@@ -48,7 +48,9 @@
 #include <generated/dt_devices.h>
 #include <eas/log.h>
 
-EAS_LOG_REGISTER(net, CONFIG_NET_LOG_LEVEL);
+/* Shared across the net TUs (config.c declares it): one module,
+ * one runtime filter. */
+EAS_LOG_MODULE_DEFINE(net, CONFIG_NET_LOG_LEVEL);
 
 /* ---- Core lock ----------------------------------------------------------*/
 
