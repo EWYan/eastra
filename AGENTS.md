@@ -80,14 +80,15 @@ Sample groups (`samples/application/` vs `samples/commands/`):
 - `application/` samples override the board's weak `main()`
   (eas/app.h) and self-start at boot -- **at most one** may be
   linked per image (a second fails the link with a duplicate
-  main); select one explicitly, never group-expand this dir.
-- `system/` samples are command-driven demos, batchable --
-  `-DMODULES=samples/commands` takes the whole group.
+  main); dual-mode (own build entry or a MODULES entry), but
+  always selected one at a time, never group-expanded.
+- `commands/` samples are command-driven demos, modules only
+  (their CMakeLists is a bare eas_library() registration) --
+  `-DMODULES=samples/commands` takes the whole group, and a
+  single one rides along from an application entry the same way.
 
-Every sample CMakeLists is dual-mode: its own build entry
-(`cmake -S samples/<group>/<name> -B build/<name> -DBOARD=<board>`;
-third-party-dependent ones -- bluetooth, fs, lvgl_demo -- also need
-`-DMANIFEST`) or a MODULES entry like any other.
+Third-party-dependent samples (bleprph, fs, lvgl_demo) need
+`-DMANIFEST` when built as standalone entries.
 
 ## Boot init (EAS_SYS_INIT) and the application main()
 

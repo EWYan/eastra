@@ -123,15 +123,16 @@ UDP TX, ~40 Mbit/s UDP RX (flood), zero-corruption delivery.
   `log_demo` (logging sequence), `lvgl_demo` (UI),
   `bleprph` (BLE peripheral advertising).
   At most ONE may be linked into an image (a second one fails the
-  link with a duplicate main); build one standalone
+  link with a duplicate main): build one standalone
   (`cmake -S samples/application/log_demo -B build/log_demo
-  -DBOARD=<board>`) -- application samples are build entries
-  only, they cannot ride along as modules.
+  -DBOARD=<board>`) or select it with
+  `-DMODULES=samples/application/log_demo` -- never group-expand
+  this directory.
 - `samples/commands/`: command-driven system demos (`blink`,
-  `adc`, `audio`, `button`, `ping`, `pwm`, ...) --
-  batchable, `-DMODULES=samples/commands` takes the whole group.
-  Every sample is dual-mode: its own build entry or a MODULES
-  entry like any other.
+  `adc`, `audio`, `button`, `ping`, `pwm`, ...) -- modules only:
+  `-DMODULES=samples/commands` takes the whole group, and a
+  single one rides along from an application entry the same way;
+  configuring one as a build entry is a configure-time error.
 - `test/host/`: kernel data-structure unit tests under CTest, no
   toolchain or QEMU needed.
 - `test/target/`: on-device suites -- `test_kernel` (scheduler/IPC),
