@@ -228,6 +228,10 @@ def main():
         if app_dir is not None:
             cmd = ["cmake", "-S", app_dir, "-B", build_dir,
                    f"-DBOARD={board}", "-GNinja"]
+            # An entry outside this checkout has no relative path to
+            # the platform: hand find_package(Eas) the hint directly.
+            if not app_dir.is_relative_to(REPO_ROOT):
+                cmd.append(f"-DEAS_BASE={REPO_ROOT}")
         else:
             cmd = ["cmake", "-B", build_dir, f"-DBOARD={board}", "-GNinja"]
         if ns.ext:
