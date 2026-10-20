@@ -155,6 +155,22 @@ static void idle_entry(void *arg)
 
 /* ---- Tick ----------------------------------------------------------------*/
 
+/* Windowed CPU-load accounting: every tick is charged to the idle
+ * thread (idle) or to whoever else is running (busy); after a
+ * one-second window the busy share becomes eas_cpu_load_pct()'s
+ * answer.  The tick ISR is the only writer; readers sample the
+ * snapshot, which is word-atomic. */
+#define LOAD_WINDOW_TICKS CONFIG_TICKS_PER_SEC
+
+static unsigned int g_load_ticks;
+static unsigned int g_load_idle_ticks;
+static unsigned int g_load_busy_pct;
+
+unsigned int eas_cpu_load_pct(void)
+{
+	return g_load_busy_pct;
+}
+
 /* Per-tick delay-list processing, called straight from the kernel
  * clock ISR (clock.c).  Formerly this ran through a 1-tick
  * self-rearming ktimer, which cost every tick two timer-list
@@ -164,6 +180,20 @@ void ksched_tick(void)
 	struct mlist_node *pos;
 	struct mlist_node *tmp;
 	bool switch_required = false;
+
+	/* CPU-load accounting: a tick spent in the idle thread means
+	 * nothing was ready. */
+	if (g_current_thread != NULL) {
+		g_load_ticks++;
+		if (g_current_thread == g_idle_thread)
+			g_load_idle_ticks++;
+		if (g_load_ticks >= LOAD_WINDOW_TICKS) {
+			g_load_busy_pct = ((LOAD_WINDOW_TICKS - g_load_idle_ticks)
+					   * 100u) / LOAD_WINDOW_TICKS;
+			g_load_ticks = 0;
+			g_load_idle_ticks = 0;
+		}
+	}
 
 #ifdef CONFIG_SCHED_RR
 	/* Equal-priority time slicing: charge the running thread one

@@ -95,6 +95,15 @@ void eas_board_init(void);
 void eas_board_main(void);
 
 /**
+ * @brief CPU load over the last accounting window.
+ *
+ * Every tick is charged to the idle thread or to whoever else is
+ * running; the returned percentage is the busy share of the last
+ * full one-second window (0 before the first window completes).
+ */
+unsigned int eas_cpu_load_pct(void);
+
+/**
  * @brief Enter the scheduler and start the first thread.
  *
  * Picks the highest-priority ready thread and performs the first
