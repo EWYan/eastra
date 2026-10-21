@@ -44,5 +44,4 @@ void eas_board_init(void)
 	printk("\n[eastra] qemu_arm64 boot\n");
 
 	/* Interrupt-driven console stream on top of the UART. */
-	console_init(DT_CONSOLE);
 }

@@ -88,6 +88,4 @@ void eas_board_init(void)
 	DT_USART2_INIT();
 	uart_console_set(DT_CONSOLE);
 	printk("\n[eastra] qemu_b-l475 boot\n");
-
-	console_init(DT_CONSOLE);
 }

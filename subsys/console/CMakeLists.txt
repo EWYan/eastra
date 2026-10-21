@@ -8,4 +8,8 @@ eas_library(eas_console
         stream.c
     CONFIG CONSOLE
     DEPENDS eas_serial
+    # WHOLE_ARCHIVE: console.c carries the EARLY-level EAS_SYS_INIT
+    # entry (the boards no longer call console_init by hand, so
+    # nothing anchors the object).
+    WHOLE_ARCHIVE
 )

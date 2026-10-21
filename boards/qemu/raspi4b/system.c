@@ -40,6 +40,4 @@ void eas_board_init(void)
 	DT_I2C0_INIT();
 	DT_I2C1_INIT();
 	DT_SPI0_INIT();
-
-	console_init(DT_CONSOLE);
 }

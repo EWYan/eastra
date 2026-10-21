@@ -167,15 +167,14 @@ static void board_phy_reset_assert(void)
 
 void eas_board_init(void)
 {
-	int dt_ret;
-
 	clock_init();
 
 	/* Ethernet init is "late" (declared in the driver's DT
-	 * template): dt_init_early() skips it, and board_eth_init()
-	 * (main.c) runs dt_init_late() in thread context -- the PHY
-	 * reset release and the net_if registration must happen
-	 * first.  The PHY stays held in reset until then. */
+	 * template): dt_init_early() skips it, and the SYSTEM-level
+	 * entry (main.c prio 40/50) runs it in thread context --
+	 * the PHY reset release and the net_if registration must
+	 * happen after the net stack.  The PHY stays held in reset
+	 * until then. */
 #ifdef CONFIG_ETH_STM32
 	board_phy_reset_assert();
 #endif
@@ -186,29 +185,12 @@ void eas_board_init(void)
 	 * exceptions re-apply their own groups -- eth owns the RMII
 	 * ordering inside its init, the SD-slot hosts trade the pins
 	 * per session. */
-	dt_ret = pinctrl_apply_all();
+	pinctrl_apply_all();
 
-	/* Every early-phase DT instance, dependencies first: the
-	 * generator orders by the phandle edges each template
-	 * declared, so the DMA controllers init before the UART/I2S
-	 * that reference them, the soft-I2C bus before the ES8388
-	 * codec, and the codec + I2S port before the sound card.
-	 * Drivers own their RCC gates.  Every instance runs even when
-	 * one fails; dt_ret keeps the first error (the root cause,
-	 * since providers init first) for after the console exists. */
-	{
-		int rc = dt_init_early();
-
-		if (dt_ret == 0)
-			dt_ret = rc;
-	}
-
-	/* Console path on top of the (already inited) console device:
-	 * USART1 on PA9/PA10 (AF7) via the onboard CH340 USB-serial
-	 * bridge through the P6 jumpers. */
+	/* Pull up just the console UART for the boot banner (polled
+	 * output); the full DT early batch and the console subsystem
+	 * arrive as EARLY-level EAS_SYS_INIT entries (prio 0/10). */
+	DT_USART1_INIT();
 	uart_console_set(DT_CONSOLE);
 	printk("\n[eastra] stm32f407zg-explorer boot\n");
-	if (dt_ret != 0)
-		printk("[eastra] device init failed: %d\n", dt_ret);
-	console_init(DT_CONSOLE);
 }

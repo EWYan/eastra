@@ -40,6 +40,4 @@ void eas_board_init(void)
 	arch_putc('\n');
 	for (const char *p = "[eastra] qemu_riscv32 boot\n"; *p; p++)
 		arch_putc(*p);
-
-	console_init(DT_CONSOLE);
 }

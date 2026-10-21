@@ -143,22 +143,12 @@ static void clock_init(void)
 
 void eas_board_init(void)
 {
-	int dt_ret;
-
 	clock_init();
 
-	/* Every early-phase DT instance, dependencies first: the
-	 * UARTE (pins muxed, RX armed, ISR registered) is the only
-	 * one this board has.  dt_ret keeps the first error for
-	 * after the console exists. */
-	dt_ret = dt_init_early();
-
-	/* Console path on top of the (already inited) console device:
-	 * UARTE0 on P0.20/P0.22 via the interface MCU's VCOM
-	 * USB-serial port. */
+	/* Pull up just the console UART for the boot banner (polled
+	 * output); the full DT early batch and the console subsystem
+	 * arrive as EARLY-level EAS_SYS_INIT entries (prio 0/10). */
+	DT_ALIAS_SERIAL0_INIT();
 	uart_console_set(DT_CONSOLE);
 	printk("\n[eastra] nrf5340dk boot (armv8-m, 128 MHz)\n");
-	if (dt_ret != 0)
-		printk("[eastra] device init failed: %d\n", dt_ret);
-	console_init(DT_CONSOLE);
 }

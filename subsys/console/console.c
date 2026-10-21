@@ -21,8 +21,11 @@
 #include <eas/config.h>
 #include <eas/console.h>
 #include <eas/device.h>
+#include <eas/init.h>
 #include <eas/mutex.h>
 #include <eas/stream.h>
+
+#include <generated/dt_devices.h>
 
 static struct uart_stream console_stream;
 
@@ -96,3 +99,14 @@ ssize_t console_write(void *buf, size_t size)
 {
 	return stream_write(&console_stream, buf, size);
 }
+
+/* EARLY-level auto-start (prio 10): after dt_init_early (prio 0)
+ * has brought up every early DT instance -- including the console
+ * UART -- wire the console subsystem (mutex, ring buffers, the
+ * interrupt-driven RX/TX path) on top.  The boards used to call
+ * this by hand at the end of eas_board_init(). */
+static int console_early_init(void)
+{
+	return console_init(DT_CONSOLE);
+}
+EAS_SYS_INIT(console_early_init, EARLY, 10);
