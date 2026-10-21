@@ -1,0 +1,54 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+menu "LVGL studio application"
+
+config SAMPLE_LVGL_STUDIO
+	bool "LVGL studio: clock, touch recorder, hardware controls"
+	depends on LVGL
+	default n
+	help
+	  A rich touch application for the ALIENTEK Explorer panel:
+	  a software clock with a seconds ring and a settable date,
+	  a touch-controlled microphone recorder with a live level
+	  meter and playback, and a hardware controls page (the two
+	  user LEDs, and a DAC slider wired to DAC1_OUT1/PA4).  The
+	  dashboard arc gauges read the board potentiometer (PA5)
+	  live, and the clock syncs to the PC over SNTP.
+
+config SAMPLE_LVGL_STUDIO_SNTP
+	bool "Sync the clock over SNTP"
+	depends on SAMPLE_LVGL_STUDIO && NET_SOCKET
+	default y
+	help
+	  The worker periodically queries an SNTP server over UDP/123
+	  and sets the software clock from the answer.  Start the PC
+	  peer with: python apps/lvgl_studio/sntp_server.py
+
+config SAMPLE_LVGL_STUDIO_SNTP_SERVER
+	string "SNTP server address (a.b.c.d)"
+	default "192.168.1.100"
+	depends on SAMPLE_LVGL_STUDIO_SNTP
+	help
+	  The direct-cable PC's address.  The board itself is
+	  192.168.1.10 (board defconfig).
+
+config SAMPLE_LVGL_STUDIO_SNTP_PORT
+	int "SNTP server UDP port"
+	default 123
+	depends on SAMPLE_LVGL_STUDIO_SNTP
+	help
+	  123 is the standard NTP port.  On a PC where the Windows
+	  Time service already holds udp/123, run sntp_server.py on
+	  an unprivileged port (e.g. 8123) and set that here.
+
+config SAMPLE_LVGL_STUDIO_SNTP_TZ_HOURS
+	int "Local timezone offset from UTC (hours)"
+	default 8
+	depends on SAMPLE_LVGL_STUDIO_SNTP
+	help
+	  SNTP answers in UTC; this offset is added before the
+	  software clock is set.
+
+endmenu

@@ -1,0 +1,793 @@
+/*
+ * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ */
+
+/**
+ * @file
+ * @brief LVGL studio -- a rich touch application for the Explorer panel
+ *
+ * Three touch pages on the 800x480 panel (top buttons switch):
+ *
+ *   Clock     big software clock with a seconds ring, a settable
+ *             date (no battery-backed RTC on this board, so the
+ *             time starts at 00:00:00 and runs on the kernel tick),
+ *             and two arc gauges -- the board potentiometer (PA5)
+ *             read live by the worker thread, plus an animated
+ *             fake load.
+ *   Recorder  touch-controlled microphone recording through the
+ *             ES8388 codec / I2S2ext capture path: tap REC to take
+ *             up to 5 s (a live level meter rides the capture
+ *             interrupts), PLAY echoes it out of the speaker.
+ *   Controls  the two user LEDs behind switches, and a slider
+ *             driving DAC1_OUT1 (PA4) from 0 to 3300 mV.
+ *
+ * Threading: the LVGL port runs its own thread; a "studio" worker
+ * thread owns the slow/blocking hardware work (audio open/capture/
+ * playback, ADC polling).  The two sides meet only through small
+ * volatile fields -- UI events set request flags, the worker
+ * updates progress/level, and a 100 ms lv_timer paints them.
+ */
+
+#include <errno.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+
+#include <eas/app.h>
+#include <eas/audio/audio.h>
+#include <eas/clock.h>
+#include <eas/config.h>
+#include <eas/device.h>
+#include <eas/drivers/adc.h>
+#include <eas/drivers/dac.h>
+#include <eas/drivers/gpio.h>
+#include <eas/kernel.h>
+#include <eas/sys/printk.h>
+#include <eas/thread.h>
+
+#include <generated/dt_devices.h>
+
+#include "board.h"
+#include "port.h"
+#include "lvgl.h"
+#include "sntp.h"
+
+/* ---------------- palette ------------------------------------------ */
+
+#define COL_BG      0x0d0f1a
+#define COL_CARD    0x181c2c
+#define COL_ACCENT  0x7fd4ff
+#define COL_ACCENT2 0xffb86c
+#define COL_OK      0x50fa7b
+#define COL_REC     0xff5555
+#define COL_TEXT    0xe8ecf4
+#define COL_DIM     0x8a93a8
+
+/* ---------------- hardware map (board facts) ----------------------- */
+
+#define POT_ADC_CHANNEL 5u /* the RP1 potentiometer on ADC1_IN5 (PA5) */
+#define DAC_OUT_CHANNEL 1u /* DAC1_OUT1 (PA4)                         */
+
+/* ---------------- audio: touch-controlled recorder ------------------ */
+
+#define REC_HZ         16000u /* capture rate                        */
+#define BUF_FRAMES     512u   /* frames per DMA buffer               */
+#define REC_MAX_SEC    5u     /* recording ceiling                   */
+#define REC_MAX_FRAMES (REC_MAX_SEC * REC_HZ)
+#define REC_LEVEL_MAX  8000 /* ISR peak mapped to a full VU bar    */
+
+/* The DMA ping-pong buffers and the recording backing store live in
+ * the external FSMC SRAM (.ext_ram): internal RAM's leftover is
+ * precious and the kernel heap sits in the CCM. */
+static int16_t dma_bufs[2][BUF_FRAMES * 2] __attribute__((section(".ext_ram")));
+static int16_t rec_cap_bufs[2][BUF_FRAMES * 2] __attribute__((section(".ext_ram")));
+static int16_t rec_store[REC_MAX_FRAMES] __attribute__((section(".ext_ram")));
+
+static const struct audio_params rec_audio_params = {
+	.rate = REC_HZ,
+	.fmt = AUDIO_FMT_I2S,
+	.width = AUDIO_WIDTH_16,
+};
+
+/* Written by the capture ISR, painted by the LVGL timer. */
+static volatile unsigned int rec_frames; /* frames stored so far  */
+static volatile unsigned int rec_level;  /* 0..100, per-buffer peak */
+static volatile bool rec_stop_req;       /* UI asked to stop       */
+
+/* UI -> worker request flags (one-shot, consumed by the worker). */
+static volatile bool req_record;
+static volatile bool req_play;
+
+/* Worker -> UI state (LVGL timer paints it). */
+static volatile int studio_audio_state; /* enum audio_state */
+static volatile unsigned int rec_len_frames;
+static volatile bool ntp_synced;
+
+enum audio_state {
+	AUDIO_IDLE = 0,
+	AUDIO_RECORDING,
+	AUDIO_PLAYING,
+};
+
+static unsigned int dma_cur; /* buffer index the ISR just finished */
+
+/** Interrupt context: the playback DMA finished a buffer -- refill
+ *  it from the recording, mono duplicated to L/R. */
+static void rec_play_refill(const struct device *dev)
+{
+	(void)dev;
+	static unsigned int pos;
+	int16_t *b = dma_bufs[dma_cur];
+	unsigned int len = rec_len_frames;
+
+	for (unsigned int i = 0; i < BUF_FRAMES; i++) {
+		int16_t s = rec_store[(pos + i) % len];
+
+		b[2 * i] = s;
+		b[2 * i + 1] = s;
+	}
+	pos = (pos + BUF_FRAMES) % len;
+	dma_cur ^= 1u;
+}
+
+/** Interrupt context: the capture DMA completed a buffer -- append
+ *  the mono take to the external-SRAM recording and publish the
+ *  buffer peak as the VU level. */
+static void rec_drain(const struct device *dev)
+{
+	(void)dev;
+	static unsigned int stored;
+
+	int16_t *dst = rec_store + stored;
+	const int16_t *b = rec_cap_bufs[dma_cur];
+	int peak = 0;
+
+	for (unsigned int i = 0; i < BUF_FRAMES; i++) {
+		int32_t s = b[2 * i];
+
+		dst[i] = (int16_t)s;
+		if (s < 0)
+			s = -s;
+		if (s > peak)
+			peak = (int)s;
+	}
+	stored += BUF_FRAMES;
+	if (stored > REC_MAX_FRAMES)
+		stored = REC_MAX_FRAMES;
+	rec_frames = stored;
+
+	unsigned int lvl = (unsigned int)peak * 100u / REC_LEVEL_MAX;
+
+	rec_level = lvl > 100u ? 100u : lvl;
+	dma_cur ^= 1u;
+}
+
+static void rec_reset_store(void)
+{
+	rec_frames = 0;
+	rec_level = 0;
+	rec_stop_req = false;
+	dma_cur = 0;
+	memset(rec_cap_bufs, 0, sizeof(rec_cap_bufs));
+}
+
+/** Worker context: capture up to REC_MAX_SEC of mic audio, or until
+ *  the UI asks to stop. */
+static void do_record(void)
+{
+	rec_reset_store();
+	studio_audio_state = AUDIO_RECORDING;
+
+	if (audio_open(DT_SOUND, &rec_audio_params, AUDIO_DIR_CAPT) != 0) {
+		printk("studio: capture open failed\n");
+		studio_audio_state = AUDIO_IDLE;
+		return;
+	}
+	if (audio_capture_start(DT_SOUND, rec_cap_bufs[0], rec_cap_bufs[1], BUF_FRAMES,
+				rec_drain) != 0) {
+		printk("studio: capture start failed\n");
+		audio_close(DT_SOUND);
+		studio_audio_state = AUDIO_IDLE;
+		return;
+	}
+
+	while (!rec_stop_req && rec_frames < REC_MAX_FRAMES)
+		eas_thread_sleep(20);
+
+	audio_capture_stop(DT_SOUND);
+	audio_close(DT_SOUND);
+	rec_level = 0;
+	studio_audio_state = AUDIO_IDLE;
+	printk("studio: recorded %u frames\n", rec_frames);
+}
+
+/** Worker context: play the recording back out of the speaker. */
+static void do_play(void)
+{
+	unsigned int len = rec_len_frames;
+
+	if (len == 0)
+		return;
+	studio_audio_state = AUDIO_PLAYING;
+
+	if (audio_open(DT_SOUND, &rec_audio_params, AUDIO_DIR_PLAY) != 0) {
+		printk("studio: play open failed\n");
+		studio_audio_state = AUDIO_IDLE;
+		return;
+	}
+	if (audio_play_start(DT_SOUND, dma_bufs[0], dma_bufs[1], BUF_FRAMES, rec_play_refill) !=
+	    0) {
+		printk("studio: play start failed\n");
+		audio_close(DT_SOUND);
+		studio_audio_state = AUDIO_IDLE;
+		return;
+	}
+
+	unsigned int played = 0;
+
+	while (played < len) {
+		eas_thread_sleep(20);
+		played += REC_HZ / 50u; /* 20 ms */
+	}
+
+	audio_play_stop(DT_SOUND);
+	audio_close(DT_SOUND);
+	studio_audio_state = AUDIO_IDLE;
+}
+
+/* ---------------- software clock ------------------------------------ */
+
+/* No battery-backed RTC on this board: the clock derives from the
+ * kernel tick (crystal-driven, accurate).  A base epoch and the
+ * tick at that moment anchor the display; SNTP sync or the +/-
+ * buttons just move the base. */
+static unsigned int clock_base_epoch = 12u * 3600u; /* 12:00:00 */
+static unsigned int clock_base_tick;
+
+static const char *cal_weekday_from(int y, int m, int d)
+{
+	static const char *const wd[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+	static const int t[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
+	int w;
+
+	if (m < 3)
+		y -= 1;
+	w = (y + y / 4 - y / 100 + y / 400 + t[m - 1] + d) % 7;
+	return wd[w];
+}
+
+/** Anchor the clock at @p local (seconds since 1970, local time):
+ *  the display derives from the hardware tick from here on. */
+void studio_clock_set_from_epoch(unsigned int local)
+{
+	clock_base_epoch = local;
+	clock_base_tick = (unsigned int)eas_tick_get();
+}
+
+/** Current local time (seconds since 1970) from the tick. */
+static unsigned int clock_now(void)
+{
+	unsigned int elapsed =
+		((unsigned int)eas_tick_get() - clock_base_tick) / CONFIG_TICKS_PER_SEC;
+
+	return clock_base_epoch + elapsed;
+}
+
+/* ---------------- shared state -> LVGL timer ------------------------ */
+
+static volatile unsigned int pot_mv; /* worker samples the pot */
+
+static void studio_worker(void *arg)
+{
+	(void)arg;
+
+	bool dac_ready = false;
+	unsigned int since_sync = 0;
+	unsigned int sync_period = 50; /* first try ~5 s after boot */
+
+	for (;;) {
+		if (req_record) {
+			req_record = false;
+			do_record();
+		} else if (req_play) {
+			req_play = false;
+			do_play();
+		} else {
+			pot_mv = (unsigned int)adc_read_mv(DT_ADC1, POT_ADC_CHANNEL);
+		}
+		if (!dac_ready) {
+			/* The DAC parks at half scale until the slider
+			 * moves; failure is not fatal (no such DAC on
+			 * the board -> the Controls slider just shows
+			 * the value). */
+			if (dac_setup(DT_DAC1, DAC_OUT_CHANNEL, 12u) == 0)
+				dac_ready = true;
+		}
+
+		/* SNTP clock sync: retry every 30 s until the first
+		 * success, then once an hour. */
+		if (++since_sync >= sync_period) {
+			since_sync = 0;
+			unsigned int utc;
+
+			if (sntp_fetch(CONFIG_SAMPLE_LVGL_STUDIO_SNTP_SERVER, &utc)) {
+				int tz = CONFIG_SAMPLE_LVGL_STUDIO_SNTP_TZ_HOURS;
+
+				studio_clock_set_from_epoch(utc + (unsigned int)tz * 3600u);
+				ntp_synced = true;
+				sync_period = 36000; /* 1 h at 100 ms steps */
+				printk("studio: clock synced via SNTP\n");
+			} else {
+				sync_period = 300; /* retry in 30 s */
+				printk("studio: sntp query failed\n");
+			}
+		}
+		eas_thread_sleep(100);
+	}
+}
+
+/* ---------------- UI ------------------------------------------------ */
+
+static lv_obj_t *nav_buttons[3];
+static lv_obj_t *pages[3];
+
+static lv_obj_t *time_label;
+static lv_obj_t *date_label;
+static lv_obj_t *uptime_label;
+static lv_obj_t *sync_label;
+static lv_obj_t *sec_ring;
+static lv_obj_t *pot_ring;
+static lv_obj_t *pot_label;
+static lv_obj_t *load_ring;
+static lv_obj_t *load_label;
+
+static void studio_timer_cb(lv_timer_t *t);
+
+static lv_obj_t *rec_button;
+static lv_obj_t *rec_button_label;
+static lv_obj_t *rec_status_label;
+static lv_obj_t *rec_time_label;
+static lv_obj_t *rec_level_bar;
+static lv_obj_t *rec_play_button;
+
+static lv_obj_t *dac_label;
+
+static lv_obj_t *make_card(lv_obj_t *parent, int x, int y, int w, int h)
+{
+	lv_obj_t *card = lv_obj_create(parent);
+
+	lv_obj_set_pos(card, x, y);
+	lv_obj_set_size(card, w, h);
+	lv_obj_set_style_bg_color(card, lv_color_hex(COL_CARD), 0);
+	lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+	lv_obj_set_style_radius(card, 12, 0);
+	lv_obj_set_style_border_width(card, 0, 0);
+	lv_obj_set_style_shadow_width(card, 40, 0);
+	lv_obj_set_style_shadow_opa(card, LV_OPA_30, 0);
+	lv_obj_set_style_pad_all(card, 10, 0);
+	return card;
+}
+
+static void page_show(unsigned int idx)
+{
+	for (unsigned int i = 0; i < 3u; i++) {
+		if (i == idx)
+			lv_obj_set_hidden(pages[i], false);
+		else
+			lv_obj_set_hidden(pages[i], true);
+
+		lv_obj_set_style_bg_color(
+			nav_buttons[i],
+			i == idx ? lv_color_hex(COL_ACCENT) : lv_color_hex(COL_CARD), 0);
+		lv_obj_set_style_text_color(
+			nav_buttons[i], i == idx ? lv_color_hex(COL_BG) : lv_color_hex(COL_TEXT),
+			0);
+	}
+}
+
+static void nav_event_cb(lv_event_t *e)
+{
+	lv_obj_t *btn = lv_event_get_target(e);
+
+	page_show((unsigned int)(uintptr_t)lv_event_get_user_data(e));
+	(void)btn;
+}
+
+static void rec_button_event_cb(lv_event_t *e)
+{
+	(void)e;
+
+	if (studio_audio_state == AUDIO_IDLE) {
+		/* A new take always starts from a clean slate: the
+		 * old length must not leak into the new recording's
+		 * playback. */
+		rec_reset_store();
+		rec_len_frames = 0;
+		req_record = true;
+	} else if (studio_audio_state == AUDIO_RECORDING) {
+		rec_stop_req = true;
+	}
+}
+
+static void play_button_event_cb(lv_event_t *e)
+{
+	(void)e;
+
+	if (studio_audio_state == AUDIO_IDLE && rec_len_frames > 0)
+		req_play = true;
+}
+
+static void led_switch_event_cb(lv_event_t *e)
+{
+	bool on = lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED);
+	uint32_t idx = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
+
+	/* Explorer LEDs are active low. */
+	gpio_set(BOARD_LED_GPIO_DEV, idx == 0u ? BOARD_LED_0_PIN : BOARD_LED_1_PIN, !on);
+}
+
+static void dac_slider_event_cb(lv_event_t *e)
+{
+	lv_obj_t *slider = lv_event_get_target(e);
+	int mv = lv_slider_get_value(slider) * 33; /* 0..100 -> 0..3300 */
+
+	if (dac_write_mv(DT_DAC1, DAC_OUT_CHANNEL, mv) == 0)
+		lv_label_set_text_fmt(dac_label, "DAC1_OUT1: %d mV", mv);
+}
+
+static void build_header(lv_obj_t *parent)
+{
+	lv_obj_t *title = lv_label_create(parent);
+
+	lv_label_set_text(title, "eastra  STUDIO");
+	lv_obj_set_style_text_font(title, &lv_font_montserrat_24, 0);
+	lv_obj_set_style_text_color(title, lv_color_hex(COL_ACCENT), 0);
+	lv_obj_align(title, LV_ALIGN_TOP_LEFT, 20, 14);
+
+	date_label = lv_label_create(parent);
+	lv_obj_set_style_text_color(date_label, lv_color_hex(COL_TEXT), 0);
+	lv_obj_align(date_label, LV_ALIGN_TOP_RIGHT, -20, 8);
+
+	uptime_label = lv_label_create(parent);
+	lv_label_set_text(uptime_label, "up 0 s");
+	lv_obj_set_style_text_color(uptime_label, lv_color_hex(COL_DIM), 0);
+	lv_obj_align(uptime_label, LV_ALIGN_TOP_RIGHT, -20, 30);
+
+	sync_label = lv_label_create(parent);
+	lv_label_set_text(sync_label, "NTP: waiting for first sync");
+	lv_obj_set_style_text_color(sync_label, lv_color_hex(COL_DIM), 0);
+	lv_obj_align(sync_label, LV_ALIGN_TOP_RIGHT, -20, 48);
+}
+
+static void build_nav(lv_obj_t *parent)
+{
+	static const char *const names[3] = {"Clock", "Recorder", "Controls"};
+
+	for (unsigned int i = 0; i < 3u; i++) {
+		nav_buttons[i] = lv_button_create(parent);
+		lv_obj_set_size(nav_buttons[i], 140, 38);
+		lv_obj_align(nav_buttons[i], LV_ALIGN_TOP_MID, (int)i * 150 - 150, 62);
+		lv_obj_set_style_radius(nav_buttons[i], 19, 0);
+		lv_obj_add_event_cb(nav_buttons[i], nav_event_cb, LV_EVENT_CLICKED,
+				    (void *)(uintptr_t)i);
+		lv_label_create(nav_buttons[i]);
+		lv_obj_t *lbl = lv_obj_get_child(nav_buttons[i], 0);
+
+		lv_label_set_text(lbl, names[i]);
+	}
+}
+
+static lv_obj_t *make_ring(lv_obj_t *parent, int x, int y, int size, lv_color_t color)
+{
+	lv_obj_t *ring = lv_arc_create(parent);
+
+	lv_arc_set_rotation(ring, 135);
+	lv_arc_set_bg_angles(ring, 0, 270);
+	lv_arc_set_range(ring, 0, 100);
+	lv_arc_set_value(ring, 0);
+	lv_obj_set_size(ring, size, size);
+	lv_obj_set_pos(ring, x, y);
+	lv_obj_remove_style(ring, NULL, LV_PART_KNOB);
+	lv_obj_set_clickable(ring, false);
+	lv_obj_set_style_arc_width(ring, 14, LV_PART_INDICATOR);
+	lv_obj_set_style_arc_width(ring, 14, LV_PART_MAIN);
+	lv_obj_set_style_arc_color(ring, lv_color_hex(0x232840), LV_PART_MAIN);
+	lv_obj_set_style_arc_color(ring, color, LV_PART_INDICATOR);
+	return ring;
+}
+
+static lv_obj_t *make_ring_label(lv_obj_t *ring, const char *text, lv_color_t color)
+{
+	lv_obj_t *lbl = lv_label_create(ring);
+
+	lv_label_set_text_fmt(lbl, "%s\n%s", text, "0%");
+	lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_CENTER, 0);
+	lv_obj_set_style_text_color(lbl, color, 0);
+	lv_obj_center(lbl);
+	return lbl;
+}
+
+static void build_clock_page(lv_obj_t *page)
+{
+	time_label = lv_label_create(page);
+	lv_label_set_text(time_label, "12:00:00");
+	lv_obj_set_style_text_font(time_label, &lv_font_montserrat_48, 0);
+	lv_obj_set_style_text_color(time_label, lv_color_hex(COL_TEXT), 0);
+	lv_obj_align(time_label, LV_ALIGN_TOP_MID, 0, 10);
+
+	sec_ring = make_ring(page, 310, 95, 140, lv_color_hex(COL_ACCENT));
+	lv_obj_t *sec_label = make_ring_label(sec_ring, "SEC", lv_color_hex(COL_ACCENT));
+	(void)sec_label;
+
+	pot_ring = make_ring(page, 60, 100, 170, lv_color_hex(COL_OK));
+	pot_label = make_ring_label(pot_ring, "POT", lv_color_hex(COL_OK));
+
+	load_ring = make_ring(page, 530, 100, 170, lv_color_hex(COL_ACCENT2));
+	load_label = make_ring_label(load_ring, "LOAD", lv_color_hex(COL_ACCENT2));
+}
+
+static void build_recorder_page(lv_obj_t *page)
+{
+	rec_button = lv_button_create(page);
+	lv_obj_set_size(rec_button, 130, 130);
+	lv_obj_set_pos(rec_button, 60, 60);
+	lv_obj_set_style_radius(rec_button, LV_RADIUS_CIRCLE, 0);
+	lv_obj_set_style_bg_color(rec_button, lv_color_hex(COL_REC), 0);
+	lv_obj_add_event_cb(rec_button, rec_button_event_cb, LV_EVENT_CLICKED, NULL);
+	rec_button_label = lv_label_create(rec_button);
+	lv_label_set_text(rec_button_label, "REC");
+	lv_obj_set_style_text_font(rec_button_label, &lv_font_montserrat_24, 0);
+	lv_obj_set_style_text_color(rec_button_label, lv_color_hex(0xffffff), 0);
+	lv_obj_center(rec_button_label);
+
+	rec_level_bar = lv_bar_create(page);
+	lv_obj_set_size(rec_level_bar, 34, 190);
+	lv_obj_set_pos(rec_level_bar, 240, 30);
+	lv_bar_set_range(rec_level_bar, 0, 100);
+	lv_bar_set_value(rec_level_bar, 0, LV_ANIM_OFF);
+
+	rec_status_label = lv_label_create(page);
+	lv_label_set_text(rec_status_label, "idle -- tap REC to record 5 s");
+	lv_obj_set_style_text_color(rec_status_label, lv_color_hex(COL_TEXT), 0);
+	lv_obj_set_pos(rec_status_label, 300, 40);
+
+	rec_time_label = lv_label_create(page);
+	lv_label_set_text(rec_time_label, "0.0 / 5.0 s");
+	lv_obj_set_style_text_font(rec_time_label, &lv_font_montserrat_24, 0);
+	lv_obj_set_style_text_color(rec_time_label, lv_color_hex(COL_ACCENT), 0);
+	lv_obj_set_pos(rec_time_label, 300, 80);
+
+	rec_play_button = lv_button_create(page);
+	lv_obj_set_size(rec_play_button, 130, 46);
+	lv_obj_set_pos(rec_play_button, 300, 130);
+	lv_obj_add_state(rec_play_button, LV_STATE_DISABLED);
+	lv_obj_add_event_cb(rec_play_button, play_button_event_cb, LV_EVENT_CLICKED, NULL);
+	lv_label_create(rec_play_button);
+	lv_obj_t *play_label = lv_obj_get_child(rec_play_button, 0);
+
+	lv_label_set_text(play_label, "PLAY");
+	lv_obj_center(play_label);
+}
+
+static void build_controls_page(lv_obj_t *page)
+{
+	static const char *const names[2] = {"LED0 (PF9)", "LED1 (PF10)"};
+
+	for (unsigned int i = 0; i < 2u; i++) {
+		lv_obj_t *card = make_card(page, 20 + i * 380, 10, 360, 110);
+		lv_obj_t *lbl = lv_label_create(card);
+		lv_obj_t *sw = lv_switch_create(card);
+
+		lv_label_set_text(lbl, names[i]);
+		lv_obj_set_style_text_color(lbl, lv_color_hex(COL_TEXT), 0);
+		lv_obj_align(lbl, LV_ALIGN_TOP_LEFT, 8, 6);
+		lv_obj_set_size(sw, 70, 36);
+		lv_obj_align(sw, LV_ALIGN_BOTTOM_RIGHT, -10, -8);
+		lv_obj_add_event_cb(sw, led_switch_event_cb, LV_EVENT_VALUE_CHANGED,
+				    (void *)(uintptr_t)i);
+	}
+
+	lv_obj_t *card = make_card(page, 20, 130, 740, 130);
+	lv_obj_t *title = lv_label_create(card);
+
+	lv_label_set_text(title, "DAC1_OUT1 (PA4)");
+	lv_obj_set_style_text_color(title, lv_color_hex(COL_TEXT), 0);
+	lv_obj_align(title, LV_ALIGN_TOP_LEFT, 8, 6);
+
+	lv_obj_t *slider = lv_slider_create(card);
+	lv_obj_set_width(slider, 560);
+	lv_obj_align(slider, LV_ALIGN_LEFT_MID, 10, 10);
+	lv_obj_set_ext_click_area(slider, 12);
+	dac_label = lv_label_create(card);
+	lv_label_set_text(dac_label, "DAC1_OUT1: 1650 mV");
+	lv_obj_set_style_text_color(dac_label, lv_color_hex(COL_ACCENT2), 0);
+	lv_obj_align(dac_label, LV_ALIGN_BOTTOM_RIGHT, -12, -8);
+	lv_slider_set_value(slider, 50, LV_ANIM_OFF);
+	lv_obj_add_event_cb(slider, dac_slider_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
+}
+
+static void studio_ui(void)
+{
+	lv_obj_t *scr = lv_screen_active();
+
+	lv_obj_set_style_bg_color(scr, lv_color_hex(COL_BG), 0);
+	lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
+	lv_obj_set_scrollable(scr, false);
+
+	build_header(scr);
+	build_nav(scr);
+
+	pages[0] = lv_obj_create(scr);
+	pages[1] = lv_obj_create(scr);
+	pages[2] = lv_obj_create(scr);
+	for (unsigned int i = 0; i < 3u; i++) {
+		lv_obj_set_pos(pages[i], 20, 110);
+		lv_obj_set_size(pages[i], 760, 350);
+		lv_obj_set_style_bg_opa(pages[i], LV_OPA_TRANSP, 0);
+		lv_obj_set_style_border_width(pages[i], 0, 0);
+		lv_obj_set_scrollable(pages[i], false);
+		lv_obj_set_style_pad_all(pages[i], 0, 0);
+	}
+
+	build_clock_page(pages[0]);
+	build_recorder_page(pages[1]);
+	build_controls_page(pages[2]);
+	page_show(0);
+
+	lv_timer_create(studio_timer_cb, 100, NULL);
+}
+
+/* ---------------- 100 ms paint timer -------------------------------- */
+
+static void studio_timer_cb(lv_timer_t *t)
+{
+	(void)t;
+	static unsigned int level_disp;
+	static unsigned int tick500;
+
+	/* --- clock: derived from the hardware tick (crystal-accurate);
+	 * --- refreshed at a 500 ms cadence --- */
+	if (++tick500 % 5u == 0u) {
+		unsigned int now = clock_now();
+		unsigned int days = now / 86400u;
+		unsigned int secs = now % 86400u;
+		int hh = (int)(secs / 3600u);
+		int mm = (int)((secs / 60u) % 60u);
+		int ss = (int)(secs % 60u);
+
+		/* civil-from-days (Howard Hinnant) */
+		unsigned int z = days + 719468u;
+		unsigned int era = z / 146097u;
+		unsigned int doe = z - era * 146097u;
+		unsigned int yoe = (doe - doe / 1460u + doe / 36524u - doe / 146096u) / 365u;
+		int yy = (int)yoe + (int)era * 400;
+		unsigned int doy = doe - (365u * yoe + yoe / 4u - yoe / 100u);
+		unsigned int mp = (5u * doy + 2u) / 153u;
+		unsigned int dd = doy - (153u * mp + 2u) / 5u + 1u;
+		unsigned int mo = mp < 10u ? mp + 3u : mp - 9u;
+
+		yy += mo <= 2u ? 1 : 0;
+
+		lv_label_set_text_fmt(time_label, "%02d:%02d:%02d", hh, mm, ss);
+		lv_label_set_text_fmt(date_label, "%04d-%02d-%02d  %s", yy, mo, dd,
+				      cal_weekday_from(yy, (int)mo, (int)dd));
+		lv_label_set_text_fmt(uptime_label, "up %u s",
+				      (unsigned)(eas_tick_get() / CONFIG_TICKS_PER_SEC));
+		lv_arc_set_value(sec_ring, ss % 60);
+
+		if (ntp_synced) {
+			lv_label_set_text(sync_label,
+					  "NTP synced from " CONFIG_SAMPLE_LVGL_STUDIO_SNTP_SERVER);
+		} else {
+			lv_label_set_text(
+				sync_label,
+				"NTP: waiting for " CONFIG_SAMPLE_LVGL_STUDIO_SNTP_SERVER);
+		}
+	}
+
+	/* --- dashboard gauges --- */
+	unsigned int pct = pot_mv * 100u / 3300u;
+
+	lv_arc_set_value(pot_ring, (int)pct);
+	lv_label_set_text_fmt(pot_label, "POT\n%u%%", (unsigned int)pct);
+
+	unsigned int load = eas_cpu_load_pct();
+
+	lv_arc_set_value(load_ring, (int)load);
+	lv_label_set_text_fmt(load_label, "LOAD\n%u%%", load);
+
+	/* --- recorder --- */
+	if (studio_audio_state == AUDIO_RECORDING) {
+		level_disp = rec_level > level_disp ? rec_level : level_disp * 8u / 10u;
+		lv_bar_set_value(rec_level_bar, (int32_t)level_disp, LV_ANIM_OFF);
+		lv_label_set_text_fmt(rec_time_label, "%u.%u / %u.0 s", rec_frames / REC_HZ,
+				      rec_frames % REC_HZ * 10u / REC_HZ, REC_MAX_SEC);
+		lv_label_set_text(rec_status_label, "recording -- tap the red button to stop");
+		if (rec_frames >= REC_MAX_FRAMES)
+			rec_len_frames = rec_frames;
+	} else if (studio_audio_state == AUDIO_PLAYING) {
+		lv_label_set_text(rec_status_label, "playing back...");
+		level_disp = level_disp * 8u / 10u;
+		lv_bar_set_value(rec_level_bar, (int32_t)level_disp, LV_ANIM_OFF);
+	} else {
+		level_disp = rec_level;
+		if (rec_frames > 0)
+			rec_len_frames = rec_frames;
+		lv_label_set_text(rec_status_label, rec_len_frames > 0
+							    ? "recorded -- PLAY to hear it"
+							    : "idle -- tap REC to record 5 s");
+		lv_bar_set_value(rec_level_bar, 0, LV_ANIM_OFF);
+	}
+
+	if (studio_audio_state == AUDIO_RECORDING) {
+		lv_obj_set_style_bg_color(rec_button, lv_color_hex(0x7a2020), 0);
+		lv_label_set_text(rec_button_label, "STOP");
+		lv_obj_add_state(rec_play_button, LV_STATE_DISABLED);
+	} else {
+		lv_obj_set_style_bg_color(rec_button, lv_color_hex(COL_REC), 0);
+		lv_label_set_text(rec_button_label, "REC");
+		if (rec_len_frames > 0)
+			lv_obj_remove_state(rec_play_button, LV_STATE_DISABLED);
+		else
+			lv_obj_add_state(rec_play_button, LV_STATE_DISABLED);
+	}
+}
+
+/* ---------------- entry --------------------------------------------- */
+
+static int studio_start(void)
+{
+	if (lvgl_port_running()) {
+		printk("studio: lvgl already running\n");
+		return -EALREADY;
+	}
+
+	/* The LED pins reset to input mode: configure them as
+	 * push-pull outputs and park them dark (active low), matching
+	 * the Controls switches' unchecked state.  The RCC gate is
+	 * already on from the board bring-up. */
+	gpio_config(BOARD_LED_GPIO_DEV, BOARD_LED_0_PIN, GPIO_DIR_OUTPUT, GPIO_PULL_NONE);
+	gpio_config(BOARD_LED_GPIO_DEV, BOARD_LED_1_PIN, GPIO_DIR_OUTPUT, GPIO_PULL_NONE);
+	gpio_set(BOARD_LED_GPIO_DEV, BOARD_LED_0_PIN, true);
+	gpio_set(BOARD_LED_GPIO_DEV, BOARD_LED_1_PIN, true);
+
+	printk("studio: init %s\n", DT_LCD->name);
+
+	if (DT_LCD_INIT() != 0) {
+		printk("studio: display init failed\n");
+		return -ENODEV;
+	}
+
+	const struct device *touch = NULL;
+
+#ifdef DT_TOUCH
+	if (DT_TOUCH_INIT() != 0)
+		printk("studio: touch init failed (display only)\n");
+	else
+		touch = DT_TOUCH;
+#endif
+
+	/* The worker owns the slow hardware: audio lifecycle and ADC
+	 * polling.  Main returns into the board idle loop. */
+	static struct eas_thread worker_thread;
+	static char worker_stack[2048];
+
+	if (eas_thread_create(&worker_thread, "studio", 35, worker_stack, sizeof(worker_stack),
+			      studio_worker, NULL) == NULL) {
+		printk("studio: worker thread failed\n");
+		return -ENOMEM;
+	}
+
+	int rc = lvgl_port_start(DT_LCD, touch, studio_ui);
+
+	if (rc != 0)
+		printk("studio: port start failed: %d\n", rc);
+	return rc;
+}
+
+/** Application entry (eas/app.h): overrides the board's weak
+ *  main(). */
+int main(void)
+{
+	return studio_start();
+}
