@@ -1,0 +1,16 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+menu "DHT11"
+
+config DHT11
+	bool "DHT11 temperature/humidity sensor"
+	depends on GPIO
+	default n
+	help
+	  DHT11 single-wire temperature/humidity sensor.  The data
+	  line is passed to dht11_init() by the caller (Explorer:
+	  PG9).  One measurement cycle busy-waits ~25 ms.
+
+endmenu

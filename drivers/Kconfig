@@ -42,5 +42,9 @@ source "drivers/ethernet/Kconfig"
 
 source "drivers/mailbox/Kconfig"
 
+source "drivers/imu/Kconfig"
+
+source "drivers/dht11/Kconfig"
+
 endmenu
 

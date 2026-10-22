@@ -1,0 +1,15 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+menu "IMU"
+
+config QMA6100P
+	bool "QMA6100P 3-axis accelerometer"
+	depends on I2C
+	default n
+	help
+	  QMA6100P accelerometer on the board's soft-I2C bus (address
+	  0x12).  +-8 g range, 100 Hz ODR.
+
+endmenu
