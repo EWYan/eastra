@@ -9,6 +9,7 @@
 eas_library(eas_libc
     SOURCES
         source/string/str.c
+        source/stdlib/stdlib.c
     CONFIG LIBC_EAS
 )
 
