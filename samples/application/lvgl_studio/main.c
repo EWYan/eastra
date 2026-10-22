@@ -31,6 +31,7 @@
 #include <errno.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <eas/app.h>
@@ -40,8 +41,11 @@
 #include <eas/device.h>
 #include <eas/drivers/adc.h>
 #include <eas/drivers/dac.h>
+#include <eas/drivers/dht11.h>
 #include <eas/drivers/gpio.h>
+#include <eas/drivers/qma6100p.h>
 #include <eas/kernel.h>
+#include <stdlib.h>
 #include <eas/sys/printk.h>
 #include <eas/thread.h>
 
@@ -67,6 +71,7 @@
 
 #define POT_ADC_CHANNEL 5u /* the RP1 potentiometer on ADC1_IN5 (PA5) */
 #define DAC_OUT_CHANNEL 1u /* DAC1_OUT1 (PA4)                         */
+#define DHT11_DATA_PIN  9u /* DHT11 data line on PG9                  */
 
 /* ---------------- audio: touch-controlled recorder ------------------ */
 
@@ -97,6 +102,14 @@ static volatile bool rec_stop_req;       /* UI asked to stop       */
 /* UI -> worker request flags (one-shot, consumed by the worker). */
 static volatile bool req_record;
 static volatile bool req_play;
+
+/* ---------------- onboard sensors (Sensors page) -------------------- */
+
+static volatile int accel_mg[3];    /* QMA6100P X/Y/Z, milli-g */
+static volatile int qma_ok;         /* chip detected           */
+static volatile int temp_x10 = 250; /* DHT11 temperature x10   */
+static volatile int hum_x10 = 400;  /* DHT11 humidity x10      */
+static volatile bool dht_ok;
 
 /* Worker -> UI state (LVGL timer paints it). */
 static volatile int studio_audio_state; /* enum audio_state */
@@ -284,6 +297,15 @@ static void studio_worker(void *arg)
 	bool dac_ready = false;
 	unsigned int since_sync = 0;
 	unsigned int sync_period = 50; /* first try ~5 s after boot */
+	unsigned int dht_tick = 0;
+
+	/* Onboard sensors: the accelerometer hangs on I2C1 (up since
+	 * the EARLY level), the DHT11 data line is PG9. */
+	if (qma6100p_init(DT_I2C1) == 0)
+		qma_ok = true;
+	else
+		printk("studio: qma6100p not detected\n");
+	dht11_init(DT_GPIOG, DHT11_DATA_PIN);
 
 	for (;;) {
 		if (req_record) {
@@ -322,14 +344,41 @@ static void studio_worker(void *arg)
 				printk("studio: sntp query failed\n");
 			}
 		}
+
+		/* Onboard sensor polling: accelerometer at the loop
+		 * cadence, DHT11 once per 2 s (its protocol needs
+		 * >= 1 s of quiet between takes and busy-waits ~25 ms
+		 * per read -- the worker's low priority keeps that
+		 * invisible to the UI). */
+		if (qma_ok) {
+			float g[3];
+
+			if (qma6100p_read_g(DT_I2C1, g) == 0) {
+				accel_mg[0] = (int)(g[0] * 1000.0f);
+				accel_mg[1] = (int)(g[1] * 1000.0f);
+				accel_mg[2] = (int)(g[2] * 1000.0f);
+			}
+		}
+		if (++dht_tick >= 20u) { /* 2 s */
+			dht_tick = 0;
+			uint16_t hum, temp;
+
+			if (dht11_read(&hum, &temp) == 0) {
+				hum_x10 = (int)hum;
+				temp_x10 = (int)temp;
+				dht_ok = true;
+			} else {
+				dht_ok = false;
+			}
+		}
 		eas_thread_sleep(100);
 	}
 }
 
 /* ---------------- UI ------------------------------------------------ */
 
-static lv_obj_t *nav_buttons[3];
-static lv_obj_t *pages[3];
+static lv_obj_t *nav_buttons[4];
+static lv_obj_t *pages[4];
 
 static lv_obj_t *time_label;
 static lv_obj_t *date_label;
@@ -349,6 +398,11 @@ static lv_obj_t *rec_status_label;
 static lv_obj_t *rec_time_label;
 static lv_obj_t *rec_level_bar;
 static lv_obj_t *rec_play_button;
+
+static lv_obj_t *accel_bars[3];
+static lv_obj_t *accel_labels[3];
+static lv_obj_t *temp_label;
+static lv_obj_t *hum_label;
 
 static lv_obj_t *dac_label;
 
@@ -370,7 +424,7 @@ static lv_obj_t *make_card(lv_obj_t *parent, int x, int y, int w, int h)
 
 static void page_show(unsigned int idx)
 {
-	for (unsigned int i = 0; i < 3u; i++) {
+	for (unsigned int i = 0; i < 4u; i++) {
 		if (i == idx)
 			lv_obj_set_hidden(pages[i], false);
 		else
@@ -461,12 +515,12 @@ static void build_header(lv_obj_t *parent)
 
 static void build_nav(lv_obj_t *parent)
 {
-	static const char *const names[3] = {"Clock", "Recorder", "Controls"};
+	static const char *const names[4] = {"Clock", "Recorder", "Controls", "Sensors"};
 
-	for (unsigned int i = 0; i < 3u; i++) {
+	for (unsigned int i = 0; i < 4u; i++) {
 		nav_buttons[i] = lv_button_create(parent);
 		lv_obj_set_size(nav_buttons[i], 140, 38);
-		lv_obj_align(nav_buttons[i], LV_ALIGN_TOP_MID, (int)i * 150 - 150, 62);
+		lv_obj_align(nav_buttons[i], LV_ALIGN_TOP_MID, (int)i * 190 - 285, 62);
 		lv_obj_set_style_radius(nav_buttons[i], 19, 0);
 		lv_obj_add_event_cb(nav_buttons[i], nav_event_cb, LV_EVENT_CLICKED,
 				    (void *)(uintptr_t)i);
@@ -606,6 +660,50 @@ static void build_controls_page(lv_obj_t *page)
 	lv_obj_add_event_cb(slider, dac_slider_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
 }
 
+static void build_sensors_page(lv_obj_t *page)
+{
+	/* Accelerometer: three horizontal bars, +-2 g each. */
+	static const char *const axes[3] = {"X", "Y", "Z"};
+	static const uint32_t colors[3] = {COL_OK, COL_ACCENT2, COL_ACCENT};
+
+	for (unsigned int i = 0; i < 3u; i++) {
+		lv_obj_t *card = make_card(page, 20, 10 + i * 108, 360, 96);
+		char buf[8];
+
+		buf[0] = axes[i][0];
+		buf[1] = '\0';
+
+		accel_labels[i] = lv_label_create(card);
+		lv_label_set_text_fmt(accel_labels[i], "%s  +0.00 g", axes[i]);
+		lv_obj_set_style_text_color(accel_labels[i], lv_color_hex(colors[i]), 0);
+		lv_obj_align(accel_labels[i], LV_ALIGN_TOP_LEFT, 8, 4);
+
+		accel_bars[i] = lv_bar_create(card);
+		lv_obj_set_size(accel_bars[i], 320, 18);
+		lv_obj_align(accel_bars[i], LV_ALIGN_BOTTOM_LEFT, 8, -6);
+		lv_bar_set_range(accel_bars[i], -2000, 2000); /* +-2 g, mg */
+		lv_bar_set_value(accel_bars[i], 0, LV_ANIM_OFF);
+		(void)buf;
+	}
+
+	/* DHT11: temperature and humidity cards. */
+	lv_obj_t *tcard = make_card(page, 400, 10, 340, 108);
+
+	temp_label = lv_label_create(tcard);
+	lv_label_set_text(temp_label, "temp: --.- C");
+	lv_obj_set_style_text_font(temp_label, &lv_font_montserrat_24, 0);
+	lv_obj_set_style_text_color(temp_label, lv_color_hex(COL_ACCENT2), 0);
+	lv_obj_center(temp_label);
+
+	lv_obj_t *hcard = make_card(page, 400, 130, 340, 108);
+
+	hum_label = lv_label_create(hcard);
+	lv_label_set_text(hum_label, "humidity: --.- %");
+	lv_obj_set_style_text_font(hum_label, &lv_font_montserrat_24, 0);
+	lv_obj_set_style_text_color(hum_label, lv_color_hex(COL_ACCENT), 0);
+	lv_obj_center(hum_label);
+}
+
 static void studio_ui(void)
 {
 	lv_obj_t *scr = lv_screen_active();
@@ -620,7 +718,8 @@ static void studio_ui(void)
 	pages[0] = lv_obj_create(scr);
 	pages[1] = lv_obj_create(scr);
 	pages[2] = lv_obj_create(scr);
-	for (unsigned int i = 0; i < 3u; i++) {
+	pages[3] = lv_obj_create(scr);
+	for (unsigned int i = 0; i < 4u; i++) {
 		lv_obj_set_pos(pages[i], 20, 110);
 		lv_obj_set_size(pages[i], 760, 350);
 		lv_obj_set_style_bg_opa(pages[i], LV_OPA_TRANSP, 0);
@@ -632,6 +731,7 @@ static void studio_ui(void)
 	build_clock_page(pages[0]);
 	build_recorder_page(pages[1]);
 	build_controls_page(pages[2]);
+	build_sensors_page(pages[3]);
 	page_show(0);
 
 	lv_timer_create(studio_timer_cb, 100, NULL);
@@ -695,6 +795,29 @@ static void studio_timer_cb(lv_timer_t *t)
 
 	lv_arc_set_value(load_ring, (int)load);
 	lv_label_set_text_fmt(load_label, "LOAD\n%u%%", load);
+
+	/* --- sensors page --- */
+	static const uint32_t accel_colors[3] = {COL_OK, COL_ACCENT2, COL_ACCENT};
+
+	for (unsigned int i = 0; i < 3u; i++) {
+		int mg = accel_mg[i];
+
+		lv_bar_set_value(accel_bars[i], mg, LV_ANIM_OFF);
+		lv_label_set_text_fmt(accel_labels[i], "%s  %s%d.%02d g",
+				      i == 0u   ? "X"
+				      : i == 1u ? "Y"
+						: "Z",
+				      mg < 0 ? "-" : "+", abs(mg) / 1000, (abs(mg) % 1000) / 10);
+		lv_obj_set_style_text_color(accel_labels[i], lv_color_hex(accel_colors[i]), 0);
+	}
+
+	if (dht_ok) {
+		lv_label_set_text_fmt(temp_label, "temp: %d.%d C", temp_x10 / 10, temp_x10 % 10);
+		lv_label_set_text_fmt(hum_label, "humidity: %d.%d %%", hum_x10 / 10, hum_x10 % 10);
+	} else {
+		lv_label_set_text(temp_label, "temp: --.- C");
+		lv_label_set_text(hum_label, "humidity: --.- %");
+	}
 
 	/* --- recorder --- */
 	if (studio_audio_state == AUDIO_RECORDING) {
