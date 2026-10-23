@@ -63,7 +63,7 @@ CONFIG_GT9XXX=y
 CONFIG_INPUT=y
 CONFIG_GPIO_KEYS=y
 
-# adc: the board potentiometer RP1 on ADC1_IN5 (PA5)
+# adc: the board potentiometer RV1 on ADC1_IN5 (PA5)
 CONFIG_ADC=y
 CONFIG_ADC_STM32=y
 
