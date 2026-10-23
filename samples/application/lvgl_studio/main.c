@@ -8,7 +8,7 @@
  *
  * Three touch pages on the 800x480 panel (top buttons switch):
  *
- *   Clock     big software clock with a seconds ring, a settable
+ *   Dash      big software clock with a seconds ring, a settable
  *             date (no battery-backed RTC on this board, so the
  *             time starts at 00:00:00 and runs on the kernel tick),
  *             and two arc gauges -- the board potentiometer (PA5)
@@ -29,6 +29,7 @@
  */
 
 #include <errno.h>
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -44,7 +45,10 @@
 #include <eas/drivers/dht11.h>
 #include <eas/drivers/gpio.h>
 #include <eas/drivers/qma6100p.h>
+#include <eas/drivers/st480mc.h>
+#include <eas/heap.h>
 #include <eas/kernel.h>
+#include <eas/mm.h>
 #include <stdlib.h>
 #include <eas/sys/printk.h>
 #include <eas/thread.h>
@@ -110,6 +114,32 @@ static volatile int qma_ok;         /* chip detected           */
 static volatile int temp_x10 = 250; /* DHT11 temperature x10   */
 static volatile int hum_x10 = 400;  /* DHT11 humidity x10      */
 static volatile bool dht_ok;
+static volatile int mag_heading_x10; /* ST480MC heading, deg x10 */
+static volatile bool mag_ok;
+
+/** Fast atan2 approximation (max error ~0.07 deg) -- the kernel
+ *  libc has no libm, and the compass display does not need exact
+ *  arc-tangent precision. */
+static float studio_atan2_deg(float y, float x)
+{
+	float abs_y = y < 0 ? -y : y;
+	float angle;
+
+	if (x == 0.0f && y == 0.0f)
+		return 0.0f;
+
+	if (x >= 0.0f) {
+		float r = (x - abs_y) / (x + abs_y);
+
+		angle = 45.0f - 45.0f * r;
+	} else {
+		float r = (x + abs_y) / (abs_y - x);
+
+		angle = 135.0f - 45.0f * r;
+	}
+
+	return y < 0.0f ? -angle : angle;
+}
 
 /* Worker -> UI state (LVGL timer paints it). */
 static volatile int studio_audio_state; /* enum audio_state */
@@ -288,7 +318,9 @@ static unsigned int clock_now(void)
 
 /* ---------------- shared state -> LVGL timer ------------------------ */
 
-static volatile unsigned int pot_mv; /* worker samples the pot */
+static volatile unsigned int pot_mv;       /* worker samples the pot */
+static volatile unsigned int heap_free_kb; /* worker samples free heap */
+static volatile unsigned int heap_free_pct; /* 0-100, free %          */
 
 static void studio_worker(void *arg)
 {
@@ -299,12 +331,17 @@ static void studio_worker(void *arg)
 	unsigned int sync_period = 50; /* first try ~5 s after boot */
 	unsigned int dht_tick = 0;
 
-	/* Onboard sensors: the accelerometer hangs on I2C1 (up since
-	 * the EARLY level), the DHT11 data line is PG9. */
+	/* Onboard sensors: the accelerometer and magnetometer hang on
+	 * I2C1 (up since the EARLY level), the DHT11 data line is
+	 * PG9. */
 	if (qma6100p_init(DT_I2C1) == 0)
 		qma_ok = true;
 	else
 		printk("studio: qma6100p not detected\n");
+	if (st480mc_init(DT_I2C1) == 0)
+		mag_ok = true;
+	else
+		printk("studio: st480mc not detected\n");
 	dht11_init(DT_GPIOG, DHT11_DATA_PIN);
 
 	for (;;) {
@@ -316,6 +353,14 @@ static void studio_worker(void *arg)
 			do_play();
 		} else {
 			pot_mv = (unsigned int)adc_read_mv(DT_ADC1, POT_ADC_CHANNEL);
+			struct eas_heap_info hi;
+
+			if (eas_malloc_info(&hi) == 0) {
+				heap_free_kb = (unsigned int)(hi.free / 1024u);
+				heap_free_pct = hi.total > 0u
+							? (unsigned int)(hi.free * 100u / hi.total)
+							: 0u;
+			}
 		}
 		if (!dac_ready) {
 			/* The DAC parks at half scale until the slider
@@ -345,12 +390,10 @@ static void studio_worker(void *arg)
 			}
 		}
 
-		/* Onboard sensor polling: accelerometer at the loop
-		 * cadence, DHT11 once per 2 s (its protocol needs
-		 * >= 1 s of quiet between takes and busy-waits ~25 ms
-		 * per read -- the worker's low priority keeps that
-		 * invisible to the UI). */
-		if (qma_ok) {
+		/* Onboard sensor polling: accelerometer and magnetometer
+		 * every 200 ms (soft-I2C bit-banging is CPU-expensive),
+		 * DHT11 once per 4 s. */
+		if (qma_ok && (dht_tick & 1u) == 0u) {
 			float g[3];
 
 			if (qma6100p_read_g(DT_I2C1, g) == 0) {
@@ -359,7 +402,18 @@ static void studio_worker(void *arg)
 				accel_mg[2] = (int)(g[2] * 1000.0f);
 			}
 		}
-		if (++dht_tick >= 20u) { /* 2 s */
+		if (mag_ok && (dht_tick & 1u) == 1u) {
+			int mx, my, mz;
+
+			if (st480mc_read_gauss(DT_I2C1, &mx, &my, &mz) == 0) {
+				float heading = studio_atan2_deg((float)my, (float)mx);
+
+				if (heading < 0)
+					heading += 360.0f;
+				mag_heading_x10 = (int)(heading * 10.0f);
+			}
+		}
+		if (++dht_tick >= 40u) { /* 4 s */
 			dht_tick = 0;
 			uint16_t hum, temp;
 
@@ -384,9 +438,10 @@ static lv_obj_t *time_label;
 static lv_obj_t *date_label;
 static lv_obj_t *uptime_label;
 static lv_obj_t *sync_label;
-static lv_obj_t *sec_ring;
 static lv_obj_t *pot_ring;
 static lv_obj_t *pot_label;
+static lv_obj_t *heap_ring;
+static lv_obj_t *heap_label;
 static lv_obj_t *load_ring;
 static lv_obj_t *load_label;
 
@@ -403,6 +458,8 @@ static lv_obj_t *accel_bars[3];
 static lv_obj_t *accel_labels[3];
 static lv_obj_t *temp_label;
 static lv_obj_t *hum_label;
+static lv_obj_t *compass_ring;
+static lv_obj_t *compass_label;
 
 static lv_obj_t *dac_label;
 
@@ -415,9 +472,8 @@ static lv_obj_t *make_card(lv_obj_t *parent, int x, int y, int w, int h)
 	lv_obj_set_style_bg_color(card, lv_color_hex(COL_CARD), 0);
 	lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
 	lv_obj_set_style_radius(card, 12, 0);
-	lv_obj_set_style_border_width(card, 0, 0);
-	lv_obj_set_style_shadow_width(card, 40, 0);
-	lv_obj_set_style_shadow_opa(card, LV_OPA_30, 0);
+	lv_obj_set_style_border_width(card, 1, 0);
+	lv_obj_set_style_border_color(card, lv_color_hex(0x2a3050), 0);
 	lv_obj_set_style_pad_all(card, 10, 0);
 	return card;
 }
@@ -515,7 +571,7 @@ static void build_header(lv_obj_t *parent)
 
 static void build_nav(lv_obj_t *parent)
 {
-	static const char *const names[4] = {"Clock", "Recorder", "Controls", "Sensors"};
+	static const char *const names[4] = {"Dash", "Recorder", "Controls", "Sensors"};
 
 	for (unsigned int i = 0; i < 4u; i++) {
 		nav_buttons[i] = lv_button_create(parent);
@@ -561,7 +617,7 @@ static lv_obj_t *make_ring_label(lv_obj_t *ring, const char *text, lv_color_t co
 	return lbl;
 }
 
-static void build_clock_page(lv_obj_t *page)
+static void build_dash_page(lv_obj_t *page)
 {
 	time_label = lv_label_create(page);
 	lv_label_set_text(time_label, "12:00:00");
@@ -569,14 +625,14 @@ static void build_clock_page(lv_obj_t *page)
 	lv_obj_set_style_text_color(time_label, lv_color_hex(COL_TEXT), 0);
 	lv_obj_align(time_label, LV_ALIGN_TOP_MID, 0, 10);
 
-	sec_ring = make_ring(page, 310, 95, 140, lv_color_hex(COL_ACCENT));
-	lv_obj_t *sec_label = make_ring_label(sec_ring, "SEC", lv_color_hex(COL_ACCENT));
-	(void)sec_label;
-
-	pot_ring = make_ring(page, 60, 100, 170, lv_color_hex(COL_OK));
+	pot_ring = make_ring(page, 20, 100, 170, lv_color_hex(COL_OK));
 	pot_label = make_ring_label(pot_ring, "POT", lv_color_hex(COL_OK));
 
-	load_ring = make_ring(page, 530, 100, 170, lv_color_hex(COL_ACCENT2));
+	heap_ring = make_ring(page, 295, 100, 170, lv_color_hex(0x9d7fff));
+	lv_arc_set_range(heap_ring, 0, 100);
+	heap_label = make_ring_label(heap_ring, "HEAP", lv_color_hex(0x9d7fff));
+
+	load_ring = make_ring(page, 570, 100, 170, lv_color_hex(COL_ACCENT2));
 	load_label = make_ring_label(load_ring, "LOAD", lv_color_hex(COL_ACCENT2));
 }
 
@@ -662,6 +718,10 @@ static void build_controls_page(lv_obj_t *page)
 
 static void build_sensors_page(lv_obj_t *page)
 {
+	/* Compass: heading ring driven by the ST480MC magnetometer. */
+	compass_ring = make_ring(page, 20, 10, 170, lv_color_hex(COL_REC));
+	compass_label = make_ring_label(compass_ring, "HDG", lv_color_hex(COL_REC));
+
 	/* Accelerometer: three horizontal bars, +-2 g each. */
 	static const char *const axes[3] = {"X", "Y", "Z"};
 	static const uint32_t colors[3] = {COL_OK, COL_ACCENT2, COL_ACCENT};
@@ -728,7 +788,7 @@ static void studio_ui(void)
 		lv_obj_set_style_pad_all(pages[i], 0, 0);
 	}
 
-	build_clock_page(pages[0]);
+	build_dash_page(pages[0]);
 	build_recorder_page(pages[1]);
 	build_controls_page(pages[2]);
 	build_sensors_page(pages[3]);
@@ -773,8 +833,6 @@ static void studio_timer_cb(lv_timer_t *t)
 				      cal_weekday_from(yy, (int)mo, (int)dd));
 		lv_label_set_text_fmt(uptime_label, "up %u s",
 				      (unsigned)(eas_tick_get() / CONFIG_TICKS_PER_SEC));
-		lv_arc_set_value(sec_ring, ss % 60);
-
 		if (ntp_synced) {
 			lv_label_set_text(sync_label,
 					  "NTP synced from " CONFIG_SAMPLE_LVGL_STUDIO_SNTP_SERVER);
@@ -785,23 +843,42 @@ static void studio_timer_cb(lv_timer_t *t)
 		}
 	}
 
-	/* --- dashboard gauges --- */
-	unsigned int pct = pot_mv * 100u / 3300u;
+	/* --- dashboard gauges: only touch widgets whose value changed --- */
+	static int last_pot_pct = -1;
+	static int last_load_pct = -1;
+	static int last_heap_pct = -1;
+	int pct = (int)(pot_mv * 100u / 3300u);
+	int load = (int)eas_cpu_load_pct();
+	int hfree = (int)heap_free_pct;
 
-	lv_arc_set_value(pot_ring, (int)pct);
-	lv_label_set_text_fmt(pot_label, "POT\n%u%%", (unsigned int)pct);
+	if (pct != last_pot_pct) {
+		lv_arc_set_value(pot_ring, pct);
+		lv_label_set_text_fmt(pot_label, "POT\n%u%%", (unsigned int)pct);
+		last_pot_pct = pct;
+	}
+	if (load != last_load_pct) {
+		lv_arc_set_value(load_ring, load);
+		lv_label_set_text_fmt(load_label, "LOAD\n%u%%", (unsigned int)load);
+		last_load_pct = load;
+	}
+	if (hfree != last_heap_pct) {
+		lv_arc_set_value(heap_ring, hfree);
+		lv_label_set_text_fmt(heap_label, "HEAP\n%u KB", heap_free_kb);
+		last_heap_pct = hfree;
+	}
 
-	unsigned int load = eas_cpu_load_pct();
-
-	lv_arc_set_value(load_ring, (int)load);
-	lv_label_set_text_fmt(load_label, "LOAD\n%u%%", load);
-
-	/* --- sensors page --- */
+	/* --- sensors page: only touch widgets whose value changed --- */
 	static const uint32_t accel_colors[3] = {COL_OK, COL_ACCENT2, COL_ACCENT};
+	static int last_accel_mg[3];
+	static int last_temp_x10 = -1;
+	static int last_hum_x10 = -1;
+	static int last_heading = -1;
 
 	for (unsigned int i = 0; i < 3u; i++) {
 		int mg = accel_mg[i];
 
+		if (mg == last_accel_mg[i])
+			continue;
 		lv_bar_set_value(accel_bars[i], mg, LV_ANIM_OFF);
 		lv_label_set_text_fmt(accel_labels[i], "%s  %s%d.%02d g",
 				      i == 0u   ? "X"
@@ -809,14 +886,45 @@ static void studio_timer_cb(lv_timer_t *t)
 						: "Z",
 				      mg < 0 ? "-" : "+", abs(mg) / 1000, (abs(mg) % 1000) / 10);
 		lv_obj_set_style_text_color(accel_labels[i], lv_color_hex(accel_colors[i]), 0);
+		last_accel_mg[i] = mg;
 	}
 
-	if (dht_ok) {
-		lv_label_set_text_fmt(temp_label, "temp: %d.%d C", temp_x10 / 10, temp_x10 % 10);
-		lv_label_set_text_fmt(hum_label, "humidity: %d.%d %%", hum_x10 / 10, hum_x10 % 10);
-	} else {
+	if (dht_ok && (temp_x10 != last_temp_x10 || hum_x10 != last_hum_x10)) {
+		if (temp_x10 != last_temp_x10) {
+			lv_label_set_text_fmt(temp_label, "temp: %d.%d C", temp_x10 / 10,
+					      temp_x10 % 10);
+			last_temp_x10 = temp_x10;
+		}
+		if (hum_x10 != last_hum_x10) {
+			lv_label_set_text_fmt(hum_label, "humidity: %d.%d %%", hum_x10 / 10,
+					      hum_x10 % 10);
+			last_hum_x10 = hum_x10;
+		}
+	} else if (!dht_ok && last_temp_x10 != -1) {
 		lv_label_set_text(temp_label, "temp: --.- C");
 		lv_label_set_text(hum_label, "humidity: --.- %");
+		last_temp_x10 = -1;
+	}
+
+	if (mag_ok) {
+		int hdg = mag_heading_x10 / 10;
+
+		if (hdg != last_heading) {
+			lv_arc_set_value(compass_ring, hdg % 360);
+			lv_label_set_text_fmt(compass_label, "HDG\n%d°", hdg);
+			last_heading = hdg;
+		}
+	}
+
+	/* --- compass (ST480MC magnetometer) --- */
+	if (mag_ok) {
+		int hdg = mag_heading_x10 / 10;
+
+		lv_arc_set_value(compass_ring, hdg % 360);
+		lv_label_set_text_fmt(compass_label, "HDG\n%d°", hdg);
+	} else {
+		lv_obj_set_style_arc_opa(compass_ring, LV_OPA_30, LV_PART_INDICATOR);
+		lv_label_set_text_fmt(compass_label, "HDG\n--");
 	}
 
 	/* --- recorder --- */
