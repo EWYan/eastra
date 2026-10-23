@@ -72,7 +72,7 @@ cmake --build C:\repos\easproject\build\nrf5340dk
 
 > 蓝牙子系统（`CONFIG_BLUETOOTH`）需要 manifest 指向的克隆存在；
 > 缺失时 CMake 会直接报错并提示用 repos.py 管理。
-> （在 eastra 仓库内用 `run_board.py` 直构时传 `--ext C:\repos\easproject\manifest.yaml`。）
+> （在 eastra 仓库内用 `build.py` 直构时传 `--ext C:\repos\easproject\manifest.yaml`。）
 
 ### 1.2 NCS 环境激活（net core 构建用）
 

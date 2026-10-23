@@ -22,7 +22,7 @@
 # boot/flash it.
 #
 # Usage:
-#   python3 run_board.py [--full] [--build] [--run]
+#   python3 build.py [--full] [--build] [--run]
 #                        [--module <dir> [<dir> ...]]
 #                        [--app <name>] [--ext <dir>] <board>
 #
@@ -105,7 +105,7 @@ def boards_epilog():
 
 def build_parser():
     p = argparse.ArgumentParser(
-        prog="run_board.py",
+        prog="build.py",
         description="Build the given board "
                     "(QEMU boot or hardware flash needs --run).",
         epilog=boards_epilog(),
@@ -169,8 +169,8 @@ def main():
 
     def fail(msg):
         # Keep the historical exit code (1) for post-parse errors.
-        parser.exit(1, f"run_board.py: {msg}\n"
-                       "Run 'run_board.py --help' for usage.\n")
+        parser.exit(1, f"build.py: {msg}\n"
+                       "Run 'build.py --help' for usage.\n")
 
     # --module: flatten the repeated groups, keep the comma form,
     # apply the '' clears, and lift a trailing bare board name out.
@@ -268,4 +268,4 @@ if __name__ == "__main__":
         main()
     except subprocess.CalledProcessError as e:
         cmd = " ".join(str(c) for c in e.cmd)
-        sys.exit(f"run_board.py: command failed ({e.returncode}): {cmd}")
+        sys.exit(f"build.py: command failed ({e.returncode}): {cmd}")

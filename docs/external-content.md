@@ -95,7 +95,7 @@ cmake --build build/ble_demo
 ## 构建入口二：平台直入
 
 平台 checkout 自身也能配置，`-DMANIFEST` 指认 manifest
-（`run_board.py --ext <manifest.yaml 或目录>` 等价）：
+（`build.py --ext <manifest.yaml 或目录>` 等价）：
 
 ```powershell
 cmake -S eastra -B build/nrf5340dk -DBOARD=nrf5340dk -GNinja `

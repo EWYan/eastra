@@ -40,7 +40,7 @@ rides along through CMAKE_PROJECT_INCLUDE:
     cmake --build <ext-root>/build/<app>
 
 Alternatively the platform checkout itself can be configured with
--DMANIFEST=<file> (run_board.py: `--ext <manifest.yaml or
+-DMANIFEST=<file> (build.py: `--ext <manifest.yaml or
 dir>`): its directory is the external content root, its platform
 path is validated against the running checkout, and its projects
 become the EAS_EXT_* source locations; a project may set
@@ -88,7 +88,7 @@ Sample groups (`samples/application/` vs `samples/commands/`):
   single one rides along from an application entry the same way.
 
 Third-party-dependent samples (bleprph, fs, lvgl_demo) need
-`-DMANIFEST` when built as standalone entries.  run_board.py
+`-DMANIFEST` when built as standalone entries.  build.py
 wraps both entries: `--app <name>` configures
 samples/application/<name> as the build entry (build tree
 build/<name>), without it the platform checkout itself is the
@@ -157,7 +157,7 @@ Board ↔ PC wiring (ALIENTEK Explorer V3, STM32F407-compatible part):
 - USB-serial (onboard CH340): console/shell on **COM4, 115200 8N1**.
 - Ethernet: direct cable to the PC (net stack demos, `ping`/`tcp` tests).
 
-Flash + boot (build first with `python run_board.py --build
+Flash + boot (build first with `python build.py --build
 stm32f407zg-explorer`, then from `build/stm32f407zg-explorer/`):
 
     openocd -f interface/stlink.cfg -f target/stm32f4x.cfg \
