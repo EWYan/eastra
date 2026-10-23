@@ -17,7 +17,7 @@ extern "C" {
  * @brief QMA6100P 3-axis accelerometer driver.
  *
  * I2C device (soft-I2C1 bus on the Explorer, 7-bit address 0x12).
- * ±8 g range, 100 Hz ODR.  The caller passes the I2C controller
+ * +-8 g range, 100 Hz ODR.  The caller passes the I2C controller
  * device (e.g. DT_I2C1) after the bus itself has been initialized
  * (dt_init_early does that at EARLY prio 0).
  */
