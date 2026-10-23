@@ -1,0 +1,15 @@
+#
+# Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+#
+
+menu "Magnetometer"
+
+config ST480MC
+	bool "ST480MC 3-axis magnetometer"
+	depends on I2C
+	default n
+	help
+	  ST480MC 3-axis magnetometer on the board's soft-I2C bus.
+	  Command-coded protocol (not standard register addressing).
+
+endmenu
