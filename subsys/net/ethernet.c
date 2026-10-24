@@ -108,12 +108,19 @@ net_err_t net_ethernet_out(struct net_if *iface, const uint8_t *dst_mac, struct 
 	 * builder produces chains yet, but if one does, linearize into a
 	 * transient clone for the handoff: the original chain (possibly
 	 * still referenced by a tracked TCP segment) stays untouched. */
+	/* Error contract: a failed handoff returns the nbuf exactly as
+	 * received -- the Ethernet header pushed above is unpushed and
+	 * the flag cleared.  Callers re-queue failed frames; a header
+	 * left in place would nest on the retry. */
 	struct nbuf *tx = nb;
 
 	if (nb->next != NULL) {
 		tx = nbuf_clone(nb);
-		if (tx == NULL)
+		if (tx == NULL) {
+			nbuf_pull(nb, ETH_HDR_LEN);
+			nb->flags &= ~NBUF_FLAG_ETH_HDR;
 			return NET_ERR_MEM;
+		}
 	}
 
 	/* Straight to the device's send op; the nbuf is ours to free
@@ -121,7 +128,11 @@ net_err_t net_ethernet_out(struct net_if *iface, const uint8_t *dst_mac, struct 
 	net_err_t err = iface->dev_output(iface->dev, tx->payload, tx->len);
 	if (tx != nb)
 		nbuf_free(tx);
-	if (err == NET_ERR_OK)
+	if (err == NET_ERR_OK) {
 		nbuf_free(nb);
+	} else {
+		nbuf_pull(nb, ETH_HDR_LEN);
+		nb->flags &= ~NBUF_FLAG_ETH_HDR;
+	}
 	return err;
 }

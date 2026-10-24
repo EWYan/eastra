@@ -72,8 +72,14 @@ static net_err_t tcp_send_payload(struct nbuf *nb, uint8_t flags, uint32_t seq, 
 	 * egress interface for later retransmits (seg->iface -- rtx
 	 * silently no-ops without it), and the same interface is passed
 	 * to ipv4_output to avoid a second route lookup. */
+	/* Error contract: on failure the buffer comes back exactly as
+	 * received -- the header pushed below is unpushed.  Callers
+	 * re-queue failed unsent segments, and a header left in the
+	 * nbuf would be pushed a second time into a corrupt nested
+	 * frame on the retry. */
 	struct net_if *iface = ipv4_route(dst_ip);
 	if (iface == NULL) {
+		nbuf_pull(nb, TCP_HDR_LEN + opt_len);
 		return NET_ERR_RTE;
 	}
 
@@ -87,7 +93,14 @@ static net_err_t tcp_send_payload(struct nbuf *nb, uint8_t flags, uint32_t seq, 
 
 	tcp->chksum = net_chksum_tcp(nb, src_ip, dst_ip, (uint16_t)nb->len);
 
-	return ipv4_output(nb, src_ip, dst_ip, IPv4_PROTO_TCP, 0, 0, iface);
+	net_err_t err = ipv4_output(nb, src_ip, dst_ip, IPv4_PROTO_TCP, 0, 0, iface);
+
+	if (err != NET_ERR_OK) {
+		nbuf_pull(nb, TCP_HDR_LEN + opt_len);
+		if (seg != NULL)
+			seg->tcp = NULL; /* the header went back into headroom */
+	}
+	return err;
 }
 
 /* Active open: send the SYN (with our MSS) and move to SYN_SENT. */
@@ -190,7 +203,8 @@ static struct tcp_seg *seg_split_tail(struct tcp_seg *seg, uint16_t keep)
 	tail->nb = nb;
 	tail->len = rest;
 	seg->len = keep;
-	seg->nb->len = keep; /* unsent nbufs carry pure payload */
+	seg->nb->len = keep;     /* unsent nbufs carry pure payload */
+	seg->nb->tot_len = keep; /* single node: keep the chain invariant */
 	return tail;
 }
 

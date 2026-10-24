@@ -241,7 +241,14 @@ net_err_t ipv4_output(struct nbuf *nb, uint32_t src, uint32_t dst, uint8_t proto
 	ip->chksum = net_chksum_ip(ip, IPv4_HDR_LEN);
 
 	net_if_output_fn output = iface->output;
-	if (output == NULL)
-		return NET_ERR_IF; /* no link-layer output installed */
-	return output(iface, nb, nexthop);
+
+	if (output == NULL) {
+		nbuf_pull(nb, IPv4_HDR_LEN); /* error contract: nb unchanged */
+		return NET_ERR_IF;           /* no link-layer output installed */
+	}
+	net_err_t err = output(iface, nb, nexthop);
+
+	if (err != NET_ERR_OK)
+		nbuf_pull(nb, IPv4_HDR_LEN); /* error contract: nb unchanged */
+	return err;
 }

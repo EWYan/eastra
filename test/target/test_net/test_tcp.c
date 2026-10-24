@@ -70,6 +70,11 @@ static struct net_if tcp_fake_if;
 static struct nbuf *tcp_tx_capture;
 static uint32_t tcp_tx_count;
 
+/* One-shot egress failure injection: the next segment through the
+ * capture hook fails (a failed handoff must return the nbuf
+ * unpushed, or the retry nests headers). */
+static bool test_tcp_tx_fail_next;
+
 /* Retransmissions go out through dev_output (bypassing the capture
  * hook): count them and remember the sequence of the last frame so
  * tests can verify fast retransmit. */
@@ -93,6 +98,10 @@ static net_err_t tcp_capture_output(struct net_if *iface, struct nbuf *nb, uint3
 {
 	(void)iface;
 	(void)dst_ip;
+	if (test_tcp_tx_fail_next) {
+		test_tcp_tx_fail_next = false;
+		return NET_ERR_IF;
+	}
 	if (tcp_tx_capture != NULL)
 		nbuf_free(tcp_tx_capture);
 	nbuf_ref(nb);
@@ -421,6 +430,52 @@ static void test_tcp_teardown(struct tcp_sock *child)
 	tcp_remove(child);
 	tcp_remove(test_tcp_listener);
 	net_if_remove(&tcp_fake_if);
+}
+
+/* A transient egress failure must not corrupt the re-queued segment:
+ * the retry emits a frame with exactly one IP and one TCP header.
+ * The small initial window also drives the split path on the retry. */
+static void test_tcp_tx_fail_retry(void)
+{
+	struct tcp_sock *child = test_tcp_established(8);
+
+	TEST_ASSERT_NOT_NULL(child, "handshake failed");
+
+	/* The first egress fails: everything stays queued, nothing out. */
+	test_tcp_tx_fail_next = true;
+	uint32_t saved = tcp_tx_count;
+	net_err_t err = tcp_send(child, "0123456789ABCDEFG", 17);
+
+	TEST_ASSERT_EQ(err, (long)NET_ERR_OK, "tcp_send failed");
+	TEST_ASSERT_EQ(tcp_tx_count, saved, "frame escaped the failing egress");
+
+	/* Window update (8 -> 0xFFFF) re-flushes: the split head (8
+	 * bytes) and tail (9 bytes) both go out, well-formed. */
+	tcp_inject(&tcp_fake_if, TEST_PEER_IP, TEST_OUR_IP, TEST_PEER_PORT, TEST_OUR_PORT, TCP_ACK,
+		   2001, test_tcp_child_isn + 1, NULL, 0, 0xFFFF);
+	TEST_ASSERT_EQ(tcp_tx_count, saved + 2, "queued data not flushed on window update");
+	TEST_ASSERT_EQ(child->snd_nxt, test_tcp_child_isn + 18u, "snd_nxt wrong after flush");
+
+	/* The LAST captured frame is the 9-byte tail: one IP header, one
+	 * TCP header, 9 payload bytes -- a nested-header corruption
+	 * (the pre-fix bug) would inflate the length and garbage the
+	 * fields. */
+	struct nbuf *cap = tcp_tx_capture;
+
+	TEST_ASSERT_NOT_NULL(cap, "no tail frame captured");
+	TEST_ASSERT_EQ(cap->len, (long)(IPv4_HDR_LEN + TCP_HDR_LEN + 9),
+		       "tail frame length wrong (nested headers?)");
+	struct tcp_hdr *t = nbuf_data(cap, IPv4_HDR_LEN);
+
+	TEST_ASSERT_NOT_NULL(t, "tail frame too short for TCP header");
+	TEST_ASSERT_EQ(net_ntohs(t->src_port), (long)TEST_OUR_PORT, "tail src port");
+	TEST_ASSERT_EQ(net_ntohs(t->dst_port), (long)TEST_PEER_PORT, "tail dst port");
+	TEST_ASSERT_EQ(net_ntohl(t->seq), test_tcp_child_isn + 9u, "tail seq");
+	TEST_ASSERT_EQ(memcmp(nbuf_data(cap, IPv4_HDR_LEN + TCP_HDR_LEN), "89ABCDEFG", 9), 0,
+		       "tail payload wrong");
+
+	test_tcp_teardown(child);
+	printk("  tcp egress-failure retry clean OK\n");
 }
 
 /* A RST at the receive edge aborts an established connection. */
@@ -917,6 +972,7 @@ static void test_tcp_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[]
 	test_tcp_dup_ack_fast_rtx();
 	test_tcp_ooo_receive();
 	test_tcp_flow_control();
+	test_tcp_tx_fail_retry();
 
 	test_tcp_passive_close();
 	test_tcp_active_close();

@@ -352,6 +352,78 @@ static void test_nbuf_clone(void)
 	printk("  nbuf clone OK\n");
 }
 
+/* ---- TX error contract: a failed egress returns the nbuf exactly
+ * as received (headers pushed for the attempt are unpushed), so
+ * callers may re-queue it for a retry. */
+
+static net_err_t test_fail_dev_output(const struct device *dev, const void *buf, size_t len)
+{
+	(void)dev;
+	(void)buf;
+	(void)len;
+	return NET_ERR_IF;
+}
+
+static net_err_t test_fail_ip_output(struct net_if *iface, struct nbuf *nb, uint32_t next)
+{
+	(void)iface;
+	(void)nb;
+	(void)next;
+	return NET_ERR_IF;
+}
+
+static void test_tx_error_contract(void)
+{
+	static struct device fail_dev;
+	static struct net_if fail_if;
+
+	memset(&fail_dev, 0, sizeof(fail_dev));
+	net_if_add(&fail_if, &fail_dev, NULL, NULL, NET_MAKE_IP(192, 168, 77, 1),
+		   NET_MAKE_IP(255, 255, 255, 0), 0);
+	net_if_set_up(&fail_if);
+	fail_if.link_flags |= NET_IF_FLAG_ETHERNET;
+	uint8_t mac[ETH_ADDR_LEN] = {0x02, 0x00, 0x00, 0x00, 0x77, 0x01};
+
+	memcpy(fail_if.hwaddr, mac, ETH_ADDR_LEN);
+	fail_if.hwaddr_len = NET_IF_MAC_LEN;
+	fail_if.mtu = 1500;
+	fail_if.dev_output = test_fail_dev_output;
+
+	/* L2: net_ethernet_out pushes the Ethernet header before the
+	 * driver handoff; the failed handoff must unpush it. */
+	struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, 8);
+
+	TEST_ASSERT_NOT_NULL(nb, "L2 contract alloc failed");
+	memcpy(nbuf_put(nb, 8), "L2TEST!!", 8);
+	net_err_t err = net_ethernet_out(&fail_if, mac, nb, ETH_TYPE_IPv4);
+
+	TEST_ASSERT_EQ(err, (long)NET_ERR_IF, "failing dev_output not reported");
+	TEST_ASSERT_EQ(nb->len, 8, "ETH header left pushed on failure");
+	TEST_ASSERT_EQ(nb->tot_len, 8, "ETH tot_len changed on failure");
+	TEST_ASSERT_EQ(nbuf_headroom(nb), NET_NBUF_HEADROOM, "ETH headroom changed on failure");
+	TEST_ASSERT_EQ(nb->flags & NBUF_FLAG_ETH_HDR, 0, "ETH_HDR flag left set on failure");
+	TEST_ASSERT_EQ(memcmp(nb->payload, "L2TEST!!", 8), 0, "L2 payload moved");
+	nbuf_free(nb);
+
+	/* L3: ipv4_output pushes the IP header before the link-layer
+	 * hook; the failing hook must leave it unpushed. */
+	fail_if.output = test_fail_ip_output;
+	nb = nbuf_alloc(NET_NBUF_HEADROOM, 8);
+	TEST_ASSERT_NOT_NULL(nb, "L3 contract alloc failed");
+	memcpy(nbuf_put(nb, 8), "L3TEST!!", 8);
+	err = ipv4_output(nb, fail_if.ip_addr, NET_MAKE_IP(192, 168, 77, 7), IPv4_PROTO_UDP, 0, 0,
+			  &fail_if);
+	TEST_ASSERT_EQ(err, (long)NET_ERR_IF, "failing output hook not reported");
+	TEST_ASSERT_EQ(nb->len, 8, "IP header left pushed on failure");
+	TEST_ASSERT_EQ(nb->tot_len, 8, "IP tot_len changed on failure");
+	TEST_ASSERT_EQ(nbuf_headroom(nb), NET_NBUF_HEADROOM, "IP headroom changed on failure");
+	TEST_ASSERT_EQ(memcmp(nb->payload, "L3TEST!!", 8), 0, "L3 payload moved");
+	nbuf_free(nb);
+
+	net_if_remove(&fail_if);
+	printk("  tx error contract (L2/L3) OK\n");
+}
+
 static void test_nbuf_chksum_chain(void)
 {
 	uint8_t data[21];
@@ -915,6 +987,7 @@ static void test_net_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[]
 	test_nbuf_pullup();
 	test_nbuf_append();
 	test_nbuf_clone();
+	test_tx_error_contract();
 	test_nbuf_chksum_chain();
 	test_byteorder();
 	test_ipv4_parse();
