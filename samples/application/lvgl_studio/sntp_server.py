@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """Minimal SNTP server for the lvgl_studio clock sync.
 
-Run this on the Raspberry Pi the board is direct-cabled to:
+Fallback peer for hosts without an NTP server of their own (a
+Windows PC: its time service owns udp/123, hence the 8123 default).
+The lab Raspberry Pi instead serves the standard udp/123 through
+system chronyd -- see the sample README; no script needed there.
+
+Run this on the host the board is direct-cabled to:
 
     python sntp_server.py            # listens on UDP 0.0.0.0:8123
     python sntp_server.py 9000       # custom port (pair with

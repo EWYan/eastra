@@ -66,7 +66,7 @@ server address are Kconfig options (see below).
 | `SAMPLE_LVGL_STUDIO` | n | Gate the sample (self-enabled by prj.conf) |
 | `SAMPLE_LVGL_STUDIO_SNTP` | y | Enable SNTP sync |
 | `SAMPLE_LVGL_STUDIO_SNTP_SERVER` | `"192.168.10.1"` | Pi's address on the direct cable |
-| `SAMPLE_LVGL_STUDIO_SNTP_PORT` | `8123` | SNTP server port |
+| `SAMPLE_LVGL_STUDIO_SNTP_PORT` | `123` | SNTP server port (NTP standard, served by the Pi's chronyd) |
 | `SAMPLE_LVGL_STUDIO_SNTP_TZ_HOURS` | `8` | UTC to local offset |
 
 ## Build and flash
@@ -100,15 +100,20 @@ cmake --build build/stm32 --target flash
 - **Third-party**: `python ..\scripts\external\repos.py ..\manifest.yaml fetch`
   to clone the pinned LVGL checkout into `third_party/lvgl/`.
 
-### 2. Start the SNTP server on the Pi
+### 2. Serve time from the Pi (one-time)
 
-Open a terminal and leave it running:
+The lab Pi answers SNTP on the standard udp/123 through its
+system chronyd -- no script to keep running:
 
 ```sh
-python samples/application/lvgl_studio/sntp_server.py
+sudo apt install -y chrony
+echo 'allow 192.168.10.0/24' | sudo tee -a /etc/chrony/chrony.conf
+sudo systemctl restart chrony
 ```
 
-You should see `sntp_server: listening on udp/8123`.
+(A Windows-PC peer has no LAN NTP server: run sntp_server.py there
+on an unprivileged port, e.g. 8123, and pair it with
+CONFIG_SAMPLE_LVGL_STUDIO_SNTP_PORT.)
 
 ### 3. Build and flash the board
 
