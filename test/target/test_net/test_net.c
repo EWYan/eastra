@@ -236,6 +236,24 @@ static void test_nbuf_pullup(void)
 	TEST_ASSERT_NULL(nbuf_pullup(d, 8), "pullup beyond tot_len accepted");
 	TEST_ASSERT_EQ(nbuf_pktlen(d), 4, "chain mangled by failed pullup");
 	nbuf_free(d);
+
+	/* The L2 tags live on the head; the rebuilt head must keep
+	 * them (TCP drops multicast segments by that flag). */
+	struct nbuf *f = nbuf_alloc(0, 4);
+	struct nbuf *g = nbuf_alloc(0, 8);
+
+	TEST_ASSERT_NOT_NULL(f, "flags alloc(f) failed");
+	TEST_ASSERT_NOT_NULL(g, "flags alloc(g) failed");
+	memcpy(nbuf_put(f, 4), ref, 4);
+	memcpy(nbuf_put(g, 8), ref + 4, 8);
+	nbuf_cat(f, g);
+	f->flags = NBUF_FLAG_MULTICAST;
+
+	struct nbuf *fg = nbuf_pullup(f, 8);
+
+	TEST_ASSERT_NOT_NULL(fg, "flags pullup failed");
+	TEST_ASSERT_EQ(fg->flags, NBUF_FLAG_MULTICAST, "pullup dropped the L2 flags");
+	nbuf_free(fg);
 	printk("  nbuf pullup OK\n");
 }
 
@@ -268,6 +286,26 @@ static void test_nbuf_append(void)
 	TEST_ASSERT_EQ(nbuf_pktlen(nb), 12, "chain mangled by rejected append");
 
 	nbuf_free(nb);
+
+	/* Appending into a multi-node chain: bytes that land in the
+	 * LAST node's tail room must raise tot_len on every node
+	 * ahead of it, not just the last. */
+	struct nbuf *h2 = nbuf_alloc(0, 4);
+	struct nbuf *t2 = nbuf_alloc(0, 8);
+
+	TEST_ASSERT_NOT_NULL(h2, "chain alloc(h2) failed");
+	TEST_ASSERT_NOT_NULL(t2, "chain alloc(t2) failed");
+	memcpy(nbuf_put(h2, 4), ref, 4);     /* head: full, no tail room */
+	memcpy(nbuf_put(t2, 2), ref + 4, 2); /* tail: 6 bytes of room */
+	nbuf_cat(h2, t2);
+
+	TEST_ASSERT_EQ(nbuf_pktlen(h2), 6, "chain pktlen before append");
+	TEST_ASSERT_EQ(nbuf_append(h2, ref + 6, 5) == h2, 1, "chain append failed");
+	TEST_ASSERT_EQ(t2->len, 7, "tail room not used");
+	TEST_ASSERT_EQ(nbuf_pktlen(h2), 11, "chain pktlen after append");
+	TEST_ASSERT_EQ(nbuf_copyout(h2, 0, out, 11), 11, "chain append short copy");
+	TEST_ASSERT_EQ(memcmp(out, ref, 11), 0, "chain append bytes wrong");
+	nbuf_free(h2);
 	printk("  nbuf append OK\n");
 }
 

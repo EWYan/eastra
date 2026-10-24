@@ -245,8 +245,15 @@ struct nbuf *nbuf_append(struct nbuf *nb, const void *data, size_t len)
 		room = (uint16_t)len;
 	if (room != 0) {
 		memcpy(last->payload + last->len, src, room);
+		/* tot_len counts everything behind a node: bytes grown
+		 * into the last node's tail must raise it on every node
+		 * of the chain, not just the last. */
+		for (struct nbuf *p = nb;; p = p->next) {
+			p->tot_len = (uint16_t)(p->tot_len + room);
+			if (p == last)
+				break;
+		}
 		last->len += room;
-		last->tot_len += room;
 		src += room;
 		len -= room;
 	}
@@ -275,6 +282,10 @@ struct nbuf *nbuf_pullup(struct nbuf *nb, uint16_t size)
 
 	if (head == NULL)
 		return NULL;
+	/* The L2 tags (broadcast/multicast) live on the head node,
+	 * and consumers check them (e.g. TCP drops multicast
+	 * segments): the rebuilt head must carry them over. */
+	head->flags = nb->flags;
 	nbuf_copyout(nb, 0, nbuf_put(head, size), size);
 
 	/* Split `size` bytes off the chain's front: nodes the prefix
