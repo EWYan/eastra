@@ -37,3 +37,7 @@ eas_library(net_socket
     CONFIG NET_SOCKET
     DEPENDS net eas_kernel
 )
+
+# Application-layer protocol clients (SNTP today, DNS/DHCP when
+# they arrive), one Kconfig-gated library each.
+add_subdirectory(lib)

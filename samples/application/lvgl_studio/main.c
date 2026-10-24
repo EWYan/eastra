@@ -58,7 +58,7 @@
 #include "board.h"
 #include "port.h"
 #include "lvgl.h"
-#include "sntp.h"
+#include <eas/net/sntp.h>
 
 /* ---------------- palette ------------------------------------------ */
 
@@ -389,7 +389,8 @@ static void studio_worker(void *arg)
 			since_sync = 0;
 			unsigned int utc;
 
-			if (sntp_fetch(CONFIG_SAMPLE_LVGL_STUDIO_SNTP_SERVER, &utc)) {
+			if (sntp_query(CONFIG_SAMPLE_LVGL_STUDIO_SNTP_SERVER,
+				       CONFIG_SAMPLE_LVGL_STUDIO_SNTP_PORT, &utc)) {
 				int tz = CONFIG_SAMPLE_LVGL_STUDIO_SNTP_TZ_HOURS;
 
 				studio_clock_set_from_epoch(utc + (unsigned int)tz * 3600u);

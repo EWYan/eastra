@@ -247,6 +247,17 @@ config NET_SOCKET_RXQ
 	  its application at once.  Full queues drop: TCP recovers by
 	  retransmission, UDP datagrams are lost.
 
+config SNTP
+	bool "SNTP client (RFC 4330)"
+	default n
+	depends on NET_SOCKET
+	help
+	  Simple Network Time Protocol client (subsys/net/lib):
+	  sntp_query() sends one 48-byte SNTPv4 request over UDP and
+	  returns the server's transmit timestamp as seconds since
+	  1970.  Server address, port and retry policy stay with the
+	  application -- this is the protocol, not the deployment.
+
 endmenu
 
 config NET_LOG_LEVEL

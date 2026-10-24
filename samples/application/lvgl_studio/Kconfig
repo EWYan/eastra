@@ -20,11 +20,14 @@ config SAMPLE_LVGL_STUDIO
 config SAMPLE_LVGL_STUDIO_SNTP
 	bool "Sync the clock over SNTP"
 	depends on SAMPLE_LVGL_STUDIO && NET_SOCKET
+	select SNTP
 	default y
 	help
-	  The worker periodically queries an SNTP server over UDP/123
-	  and sets the software clock from the answer.  Start the Pi
-	  peer with: python apps/lvgl_studio/sntp_server.py
+	  The worker periodically queries an SNTP server and sets the
+	  software clock from the answer, through the platform client
+	  (subsys/net/lib, CONFIG_SNTP).  The lab Pi serves udp/123
+	  via chronyd; sntp_server.py is the fallback peer on a
+	  Windows-PC host.
 
 config SAMPLE_LVGL_STUDIO_SNTP_SERVER
 	string "SNTP server address (a.b.c.d)"

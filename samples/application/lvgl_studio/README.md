@@ -165,8 +165,9 @@ main.c              UI build (LVGL widgets) + worker thread + entry
   │                 lifecycle; talks to the UI only through volatiles
   └─ audio ISRs     capture drain / playback refill in IRQ context
 
-sntp.c/h            SNTP client: one UDP query, 3 s timeout
-sntp_server.py      PC peer (python, no dependencies)
+(subsys/net/lib      SNTP client: sntp_query(), one UDP query,
+ net_sntp)           3 s timeout -- platform library, CONFIG_SNTP
+sntp_server.py      fallback peer for a Windows-PC host (python)
 ```
 
 Thread-safety by design: the worker and ISRs write small volatile

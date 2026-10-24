@@ -19,15 +19,22 @@ if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
     project(lvgl_studio C ASM)
 endif()
 
+# The SNTP worker calls the platform client (subsys/net/lib);
+# net_sntp exists only when its Kconfig gate is on (the sample's
+# SNTP feature selects it).
+set(studio_deps eas_lvgl eas_audio_card)
+if(CONFIG_SNTP)
+    list(APPEND studio_deps net_sntp)
+endif()
+
 # WHOLE_ARCHIVE: the app registers through weak-main override and
 # unreferenced symbols, so the object would be dropped from the
 # archive without it.
 eas_library(eas_sample_lvgl_studio
     SOURCES
         main.c
-        sntp.c
     CONFIG SAMPLE_LVGL_STUDIO
-    DEPENDS eas_lvgl eas_audio_card
+    DEPENDS ${studio_deps}
     WHOLE_ARCHIVE
 )
 
