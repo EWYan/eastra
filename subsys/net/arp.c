@@ -133,6 +133,10 @@ bool arp_lookup(struct net_if *iface, uint32_t ip, uint8_t *mac)
 	bool found = false;
 	if (idx >= 0 && arp_table[idx].state == ARP_STATE_STABLE && arp_table[idx].ip == ip) {
 		memcpy(mac, arp_table[idx].mac, ETH_ADDR_LEN);
+		/* Refresh on use: an actively used mapping must not age
+		 * out -- only peers that went quiet pay the
+		 * re-resolution round trip. */
+		arp_table[idx].age = ARP_MAX_AGE;
 		found = true;
 	}
 	net_unlock();

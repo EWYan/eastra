@@ -877,6 +877,24 @@ static void test_arp_policy(void)
 	memset(mac, 0, sizeof(mac));
 	TEST_ASSERT_TRUE(arp_lookup(&arp_fake_if, peer_ip, mac), "policy resolve failed");
 
+	/* Refresh on use: age almost to expiry, look the entry up
+	 * (rewinding the clock), age almost to expiry again -- the
+	 * entry survives; without the refresh it would expire inside
+	 * the second window. */
+	net_lock();
+	for (int i = 0; i < CONFIG_ARP_MAX_AGE - 1; i++)
+		arp_tmr();
+	net_unlock();
+	memset(mac, 0, sizeof(mac));
+	TEST_ASSERT_TRUE(arp_lookup(&arp_fake_if, peer_ip, mac), "entry expired before refresh");
+	net_lock();
+	for (int i = 0; i < CONFIG_ARP_MAX_AGE - 1; i++)
+		arp_tmr();
+	net_unlock();
+	memset(mac, 0, sizeof(mac));
+	TEST_ASSERT_TRUE(arp_lookup(&arp_fake_if, peer_ip, mac),
+			 "refresh on use did not rewind aging");
+
 	/* Off-subnet with no gateway: refused before any request goes
 	 * out (0.0.0.0 is not a resolvable target). */
 	struct nbuf *nb0 = nbuf_alloc(NET_NBUF_HEADROOM, 4);

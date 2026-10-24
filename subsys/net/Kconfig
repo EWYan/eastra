@@ -84,7 +84,8 @@ config ARP_MAX_AGE
 	default 300
 	depends on NET
 	help
-	  Time in seconds before a stable ARP entry is expired.
+	  Time in seconds before a stable ARP entry is expired
+	  (refreshed on use, so only quiet peers pay re-resolution).
 
 config ARP_PENDING_TIMEOUT
 	int "ARP pending packet timeout (seconds)"
