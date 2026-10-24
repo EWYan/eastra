@@ -40,7 +40,7 @@
 # through its main() override, and the build lands in build/<name>.
 # At most one application sample may be linked -- never combine
 # --app with an application sample in --module.  Third-party-
-# dependent apps (bleprph, lvgl_demo) need --ext too.
+# dependent apps (bleprph) need --ext too.
 #
 # --ext <dir> passes -DEAS_EXTERNAL_ROOT=<dir>: the external content
 # root holding manifest.yaml plus the third-party checkouts and app
@@ -124,7 +124,7 @@ def build_parser():
                    help="make samples/application/<name> the build entry "
                         "(cmake -S): the app owns the image through its "
                         "main() override, the build lands in build/<name>. "
-                        "A path works too.  bleprph / lvgl_demo need --ext")
+                        "A path works too.  bleprph needs --ext")
     p.add_argument("--ext", metavar="<dir>",
                    help="external content root for -DEAS_EXTERNAL_ROOT: "
                         "manifest.yaml + third-party checkouts + apps "

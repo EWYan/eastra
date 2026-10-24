@@ -87,7 +87,7 @@ Sample groups (`samples/application/` vs `samples/commands/`):
   `-DMODULES=samples/commands` takes the whole group, and a
   single one rides along from an application entry the same way.
 
-Third-party-dependent samples (bleprph, fs, lvgl_demo) need
+Third-party-dependent samples (bleprph, fs) need
 `-DMANIFEST` when built as standalone entries.  build.py
 wraps both entries: `--app <name>` configures
 samples/application/<name> as the build entry (build tree

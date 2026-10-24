@@ -120,7 +120,7 @@ UDP TX, ~40 Mbit/s UDP RX (flood), zero-corruption delivery.
 
 - `samples/application/`: application samples -- each overrides
   the board's weak `main()` (eas/app.h) and self-starts at boot:
-  `log_demo` (logging sequence), `lvgl_demo` (UI), `lvgl_studio` (full studio),
+  `log_demo` (logging sequence), `lvgl_studio` (LVGL studio app),
   `bleprph` (BLE peripheral advertising).
   At most ONE may be linked into an image (a second one fails the
   link with a duplicate main): build one standalone

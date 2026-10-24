@@ -194,7 +194,7 @@
 	 * landscape 800x480 view maps x = 800 - y_raw, y = x_raw,
 	 * i.e. swap-axes + invert-x.  The affine cal (per-mille
 	 * scale + offset) comes from a five-point bullseye
-	 * calibration (samples/application/lvgl_demo touchcal). */
+	 * calibration. */
 	touch: touch {
 		compatible = "goodix,gt9xxx";
 		bus = <&touch_i2c>;
