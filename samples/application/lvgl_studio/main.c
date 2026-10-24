@@ -145,6 +145,7 @@ static float studio_atan2_deg(float y, float x)
 static volatile int studio_audio_state; /* enum audio_state */
 static volatile unsigned int rec_len_frames;
 static volatile bool ntp_synced;
+static volatile int vol_pct = 75; /* UI -> worker: ES8388 output gain */
 
 enum audio_state {
 	AUDIO_IDLE = 0,
@@ -234,6 +235,10 @@ static void do_record(void)
 		return;
 	}
 
+	/* Apply the current volume during recording too (the ALC
+	 * output path is active). */
+	audio_volume_set(DT_SOUND, (unsigned int)vol_pct, (unsigned int)vol_pct);
+
 	while (!rec_stop_req && rec_frames < REC_MAX_FRAMES)
 		eas_thread_sleep(20);
 
@@ -258,6 +263,9 @@ static void do_play(void)
 		studio_audio_state = AUDIO_IDLE;
 		return;
 	}
+	/* Apply the current volume after the card routing is up. */
+	audio_volume_set(DT_SOUND, (unsigned int)vol_pct, (unsigned int)vol_pct);
+
 	if (audio_play_start(DT_SOUND, dma_bufs[0], dma_bufs[1], BUF_FRAMES, rec_play_refill) !=
 	    0) {
 		printk("studio: play start failed\n");
@@ -271,6 +279,10 @@ static void do_play(void)
 	while (played < len) {
 		eas_thread_sleep(20);
 		played += REC_HZ / 50u; /* 20 ms */
+
+		/* Live volume: the worker is the only I2C user here,
+		 * so no bus contention with the LVGL thread. */
+		audio_volume_set(DT_SOUND, (unsigned int)vol_pct, (unsigned int)vol_pct);
 	}
 
 	audio_play_stop(DT_SOUND);
@@ -318,8 +330,8 @@ static unsigned int clock_now(void)
 
 /* ---------------- shared state -> LVGL timer ------------------------ */
 
-static volatile unsigned int pot_mv;       /* worker samples the pot */
-static volatile unsigned int heap_free_kb; /* worker samples free heap */
+static volatile unsigned int pot_mv;        /* worker samples the pot */
+static volatile unsigned int heap_free_kb;  /* worker samples free heap */
 static volatile unsigned int heap_free_pct; /* 0-100, free %          */
 
 static void studio_worker(void *arg)
@@ -462,6 +474,7 @@ static lv_obj_t *compass_ring;
 static lv_obj_t *compass_label;
 
 static lv_obj_t *dac_label;
+static lv_obj_t *vol_label;
 
 static lv_obj_t *make_card(lv_obj_t *parent, int x, int y, int w, int h)
 {
@@ -543,6 +556,14 @@ static void dac_slider_event_cb(lv_event_t *e)
 
 	if (dac_write_mv(DT_DAC1, DAC_OUT_CHANNEL, mv) == 0)
 		lv_label_set_text_fmt(dac_label, "DAC1_OUT1: %d mV", mv);
+}
+
+static void vol_slider_event_cb(lv_event_t *e)
+{
+	lv_obj_t *slider = lv_event_get_target(e);
+
+	vol_pct = lv_slider_get_value(slider);
+	lv_label_set_text_fmt(vol_label, "vol %d%%", vol_pct);
 }
 
 static void build_header(lv_obj_t *parent)
@@ -677,6 +698,20 @@ static void build_recorder_page(lv_obj_t *page)
 
 	lv_label_set_text(play_label, "PLAY");
 	lv_obj_center(play_label);
+
+	/* Volume slider: adjust the ES8388 output gain while
+	 * playing back. */
+	vol_label = lv_label_create(page);
+	lv_label_set_text(vol_label, "vol 75%");
+	lv_obj_set_style_text_color(vol_label, lv_color_hex(COL_ACCENT), 0);
+	lv_obj_set_pos(vol_label, 300, 188);
+
+	lv_obj_t *vol = lv_slider_create(page);
+	lv_obj_set_size(vol, 200, 14);
+	lv_obj_set_pos(vol, 300, 215);
+	lv_obj_set_ext_click_area(vol, 15);
+	lv_slider_set_value(vol, 75, LV_ANIM_OFF);
+	lv_obj_add_event_cb(vol, vol_slider_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
 }
 
 static void build_controls_page(lv_obj_t *page)
@@ -715,7 +750,6 @@ static void build_controls_page(lv_obj_t *page)
 	lv_slider_set_value(slider, 50, LV_ANIM_OFF);
 	lv_obj_add_event_cb(slider, dac_slider_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
 }
-
 static void build_sensors_page(lv_obj_t *page)
 {
 	/* Compass: heading ring driven by the ST480MC magnetometer. */
