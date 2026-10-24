@@ -26,10 +26,14 @@ if(EAS_OPENOCD_PROGRAM)
                 -f interface/stlink.cfg -f target/stm32f4x.cfg
                 -c "program ${EAS_ELF_TARGET} verify"
                 -c "reset halt"
-                -c "resume [expr [mrw 0x08000004] & ~1]"
+                -c "resume [expr {[mrw 0x08000004] & ~1}]"
                 -c "shutdown"
         DEPENDS ${EAS_ELF_TARGET}
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
         USES_TERMINAL
+        # The resume command embeds an unquoted '&' inside brackets;
+        # without VERBATIM /bin/sh splits the argument at the '&'
+        # ("~1]: not found", openocd gets a truncated command).
+        VERBATIM
     )
 endif()
