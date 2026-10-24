@@ -309,6 +309,49 @@ static void test_nbuf_append(void)
 	printk("  nbuf append OK\n");
 }
 
+static void test_nbuf_clone(void)
+{
+	uint8_t ref[24], out[24];
+	struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, 8);
+	struct nbuf *mid = nbuf_alloc(0, 8);
+	struct nbuf *tail = nbuf_alloc(0, 8);
+
+	TEST_ASSERT_NOT_NULL(nb, "clone alloc(head) failed");
+	TEST_ASSERT_NOT_NULL(mid, "clone alloc(mid) failed");
+	TEST_ASSERT_NOT_NULL(tail, "clone alloc(tail) failed");
+
+	for (int i = 0; i < 24; i++)
+		ref[i] = (uint8_t)(0xA0 + i);
+	memcpy(nbuf_put(nb, 8), ref, 8);
+	memcpy(nbuf_put(mid, 8), ref + 8, 8);
+	memcpy(nbuf_put(tail, 8), ref + 16, 8);
+	nbuf_cat(nb, mid);
+	nbuf_cat(nb, tail);
+
+	TEST_ASSERT_EQ(nbuf_pktlen(nb), 24, "source pktlen");
+	nb->flags = NBUF_FLAG_BROADCAST;
+
+	struct nbuf *copy = nbuf_clone(nb);
+
+	TEST_ASSERT_NOT_NULL(copy, "clone of a chain failed");
+	TEST_ASSERT_NULL(copy->next, "clone is not flat");
+	TEST_ASSERT_EQ(copy->len, 24, "clone len");
+	TEST_ASSERT_EQ(nbuf_pktlen(copy), 24, "clone pktlen");
+	TEST_ASSERT_EQ(nbuf_headroom(copy), NET_NBUF_HEADROOM, "clone headroom");
+	TEST_ASSERT_EQ(copy->flags, NBUF_FLAG_BROADCAST, "clone flags");
+
+	nbuf_copyout(copy, 0, out, 24);
+	TEST_ASSERT_EQ(memcmp(out, ref, 24), 0, "clone content");
+
+	/* the source chain is untouched: still three nodes, same view */
+	TEST_ASSERT_EQ(nbuf_pktlen(nb), 24, "source mangled by clone");
+	TEST_ASSERT_EQ(nb->next == mid, 1, "source chain re-linked");
+
+	nbuf_free(copy);
+	nbuf_free(nb);
+	printk("  nbuf clone OK\n");
+}
+
 static void test_nbuf_chksum_chain(void)
 {
 	uint8_t data[21];
@@ -871,6 +914,7 @@ static void test_net_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[]
 	test_nbuf_chain_refcount();
 	test_nbuf_pullup();
 	test_nbuf_append();
+	test_nbuf_clone();
 	test_nbuf_chksum_chain();
 	test_byteorder();
 	test_ipv4_parse();
