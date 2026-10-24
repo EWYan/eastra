@@ -43,9 +43,6 @@
 /** Maximum age (in timer ticks) for a stable entry. */
 #define ARP_MAX_AGE CONFIG_ARP_MAX_AGE
 
-/** Number of ARP request retransmissions before dropping a pending entry. */
-#define ARP_REQUEST_RETRY CONFIG_ARP_REQUEST_RETRY
-
 #define ARP_PEND_POOL MEMPOOL_DESC(arp_pend_pool)
 
 static struct arp_entry arp_table[CONFIG_ARP_TABLE_SIZE];
@@ -95,7 +92,6 @@ static void make_stable(struct arp_entry *e, const uint8_t *mac)
 	memcpy(e->mac, mac, ETH_ADDR_LEN);
 	e->state = ARP_STATE_STABLE;
 	e->age = ARP_MAX_AGE;
-	e->retries = 0;
 }
 
 /* Caller must hold net_lock.  Free every nbuf queued on @p e. */
@@ -226,7 +222,12 @@ static net_err_t enqueue_pending(struct net_if *iface, uint32_t ip, struct nbuf 
 	e->ip = ip;
 	e->iface = iface;
 	e->state = ARP_STATE_PENDING;
-	e->retries = ARP_REQUEST_RETRY;
+	/* One knob, one countdown: the pending lifetime is
+	 * CONFIG_ARP_PENDING_TIMEOUT ticks, one (re)transmission per
+	 * tick (arp_tmr), and the final tick is the last probe's
+	 * answer window -- the entry dies exactly on time with
+	 * nothing idling. */
+	e->age = CONFIG_ARP_PENDING_TIMEOUT;
 
 	slist_append(&e->pending, &p->node);
 
@@ -261,7 +262,11 @@ void arp_input(struct nbuf *nb, struct net_if *iface)
 		return;
 	}
 
-	/* Cache the sender's mapping (for both requests and replies). */
+	/* Cache the sender's mapping -- but only from packets that
+	 * concern us: a request aimed at our address, or a reply (or
+	 * probe answer) for a mapping we hold or are resolving.
+	 * Third-party chatter on the link must not evict live
+	 * entries. */
 	if (arp->sipaddr != 0 && !net_is_broadcast_mac(arp->shwaddr)) {
 		net_lock();
 		int idx = find_available(arp->sipaddr, iface);
@@ -269,18 +274,22 @@ void arp_input(struct nbuf *nb, struct net_if *iface)
 			struct arp_entry *e = &arp_table[idx];
 			bool matched =
 				(e->ip == arp->sipaddr && (iface == NULL || e->iface == iface));
-			if (matched) {
-				bool was_pending = (e->state == ARP_STATE_PENDING);
-				make_stable(e, arp->shwaddr);
-				if (was_pending)
-					flush_pending(e);
-			} else {
-				/* No match -- use the empty/oldest-stable slot. */
-				memset(e, 0, sizeof(*e));
-				slist_init(&e->pending);
-				e->ip = arp->sipaddr;
-				e->iface = iface;
-				make_stable(e, arp->shwaddr);
+
+			if (matched || arp->dipaddr == iface->ip_addr) {
+				if (matched) {
+					bool was_pending = (e->state == ARP_STATE_PENDING);
+
+					make_stable(e, arp->shwaddr);
+					if (was_pending)
+						flush_pending(e);
+				} else {
+					/* No match -- use the empty/oldest-stable slot. */
+					memset(e, 0, sizeof(*e));
+					slist_init(&e->pending);
+					e->ip = arp->sipaddr;
+					e->iface = iface;
+					make_stable(e, arp->shwaddr);
+				}
 			}
 		}
 		net_unlock();
@@ -344,13 +353,18 @@ void arp_tmr(void)
 				e->ip = 0; /* no ghost keys after expiry */
 			}
 		} else if (e->state == ARP_STATE_PENDING) {
-			if (e->retries > 0) {
-				e->retries--;
-				send_arp(e->iface, ARP_REQUEST, NULL, e->ip);
-			} else {
+			if (e->age > 0)
+				e->age--;
+			if (e->age == 0) {
 				free_pending(e);
 				e->state = ARP_STATE_EMPTY;
 				e->ip = 0; /* no ghost keys after expiry */
+			} else {
+				/* One request per tick while the entry
+				 * lives; the dying tick (age == 0) is
+				 * the answer window for the last probe
+				 * by construction. */
+				send_arp(e->iface, ARP_REQUEST, NULL, e->ip);
 			}
 		}
 	}

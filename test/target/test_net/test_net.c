@@ -817,7 +817,8 @@ static net_err_t arp_fake_dev_output(const struct device *dev, const void *buf, 
 	return NET_ERR_OK;
 }
 
-/* ARP policy helpers/tests: nexthop guard. */
+/* ARP policy helpers/tests: refresh-on-use, pending lifetime,
+ * third-party learning filter, nexthop guard. */
 static void arp_policy_feed(uint8_t opcode, const uint8_t *smac, uint32_t sip, uint32_t dip)
 {
 	uint8_t frame[ETH_HDR_LEN + sizeof(struct etharp_hdr)];
@@ -894,6 +895,46 @@ static void test_arp_policy(void)
 	memset(mac, 0, sizeof(mac));
 	TEST_ASSERT_TRUE(arp_lookup(&arp_fake_if, peer_ip, mac),
 			 "refresh on use did not rewind aging");
+
+	/* Third-party chatter: a stranger probing someone else is NOT
+	 * learned; the same stranger probing US is. */
+	uint32_t stranger_ip = NET_MAKE_IP(192, 168, 88, 42);
+	uint8_t stranger_mac[ETH_ADDR_LEN] = {0x02, 0x00, 0x00, 0x00, 0x88, 0x42};
+
+	arp_policy_feed(ARP_REQUEST, stranger_mac, stranger_ip, NET_MAKE_IP(192, 168, 88, 77));
+	memset(mac, 0, sizeof(mac));
+	TEST_ASSERT_FALSE(arp_lookup(&arp_fake_if, stranger_ip, mac),
+			  "third-party chatter was learned");
+	arp_policy_feed(ARP_REQUEST, stranger_mac, stranger_ip, NET_MAKE_IP(192, 168, 88, 1));
+	memset(mac, 0, sizeof(mac));
+	TEST_ASSERT_TRUE(arp_lookup(&arp_fake_if, stranger_ip, mac),
+			 "request aimed at us was not learned");
+
+	/* Pending lifetime honors ARP_PENDING_TIMEOUT: after the
+	 * timeout the entry dies with its queue, and the next send
+	 * for the address starts a FRESH request (a lingering entry
+	 * would only queue the packet, emitting nothing). */
+	uint32_t ghost_ip = NET_MAKE_IP(192, 168, 88, 9);
+	struct nbuf *p1 = nbuf_alloc(NET_NBUF_HEADROOM, 4);
+
+	TEST_ASSERT_NOT_NULL(p1, "pending p1 nbuf_alloc failed");
+	memcpy(nbuf_put(p1, 4), "TEST", 4);
+	TEST_ASSERT_EQ(arp_output(&arp_fake_if, p1, ghost_ip), (long)NET_ERR_OK,
+		       "pending arp_output failed");
+	net_lock();
+	for (int i = 0; i < CONFIG_ARP_PENDING_TIMEOUT + 1; i++)
+		arp_tmr();
+	net_unlock();
+	struct nbuf *p2 = nbuf_alloc(NET_NBUF_HEADROOM, 4);
+
+	TEST_ASSERT_NOT_NULL(p2, "pending p2 nbuf_alloc failed");
+	memcpy(nbuf_put(p2, 4), "TEST", 4);
+	uint32_t saved = arp_tx_count;
+
+	TEST_ASSERT_EQ(arp_output(&arp_fake_if, p2, ghost_ip), (long)NET_ERR_OK,
+		       "post-timeout arp_output failed");
+	TEST_ASSERT_EQ(arp_tx_count, saved + 1,
+		       "expired pending did not restart with a fresh request");
 
 	/* Off-subnet with no gateway: refused before any request goes
 	 * out (0.0.0.0 is not a resolvable target). */

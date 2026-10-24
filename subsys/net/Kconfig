@@ -90,10 +90,14 @@ config ARP_MAX_AGE
 config ARP_PENDING_TIMEOUT
 	int "ARP pending packet timeout (seconds)"
 	default 5
+	range 1 60
 	depends on NET
 	help
-	  Time in seconds to wait for an ARP reply before dropping
-	  the pending packet.
+	  Time an unresolved entry (and its queued packets) waits for
+	  an ARP reply: one request per timer tick until the final
+	  tick, which stays reserved as the last probe's answer
+	  window.  The retransmission count derives from this
+	  (timeout - 1); there is no separate retry knob.
 
 config ARP_PENDERPOOL_SIZE
 	int "ARP pender pool size"
@@ -101,15 +105,6 @@ config ARP_PENDERPOOL_SIZE
 	depends on NET
 	help
 	  Number of arp pender pool
-
-config ARP_REQUEST_RETRY
-	int "ARP request retries"
-	default 3
-	depends on NET
-	help
-	  Number of times an ARP request is retransmitted before a
-	  pending entry is dropped.  Each retry happens at one-second
-	  intervals (aligned with the ARP timer tick).
 
 config TCP_SEGPOOL_SIZE
 	int "tcp segment pool size"
