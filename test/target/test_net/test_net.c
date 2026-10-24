@@ -24,6 +24,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include <eas/config.h>
 #include <eas/shell.h>
 #include <eas/sys/printk.h>
 
@@ -759,6 +760,52 @@ static void test_arp_resolve(void)
 	memset(mac, 0, sizeof(mac));
 	TEST_ASSERT_TRUE(arp_lookup(&arp_fake_if, peer_ip, mac), "stable entry not found");
 	TEST_ASSERT_EQ(memcmp(mac, peer_mac, ETH_ADDR_LEN), 0, "resolved mac wrong");
+
+	/* Expiry regression: age the entry out, then send again.  The
+	 * expired slot must not swallow the packet onto a queue
+	 * nothing drains -- a fresh request goes out, the reply
+	 * resolves it, the packet flushes. */
+	net_lock();
+	for (int i = 0; i < CONFIG_ARP_MAX_AGE + 2; i++)
+		arp_tmr();
+	net_unlock();
+
+	memset(mac, 0, sizeof(mac));
+	TEST_ASSERT_FALSE(arp_lookup(&arp_fake_if, peer_ip, mac), "aged-out entry still found");
+
+	struct nbuf *pkt2 = nbuf_alloc(NET_NBUF_HEADROOM, 4);
+
+	TEST_ASSERT_NOT_NULL(pkt2, "post-expiry nbuf_alloc failed");
+	memcpy(nbuf_put(pkt2, 4), "TEST", 4);
+
+	saved = arp_tx_count;
+	TEST_ASSERT_EQ(arp_output(&arp_fake_if, pkt2, peer_ip), NET_ERR_OK,
+		       "post-expiry arp_output failed");
+	TEST_ASSERT_EQ(arp_tx_count, saved + 1, "post-expiry request not emitted");
+
+	struct nbuf *rx2 = nbuf_alloc(0, sizeof(frame));
+
+	TEST_ASSERT_NOT_NULL(rx2, "post-expiry reply nbuf_alloc failed");
+	memcpy(nbuf_put(rx2, sizeof(frame)), frame, sizeof(frame));
+
+	saved = arp_tx_count;
+	net_lock();
+	net_ethernet_in(rx2, &arp_fake_if);
+	net_unlock();
+	TEST_ASSERT_EQ(arp_tx_count, saved + 1, "post-expiry packet not flushed");
+
+	memset(mac, 0, sizeof(mac));
+	TEST_ASSERT_TRUE(arp_lookup(&arp_fake_if, peer_ip, mac), "re-resolved entry not found");
+
+	/* Leave the table clean: age the fake entry out, so a re-run
+	 * of the suite within ARP_MAX_AGE does not start from a stale
+	 * STABLE leftover (the fake interface lives at a static
+	 * address, so its key repeats across runs and used to fail
+	 * the empty-cache assertions above). */
+	net_lock();
+	for (int i = 0; i < CONFIG_ARP_MAX_AGE + 2; i++)
+		arp_tmr();
+	net_unlock();
 
 	if (arp_tx_capture != NULL) {
 		nbuf_free(arp_tx_capture);
