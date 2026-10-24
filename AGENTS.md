@@ -157,7 +157,13 @@ Board ↔ PC wiring (ALIENTEK Explorer V3, STM32F407-compatible part):
 - USB-serial (onboard CH340): console/shell on **COM4, 115200 8N1**.
 - Ethernet: direct cable to the lab Raspberry Pi (Pi 192.168.10.1
   on its wired NIC, board 192.168.10.10; net stack demos, `ping`/`tcp`
-  tests; the Pi also rides Wi-Fi as `pi.local`, `ssh pi`).
+  tests; the Pi also rides Wi-Fi as `pi.local`, `ssh pi`).  The
+  Pi-side peers live in `~/brt-netpeer/` on it
+  (`python3 test_net_helper.py --board-ip 192.168.10.10 \
+  --bind-ip 192.168.10.1` backs `test_tcp`/`test_socket`), and its
+  chronyd serves udp/123 for SNTP (`allow 192.168.10.0/24` in
+  /etc/chrony/chrony.conf) -- nothing to run by hand for a time
+  peer.
 
 Flash + boot (build first with `python build.py --build
 stm32f407zg-explorer`, then from `build/stm32f407zg-explorer/`):
@@ -177,6 +183,12 @@ Gotchas learned on this board:
 - OpenOCD config files resolve relative to the CWD: run it from the
   build directory (or pass absolute paths).  Its banner and `mdw`
   output go to **stderr** -- scripts must read stderr.
+- A reset-only OpenOCD session needs `-c init` before `reset halt`:
+  `program` in the flash recipe inits implicitly, but a bare
+  `reset halt` fails with "invalid command name reset".
+- `build.py --app lvgl_studio` plus the whole `samples/commands`
+  group overflows RAM by ~4 KB; ride single commands instead
+  (`--module samples/commands/ping`).
 - Live register peeks work while the target runs (`-c init -c "mdw
   <addr>"` without halting): useful for IDR pin sampling and
   verifying what the driver actually wrote.  Each OpenOCD session
@@ -189,6 +201,10 @@ Serial shell interaction (pyserial, `pip install pyserial` present):
 - The shell prints `$ ` prompts, echoes input, accepts `\r` or `\n`.
   Send a command, then read until the next `$ ` to sync -- command
   output may be delayed (e.g. `timer 3` sleeps before printing).
+- COM4 has one holder at a time: a serial monitor (VSCode Serial
+  Monitor, PuTTY) and a pyserial script cannot coexist -- the second
+  opener gets Access denied.  Agree on who owns the port before
+  scripting against it.
 - Useful verification commands: `help`, `timer [sec]` (update-interrupt
   count), `timer cap [sec]` / `timer count [sec]` (pulse measurement on
   PA0/WK_UP -- press the button or jumper a PWM line over), `pwm [pct]
