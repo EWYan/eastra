@@ -300,6 +300,13 @@ net_err_t arp_output(struct net_if *iface, struct nbuf *nb, uint32_t dst_ip)
 
 	dst_ip = net_if_next_hop(iface, dst_ip);
 
+	/* Off-subnet with no gateway: the next hop is 0.0.0.0, which
+	 * is not a resolvable target -- refuse before a nonsense
+	 * request goes out (ipv4_output filters this today; the guard
+	 * keeps arp_output safe behind the output hook forever). */
+	if (dst_ip == 0)
+		return NET_ERR_RTE;
+
 	/* If destination is broadcast, use broadcast MAC. */
 	if (ipv4_is_broadcast(iface, dst_ip) || dst_ip == 0xFFFFFFFFu) {
 		uint8_t bcast[ETH_ADDR_LEN];

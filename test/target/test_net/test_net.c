@@ -817,6 +817,89 @@ static net_err_t arp_fake_dev_output(const struct device *dev, const void *buf, 
 	return NET_ERR_OK;
 }
 
+/* ARP policy helpers/tests: nexthop guard. */
+static void arp_policy_feed(uint8_t opcode, const uint8_t *smac, uint32_t sip, uint32_t dip)
+{
+	uint8_t frame[ETH_HDR_LEN + sizeof(struct etharp_hdr)];
+	struct eth_hdr *eth = (struct eth_hdr *)frame;
+	struct etharp_hdr *arp = (struct etharp_hdr *)(frame + ETH_HDR_LEN);
+
+	memset(frame, 0, sizeof(frame));
+	memset(eth->dst, 0xFF, ETH_ADDR_LEN);
+	memcpy(eth->src, smac, ETH_ADDR_LEN);
+	eth->type = net_htons(ETH_TYPE_ARP);
+	arp->hwtype = net_htons(ARP_HW_ETHERNET);
+	arp->proto = net_htons(ETH_TYPE_IPv4);
+	arp->hwlen = ETH_ADDR_LEN;
+	arp->protolen = 4;
+	arp->opcode = net_htons(opcode);
+	memcpy(arp->shwaddr, smac, ETH_ADDR_LEN);
+	arp->sipaddr = sip;
+	arp->dipaddr = dip;
+
+	struct nbuf *rx = nbuf_alloc(0, sizeof(frame));
+
+	TEST_ASSERT_NOT_NULL(rx, "policy feed nbuf_alloc failed");
+	memcpy(nbuf_put(rx, sizeof(frame)), frame, sizeof(frame));
+	net_lock();
+	net_ethernet_in(rx, &arp_fake_if);
+	net_unlock();
+}
+
+static void test_arp_policy(void)
+{
+	memset(&arp_fake_dev, 0, sizeof(arp_fake_dev));
+	net_if_add(&arp_fake_if, &arp_fake_dev, NULL, NULL, NET_MAKE_IP(192, 168, 88, 1),
+		   NET_MAKE_IP(255, 255, 255, 0), 0);
+	net_if_set_up(&arp_fake_if);
+	arp_fake_if.link_flags |= NET_IF_FLAG_ETHERNET;
+	uint8_t our_mac[ETH_ADDR_LEN] = {0x02, 0x00, 0x00, 0x00, 0x88, 0x01};
+
+	memset(arp_fake_if.hwaddr, 0, sizeof(arp_fake_if.hwaddr));
+	memcpy(arp_fake_if.hwaddr, our_mac, ETH_ADDR_LEN);
+	arp_fake_if.hwaddr_len = NET_IF_MAC_LEN;
+	arp_fake_if.mtu = 1500;
+	arp_fake_if.output = arp_output;
+	arp_fake_if.dev_output = arp_fake_dev_output;
+
+	uint32_t peer_ip = NET_MAKE_IP(192, 168, 88, 7);
+	uint8_t peer_mac[ETH_ADDR_LEN] = {0x02, 0x00, 0x00, 0x00, 0x88, 0x07};
+	uint8_t mac[ETH_ADDR_LEN];
+
+	/* Resolve the peer once through the request/reply cycle. */
+	struct nbuf *pkt = nbuf_alloc(NET_NBUF_HEADROOM, 4);
+
+	TEST_ASSERT_NOT_NULL(pkt, "policy nbuf_alloc failed");
+	memcpy(nbuf_put(pkt, 4), "TEST", 4);
+	TEST_ASSERT_EQ(arp_output(&arp_fake_if, pkt, peer_ip), (long)NET_ERR_OK,
+		       "policy arp_output failed");
+	arp_policy_feed(ARP_REPLY, peer_mac, peer_ip, NET_MAKE_IP(192, 168, 88, 1));
+	memset(mac, 0, sizeof(mac));
+	TEST_ASSERT_TRUE(arp_lookup(&arp_fake_if, peer_ip, mac), "policy resolve failed");
+
+	/* Off-subnet with no gateway: refused before any request goes
+	 * out (0.0.0.0 is not a resolvable target). */
+	struct nbuf *nb0 = nbuf_alloc(NET_NBUF_HEADROOM, 4);
+
+	TEST_ASSERT_NOT_NULL(nb0, "nexthop nbuf_alloc failed");
+	memcpy(nbuf_put(nb0, 4), "TEST", 4);
+	TEST_ASSERT_EQ(arp_output(&arp_fake_if, nb0, NET_MAKE_IP(10, 0, 0, 5)), (long)NET_ERR_RTE,
+		       "nexthop-less send not refused");
+	nbuf_free(nb0);
+
+	/* Leave the table clean. */
+	net_lock();
+	for (int i = 0; i < CONFIG_ARP_MAX_AGE + 2; i++)
+		arp_tmr();
+	net_unlock();
+	if (arp_tx_capture != NULL) {
+		nbuf_free(arp_tx_capture);
+		arp_tx_capture = NULL;
+	}
+	net_if_remove(&arp_fake_if);
+	printk("  arp policy OK\n");
+}
+
 static void test_arp_resolve(void)
 {
 	memset(&arp_fake_dev, 0, sizeof(arp_fake_dev));
@@ -996,6 +1079,7 @@ static void test_net_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[]
 	test_icmp_echo();
 	test_udp_demux();
 	test_arp_resolve();
+	test_arp_policy();
 
 	if (EAS_TEST_FAILURES() == 0)
 		printk("\n[test_net] ALL PASSED\n");
