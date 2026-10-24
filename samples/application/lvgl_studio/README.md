@@ -65,7 +65,7 @@ server address are Kconfig options (see below).
 |---|---|---|
 | `SAMPLE_LVGL_STUDIO` | n | Gate the sample (self-enabled by prj.conf) |
 | `SAMPLE_LVGL_STUDIO_SNTP` | y | Enable SNTP sync |
-| `SAMPLE_LVGL_STUDIO_SNTP_SERVER` | `"192.168.1.5"` | PC's address on the direct cable |
+| `SAMPLE_LVGL_STUDIO_SNTP_SERVER` | `"192.168.10.1"` | Pi's address on the direct cable |
 | `SAMPLE_LVGL_STUDIO_SNTP_PORT` | `8123` | SNTP server port |
 | `SAMPLE_LVGL_STUDIO_SNTP_TZ_HOURS` | `8` | UTC to local offset |
 
@@ -93,23 +93,22 @@ cmake --build build/stm32 --target flash
 - **ST-Link**: USB cable to the on-board ST-Link (SWD).
 - **Serial**: the on-board CH340 USB-serial on **COM4** @ 115200
   8N1 (for boot logs and `studio: clock synced` diagnostics).
-- **Ethernet**: a direct cable from the board's RJ45 to the PC's
-  wired NIC.  The board is `192.168.1.10`; the PC's NIC on the
-  direct link should be `192.168.1.5` (adjust the Kconfig if
-  yours differs).
+- **Ethernet**: a direct cable from the board's RJ45 to the lab
+  Raspberry Pi's wired NIC.  The board is `192.168.10.10`; the
+  Pi's NIC on the direct link should be `192.168.10.1` (adjust
+  the Kconfig if yours differs).
 - **Third-party**: `python ..\scripts\external\repos.py ..\manifest.yaml fetch`
   to clone the pinned LVGL checkout into `third_party/lvgl/`.
 
-### 2. Start the SNTP server on the PC
+### 2. Start the SNTP server on the Pi
 
 Open a terminal and leave it running:
 
-```powershell
+```sh
 python samples/application/lvgl_studio/sntp_server.py
 ```
 
-You should see `sntp_server: listening on udp/8123`.  Windows
-Firewall may prompt -- allow it.
+You should see `sntp_server: listening on udp/8123`.
 
 ### 3. Build and flash the board
 
@@ -124,7 +123,7 @@ the boot banner, then `eth: link up`, `net: eth0 up`, and about
 ### 4. Interact with the panel
 
 - The **Clock** page is the landing page.  The time should show
-  the PC's local time (UTC + 8 by default).  Turn the blue
+  the Pi's local time (UTC + 8 by default).  Turn the blue
   potentiometer knob -- the green POT arc follows.
 - Tap **Recorder**: tap the red circle, speak into the mic, tap
   again to stop.  The VU bar dances while recording.  Tap PLAY

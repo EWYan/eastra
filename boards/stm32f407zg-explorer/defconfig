@@ -31,10 +31,15 @@ CONFIG_SHELL_STACK_SIZE=4096
 CONFIG_NET=y
 CONFIG_ETH_STM32=y
 
-# Deployment addresses for the direct-cable lab network -- override
-# per environment via an APPS .config fragment, not board code.
+# Deployment addresses for the direct cable to the lab Raspberry
+# Pi (192.168.10.1 on its wired NIC) -- override per environment
+# via an APPS .config fragment, not board code.
+# No gateway on a direct cable: 0.0.0.0 (gw 0 = no route out; an
+# empty string would fail the parser and abort the whole config).
 CONFIG_NET_CONFIG_SETTINGS=y
-CONFIG_NET_MY_IPV4_ADDR="192.168.1.10"
+CONFIG_NET_MY_IPV4_ADDR="192.168.10.10"
+CONFIG_NET_MY_IPV4_NETMASK="255.255.255.0"
+CONFIG_NET_MY_IPV4_GATEWAY="0.0.0.0"
 
 # I2C bus on PB8/PB9 (24C02 EEPROM et al) -- software bit-bang:
 # the clone's hardware I2C1 stalls transfers (SCL held low)

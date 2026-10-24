@@ -6,22 +6,22 @@
  * @file
  * @brief "netstress" shell command -- on-wire UDP stress tests
  *
- * Three roles, paired with scripts/netstress_helper.py on the PC:
+ * Three roles, paired with scripts/netstress_helper.py on the Pi:
  *
- *   tx    flood datagrams at the PC sink   (TX throughput)
- *   rx    receive a flood from the PC      (RX throughput)
+ *   tx    flood datagrams at the Pi sink   (TX throughput)
+ *   rx    receive a flood from the Pi      (RX throughput)
  *   echo  sequence-numbered round-trips    (loss + RTT)
  *
- * Examples (PC 192.168.1.5, board 192.168.1.10, direct cable):
+ * Examples (Pi 192.168.10.1, board 192.168.10.10, direct cable):
  *
- *   PC> python scripts/netstress_helper.py sink --time 25
- *   $  netstress tx 1000 1200 0 192.168.1.5
+ *   Pi> python scripts/netstress_helper.py sink --time 25
+ *   $  netstress tx 1000 1200 0 192.168.10.1
  *
- *   PC> python scripts/netstress_helper.py flood --time 8
+ *   Pi> python scripts/netstress_helper.py flood --time 8
  *   $  netstress rx 5000
  *
- *   PC> python scripts/netstress_helper.py echoer --time 25
- *   $  netstress echo 100 192.168.1.5
+ *   Pi> python scripts/netstress_helper.py echoer --time 25
+ *   $  netstress echo 100 192.168.10.1
  */
 
 #include <limits.h>

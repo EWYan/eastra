@@ -897,7 +897,7 @@ static void test_tcp_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[]
 	(void)self;
 
 	/* On-wire peer: the QEMU user-network gateway by default, the
-	 * PC's address on a direct cable. */
+	 * Pi's address on a direct cable. */
 	uint32_t peer_ip = NET_MAKE_IP(10, 0, 2, 2);
 
 	if (argc > 2 || (argc == 2 && !ipv4_parse(argv[1], &peer_ip))) {

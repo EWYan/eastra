@@ -9,8 +9,8 @@
  * Sends one 48-byte SNTPv4 request and reads the server's transmit
  * timestamp (bytes 40..43, seconds since 1900).  A 3 s receive
  * timeout keeps the caller (the studio worker thread) responsive;
- * the PC peer is scripts/sntp_server.py in this directory, or any
- * NTP server reachable on the direct cable.
+ * the Pi peer is sntp_server.py in this directory, or any NTP
+ * server reachable on the direct cable.
  */
 
 #include <string.h>

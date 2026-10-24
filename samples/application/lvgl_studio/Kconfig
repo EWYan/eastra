@@ -15,7 +15,7 @@ config SAMPLE_LVGL_STUDIO
 	  meter and playback, and a hardware controls page (the two
 	  user LEDs, and a DAC slider wired to DAC1_OUT1/PA4).  The
 	  dashboard arc gauges read the board potentiometer (PA5)
-	  live, and the clock syncs to the PC over SNTP.
+	  live, and the clock syncs to the lab Pi over SNTP.
 
 config SAMPLE_LVGL_STUDIO_SNTP
 	bool "Sync the clock over SNTP"
@@ -23,25 +23,26 @@ config SAMPLE_LVGL_STUDIO_SNTP
 	default y
 	help
 	  The worker periodically queries an SNTP server over UDP/123
-	  and sets the software clock from the answer.  Start the PC
+	  and sets the software clock from the answer.  Start the Pi
 	  peer with: python apps/lvgl_studio/sntp_server.py
 
 config SAMPLE_LVGL_STUDIO_SNTP_SERVER
 	string "SNTP server address (a.b.c.d)"
-	default "192.168.1.100"
+	default "192.168.10.1"
 	depends on SAMPLE_LVGL_STUDIO_SNTP
 	help
-	  The direct-cable PC's address.  The board itself is
-	  192.168.1.10 (board defconfig).
+	  The lab Raspberry Pi's wired-NIC address (direct cable).
+	  The board itself is 192.168.10.10 (board defconfig).
 
 config SAMPLE_LVGL_STUDIO_SNTP_PORT
 	int "SNTP server UDP port"
 	default 123
 	depends on SAMPLE_LVGL_STUDIO_SNTP
 	help
-	  123 is the standard NTP port.  On a PC where the Windows
-	  Time service already holds udp/123, run sntp_server.py on
-	  an unprivileged port (e.g. 8123) and set that here.
+	  123 is the standard NTP port.  On a host where something
+	  already holds udp/123 (e.g. the Windows time service), run
+	  sntp_server.py on an unprivileged port (e.g. 8123) and set
+	  that here.
 
 config SAMPLE_LVGL_STUDIO_SNTP_TZ_HOURS
 	int "Local timezone offset from UTC (hours)"

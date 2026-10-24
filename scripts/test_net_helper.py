@@ -21,13 +21,13 @@ Usage:
     cmake --build build/qemu_riscv64 --target qemu
     $ test_tcp / test_udp / socktcp / sockudp
 
-  Real hardware (direct cable, board 192.168.1.10, PC 192.168.1.5):
-    python3 scripts/test_net_helper.py --board-ip 192.168.1.10 \
-        --bind-ip 192.168.1.5
-    $ test_tcp 192.168.1.5 / sockudp 192.168.1.5 / ...
+  Real hardware (direct cable, board 192.168.10.10, Pi 192.168.10.1):
+    python3 scripts/test_net_helper.py --board-ip 192.168.10.10 \
+        --bind-ip 192.168.10.1
+    $ test_tcp 192.168.10.1 / sockudp 192.168.10.1 / ...
 
   --bind-ip pins every socket to one local address: with several NICs
-  sharing the subnet (e.g. Ethernet + Wi-Fi both on 192.168.1.0/24),
+  sharing the subnet (e.g. Ethernet + Wi-Fi both on 192.168.10.0/24),
   Windows may route a wildcard socket's replies out the wrong
   interface, where the board is unreachable; a bound source address
   forces the packets out the interface that owns it (strong host
@@ -182,10 +182,10 @@ def main():
     p.add_argument("--board-ip", default=BOARD_IP,
                    help="board address for the client peer (default: %(default)s, "
                         "i.e. QEMU hostfwd on localhost; on a direct cable pass "
-                        "the board IP, e.g. 192.168.1.10)")
+                        "the board IP, e.g. 192.168.10.10)")
     p.add_argument("--bind-ip", default=BIND_IP,
                    help="local address to pin all sockets to (default %(default)s; "
-                        "on hardware pass the PC's Ethernet IP so packets egress "
+                        "on hardware pass the Pi's Ethernet IP so packets egress "
                         "the right interface)")
     args = p.parse_args()
     BOARD_IP = args.board_ip

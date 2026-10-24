@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 """Minimal SNTP server for the lvgl_studio clock sync.
 
-Run this on the PC the board is direct-cabled to:
+Run this on the Raspberry Pi the board is direct-cabled to:
 
     python sntp_server.py            # listens on UDP 0.0.0.0:8123
     python sntp_server.py 9000       # custom port (pair with
                                      # CONFIG_SAMPLE_LVGL_STUDIO_SNTP_PORT)
 
-Port 8123 by default: the Windows Time service usually owns
-udp/123, and taking it would need admin rights.  Windows Firewall
-will prompt on first run -- allow it (or add an inbound UDP rule
-for python.exe as admin).
+Port 8123 by default: a leftover from when the peer was a Windows
+PC (its time service owns udp/123 there).  On the Pi udp/123 is
+free -- "python sntp_server.py 123" serves the standard port.
 
 Answers every SNTPv4 client request with the host's UTC time.
 """

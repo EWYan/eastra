@@ -11,7 +11,7 @@
  * gateway (10.0.2.2); pass a dotted address to target another host:
  *
  *   $ ping                       (QEMU: gateway 10.0.2.2)
- *   $ ping 192.168.1.5           (hardware: the PC)
+ *   $ ping 192.168.10.1          (hardware: the Pi)
  */
 
 #include <stdbool.h>

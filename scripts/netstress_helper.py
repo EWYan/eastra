@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-netstress_helper.py - PC-side peer for the "netstress" shell command.
+netstress_helper.py - Pi-side peer for the "netstress" shell command.
 
-Three roles matching the board-side subcommands (board 192.168.1.10,
-PC 192.168.1.5 on a direct cable):
+Three roles matching the board-side subcommands (board 192.168.10.10,
+Pi 192.168.10.1 on a direct cable):
 
   sink    count datagrams flooded by  netstress tx    (port 9998)
   flood   blast datagrams at          netstress rx    (port 9999)
@@ -23,7 +23,7 @@ import socket
 import sys
 import time
 
-BOARD = "192.168.1.10"
+BOARD = "192.168.10.10"
 SINK_PORT = 9998
 FLOOD_PORT = 9999
 ECHO_PORT = 7777
