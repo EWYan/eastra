@@ -42,6 +42,7 @@ Usage:
       -Direction Inbound -Action Allow -Protocol UDP -LocalPort 7777
 """
 import argparse
+import errno
 import signal
 import socket
 import sys
@@ -66,6 +67,23 @@ def log(msg):
     print(f"[test_net_helper {ts}] {msg}", flush=True)
 
 
+def bind_or_die(s, port, what):
+    """Bind s to (BIND_IP, port) or exit.  A busy port is fatal: a
+    half-started helper (server dead, client alive) is worse than no
+    helper -- a second instance then fails its own bind the same way
+    while the first keeps serving.  Fail loudly, name the fix."""
+    try:
+        s.bind((BIND_IP, port))
+    except OSError as e:
+        if e.errno == errno.EADDRINUSE:
+            log(f"bind :{port} ({what}) failed: address already in use -- "
+                f"another helper instance is probably still running; "
+                f"stop it first (pkill -f test_net_helper.py) and retry")
+        else:
+            log(f"bind :{port} ({what}) failed: {e}")
+        sys.exit(1)
+
+
 def recv_exact(conn, expected):
     """Receive exactly len(expected) bytes; return what arrived."""
     data = b""
@@ -80,15 +98,9 @@ def recv_exact(conn, expected):
     return data
 
 
-def tcp_server():
+def tcp_server(s):
     """Accept connections from eastra on :8888; verify the guest's
-    data and reply with a pong."""
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    s.bind((BIND_IP, SRV_PORT))
-    s.listen(1)
-    s.settimeout(1.0)
-    log(f"TCP server listening on :{SRV_PORT} (for eastra client)")
+    data and reply with a pong.  s arrives pre-bound from main()."""
     while True:
         try:
             conn, _ = s.accept()
@@ -148,17 +160,19 @@ def tcp_client():
                 continue
             log(f"  :{CLI_PORT} attempt {attempt}: got {data!r}, retrying")
         except OSError as e:
-            log(f"  :{CLI_PORT} attempt {attempt} failed: {e}")
+            # Idle noise while the board runs other tests: the guest
+            # only listens during a test's server phase.  Log the
+            # first failure (typo'd --board-ip etc.) then throttle
+            # to every 10th attempt.
+            if attempt == 1 or attempt % 10 == 0:
+                log(f"  :{CLI_PORT} attempt {attempt} failed: {e}")
         s.close()
         time.sleep(1)
 
 
-def udp_echo():
+def udp_echo(s):
     """Echo every datagram received on :7777 back to its sender,
-    logging each arrival."""
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    s.bind((BIND_IP, UDP_PORT))
+    logging each arrival.  s arrives pre-bound from main()."""
     s.settimeout(1.0)
     log(f"UDP echo server listening on :{UDP_PORT}")
     while True:
@@ -191,10 +205,23 @@ def main():
     BOARD_IP = args.board_ip
     BIND_IP = args.bind_ip
 
+    # Bind before announcing anything: if a port is taken, the run
+    # dies here with a clear message instead of half-starting.
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    bind_or_die(srv, SRV_PORT, "TCP server")
+    srv.listen(1)
+    srv.settimeout(1.0)
+    log(f"TCP server listening on :{SRV_PORT} (for eastra client)")
+
+    udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    udp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    bind_or_die(udp, UDP_PORT, "UDP echo")
+
     threads = [
-        threading.Thread(target=tcp_server, daemon=True),
+        threading.Thread(target=tcp_server, args=(srv,), daemon=True),
         threading.Thread(target=tcp_client, daemon=True),
-        threading.Thread(target=udp_echo, daemon=True),
+        threading.Thread(target=udp_echo, args=(udp,), daemon=True),
     ]
     for t in threads:
         t.start()
