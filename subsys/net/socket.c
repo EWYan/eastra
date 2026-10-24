@@ -16,8 +16,8 @@
  * Raw-callback ownership rules: the accept callback adopts the
  * forked child into its own slot (re-registering its recv with the
  * new slot as argument, replacing the inherited listener slot);
- * received segments the queue cannot take are dropped, which TCP
- * recovers from by retransmission.
+ * segments the queue cannot take are REFUSED, so TCP leaves them
+ * unacknowledged and recovers by retransmission.
  */
 
 #include <errno.h>
@@ -218,7 +218,7 @@ static void sock_addr_put(struct sockaddr *addr, socklen_t *addrlen, uint32_t ip
 
 /* ---- Raw-API callbacks (net thread, net lock held) ----------------------- */
 
-static void sock_tcp_recv_cb(void *arg, struct tcp_sock *tcp, struct nbuf *nb, uint32_t src_ip,
+static bool sock_tcp_recv_cb(void *arg, struct tcp_sock *tcp, struct nbuf *nb, uint32_t src_ip,
 			     uint16_t src_port)
 {
 	struct sock_rx_ent *ent;
@@ -234,19 +234,19 @@ static void sock_tcp_recv_cb(void *arg, struct tcp_sock *tcp, struct nbuf *nb, u
 		slot = slot_by_tcp(tcp);
 		if (slot == NULL) {
 			nbuf_free(nb);
-			return;
+			return true; /* accepted and discarded: keep the
+				      * connection's sequence math sane */
 		}
 	}
 
 	ent = memp_alloc(MEMPOOL_DESC(sock_rx_pool));
-	if (ent == NULL) {
-		nbuf_free(nb); /* full queue: TCP recovers by retransmission. */
-		return;
-	}
+	if (ent == NULL)
+		return false; /* full queue: refused, un-acked, peer retransmits */
 	ent->nb = nb;
 	ent->offset = 0;
 	dlist_append(&slot->rxq, &ent->node);
 	eas_sem_give(&slot->sem);
+	return true;
 }
 
 /* Wake the slot's blocked calls on every connection-state change:

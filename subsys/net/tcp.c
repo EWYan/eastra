@@ -128,6 +128,10 @@ void tcp_conn_abort(struct tcp_sock *sock)
 	tcp_purge_queues(sock);
 	tcp_set_state(sock, TCP_CLOSED);
 	sock->flags &= ~TCP_FLAGS_CONNECTED;
+	/* An abort during close (RST in FIN_WAIT_1, rtx exhaustion)
+	 * must also drop the closing marker: a stale flag would make
+	 * every future tcp_close() on this socket a silent no-op. */
+	sock->flags &= ~TCP_FLAGS_CLOSING;
 	sock->remote_ip = 0;
 	sock->remote_port = 0;
 }
@@ -279,6 +283,7 @@ net_err_t tcp_connect(struct tcp_sock *sock, uint32_t ip, uint16_t port)
 	if (sock->local_port == 0)
 		return NET_ERR_VAL; /* must be bound first */
 
+	sock->flags &= ~TCP_FLAGS_CLOSING; /* fresh connection: no stale close */
 	sock->remote_ip = ip;
 	sock->remote_port = port;
 

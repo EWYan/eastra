@@ -27,6 +27,7 @@
 #ifndef NET_TCP_H
 #define NET_TCP_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include <eas/dlist.h>
@@ -64,14 +65,21 @@ enum tcp_state {
 /**
  * @brief Receive callback invoked when a segment arrives for @p sock.
  *
+ * The return value gates the acknowledgement: data is never acked
+ * before its owner holds it.  Accepting consumes @p nb; refusing
+ * leaves @p nb untouched and the peer retransmits -- the
+ * flow-control backstop when a receive queue is full.
+ *
  * @param arg       User argument set via @c tcp_recv().
  * @param sock      The socket that received the segment.
  * @param nb        Segment payload (TCP header already stripped).
- *                  The callback owns @p nb and must free it.
  * @param src_ip    Source IPv4 (network byte order).
  * @param src_port  Source port (host byte order).
+ *
+ * @return true when accepted (the callback owns @p nb and must free
+ *         it); false when refused (@p nb is left untouched).
  */
-typedef void (*tcp_recv_fn)(void *arg, struct tcp_sock *sock, struct nbuf *nb, uint32_t src_ip,
+typedef bool (*tcp_recv_fn)(void *arg, struct tcp_sock *sock, struct nbuf *nb, uint32_t src_ip,
 			    uint16_t src_port);
 
 /**

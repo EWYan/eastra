@@ -71,8 +71,8 @@ static struct nbuf *tcp_tx_capture;
 static uint32_t tcp_tx_count;
 
 /* One-shot egress failure injection: the next segment through the
- * capture hook fails (a failed handoff must return the nbuf
- * unpushed, or the retry nests headers). */
+ * capture hook fails (B-class regression: a failed handoff must
+ * return the nbuf unpushed, or the retry nests headers). */
 static bool test_tcp_tx_fail_next;
 
 /* Retransmissions go out through dev_output (bypassing the capture
@@ -188,7 +188,7 @@ static void test_tcp_accept_cb(void *arg, struct tcp_sock *listener, struct tcp_
 static char test_tcp_rxbuf[64];
 static size_t test_tcp_rxlen;
 
-static void test_tcp_recv_cb(void *arg, struct tcp_sock *sock, struct nbuf *nb, uint32_t src_ip,
+static bool test_tcp_recv_cb(void *arg, struct tcp_sock *sock, struct nbuf *nb, uint32_t src_ip,
 			     uint16_t src_port)
 {
 	(void)arg;
@@ -202,6 +202,7 @@ static void test_tcp_recv_cb(void *arg, struct tcp_sock *sock, struct nbuf *nb, 
 	test_tcp_rxbuf[n] = '\0';
 	test_tcp_rxlen = n;
 	nbuf_free(nb);
+	return true;
 }
 
 static void test_tcp_reset_cbs(void)
@@ -432,6 +433,74 @@ static void test_tcp_teardown(struct tcp_sock *child)
 	net_if_remove(&tcp_fake_if);
 }
 
+/* Refused delivery is not acknowledged: rcv_nxt holds, the reply
+ * re-acks the old edge, and the peer's retransmission delivers once
+ * the queue has room.  This is the flow-control backstop -- data is
+ * never acked before its owner holds it. */
+static int test_tcp_refuse_count;
+static char test_refuse_rxbuf[32];
+static size_t test_refuse_rxlen;
+
+static bool test_tcp_refuse_cb(void *arg, struct tcp_sock *sock, struct nbuf *nb, uint32_t src_ip,
+			       uint16_t src_port)
+{
+	(void)arg;
+	(void)sock;
+	(void)src_ip;
+	(void)src_port;
+	if (test_tcp_refuse_count > 0) {
+		test_tcp_refuse_count--;
+		return false; /* queue full: refuse, leave nb untouched */
+	}
+	size_t n = nb->len;
+
+	if (n > sizeof(test_refuse_rxbuf) - 1)
+		n = sizeof(test_refuse_rxbuf) - 1;
+	memcpy(test_refuse_rxbuf, nb->payload, n);
+	test_refuse_rxbuf[n] = '\0';
+	test_refuse_rxlen = n;
+	nbuf_free(nb);
+	return true;
+}
+
+static void test_tcp_refused_delivery(void)
+{
+	struct tcp_sock *child = test_tcp_established(0xFFFF);
+
+	TEST_ASSERT_NOT_NULL(child, "handshake failed");
+	tcp_recv(child, test_tcp_refuse_cb, NULL);
+	test_tcp_refuse_count = 1;
+	test_refuse_rxlen = 0;
+
+	/* Refused: nothing delivered, rcv_nxt holds, old edge re-acked. */
+	uint32_t saved = tcp_tx_count;
+
+	tcp_inject(&tcp_fake_if, TEST_PEER_IP, TEST_OUR_IP, TEST_PEER_PORT, TEST_OUR_PORT,
+		   TCP_ACK | TCP_PSH, 2001, test_tcp_child_isn + 1, "XY", 2, 0xFFFF);
+	TEST_ASSERT_EQ((long)test_refuse_rxlen, 0L, "refused payload was delivered anyway");
+	TEST_ASSERT_EQ(child->rcv_nxt, 2001u, "rcv_nxt moved on refused delivery");
+	TEST_ASSERT_EQ(tcp_tx_count, saved + 1, "refused delivery not re-acked");
+	struct tcp_hdr *da = nbuf_data(tcp_tx_capture, IPv4_HDR_LEN);
+
+	TEST_ASSERT_NOT_NULL(da, "dup-ack capture too short");
+	TEST_ASSERT_EQ(net_ntohl(da->ack), 2001u, "refused data was acknowledged anyway");
+
+	/* Peer retransmits; the queue has room now: delivered and acked
+	 * at the new edge. */
+	saved = tcp_tx_count;
+	tcp_inject(&tcp_fake_if, TEST_PEER_IP, TEST_OUR_IP, TEST_PEER_PORT, TEST_OUR_PORT,
+		   TCP_ACK | TCP_PSH, 2001, test_tcp_child_isn + 1, "XY", 2, 0xFFFF);
+	TEST_ASSERT_EQ((long)test_refuse_rxlen, 2L, "retransmission not delivered");
+	TEST_ASSERT_EQ(strcmp(test_refuse_rxbuf, "XY"), 0, "refused-then-delivered payload wrong");
+	TEST_ASSERT_EQ(child->rcv_nxt, 2003u, "rcv_nxt did not advance on acceptance");
+	TEST_ASSERT_EQ(tcp_tx_count, saved + 1, "accepted delivery not acked");
+	da = nbuf_data(tcp_tx_capture, IPv4_HDR_LEN);
+	TEST_ASSERT_EQ(net_ntohl(da->ack), 2003u, "ack edge wrong after acceptance");
+
+	test_tcp_teardown(child);
+	printk("  tcp refused delivery un-acked OK\n");
+}
+
 /* A transient egress failure must not corrupt the re-queued segment:
  * the retry emits a frame with exactly one IP and one TCP header.
  * The small initial window also drives the split path on the retry. */
@@ -476,6 +545,30 @@ static void test_tcp_tx_fail_retry(void)
 
 	test_tcp_teardown(child);
 	printk("  tcp egress-failure retry clean OK\n");
+}
+
+/* An abort during close must drop the closing marker: a stale
+ * TCP_FLAGS_CLOSING makes every future close on the socket a
+ * silent no-op. */
+static void test_tcp_abort_during_close(void)
+{
+	struct tcp_sock *child = test_tcp_established(0xFFFF);
+
+	TEST_ASSERT_NOT_NULL(child, "handshake failed");
+	TEST_ASSERT_EQ(tcp_close(child), (long)NET_ERR_OK, "close failed");
+	TEST_ASSERT_EQ(child->state, (long)TCP_FIN_WAIT_1, "FIN_WAIT_1 not entered");
+
+	/* Peer answers the FIN with a RST instead of an ack. */
+	tcp_inject(&tcp_fake_if, TEST_PEER_IP, TEST_OUR_IP, TEST_PEER_PORT, TEST_OUR_PORT, TCP_RST,
+		   2001, 0, NULL, 0, 0);
+	TEST_ASSERT_EQ(child->state, (long)TCP_CLOSED, "RST did not abort FIN_WAIT_1");
+
+	/* With the closing marker cleared, close() reports the truth
+	 * (no connection); a stale flag would swallow it with OK. */
+	TEST_ASSERT_EQ(tcp_close(child), (long)NET_ERR_CONN, "stale closing flag swallowed close");
+
+	test_tcp_teardown(child);
+	printk("  tcp abort during close OK\n");
 }
 
 /* A RST at the receive edge aborts an established connection. */
@@ -593,7 +686,7 @@ static void test_tcp_dup_ack_fast_rtx(void)
 static char test_ooo_log[64];
 static size_t test_ooo_len;
 
-static void test_tcp_ooo_recv_cb(void *arg, struct tcp_sock *sock, struct nbuf *nb, uint32_t src_ip,
+static bool test_tcp_ooo_recv_cb(void *arg, struct tcp_sock *sock, struct nbuf *nb, uint32_t src_ip,
 				 uint16_t src_port)
 {
 	(void)arg;
@@ -606,6 +699,7 @@ static void test_tcp_ooo_recv_cb(void *arg, struct tcp_sock *sock, struct nbuf *
 		test_ooo_len += n;
 	}
 	nbuf_free(nb);
+	return true;
 }
 
 static void test_tcp_ooo_receive(void)
@@ -972,7 +1066,9 @@ static void test_tcp_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[]
 	test_tcp_dup_ack_fast_rtx();
 	test_tcp_ooo_receive();
 	test_tcp_flow_control();
+	test_tcp_refused_delivery();
 	test_tcp_tx_fail_retry();
+	test_tcp_abort_during_close();
 
 	test_tcp_passive_close();
 	test_tcp_active_close();

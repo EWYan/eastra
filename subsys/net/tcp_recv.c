@@ -70,20 +70,29 @@ static void tcp_reply_rst(struct nbuf *nb, uint32_t src_ip, uint32_t dst_ip, uin
 
 /* ---- Receive data path (payload delivery + out-of-order queue) ---------- */
 
-/* Caller must hold net_lock.  Acknowledge up to @p seg_end and hand
- * the payload to the recv callback (freed when nobody listens).
- * Consumes @p nb. */
-static void tcp_deliver(struct tcp_sock *sock, struct nbuf *nb, uint32_t seg_end)
+/* Caller must hold net_lock.  Deliver up to @p seg_end: the recv
+ * callback's verdict gates the ack.  Accepted payload advances
+ * rcv_nxt and is acknowledged; refused payload (a full receive
+ * queue, typically) is left un-acked with @p nb untouched -- the
+ * caller frees or keeps it buffered, and the peer retransmits.
+ * Nothing is ever acknowledged before its owner holds it. */
+static bool tcp_deliver(struct tcp_sock *sock, struct nbuf *nb, uint32_t seg_end)
 {
+	if (sock->recv != NULL) {
+		if (!sock->recv(sock->arg, sock, nb, sock->remote_ip, sock->remote_port))
+			return false;
+	} else {
+		/* Nobody listening: accepted and discarded (a raw-API
+		 * socket without a recv callback opted out). */
+		nbuf_free(nb);
+	}
+
 	sock->rcv_nxt = seg_end;
 	NET_DBG("rcv :%u in-order rcv_nxt -> %u\n", sock->local_port, sock->rcv_nxt);
 	tcp_send_untracked_ctl(sock->local_ip, sock->local_port, sock->remote_ip, sock->remote_port,
 			       TCP_ACK, sock->snd_nxt, sock->rcv_nxt, tcp_window_advertise(sock),
 			       NULL);
-	if (sock->recv != NULL)
-		sock->recv(sock->arg, sock, nb, sock->remote_ip, sock->remote_port);
-	else
-		nbuf_free(nb);
+	return true;
 }
 
 /* Free every buffered out-of-order segment. */
@@ -109,11 +118,11 @@ static void tcp_ooo_drain(struct tcp_sock *sock)
 		if (e->seq != sock->rcv_nxt)
 			break;
 
-		struct nbuf *nb = e->nb;
-		uint32_t seg_end = e->seq + e->len;
+		if (!tcp_deliver(sock, e->nb, e->seq + e->len))
+			break; /* refused: the entry stays queued, retry later */
+
 		dlist_remove(&e->node);
 		tcp_ooo_free(e);
-		tcp_deliver(sock, nb, seg_end);
 	}
 }
 
@@ -168,7 +177,19 @@ static void tcp_input_data(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf 
 	}
 
 	if (seg_seq == sock->rcv_nxt) {
-		tcp_deliver(sock, nb, seg_seq + len);
+		if (!tcp_deliver(sock, nb, seg_seq + len)) {
+			/* Refused at the receive edge (queue full): drop
+			 * the buffer and re-ack the unchanged edge -- a
+			 * duplicate ack from the peer's view.  rcv_nxt
+			 * does not move until the queue has room, and
+			 * the peer's retransmission retries the
+			 * delivery. */
+			nbuf_free(nb);
+			tcp_send_untracked_ctl(sock->local_ip, sock->local_port, sock->remote_ip,
+					       sock->remote_port, TCP_ACK, sock->snd_nxt,
+					       sock->rcv_nxt, tcp_window_advertise(sock), NULL);
+			return;
+		}
 		tcp_ooo_drain(sock);
 		return;
 	}
