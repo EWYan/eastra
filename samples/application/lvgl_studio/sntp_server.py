@@ -14,6 +14,7 @@ free -- "python sntp_server.py 123" serves the standard port.
 Answers every SNTPv4 client request with the host's UTC time.
 """
 
+import errno
 import socket
 import sys
 import time
@@ -24,7 +25,20 @@ NTP_EPOCH_1970 = 2208988800  # seconds between 1900 and 1970
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8123
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    s.bind(("0.0.0.0", port))
+    try:
+        s.bind(("0.0.0.0", port))
+    except OSError as e:
+        # A busy port is fatal -- say so in one line instead of a
+        # traceback; a second instance almost always means the first
+        # one is still running somewhere.
+        if e.errno == errno.EADDRINUSE:
+            print(f"sntp_server: udp/{port} already in use -- another "
+                  f"sntp_server instance is probably still running; "
+                  f"stop it first (pkill -f sntp_server.py) and retry",
+                  flush=True)
+        else:
+            print(f"sntp_server: bind udp/{port} failed: {e}", flush=True)
+        sys.exit(1)
     print(f"sntp_server: listening on udp/{port} -- Ctrl+C to stop", flush=True)
 
     while True:
