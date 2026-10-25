@@ -134,8 +134,9 @@ struct rpmsg_link {
 	void *tx_free[RPMSG_MAX_DESC];
 	uint32_t tx_free_cnt;
 
-	struct eas_mutex tx_lock; /* serializes the TX buffer path (senders
-				   * and the RX thread's NS bind ack) */
+	/* serializes the TX buffer path (senders and the RX
+	 * thread's NS bind ack) */
+	struct eas_mutex tx_lock;
 	struct eas_sem rx_sem;
 
 	struct eas_thread rx_thread;
@@ -175,13 +176,12 @@ struct rpmsg_link_cfg {
 	unsigned int rx_channel;  /**< Doorbell channel, peer -> this. */
 	uintptr_t shm_base;       /**< Shared-memory window start. */
 	size_t shm_size;          /**< Shared-memory window size. */
-	unsigned int buf_size;    /**< One RPMsg buffer (payload plus the
-				   *   16-byte header); a link parameter
-				   *   BOTH sides must agree on -- the
-				   *   buffer-pool and vring layout
-				   *   formulas depend on it.  512 is the
-				   *   open-amp/Zephyr default. */
-	void *rx_stack;           /**< Caller-provided RX thread stack. */
+	/** One RPMsg buffer (payload plus the 16-byte header); a link
+	 *  parameter BOTH sides must agree on -- the buffer-pool and
+	 *  vring layout formulas depend on it.  512 is the
+	 *  open-amp/Zephyr default. */
+	unsigned int buf_size;
+	void *rx_stack; /**< Caller-provided RX thread stack. */
 	size_t rx_stack_size;
 	unsigned int rx_priority; /**< RX thread priority. */
 };

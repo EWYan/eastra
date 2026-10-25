@@ -88,8 +88,8 @@ struct sd_host_req {
 	uint8_t opcode;
 	uint32_t arg;
 	enum sd_resp_type resp;
-	bool raw; /* skip R1 error-bit validation (R6/R7/
-		   *  status-style responses)             */
+	/* skip R1 error-bit validation (R6/R7/status-style responses) */
+	bool raw;
 	uint32_t response[4];
 	uint8_t *buf;   /* NULL: command only                   */
 	uint32_t bytes; /* data-phase length when @p buf set    */
@@ -132,8 +132,9 @@ struct sd_host_ops {
  *  there is no separate ops pointer to cache. */
 struct sd_card {
 	const struct device *dev;
-	bool is_spi;          /**< SPI-mode transfer (short responses,
-			       *  token data, no RCA/select)          */
+	/** SPI-mode transfer (short responses, token data, no
+	 *  RCA/select). */
+	bool is_spi;
 	unsigned type;        /**< SD_CARD_* family                  */
 	uint32_t rca;         /**< relative card address (native)    */
 	uint32_t csd[4];      /**< raw CSD                           */

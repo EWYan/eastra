@@ -233,9 +233,10 @@ static bool sock_tcp_recv_cb(void *arg, struct tcp_sock *tcp, struct nbuf *nb, u
 	if (slot->tcp != tcp) {
 		slot = slot_by_tcp(tcp);
 		if (slot == NULL) {
+			/* accepted and discarded: keep the
+			 * connection's sequence math sane */
 			nbuf_free(nb);
-			return true; /* accepted and discarded: keep the
-				      * connection's sequence math sane */
+			return true;
 		}
 	}
 

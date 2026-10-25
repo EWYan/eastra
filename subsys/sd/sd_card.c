@@ -67,9 +67,9 @@
 #define OCR_VOLTAGE_WINDOW 0x00300000u
 #define CMD8_CHECK_PATTERN 0xAAu
 #define CMD8_VOLTAGE_27_36 (1u << 8)
-#define ACMD41_BUSY_TRIES                          \
-	5000u /* SPI polling is slow (~0.5ms/try); \
-	       * give the card its 1 s, plus margin */
+/* SPI polling is slow (~0.5ms/try); give the card its 1 s,
+ * plus margin */
+#define ACMD41_BUSY_TRIES 5000u
 
 /* SPI-mode R1 flag: the card is still in the idle state (clears
  * once ACMD41 initialization completes). */

@@ -71,18 +71,22 @@ extern "C" {
 
 /** One signal pad from a DT pin-group child. */
 struct pinctrl_pin {
-	const struct device *bank; /**< GPIO bank device                     */
-	uint8_t pin;               /**< Pin number                           */
-	uint8_t af;                /**< Alternate function (0..15; unused
-				    *   when analog is set)                */
-	uint8_t pull;              /**< Pull: 0 none, 1 up, 2 down (the
-				    *   enum gpio_pull encoding)           */
-	uint8_t speed;             /**< PINCTRL_SPEED_KEEP (0, the field
-				    *   default) keeps the reset slew rate;
-				    *   otherwise one above the enum
-				    *   gpio_speed value (LOW=1..VHIGH=4)  */
-	uint8_t analog;            /**< 1: switch the pad to analog mode
-				    *   (ADC/DAC) instead of an af          */
+	/** GPIO bank device. */
+	const struct device *bank;
+	/** Pin number. */
+	uint8_t pin;
+	/** Alternate function select (0..15; unused when the pad is
+	 *  analog). */
+	uint8_t af;
+	/** Pull: 0 none, 1 up, 2 down (the enum gpio_pull encoding). */
+	uint8_t pull;
+	/** PINCTRL_SPEED_KEEP (0, the field default) keeps the reset
+	 *  slew rate; otherwise one above the enum gpio_speed value
+	 *  (LOW=1..VHIGH=4). */
+	uint8_t speed;
+	/** 1: switch the pad to analog mode (ADC/DAC) instead of an
+	 *  af. */
+	uint8_t analog;
 };
 
 /** One named state of a DT pin-group node: a pin list. */

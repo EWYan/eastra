@@ -22,9 +22,9 @@ extern "C" {
 
 /** Immutable per-instance descriptor. */
 struct sdio_stm32_config {
-	uintptr_t base;                   /**< SDIO block base (0x40012c00)     */
-	uint32_t clock_hz;                /**< SDIOCLK fed to the divider (the
-					   *   48 MHz PLLQ output)             */
+	uintptr_t base; /**< SDIO block base (0x40012c00) */
+	/** SDIOCLK fed to the divider (the 48 MHz PLLQ output). */
+	uint32_t clock_hz;
 	const struct pinctrl_group *pins; /**< DT pin group (pinctrl-0), re-applied per session */
 };
 

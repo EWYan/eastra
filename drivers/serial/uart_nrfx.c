@@ -224,8 +224,9 @@ static void rx_ring_push(struct uart_nrfx_data *d, uint8_t byte)
 	uint8_t next = (uint8_t)((d->rx_head + 1u) % UART_NRFX_RX_RING);
 
 	if (next == d->rx_tail)
-		return; /* full: drop (the consumer stalled longer
-			 * than UART_NRFX_RX_RING byte times) */
+		/* full: drop (the consumer stalled longer than
+		 * UART_NRFX_RX_RING byte times) */
+		return;
 	d->rx_ring[d->rx_head] = byte;
 	d->rx_head = next;
 }
@@ -409,10 +410,10 @@ static void uart_nrfx_irq_tx_enable(const struct device *dev, bool enable)
 	struct uart_nrfx_data *d = data_of(dev);
 
 	if (!enable)
-		return; /* the ENDTX interrupt stays armed while a
-			 * chunk streams; there is no level to
-			 * gate (an empty drain turn simply finds
-			 * nothing to send) */
+		/* the ENDTX interrupt stays armed while a chunk
+		 * streams; there is no level to gate (an empty
+		 * drain turn simply finds nothing to send) */
+		return;
 
 	/* Emulate the level-triggered "TX holding register empty"
 	 * interrupt the stream model expects: with the transmitter

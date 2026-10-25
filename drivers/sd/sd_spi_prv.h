@@ -33,8 +33,8 @@ struct sd_spi_config {
 
 /** Runtime state: bit timing. */
 struct sd_spi_data {
-	unsigned half_delay; /**< idle loops per half bit (0 = full
-			      *   GPIO speed, ~2-4 MHz)             */
+	/** Idle loops per half bit (0 = full GPIO speed, ~2-4 MHz). */
+	unsigned half_delay;
 };
 
 /** Driver ops table; instances reference it from device.api. */

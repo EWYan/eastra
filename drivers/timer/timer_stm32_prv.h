@@ -25,9 +25,10 @@ extern "C" {
 /** One wired-up channel: which compare channel, which active level
  *  (the pad lives in the timer's pinctrl group). */
 struct timer_stm32_channel {
-	uint8_t channel;      /**< Compare channel (1..4)               */
-	uint8_t polarity_low; /**< PWM active level (1 = low, e.g. an
-			       *   active-low LED; default active-high) */
+	uint8_t channel; /**< Compare channel (1..4) */
+	/** PWM active level (1 = low, e.g. an active-low LED; default
+	 *  active-high). */
+	uint8_t polarity_low;
 };
 
 /** Immutable per-instance descriptor. */

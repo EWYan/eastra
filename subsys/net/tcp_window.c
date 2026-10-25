@@ -49,8 +49,9 @@ void tcp_window_init(struct tcp_sock *sock, uint32_t isn)
 {
 	sock->snd_una = isn;
 	sock->snd_nxt = isn;
-	sock->dup_acks = 0; /* fresh connection: a stale dup-ack run would
-			     * fast-retransmit a segment never sent */
+	/* fresh connection: a stale dup-ack run would
+	 * fast-retransmit a segment never sent */
+	sock->dup_acks = 0;
 	dlist_init(&sock->unacked);
 	dlist_init(&sock->unsent);
 	dlist_init(&sock->ooo);
