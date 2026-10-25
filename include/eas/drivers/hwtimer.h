@@ -14,17 +14,17 @@
  *
  *   - counting: run the counter free-running and get an interrupt
  *     every @p period_us microseconds (the basic-timer heartbeat,
- *     实验8/9-1).  The driver picks the prescaler and reload value.
+ *     experiment 8/9-1).  The driver picks the prescaler and reload value.
  *   - PWM output: drive a wired channel at a raw tick period and
- *     pulse width (实验9-2); @ref timer_pwm_set_hz does the math
+ *     pulse width (experiment 9-2); @ref timer_pwm_set_hz does the math
  *     from a frequency and a duty percentage.  Requires the
  *     channel in the devicetree.
  *   - input capture: measure external pulses -- the high level
  *     and the period per cycle, single-channel with ISR-side
- *     polarity flip (实验9-3), on the wired channel-1 pin.
+ *     polarity flip (experiment 9-3), on the wired channel-1 pin.
  *     Requires channel 1 in the devicetree.
  *   - pulse counting: clock the counter from the channel-1 pin
- *     (external clock mode) and read the running count (实验9-4).
+ *     (external clock mode) and read the running count (experiment 9-4).
  *     Requires channel 1 in the devicetree.
  *
  * The groups share the counter: one prescaler, one reload

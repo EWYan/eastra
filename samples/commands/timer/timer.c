@@ -7,8 +7,8 @@
  * @brief Timer periodic-interrupt / pulse-capture / pulse-count sample
  *
  * Registers the 'timer' shell command (the official demos'
- * general-timer interrupt experiment 实验9-1, the input capture of
- * 实验9-3 and the pulse counting of 实验9-4, on the Explorer's
+ * general-timer interrupt experiment experiment 9-1, the input capture of
+ * experiment 9-3 and the pulse counting of experiment 9-4, on the Explorer's
  * devicetree timers):
  *
  *   timer [sec]     arm a 1 s update period on TIM3 and count the
@@ -18,11 +18,11 @@
  *                   seconds and print the period and high level of
  *                   the last pulse.  PA0 is the WK_UP button line,
  *                   so pressing WK_UP measures the button pulse the
- *                   way the official 实验9-3 does; with 'pwm' (PA6)
+ *                   way the official experiment 9-3 does; with 'pwm' (PA6)
  *                   jumpered over to PA0 the command instead
- *                   measures the known PWM -- the 实验10-4 loopback
+ *                   measures the known PWM -- the experiment 10-4 loopback
  *   timer count [sec] count rising edges on TIM2_CH1 (PA0) for
- *                   <sec> seconds (实验9-4)
+ *                   <sec> seconds (experiment 9-4)
  *
  * The first is the counter group of the timer API: the driver
  * picks prescaler and reload for the requested period, and the
@@ -140,7 +140,7 @@ static void cap_cmd(unsigned seconds)
 	       (unsigned)high_us, duty);
 }
 
-/* 实验9-4: external-clock pulse counting on the same line. */
+/* experiment 9-4: external-clock pulse counting on the same line. */
 static void count_cmd(unsigned seconds)
 {
 	int rc = timer_count_start(DT_TIM2);

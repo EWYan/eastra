@@ -7,7 +7,7 @@
  * @brief PWM DAC sample
  *
  * Registers the 'pwmdac' shell command -- the official demo's PWM
- * DAC experiment (实验23): a fast fixed-period PWM whose duty
+ * DAC experiment (experiment 23): a fast fixed-period PWM whose duty
  * cycle is the DAC code, Vout = pulse / 256 * 3.3 V, measured
  * back through the ADC:
  *

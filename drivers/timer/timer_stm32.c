@@ -11,12 +11,12 @@
  * gtim): update interrupts with the prescaler/reload pair chosen
  * by the driver for a requested microsecond period, PWM output
  * (mode 1, preload on) on devicetree-wired channels, pulse
- * measurement on the channel-1 pin in the 实验9-3 single-channel
+ * measurement on the channel-1 pin in the experiment 9-3 single-channel
  * scheme (the ISR flips the capture polarity and pairs the edge
  * times into period + high level -- the slave-reset PWM-input
- * mode of the 实验10-4 advanced-timer demo turned out not to
+ * mode of the experiment 10-4 advanced-timer demo turned out not to
  * re-time the counter on this board's part), and external-clock
- * pulse counting (实验9-4).
+ * pulse counting (experiment 9-4).
  *
  * The counter's input clock is APBx times two (the RCC prescaler
  * convention: any PCLK divider above 1 doubles the timer clock --
@@ -87,7 +87,7 @@
 #define CCER_CC1P (1u << 1) /* CCxP: capture polarity (1 = falling) */
 
 /* SMCR: slave-mode selection.  Capture measures in the single-
- * channel scheme of the 实验9-3 official experiment and needs no
+ * channel scheme of the experiment 9-3 official experiment and needs no
  * slave mode; counting uses external clock mode 1 with TI1FP1 as
  * the trigger -- TI1FP1 becomes the counter clock itself. */
 #define SMCR_TS_TI1FP1   (5u << 4)
@@ -152,7 +152,7 @@ static void update_irq_process(const struct device *dev)
 		data->cb(dev, data->user);
 }
 
-/** Capture-group ISR body, the 实验9-3 single-channel scheme: IC1
+/** Capture-group ISR body, the experiment 9-3 single-channel scheme: IC1
  *  watches the channel-1 pin and the ISR flips its polarity between
  *  rising and falling.  A cycle therefore takes three edges -- the
  *  arming rising, the falling edge (high level = their distance)
@@ -161,7 +161,7 @@ static void update_irq_process(const struct device *dev)
  *
  *  An update overflow with no edge since the previous one means the
  *  signal outruns the counter: stretch the range by doubling the
- *  prescaler (the 实验10-4 trick), capped at the 16-bit limit -- a
+ *  prescaler (the experiment 10-4 trick), capped at the 16-bit limit -- a
  *  dead line just sits at the slowest rate.  Otherwise the overflow
  *  count extends the edge timestamps past the counter width
  *  (relevant on the 32-bit instances, where it basically never
@@ -418,7 +418,7 @@ static int timer_stm32_pwm_set(const struct device *dev, uint8_t channel, uint32
 	return 0;
 }
 
-/* ---------------- capture group (实验9-3 / 10-4) -------------------- */
+/* ---------------- capture group (experiment 9-3 / 10-4) -------------------- */
 
 /** Flag set covering every capture-group interrupt/status bit. */
 #define SR_CAP_FLAGS   (SR_UIF | SR_CC1IF)
@@ -458,7 +458,7 @@ static int timer_stm32_capture_start(const struct device *dev, timer_capture_cb_
 
 	/* IC1 watches the channel-1 pin, rising edge first; the ISR
 	 * flips CC1P to catch the falling edge and back (the
-	 * 实验9-3 scheme).  No slave mode: this board's part turns
+	 * experiment 9-3 scheme).  No slave mode: this board's part turns
 	 * out not to re-time the counter in reset mode. */
 	wr(dev, REG_CCMR1, CCMR_CC1S_TI1);
 	wr(dev, REG_CCER, CCER_CC1E);
@@ -507,7 +507,7 @@ static int timer_stm32_capture_stop(const struct device *dev)
 	return 0;
 }
 
-/* ---------------- counting group (实验9-4) -------------------------- */
+/* ---------------- counting group (experiment 9-4) -------------------------- */
 
 static int timer_stm32_count_start(const struct device *dev)
 {

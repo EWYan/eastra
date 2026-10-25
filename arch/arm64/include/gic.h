@@ -63,7 +63,7 @@ unsigned int gic_pmr_get(void);
  */
 void gic_pmr_set(unsigned int pmr);
 
-/** GIC "no pending interrupt" id (IAR 低 10 位全 1). */
+/** GIC "no pending interrupt" id (the IAR's low 10 bits all ones). */
 #define GIC_SPURIOUS_ID 1023u
 
 /** Read the acknowledge register; returns the pending interrupt id

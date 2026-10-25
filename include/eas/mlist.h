@@ -24,13 +24,13 @@ struct mlist_node {
 	struct mlist_node *next;
 	struct mlist_node *prev;
 	union {
-		struct mlist *list;      /* 节点：所属链表 */
-		volatile uint32_t count; /* 哨兵：节点计数 */
+		struct mlist *list;      /* node: owning list */
+		volatile uint32_t count; /* sentinel: node count */
 	};
 };
 
 struct mlist {
-	struct mlist_node head; /* 哨兵节点 */
+	struct mlist_node head; /* sentinel node */
 };
 
 #define mlist_entry(ptr, type, member) ((type *)((uintptr_t)(ptr) - offsetof(type, member)))

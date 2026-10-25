@@ -8,7 +8,7 @@
  *
  * Registers the 'pwm' shell command on the board's wired PWM
  * channel (TIM14_CH1, PF9 on the Explorer -- the official demo's
- * PWM output experiment, 实验9-2, which drives LED0 through this
+ * PWM output experiment, experiment 9-2, which drives LED0 through this
  * exact timer/pin pairing):
  *
  *   pwm [pct] [hz]    drive the channel at <hz> with <pct> percent

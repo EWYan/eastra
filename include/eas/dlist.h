@@ -36,7 +36,7 @@ struct dlist_node {
 };
 
 struct dlist {
-	struct dlist_node head; /* 哨兵节点 */
+	struct dlist_node head; /* sentinel node */
 };
 
 #define dlist_entry(ptr, type, member) ((type *)((uintptr_t)(ptr) - offsetof(type, member)))
