@@ -40,6 +40,8 @@ CONFIG_NET_MY_IPV4_ADDR="192.168.10.10"
 CONFIG_NET_MY_IPV4_NETMASK="255.255.255.0"
 CONFIG_NET_MY_IPV4_GATEWAY="0.0.0.0"
 CONFIG_DHCP=y
+CONFIG_DNS=y
+CONFIG_DNS_SERVER="192.168.10.1"
 
 # I2C bus on PB8/PB9 (24C02 EEPROM et al) -- software bit-bang:
 # the clone's hardware I2C1 stalls transfers (SCL held low)

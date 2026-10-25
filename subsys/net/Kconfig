@@ -109,6 +109,40 @@ config DHCP_TIMEOUT_MS
 	help
 	  Receive timeout for one OFFER or ACK wait.
 
+config DNS
+	bool "DNS resolver client (RFC 1035, A records)"
+	default n
+	depends on NET_SOCKET
+	help
+	  A stub resolver over the BSD socket layer: eas_dns_resolve()
+	  sends one A-record query to the configured server and returns
+	  the first A record.  The server comes from CONFIG_DNS_SERVER
+	  when set, from the DHCP lease (option 6) otherwise.
+
+config DNS_SERVER
+	string "DNS server address (empty = DHCP-learned)"
+	default ""
+	depends on DNS
+	help
+	  A dotted-quad address queried by eas_dns_resolve(); leave
+	  empty to use the server the DHCP lease provided.
+
+config DNS_RETRIES
+	int "DNS query attempts"
+	default 2
+	range 1 5
+	depends on DNS
+	help
+	  Whole query attempts before giving up.
+
+config DNS_TIMEOUT_MS
+	int "DNS reply timeout (ms)"
+	default 2000
+	range 500 10000
+	depends on DNS
+	help
+	  Receive timeout for one reply wait.
+
 config ARP_MAX_AGE
 	int "ARP entry max age (seconds)"
 	default 300

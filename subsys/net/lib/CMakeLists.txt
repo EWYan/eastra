@@ -20,3 +20,10 @@ eas_library(net_dhcp
     CONFIG DHCP
     DEPENDS net_socket
 )
+
+eas_library(net_dns
+    SOURCES
+        dns.c
+    CONFIG DNS
+    DEPENDS net_socket
+)

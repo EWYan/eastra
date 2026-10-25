@@ -26,6 +26,9 @@
 #include <eas/net/icmp.h>
 #include <eas/net/ipv4.h>
 #include <eas/net/net.h>
+#ifdef CONFIG_DNS
+#include <eas/net/dns.h>
+#endif
 #include <eas/net/net_if.h>
 
 #define PING_COUNT   4u
@@ -38,9 +41,29 @@ static void ping_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 
 	uint32_t dest_ip = NET_MAKE_IP(10, 0, 2, 2);
 
-	if (argc > 2 || (argc == 2 && !ipv4_parse(argv[1], &dest_ip))) {
-		printk("usage: ping [a.b.c.d]\n");
+	if (argc > 2) {
+		printk("usage: ping [a.b.c.d | hostname]\n");
 		return;
+	}
+	if (argc == 2) {
+		if (ipv4_parse(argv[1], &dest_ip)) {
+			/* dotted quad: nothing to do */
+		}
+#ifdef CONFIG_DNS
+		else if (eas_dns_resolve(argv[1], &dest_ip) == 0) {
+			printk("[ping] %s -> %u.%u.%u.%u\n", argv[1], NET_IP4_OCTET0(dest_ip),
+			       NET_IP4_OCTET1(dest_ip), NET_IP4_OCTET2(dest_ip),
+			       NET_IP4_OCTET3(dest_ip));
+		}
+#endif
+		else {
+			printk("usage: ping [a.b.c.d"
+#ifdef CONFIG_DNS
+			       " | hostname"
+#endif
+			       "]\n");
+			return;
+		}
 	}
 
 	if (net_if_default == NULL) {
@@ -93,4 +116,4 @@ static void ping_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 		printk("\n[ping] 0/%u replies\n", PING_COUNT);
 }
 
-EAS_SHELL_CMD_ADD(ping, ping_cmd, "ping a host [a.b.c.d]");
+EAS_SHELL_CMD_ADD(ping, ping_cmd, "ping a host [a.b.c.d | hostname]");

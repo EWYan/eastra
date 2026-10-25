@@ -55,4 +55,12 @@ int eas_dhcp_acquire(struct net_if *iface, struct eas_dhcp_lease *lease);
 }
 #endif
 
+/**
+ * @brief The DNS server learned from the last DHCP lease (option 6).
+ *
+ * @return The server address (network byte order), or 0 when no
+ *         lease has been acquired or the server did not offer one.
+ */
+uint32_t eas_dhcp_dns_server(void);
+
 #endif /* EAS_NET_DHCP_H */
