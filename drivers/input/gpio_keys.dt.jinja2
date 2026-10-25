@@ -19,15 +19,11 @@
 #include <generated/dt_devices.h>
 
 {% for n in nodes -%}
-static const struct gpio_keys_button {{ prefix }}_{{ n.unit }}_buttons[] = {
-{% for c in n.children %}
-	{ .port = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }}, .active_low = {{ c.props["active-low"] }} },
-{% endfor %}
-};
-
 GPIO_KEYS_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
-    .buttons = {{ prefix }}_{{ n.unit }}_buttons,
-    .num_buttons = {{ n.children | length }},
+	.buttons = (const struct gpio_keys_button[]){
+{% for c in n.children %}		{ .port = {{ c.props["bank"] }}, .pin = {{ c.props["pin"] }}, .active_low = {{ c.props["active-low"] }} },
+{% endfor %}	},
+	.num_buttons = {{ n.children | length }},
 );
 
 {% endfor %}

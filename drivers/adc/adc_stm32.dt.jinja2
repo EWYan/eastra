@@ -18,18 +18,14 @@
 #include <generated/dt_devices.h>
 
 {% for n in nodes -%}
-static const struct adc_stm32_channel {{ prefix }}_{{ n.unit }}_channels[] = {
-{% for c in n.children %}
-	{ .channel = {{ c.props["channel"] }} },
-{% endfor %}
-};
-
 ADC_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
-    .base = {{ n.reg[0].addr | hex }},
-    .vref_mv = {{ n.props["vref-mv"] }},
-    .clock_div = {{ n.props["adc-clock-div"] | default(4) }},
-    .channels = {{ prefix }}_{{ n.unit }}_channels,
-    .num_channels = {{ n.children | length }},
+	.base = {{ n.reg[0].addr | hex }},
+	.vref_mv = {{ n.props["vref-mv"] }},
+	.clock_div = {{ n.props["adc-clock-div"] | default(4) }},
+	.channels = (const struct adc_stm32_channel[]){
+{% for c in n.children %}		{ .channel = {{ c.props["channel"] }} },
+{% endfor %}	},
+	.num_channels = {{ n.children | length }},
 );
 
 {% endfor %}

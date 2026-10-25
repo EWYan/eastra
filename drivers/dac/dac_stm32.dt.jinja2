@@ -17,17 +17,13 @@
 #include <generated/dt_devices.h>
 
 {% for n in nodes -%}
-static const struct dac_stm32_channel {{ prefix }}_{{ n.unit }}_channels[] = {
-{% for c in n.children %}
-	{ .channel = {{ c.props["channel"] }} },
-{% endfor %}
-};
-
 DAC_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
-    .base = {{ n.reg[0].addr | hex }},
-    .vref_mv = {{ n.props["vref-mv"] }},
-    .channels = {{ prefix }}_{{ n.unit }}_channels,
-    .num_channels = {{ n.children | length }},
+	.base = {{ n.reg[0].addr | hex }},
+	.vref_mv = {{ n.props["vref-mv"] }},
+	.channels = (const struct dac_stm32_channel[]){
+{% for c in n.children %}		{ .channel = {{ c.props["channel"] }} },
+{% endfor %}	},
+	.num_channels = {{ n.children | length }},
 );
 
 {% endfor %}

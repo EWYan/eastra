@@ -76,8 +76,13 @@
 {% set st = [] %}
 {% for c in n.children %}{% if c.props["pin"] is not defined %}{% set _ = st.append(c) %}{% endif %}{% endfor %}
 {% set ordered = (st | selectattr("name", "equalto", "default") | list) + (st | rejectattr("name", "equalto", "default") | list) if st else [n] %}
+const struct pinctrl_group {{ prefix }}_{{ n.unit }} = {
+	.states = (const struct pinctrl_state[]){
 {% for s in ordered %}
-static const struct pinctrl_pin {{ prefix }}_{{ n.unit }}_{{ loop.index0 }}_pins[] = {
+		{
+			.name = "{{ s.name if st else "default" }}",
+			.num_pins = {{ (s.children if st else n.children) | length }},
+			.pins = (const struct pinctrl_pin[]){
 {% for c in (s.children if st else n.children) %}
 {% set af = c.props["af"] | default(s.props["af"]) | default(n.props["af"]) %}
 {% set analog = c.props["analog"] | default(s.props["analog"]) | default(n.props["analog"]) | default(0) %}
@@ -89,19 +94,10 @@ static const struct pinctrl_pin {{ prefix }}_{{ n.unit }}_{{ loop.index0 }}_pins
 {% if analog %}{% set _ = fields.append(".analog = 1") %}{% endif %}
 {% if pull %}{% set _ = fields.append(".pull = " ~ pull) %}{% endif %}
 {% if speed is defined %}{% set _ = fields.append(".speed = " ~ (speed + 1)) %}{% endif %}
-	{ {{ fields | join(", ") }} },
-{% endfor %}
-};
-
-{% endfor %}
-static const struct pinctrl_state {{ prefix }}_{{ n.unit }}_states[] = {
-{% for s in ordered %}
-	{ .name = "{{ s.name if st else "default" }}", .pins = {{ prefix }}_{{ n.unit }}_{{ loop.index0 }}_pins, .num_pins = {{ (s.children if st else n.children) | length }} },
-{% endfor %}
-};
-
-const struct pinctrl_group {{ prefix }}_{{ n.unit }} = {
-	.states = {{ prefix }}_{{ n.unit }}_states,
+				{ {{ fields | join(", ") }} },
+{% endfor %}			},
+		},
+{% endfor %}	},
 	.num_states = {{ ordered | length }},
 };
 

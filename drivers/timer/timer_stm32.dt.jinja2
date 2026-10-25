@@ -22,20 +22,16 @@
 #include <generated/dt_devices.h>
 
 {% for n in nodes -%}
-static const struct timer_stm32_channel {{ prefix }}_{{ n.unit }}_channels[] = {
-{% for c in n.children %}
-	{ .channel = {{ c.props["channel"] }}, .polarity_low = {{ c.props["polarity-low"] | default(0) }} },
-{% endfor %}
-};
-
 TIMER_STM32_DEVICE_DEFINE({{ prefix }}_{{ n.unit }}, "{{ n.label or n.name }}",
-    .base = {{ n.reg[0].addr | hex }},
-    .irq = {{ n.interrupts[0] }},
-    .clock_hz = {{ n.props["clock-frequency"] }},
-    .counter_bits = {{ n.props["counter-width"] | default(16) }},
-    .channels = {{ prefix }}_{{ n.unit }}_channels,
-    .num_channels = {{ n.children | length }},
-    .pins = {{ n.props["pinctrl-0"] if "pinctrl-0" in n.props else "NULL" }},
+	.base = {{ n.reg[0].addr | hex }},
+	.irq = {{ n.interrupts[0] }},
+	.clock_hz = {{ n.props["clock-frequency"] }},
+	.counter_bits = {{ n.props["counter-width"] | default(16) }},
+	.channels = (const struct timer_stm32_channel[]){
+{% for c in n.children %}		{ .channel = {{ c.props["channel"] }}, .polarity_low = {{ c.props["polarity-low"] | default(0) }} },
+{% endfor %}	},
+	.num_channels = {{ n.children | length }},
+	.pins = {{ n.props["pinctrl-0"] if "pinctrl-0" in n.props else "NULL" }},
 );
 
 {% endfor %}
