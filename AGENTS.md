@@ -156,8 +156,10 @@ Board ↔ PC wiring (ALIENTEK Explorer V3, STM32F407-compatible part):
 - ST-Link (USB): SWD flash/debug via OpenOCD.
 - USB-serial (onboard CH340): console/shell on **COM4, 115200 8N1**.
 - Ethernet: direct cable to the lab Raspberry Pi (Pi 192.168.10.1
-  on its wired NIC, board 192.168.10.10; net stack demos, `ping`/`tcp`
-  tests; the Pi also rides Wi-Fi as `pi.local`, `ssh pi`).  The
+  on its wired NIC; the board acquires its address over DHCP from
+  the Pi's dnsmasq at boot -- static fallback 192.168.10.10 when no
+  server answers; net stack demos, `ping`/`tcp` tests; the Pi also
+  rides Wi-Fi as `pi.local`, `ssh pi`).  The
   Pi-side peers live in `~/brt-netpeer/` on it
   (`python3 test_net_helper.py --board-ip 192.168.10.10 \
   --bind-ip 192.168.10.1` backs `test_tcp`/`test_socket`), and its

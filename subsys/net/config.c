@@ -23,6 +23,10 @@
 #include <eas/net/net_config.h>
 #include <eas/net/net_if.h>
 
+#ifdef CONFIG_DHCP
+#include <eas/net/dhcp.h>
+#endif
+
 #include <generated/dt_devices.h>
 
 EAS_LOG_MODULE_DECLARE(net);
@@ -70,6 +74,24 @@ int net_config_init(void)
 
 	if (iface == NULL)
 		return -1;
+
+#ifdef CONFIG_DHCP
+	/* Dynamic first: an unaddressed-but-up interface is exactly
+	 * what the exchange needs (dhcp.c explains why).  The static
+	 * strings below survive as the no-server fallback. */
+	struct eas_dhcp_lease lease;
+
+	if (eas_dhcp_acquire(iface, &lease) == 0) {
+		EAS_LOG_INF(net, "eth0 up via dhcp %u.%u.%u.%u gw %u.%u.%u.%u",
+			    NET_IP4_OCTET0(lease.ip), NET_IP4_OCTET1(lease.ip),
+			    NET_IP4_OCTET2(lease.ip), NET_IP4_OCTET3(lease.ip),
+			    NET_IP4_OCTET0(lease.gw), NET_IP4_OCTET1(lease.gw),
+			    NET_IP4_OCTET2(lease.gw), NET_IP4_OCTET3(lease.gw));
+		return 0;
+	}
+	EAS_LOG_INF(net, "dhcp: no server, falling back to static");
+#endif
+
 	if (parse_ipv4(CONFIG_NET_MY_IPV4_ADDR, &addr) != 0 ||
 	    parse_ipv4(CONFIG_NET_MY_IPV4_NETMASK, &mask) != 0 ||
 	    parse_ipv4(CONFIG_NET_MY_IPV4_GATEWAY, &gw) != 0)

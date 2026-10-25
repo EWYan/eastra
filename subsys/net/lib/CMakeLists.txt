@@ -13,3 +13,10 @@ eas_library(net_sntp
     CONFIG SNTP
     DEPENDS net_socket
 )
+
+eas_library(net_dhcp
+    SOURCES
+        dhcp.c
+    CONFIG DHCP
+    DEPENDS net_socket
+)

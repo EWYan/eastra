@@ -27,6 +27,7 @@ eas_library(eas_test_net
         test_socket.c
         socktest.c
         netstress.c
+        test_dhcp.c
     CONFIG TEST
     DEPENDS eas_shell
     WHOLE_ARCHIVE

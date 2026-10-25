@@ -79,6 +79,36 @@ config ARP_TABLE_SIZE
 	help
 	  Number of ARP cache entries.  Each entry is ~20 bytes.
 
+config DHCP
+	bool "DHCP client (RFC 2131)"
+	default n
+	depends on NET_SOCKET
+	help
+	  Dynamic host configuration over the BSD socket layer: a
+	  blocking eas_dhcp_acquire() on the first interface runs
+	  DISCOVER/OFFER/REQUEST/ACK and applies the lease (address,
+	  netmask, gateway, default route).  The startup config
+	  (net_config) tries DHCP first when enabled and falls back to
+	  the static NET_MY_IPV4_* strings when no server answers --
+	  boot stalls up to DHCP_RETRIES x 2 x DHCP_TIMEOUT_MS in the
+	  no-server case.  Renewal is manual: call acquire again.
+
+config DHCP_RETRIES
+	int "DHCP discover attempts"
+	default 3
+	range 1 10
+	depends on DHCP
+	help
+	  Whole-exchange attempts before giving up.
+
+config DHCP_TIMEOUT_MS
+	int "DHCP per-phase timeout (ms)"
+	default 2000
+	range 500 60000
+	depends on DHCP
+	help
+	  Receive timeout for one OFFER or ACK wait.
+
 config ARP_MAX_AGE
 	int "ARP entry max age (seconds)"
 	default 300
