@@ -14,6 +14,30 @@
 #ifndef EAS_COMPILER_H
 #define EAS_COMPILER_H
 
+#include <eas/config.h>
+
+/**
+ * @def EAS_EXT_RAM
+ *
+ * "This buffer is a good tenant for external SRAM."  On boards whose
+ * linker script provides the @c .ext_ram window (CONFIG_EXT_RAM_SECTION,
+ * selected by the driver that maps it) the variable lands there --
+ * freeing internal RAM; on every other board the macro expands to
+ * nothing and the variable is ordinary @c .bss, so the source stays
+ * portable across boards with no placement ifdeffery.
+ *
+ * Contract: the variable must tolerate NOLOAD semantics -- either it
+ * is written before it is ever read, or its owner explicitly clears
+ * it once the window is up (the FSMC bank comes alive at
+ * dt_init_early, i.e. before any EAS_SYS_INIT level runs).  CPU-only
+ * data only: no NIC/DMA engine may master transfers to it.
+ */
+#ifdef CONFIG_EXT_RAM_SECTION
+#define EAS_EXT_RAM __attribute__((used, aligned(4), section(".ext_ram")))
+#else
+#define EAS_EXT_RAM __attribute__((used, aligned(4)))
+#endif
+
 /**
  * @def eas_no_builtin(fn)
  *
