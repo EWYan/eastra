@@ -12,6 +12,7 @@
 #   socktest    -- socket API on-wire runs vs. the host helper
 #                  (socktcp/sockudp/sockpoll; needs NET_SOCKET)
 #   netstress   -- on-wire UDP stress (tx / rx / echo, vs. the PC helper)
+#   test_dhcp   -- DHCP acquire over sockets (needs DHCP + NET_SOCKET)
 #
 # (The ICMP ping command lives in samples/commands/ping.)
 #
@@ -19,15 +20,25 @@
 # section with no symbol reference pointing at these objects, so
 # --gc-sections would otherwise drop them.
 
-eas_library(eas_test_net
-    SOURCES
-        test_net.c
-        test_udp.c
-        test_tcp.c
+set(EAS_TEST_NET_SOURCES
+    test_net.c
+    test_udp.c
+    test_tcp.c
+    netstress.c
+)
+if(CONFIG_NET_SOCKET)
+    list(APPEND EAS_TEST_NET_SOURCES
         test_socket.c
         socktest.c
-        netstress.c
-        test_dhcp.c
+    )
+endif()
+if(CONFIG_DHCP)
+    list(APPEND EAS_TEST_NET_SOURCES test_dhcp.c)
+endif()
+
+eas_library(eas_test_net
+    SOURCES
+        ${EAS_TEST_NET_SOURCES}
     CONFIG TEST
     DEPENDS eas_shell
     WHOLE_ARCHIVE
