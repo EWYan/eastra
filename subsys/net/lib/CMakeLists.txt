@@ -27,3 +27,13 @@ eas_library(net_dns
     CONFIG DNS
     DEPENDS net_socket
 )
+
+eas_library(net_http
+    SOURCES
+        http.c
+    CONFIG HTTP
+    DEPENDS net_socket net_dns
+    # WHOLE_ARCHIVE: the httpget shell command registers via a
+    # linker section with nothing referencing the object.
+    WHOLE_ARCHIVE
+)

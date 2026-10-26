@@ -143,6 +143,39 @@ config DNS_TIMEOUT_MS
 	help
 	  Receive timeout for one reply wait.
 
+config HTTP
+	bool "HTTP client (HTTP/1.0, GET)"
+	default n
+	depends on NET_SOCKET && DNS
+	help
+	  A minimal HTTP client over the BSD socket layer:
+	  eas_http_get() sends one GET (HTTP/1.0, Connection: close),
+	  reads the whole response, and separates headers from body.
+	  No chunked, no keep-alive, no redirects followed.  The
+	  httpget shell command fetches a URL and prints the head of
+	  the body.
+
+config HTTP_TIMEOUT_MS
+	int "HTTP response timeout (ms)"
+	default 10000
+	range 1000 60000
+	depends on HTTP
+	help
+	  Receive timeout for the response body (per recv call, not
+	  total).  HTTP/1.0 + Connection: close means the server
+	  closes when done, which bounds the exchange.
+
+config HTTP_BUF_SIZE
+	int "HTTP response buffer size (bytes)"
+	default 16384
+	range 512 65536
+	depends on HTTP
+	help
+	  Size of the httpget command's response buffer.  Placed in
+	  the 1 MiB external FSMC SRAM via .ext_ram (NOLOAD): costs
+	  zero internal RAM, so 16 KB is comfortable for real pages.
+	  eas_http_get() callers provide their own buffers.
+
 config ARP_MAX_AGE
 	int "ARP entry max age (seconds)"
 	default 300
