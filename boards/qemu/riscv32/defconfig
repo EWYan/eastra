@@ -18,6 +18,12 @@ CONFIG_ARCH_RISCV_XLEN_32=y
 # Network stack
 CONFIG_NET=y
 
+# QEMU user networking (slirp): same 10.0.2.x layout as riscv64 --
+# 10.0.2.2 forwards to the host, 10.0.2.15 is the guest slot.
+CONFIG_NET_CONFIG_SETTINGS=y
+CONFIG_NET_MY_IPV4_ADDR="10.0.2.15"
+CONFIG_NET_MY_IPV4_GATEWAY="10.0.2.2"
+
 # Scheduler: exercise the round-robin variant (test_kernel runs an
 # equal-priority time-slice case only when this is set).
 CONFIG_SCHED_RR=y

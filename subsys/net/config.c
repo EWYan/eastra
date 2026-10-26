@@ -67,9 +67,6 @@ static int parse_ipv4(const char *s, uint32_t *out)
 
 int net_config_init(void)
 {
-	uint32_t addr;
-	uint32_t mask;
-	uint32_t gw;
 	struct net_if *iface = net_if_first();
 
 	if (iface == NULL)
@@ -92,6 +89,15 @@ int net_config_init(void)
 	EAS_LOG_INF(net, "dhcp: no server, falling back to static");
 #endif
 
+#ifndef CONFIG_NET_CONFIG_SETTINGS
+	/* No deployment strings compiled in: nothing to fall back to.
+	 * The DHCP path above (when enabled) already had its shot. */
+	return -1;
+#else
+	uint32_t addr;
+	uint32_t mask;
+	uint32_t gw;
+
 	if (parse_ipv4(CONFIG_NET_MY_IPV4_ADDR, &addr) != 0 ||
 	    parse_ipv4(CONFIG_NET_MY_IPV4_NETMASK, &mask) != 0 ||
 	    parse_ipv4(CONFIG_NET_MY_IPV4_GATEWAY, &gw) != 0)
@@ -103,6 +109,7 @@ int net_config_init(void)
 	net_if_set_up(iface);
 	net_if_set_default(iface);
 	return 0;
+#endif
 }
 
 #ifdef DT_ETH_DEVICE_COUNT
