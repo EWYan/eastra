@@ -6,6 +6,15 @@
 
 mainmenu "eastra Configuration"
 
+# Board capability: the board's linker script provides a .ext_ram
+# NOLOAD section over an external memory window, brought up before
+# dt_init_early() finishes (so anything may target it from EARLY
+# SYS_INIT level onward).  Selected by the driver that maps the
+# window (e.g. FSMC_SRAM_STM32); code placing data there depends
+# on this symbol, never on the driver.
+config EXT_RAM_SECTION
+	bool
+
 # Board selection.  The build system exports BOARD (and optionally
 # ARCH) in the environment; the paths below are expanded from it by
 # kconfiglib.  When running menuconfig/guiconfig directly, export BOARD

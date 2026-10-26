@@ -16,9 +16,11 @@ if FSMC
 config FSMC_SRAM_STM32
 	bool "STM32 FSMC NORSRAM driver"
 	default y if SOC_STM32F4XX
+	select EXT_RAM_SECTION
 	help
 	  Maps a bank of the NORSRAM interface as flat linear memory.
 	  RCC gating and pin muxing are board bring-up; the bank and
-	  timing are device-tree properties.
+	  timing are device-tree properties.  The board linker script
+	  exposes the window as the .ext_ram section (EXT_RAM_SECTION).
 
 endif # FSMC
