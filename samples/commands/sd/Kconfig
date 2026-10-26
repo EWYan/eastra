@@ -6,7 +6,7 @@ menu "SD sample"
 
 config SAMPLE_SD
 	bool "SD card sample"
-	depends on SDIO && EXT_RAM_SECTION
+	depends on SDIO
 	help
 	  Register the 'sd' shell command: bring the SD card up,
 	  print its identification and capacity, hexdump sectors and
