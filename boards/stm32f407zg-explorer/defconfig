@@ -30,11 +30,6 @@ CONFIG_SHELL_STACK_SIZE=4096
 # crystal, so no MCO clock output is needed)
 CONFIG_NET=y
 CONFIG_ETH_STM32=y
-# park the ~10 KB of CPU-only network memory pools (nbuf/memp) in
-# the on-board FSMC SRAM -- internal RAM is the tight budget on
-# this board (the ETH DMA buffers must stay internal: this part's
-# DMA engine cannot fetch frame data from the FSMC window)
-CONFIG_NET_MEMP_POOLS_IN_EXT_RAM=y
 
 # Deployment addresses: DHCP first (the lab Pi runs dnsmasq on the
 # direct cable), with these static strings as the no-server
