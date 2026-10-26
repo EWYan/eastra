@@ -36,6 +36,7 @@
 
 #include <eas/arch.h>
 #include <eas/clock.h>
+#include <eas/compiler.h>
 #include <eas/config.h>
 #include <eas/console.h>
 #include <eas/init.h>
@@ -91,10 +92,26 @@ struct log_ring {
 	volatile unsigned int dropped;
 };
 
-static struct log_ring g_log_ring;
+static struct log_ring g_log_ring EAS_EXT_RAM;
 static struct eas_sem g_log_drain_sem;
 static struct eas_thread g_log_thread;
 static char g_log_stack[CONFIG_LOG_THREAD_STACK];
+
+/* EAS_EXT_RAM placement is NOLOAD (never cleared at boot), so the
+ * ring's indices zero lazily on the first emit -- which may happen
+ * as early as dt_init_early's driver logs, long before any init
+ * hook could run.  .bss boards pay one flag test per emit. */
+static bool g_log_ring_ready;
+
+static void ring_ensure_ready(void)
+{
+	if (!g_log_ring_ready) {
+		g_log_ring.head = 0;
+		g_log_ring.tail = 0;
+		g_log_ring.dropped = 0;
+		g_log_ring_ready = true;
+	}
+}
 
 /** Drain-side line assembly buffer (drain thread only). */
 static char g_line_scratch[CONFIG_LOG_MAX_LINE + 64];
@@ -335,6 +352,7 @@ void eas_log_emit(struct eas_log_module *mod, unsigned int level, const char *fm
 
 	unsigned int key = eas_enter_critical();
 
+	ring_ensure_ready();
 	module_register(mod);
 
 	unsigned int need = HEADER_BYTES + (unsigned int)len;
