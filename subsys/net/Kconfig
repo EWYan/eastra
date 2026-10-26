@@ -23,6 +23,21 @@ config NET_THREAD_STACK_SIZE
 	help
 	  Stack size in bytes for the network thread.
 
+config NET_MEMP_POOLS_IN_EXT_RAM
+	bool "Place network memory pools in external SRAM (.ext_ram)"
+	depends on NET && EXT_RAM_SECTION
+	default n
+	help
+	  The nbuf pools and the other memp-backed network pools total
+	  ~10 KB of internal RAM on a fully-configured board.  Boards
+	  with the FSMC SRAM window may park them there instead
+	  (.ext_ram section): they are CPU-only by construction (every
+	  NIC driver owns its own internal-RAM DMA buffers and memcpys
+	  through the stack), so the slower FSMC bus costs only some
+	  stack-side memcpy bandwidth.  The section is NOLOAD;
+	  memp_init() writes the free lists before the first
+	  allocation, so no boot-time clearing is needed.
+
 config NET_THREAD_PRIORITY
 	int "Net thread priority"
 	default 30
