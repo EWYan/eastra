@@ -6,12 +6,14 @@ menu "SD sample"
 
 config SAMPLE_SD
 	bool "SD card sample"
-	depends on SDIO
+	depends on SDIO && EXT_RAM_SECTION
 	help
 	  Register the 'sd' shell command: bring the SD card up,
 	  print its identification and capacity, hexdump sectors and
 	  write a test pattern.  The official demo's SD card
 	  experiment (实验38); a FATFS port would call the same
-	  sdio device class ops from its disk layer.
+	  sdio device class ops from its disk layer.  The sector I/O
+	  buffer lives in the board's external FSMC SRAM, hence the
+	  FSMC dependency.
 
 endmenu

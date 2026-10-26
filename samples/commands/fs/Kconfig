@@ -6,10 +6,12 @@ menu "FatFs sample"
 
 config SAMPLE_FS
 	bool "fatfs shell commands"
-	depends on FS_FATFS
+	depends on FS_FATFS && EXT_RAM_SECTION
 	help
 	  Register the 'fs' shell command -- mkfs / mount / ls / cat /
 	  write / rm / mkdir / info over the FATFS-on-SD stack, drive 0
-	  being the board's SDCARD0 alias.
+	  being the board's SDCARD0 alias.  The ~5.7 KB of volume and
+	  I/O buffers live in the board's external FSMC SRAM, hence the
+	  FSMC dependency.
 
 endmenu

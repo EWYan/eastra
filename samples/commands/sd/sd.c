@@ -60,8 +60,11 @@ static struct sd_card s_cards[] = {
 #define SD_CARD (&s_cards[0])
 
 /* Shell-thread stack is tight: the I/O buffer is static, and the
- * shell commands serialize on one thread anyway. */
-static uint8_t sdbuf[MAX_DUMP_BLOCKS * SD_BLOCK_SIZE];
+ * shell commands serialize on one thread anyway.  It sits in the
+ * external FSMC SRAM (.ext_ram, NOLOAD): every command path fills
+ * it through the card ops before reading it back, so it needs no
+ * boot-time clearing. */
+static uint8_t sdbuf[MAX_DUMP_BLOCKS * SD_BLOCK_SIZE] __attribute__((section(".ext_ram")));
 
 /* The kernel libc has no stdlib: parse decimal by hand. */
 static unsigned parse_dec(const char *s)

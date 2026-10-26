@@ -28,16 +28,31 @@
 #include <string.h>
 
 #include <ff.h>
+#include <eas/init.h>
 #include <eas/shell.h>
 #include <eas/sys/printk.h>
 
 /* Shell-thread stack is tight: volume object and I/O buffers are
- * static, and the shell commands serialize on one thread anyway. */
-static FATFS s_fs;
-static DIR s_dir;
-static FIL s_fil;
-static uint8_t s_buf[512];
-static uint8_t s_mkfs_work[4096];
+ * static, and the shell commands serialize on one thread anyway.
+ * They also total ~5.7 KB, so they live in the external FSMC SRAM
+ * (.ext_ram; NOLOAD, never cleared at boot -- hence fs_bss_clear
+ * below, since the FatFS objects expect zero-initialization). */
+static FATFS s_fs __attribute__((section(".ext_ram")));
+static DIR s_dir __attribute__((section(".ext_ram")));
+static FIL s_fil __attribute__((section(".ext_ram")));
+static uint8_t s_buf[512] __attribute__((section(".ext_ram")));
+static uint8_t s_mkfs_work[4096] __attribute__((section(".ext_ram")));
+
+/* Clear the NOLOAD .ext_ram objects once before main(): APP runs
+ * long after dt_init_early() configured the FSMC bank. */
+static int fs_bss_clear(void)
+{
+	memset(&s_fs, 0, sizeof(s_fs));
+	memset(&s_dir, 0, sizeof(s_dir));
+	memset(&s_fil, 0, sizeof(s_fil));
+	return 0;
+}
+EAS_SYS_INIT(fs_bss_clear, APP, 0);
 
 static FRESULT ensure_mounted(void)
 {
