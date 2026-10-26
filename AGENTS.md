@@ -178,6 +178,21 @@ stm32f407zg-explorer`, then from `build/stm32f407zg-explorer/`):
 
 Gotchas learned on this board:
 
+- **Warm resets can leave the ETH DMA dead until power cycle**:
+  `reset halt`+`resume` (the flash recipe) sometimes boots with the
+  ETH DMA register window unresponsive -- every TX descriptor
+  stays OWN, `netstress tx` reports "N/20 sent, 20-N failed" and
+  DHCP times out, while a byte-identical image works fine after a
+  power cycle.  After ANY reflash, power-cycle the board before
+  judging network behavior (clone-silicon reset-domain quirk, same
+  family as the bootloader-vector one below).
+- **The ETH DMA cannot fetch frame data from the FSMC SRAM
+  window**: placing the TX/RX frame buffers in `.ext_ram` (even
+  with descriptor rings kept internal) wedges the DMA engine --
+  nothing leaves the wire, cold boot or not.  The DMA buffers stay
+  in internal RAM; the CPU-only nbuf/memp pools are the network
+  memory that may live in `.ext_ram`
+  (CONFIG_NET_MEMP_POOLS_IN_EXT_RAM).
 - **`reset run` bricks the boot**: the part vectors into the system
   bootloader on every warm reset regardless of BOOT0.  Always `reset
   halt` then `resume` at the flash reset vector (read live from
