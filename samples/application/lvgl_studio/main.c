@@ -59,6 +59,7 @@
 #include "port.h"
 #include "lvgl.h"
 #include <eas/net/sntp.h>
+#include <eas/compiler.h>
 
 /* ---------------- palette ------------------------------------------ */
 
@@ -88,9 +89,9 @@
 /* The DMA ping-pong buffers and the recording backing store live in
  * the external FSMC SRAM (.ext_ram): internal RAM's leftover is
  * precious and the kernel heap sits in the CCM. */
-static int16_t dma_bufs[2][BUF_FRAMES * 2] __attribute__((section(".ext_ram")));
-static int16_t rec_cap_bufs[2][BUF_FRAMES * 2] __attribute__((section(".ext_ram")));
-static int16_t rec_store[REC_MAX_FRAMES] __attribute__((section(".ext_ram")));
+static int16_t dma_bufs[2][BUF_FRAMES * 2] EAS_EXT_RAM;
+static int16_t rec_cap_bufs[2][BUF_FRAMES * 2] EAS_EXT_RAM;
+static int16_t rec_store[REC_MAX_FRAMES] EAS_EXT_RAM;
 
 static const struct audio_params rec_audio_params = {
 	.rate = REC_HZ,

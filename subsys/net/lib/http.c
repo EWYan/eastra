@@ -26,6 +26,7 @@
 #include <eas/net/socket.h>
 #include <eas/shell.h>
 #include <eas/sys/printk.h>
+#include <eas/compiler.h>
 
 /* One static request buffer: the GET line is small and this keeps
  * it off thread stacks (the shell thread's is tight). */
@@ -215,8 +216,7 @@ static void http_get_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[]
 	/* Response buffer for the httpget shell command, placed in the
 	 * 1 MiB external FSMC SRAM (NOLOAD, costs zero internal RAM).
 	 * Large enough for real web pages, not just tiny API stubs. */
-	static char http_buf[CONFIG_HTTP_BUF_SIZE]
-		__attribute__((section(".ext_ram"), aligned(4), used));
+	static char http_buf[CONFIG_HTTP_BUF_SIZE] EAS_EXT_RAM;
 	struct eas_http_response r;
 
 	printk("httpget: %s ...\n", argv[1]);

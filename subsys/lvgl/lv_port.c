@@ -42,6 +42,7 @@
 #include "port.h"
 #include "lvgl.h"
 #include <eas/log.h>
+#include <eas/compiler.h>
 
 EAS_LOG_REGISTER(lvgl, CONFIG_LVGL_LOG_LEVEL);
 
@@ -52,8 +53,7 @@ EAS_LOG_REGISTER(lvgl, CONFIG_LVGL_LOG_LEVEL);
  * at port start. */
 #define LVGL_PORT_MAX_WIDTH 800u
 
-__attribute__((section(".ext_ram"))) static uint16_t
-	lvgl_draw_buf[LVGL_PORT_MAX_WIDTH * CONFIG_LVGL_DRAW_BUF_LINES];
+static uint16_t lvgl_draw_buf[LVGL_PORT_MAX_WIDTH * CONFIG_LVGL_DRAW_BUF_LINES] EAS_EXT_RAM;
 
 /* ---------------- LVGL heap (external SRAM) -------------------------- */
 
@@ -62,7 +62,7 @@ __attribute__((section(".ext_ram"))) static uint16_t
  * instead (.ext_ram, NOLOAD).  Single-threaded by construction:
  * every lv_malloc* call comes from the LVGL thread below, so the
  * lock-free eas_heap_* multi-instance API fits without a guard. */
-__attribute__((section(".ext_ram"))) static uint8_t lvgl_heap_arena[CONFIG_LVGL_HEAP_SIZE];
+static uint8_t lvgl_heap_arena[CONFIG_LVGL_HEAP_SIZE] EAS_EXT_RAM;
 static struct eas_heap lvgl_heap;
 
 /* ---------------- LVGL stdlib hooks (LV_STDLIB_CUSTOM) -------------- */

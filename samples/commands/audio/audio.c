@@ -45,6 +45,7 @@
 #include <eas/shell.h>
 #include <eas/sys/printk.h>
 #include <eas/thread.h>
+#include <eas/compiler.h>
 
 #include <generated/dt_devices.h>
 
@@ -68,7 +69,7 @@ static const int16_t sine_tab[SINE_TAB_LEN] = {
  * linker; the board bring-up configures the controller before
  * anything runs) -- internal RAM's leftover is precious and the
  * heap now lives in the CCM. */
-static int16_t bufs[2][BUF_FRAMES * 2] __attribute__((section(".ext_ram")));
+static int16_t bufs[2][BUF_FRAMES * 2] EAS_EXT_RAM;
 
 static unsigned cur; /* buffer index the ISR just finished */
 
@@ -155,7 +156,7 @@ static void play_cmd(void)
 #define REC_SECONDS 2u
 #define REC_HZ      16000u /* capture rate; 2 s mono fits the ext SRAM */
 
-static int16_t rec_bufs[2][BUF_FRAMES * 2] __attribute__((section(".ext_ram")));
+static int16_t rec_bufs[2][BUF_FRAMES * 2] EAS_EXT_RAM;
 
 static volatile unsigned rec_count;  /* drain ISR invocations        */
 static volatile unsigned rec_latest; /* buffer just completed (ISR)  */
@@ -163,7 +164,7 @@ static volatile int rec_peak;        /* max |sample| since start     */
 
 /* Recording destination: the external FSMC SRAM (.ext_ram), mono
  * 16-bit. */
-static int16_t rec_store[REC_SECONDS * REC_HZ] __attribute__((section(".ext_ram")));
+static int16_t rec_store[REC_SECONDS * REC_HZ] EAS_EXT_RAM;
 static volatile unsigned rec_frames; /* frames stored so far         */
 static unsigned rec_pos;             /* playback position (frames)   */
 static unsigned rec_len;             /* recording length (frames)    */

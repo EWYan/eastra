@@ -31,6 +31,7 @@
 #include <eas/sd/sd.h>
 #include <eas/shell.h>
 #include <eas/sys/printk.h>
+#include <eas/compiler.h>
 
 #include <generated/dt_devices.h>
 
@@ -64,7 +65,7 @@ static struct sd_card s_cards[] = {
  * external FSMC SRAM (.ext_ram, NOLOAD): every command path fills
  * it through the card ops before reading it back, so it needs no
  * boot-time clearing. */
-static uint8_t sdbuf[MAX_DUMP_BLOCKS * SD_BLOCK_SIZE] __attribute__((section(".ext_ram")));
+static uint8_t sdbuf[MAX_DUMP_BLOCKS * SD_BLOCK_SIZE] EAS_EXT_RAM;
 
 /* The kernel libc has no stdlib: parse decimal by hand. */
 static unsigned parse_dec(const char *s)

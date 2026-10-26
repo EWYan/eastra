@@ -37,6 +37,7 @@
 #include <eas/shell.h>
 #include <eas/sys/printk.h>
 #include <eas/thread.h>
+#include <eas/compiler.h>
 
 #include <generated/dt_devices.h>
 
@@ -57,9 +58,9 @@
  * controller before anything runs).  Internal RAM's leftover is
  * precious and the heap now lives in the CCM -- 8 KB of demo
  * buffers belong in the megabyte window. */
-static uint8_t m2m_src[M2M_LEN] __attribute__((section(".ext_ram")));
-static uint8_t m2m_dst[M2M_LEN] __attribute__((section(".ext_ram")));
-static char sendbuf[SEND_BUF_SIZE] __attribute__((section(".ext_ram")));
+static uint8_t m2m_src[M2M_LEN] EAS_EXT_RAM;
+static uint8_t m2m_dst[M2M_LEN] EAS_EXT_RAM;
+static char sendbuf[SEND_BUF_SIZE] EAS_EXT_RAM;
 
 static volatile bool m2m_done;
 

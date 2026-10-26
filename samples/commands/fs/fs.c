@@ -31,17 +31,18 @@
 #include <eas/init.h>
 #include <eas/shell.h>
 #include <eas/sys/printk.h>
+#include <eas/compiler.h>
 
 /* Shell-thread stack is tight: volume object and I/O buffers are
  * static, and the shell commands serialize on one thread anyway.
  * They also total ~5.7 KB, so they live in the external FSMC SRAM
  * (.ext_ram; NOLOAD, never cleared at boot -- hence fs_bss_clear
  * below, since the FatFS objects expect zero-initialization). */
-static FATFS s_fs __attribute__((section(".ext_ram")));
-static DIR s_dir __attribute__((section(".ext_ram")));
-static FIL s_fil __attribute__((section(".ext_ram")));
-static uint8_t s_buf[512] __attribute__((section(".ext_ram")));
-static uint8_t s_mkfs_work[4096] __attribute__((section(".ext_ram")));
+static FATFS s_fs EAS_EXT_RAM;
+static DIR s_dir EAS_EXT_RAM;
+static FIL s_fil EAS_EXT_RAM;
+static uint8_t s_buf[512] EAS_EXT_RAM;
+static uint8_t s_mkfs_work[4096] EAS_EXT_RAM;
 
 /* Clear the NOLOAD .ext_ram objects once before main(): APP runs
  * long after dt_init_early() configured the FSMC bank. */
