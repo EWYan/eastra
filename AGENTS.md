@@ -154,13 +154,13 @@ WHOLE_ARCHIVE too (nothing references the entry objects).
 Board ↔ PC wiring (ALIENTEK Explorer V3, STM32F407-compatible part):
 
 - ST-Link (USB): SWD flash/debug via OpenOCD.
-- USB-serial (onboard CH340): console/shell on **COM4, 115200 8N1**.
+- USB-serial (onboard CH340): console/shell on **COM8, 115200 8N1**.
 - Ethernet: direct cable to the lab Raspberry Pi (Pi 192.168.10.1
   on its wired NIC; the board acquires its address over DHCP from
   the Pi's dnsmasq at boot -- static fallback 192.168.10.10 when no
   server answers; net stack demos, `ping`/`tcp` tests; the Pi also
   rides Wi-Fi as `pi.local`, `ssh pi`).  The
-  Pi-side peers live in `~/brt-netpeer/` on it
+  Pi-side peers live in `~/code/eastra-netpeer/` on it
   (`python3 test_net_helper.py --board-ip 192.168.10.10 \
   --bind-ip 192.168.10.1` backs `test_tcp`/`test_socket`), and its
   chronyd serves udp/123 for SNTP (`allow 192.168.10.0/24` in
@@ -218,7 +218,7 @@ Serial shell interaction (pyserial, `pip install pyserial` present):
 - The shell prints `$ ` prompts, echoes input, accepts `\r` or `\n`.
   Send a command, then read until the next `$ ` to sync -- command
   output may be delayed (e.g. `timer 3` sleeps before printing).
-- COM4 has one holder at a time: a serial monitor (VSCode Serial
+- COM8 has one holder at a time: a serial monitor (VSCode Serial
   Monitor, PuTTY) and a pyserial script cannot coexist -- the second
   opener gets Access denied.  Agree on who owns the port before
   scripting against it.
