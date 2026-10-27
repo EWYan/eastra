@@ -1,0 +1,130 @@
+/*
+ * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ */
+
+/**
+ * @file
+ * @brief Weather fetch + JSON parse for the studio display
+ *
+ * The worker thread calls studio_weather_fetch() every 30 min;
+ * it does one blocking HTTP GET to the Pi's weather proxy (which
+ * fronts open-meteo.com over HTTPS) and extracts the current
+ * conditions with simple key searches -- no JSON parser, the
+ * response is a flat object with known field names.
+ */
+
+#include <stddef.h>
+#include <string.h>
+
+#include <eas/net/http.h>
+#include <eas/sys/printk.h>
+
+#include "weather.h"
+
+struct studio_weather studio_weather;
+
+/* Response buffer in the 1 MiB external SRAM: the JSON with all
+ * its metadata fields is ~600 bytes, 2 KiB is comfortable. */
+static char wx_buf[2048] __attribute__((section(".ext_ram"), aligned(4), used));
+
+/* Find "key": followed by a number, return it as int × 10 (one
+ * decimal digit).  Returns false when the key is absent. */
+static bool json_num(const char *json, size_t len, const char *key, int *out)
+{
+	size_t klen = strlen(key);
+
+	for (size_t i = 0; i + klen + 3u < len; i++) {
+		if (json[i] != '"' || memcmp(json + i + 1, key, klen) != 0 ||
+		    json[i + klen + 1] != '"')
+			continue;
+		size_t j = i + klen + 2;
+
+		while (j < len && (json[j] == ' ' || json[j] == ':'))
+			j++;
+		int sign = 1;
+		int whole = 0;
+		int frac = 0;
+		int frac_digits = 0;
+		bool got_digit = false;
+
+		if (j < len && json[j] == '-') {
+			sign = -1;
+			j++;
+		}
+		while (j < len && json[j] >= '0' && json[j] <= '9') {
+			whole = whole * 10 + (json[j] - '0');
+			got_digit = true;
+			j++;
+		}
+		if (j < len && json[j] == '.') {
+			j++;
+			while (j < len && json[j] >= '0' && json[j] <= '9' && frac_digits < 1) {
+				frac = json[j] - '0';
+				frac_digits++;
+				got_digit = true;
+				j++;
+			}
+		}
+		if (got_digit) {
+			*out = sign * (whole * 10 + frac);
+			return true;
+		}
+	}
+	return false;
+}
+
+bool studio_weather_fetch(void)
+{
+	struct eas_http_response r;
+
+	if (eas_http_get("http://192.168.10.1:8080/", wx_buf, sizeof(wx_buf), &r) != 0)
+		return false;
+	if (r.status != 200 || r.body_len < 16)
+		return false;
+
+	int v;
+	bool ok = false;
+
+	if (json_num(r.body, r.body_len, "temperature_2m", &v)) {
+		studio_weather.temp_c10 = v;
+		ok = true;
+	}
+	if (json_num(r.body, r.body_len, "relative_humidity_2m", &v))
+		studio_weather.humidity = v / 10; /* json_num ×10; humidity is an integer */
+	if (json_num(r.body, r.body_len, "wind_speed_10m", &v))
+		studio_weather.wind_k10 = v;
+	if (json_num(r.body, r.body_len, "weather_code", &v))
+		studio_weather.code = v / 10; /* json_num ×10; code is an integer */
+
+	if (ok) {
+		studio_weather.valid = true;
+		printk("studio: weather %d.%d°C code=%d hum=%d%% wind=%d.%d km/h\n",
+		       studio_weather.temp_c10 / 10, studio_weather.temp_c10 % 10,
+		       studio_weather.code, studio_weather.humidity, studio_weather.wind_k10 / 10,
+		       studio_weather.wind_k10 % 10);
+	}
+	return ok;
+}
+
+const char *studio_weather_desc(int code)
+{
+	if (code == 0)
+		return "clear";
+	if (code <= 2)
+		return "partly";
+	if (code == 3)
+		return "cloudy";
+	if (code <= 48)
+		return "fog";
+	if (code <= 57)
+		return "drizzle";
+	if (code <= 67)
+		return "rain";
+	if (code <= 77)
+		return "snow";
+	if (code <= 82)
+		return "showers";
+	if (code <= 99)
+		return "storm";
+	return "?";
+}

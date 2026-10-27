@@ -59,6 +59,7 @@
 #include "port.h"
 #include "lvgl.h"
 #include <eas/net/sntp.h>
+#include "weather.h"
 #include <eas/compiler.h>
 
 /* ---------------- palette ------------------------------------------ */
@@ -341,6 +342,8 @@ static void studio_worker(void *arg)
 
 	bool dac_ready = false;
 	unsigned int since_sync = 0;
+	unsigned int since_wx = 0;
+	unsigned int wx_period = 100;  /* first fetch 10 s after boot */
 	unsigned int sync_period = 50; /* first try ~5 s after boot */
 	unsigned int dht_tick = 0;
 
@@ -404,6 +407,18 @@ static void studio_worker(void *arg)
 			}
 		}
 
+		/* Weather fetch: 60 s after boot, then every 30 min.
+		 * The HTTP exchange takes ~2 s (DNS + TCP + response);
+		 * the worker blocks here, which the LVGL timer is fine
+		 * with (it runs on its own thread). */
+		if (++since_wx >= wx_period) {
+			since_wx = 0;
+			if (studio_weather_fetch())
+				wx_period = 9000; /* 15 min at 100 ms */
+			else
+				wx_period = 600; /* retry in 60 s */
+		}
+
 		/* Onboard sensor polling: accelerometer and magnetometer
 		 * every 200 ms (soft-I2C bit-banging is CPU-expensive),
 		 * DHT11 once per 4 s. */
@@ -452,6 +467,8 @@ static lv_obj_t *time_label;
 static lv_obj_t *date_label;
 static lv_obj_t *uptime_label;
 static lv_obj_t *sync_label;
+static lv_obj_t *weather_label;
+static lv_obj_t *weather_detail_label;
 static lv_obj_t *pot_ring;
 static lv_obj_t *pot_label;
 static lv_obj_t *heap_ring;
@@ -642,20 +659,36 @@ static lv_obj_t *make_ring_label(lv_obj_t *ring, const char *text, lv_color_t co
 
 static void build_dash_page(lv_obj_t *page)
 {
+	/* Clock: large, left-of-center. */
 	time_label = lv_label_create(page);
 	lv_label_set_text(time_label, "12:00:00");
 	lv_obj_set_style_text_font(time_label, &lv_font_montserrat_48, 0);
 	lv_obj_set_style_text_color(time_label, lv_color_hex(COL_TEXT), 0);
-	lv_obj_align(time_label, LV_ALIGN_TOP_MID, 0, 10);
+	lv_obj_align(time_label, LV_ALIGN_TOP_LEFT, 40, 10);
 
-	pot_ring = make_ring(page, 20, 100, 170, lv_color_hex(COL_OK));
+	/* Weather: big temperature right-of-center, details below. */
+	weather_label = lv_label_create(page);
+	lv_label_set_text(weather_label, "--"
+					 "\xC2\xB0"
+					 "C");
+	lv_obj_set_style_text_font(weather_label, &lv_font_montserrat_48, 0);
+	lv_obj_set_style_text_color(weather_label, lv_color_hex(COL_ACCENT), 0);
+	lv_obj_align(weather_label, LV_ALIGN_TOP_RIGHT, -40, 10);
+
+	weather_detail_label = lv_label_create(page);
+	lv_label_set_text(weather_detail_label, "waiting...");
+	lv_obj_set_style_text_color(weather_detail_label, lv_color_hex(COL_DIM), 0);
+	lv_obj_align(weather_detail_label, LV_ALIGN_TOP_RIGHT, -40, 70);
+
+	/* Ring gauges: three across the bottom. */
+	pot_ring = make_ring(page, 55, 140, 150, lv_color_hex(COL_OK));
 	pot_label = make_ring_label(pot_ring, "POT", lv_color_hex(COL_OK));
 
-	heap_ring = make_ring(page, 295, 100, 170, lv_color_hex(0x9d7fff));
+	heap_ring = make_ring(page, 325, 140, 150, lv_color_hex(0x9d7fff));
 	lv_arc_set_range(heap_ring, 0, 100);
 	heap_label = make_ring_label(heap_ring, "HEAP", lv_color_hex(0x9d7fff));
 
-	load_ring = make_ring(page, 570, 100, 170, lv_color_hex(COL_ACCENT2));
+	load_ring = make_ring(page, 595, 140, 150, lv_color_hex(COL_ACCENT2));
 	load_label = make_ring_label(load_ring, "LOAD", lv_color_hex(COL_ACCENT2));
 }
 
@@ -876,6 +909,25 @@ static void studio_timer_cb(lv_timer_t *t)
 			lv_label_set_text(
 				sync_label,
 				"NTP: waiting for " CONFIG_SAMPLE_LVGL_STUDIO_SNTP_SERVER);
+		}
+
+		/* Weather card (written by the worker, read here). */
+		if (studio_weather.valid) {
+			static int last_wx_temp = -999;
+
+			if (studio_weather.temp_c10 != last_wx_temp) {
+				last_wx_temp = studio_weather.temp_c10;
+				lv_label_set_text_fmt(weather_label,
+						      "%d.%d"
+						      "\xC2\xB0"
+						      "C",
+						      studio_weather.temp_c10 / 10,
+						      studio_weather.temp_c10 % 10);
+				lv_label_set_text_fmt(weather_detail_label, "%s  %d%%  %d km/h",
+						      studio_weather_desc(studio_weather.code),
+						      studio_weather.humidity,
+						      studio_weather.wind_k10 / 10);
+			}
 		}
 	}
 

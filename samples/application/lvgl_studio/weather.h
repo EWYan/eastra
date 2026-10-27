@@ -1,0 +1,34 @@
+/*
+ * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+ */
+
+#ifndef STUDIO_WEATHER_H
+#define STUDIO_WEATHER_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/** Weather snapshot, written by the worker, read by the LVGL timer. */
+struct studio_weather {
+	volatile int temp_c10; /**< °C × 10 (87 = 8.7 °C).       */
+	volatile int humidity; /**< %.                              */
+	volatile int wind_k10; /**< km/h × 10.                     */
+	volatile int code;     /**< WMO weather code (0=clear...). */
+	volatile bool valid;   /**< At least one successful fetch. */
+};
+
+extern struct studio_weather studio_weather;
+
+/**
+ * @brief Fetch and parse one weather snapshot (blocking, ~2 s).
+ *
+ * GETs the Pi's weather proxy over HTTP, extracts the current
+ * fields from the JSON, and updates studio_weather.
+ *
+ * @return true when the snapshot was updated.
+ */
+bool studio_weather_fetch(void);
+
+/** WMO weather code -> short description for the LCD. */
+const char *studio_weather_desc(int code);
+#endif
