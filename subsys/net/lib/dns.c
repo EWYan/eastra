@@ -193,6 +193,45 @@ int eas_dns_resolve(const char *name, uint32_t *ip)
 	if (name == NULL || ip == NULL)
 		return -1;
 
+	/* IP literal: "192.168.10.1" resolves without a query.  Every
+	 * caller benefits (httpget with a dotted-quad URL, sntp with
+	 * a numeric server, ...). */
+	{
+		uint32_t lit = 0;
+		const char *s = name;
+		bool ok = true;
+
+		for (unsigned int field = 0; field < 4 && ok; field++) {
+			unsigned int v = 0;
+			unsigned int digits = 0;
+
+			while (*s >= '0' && *s <= '9') {
+				v = v * 10u + (unsigned int)(*s++ - '0');
+				if (++digits > 3 || v > 255) {
+					ok = false;
+					break;
+				}
+			}
+			if (digits == 0) {
+				ok = false;
+				break;
+			}
+			lit = (lit << 8) | v;
+			if (field < 3) {
+				if (*s != '.') {
+					ok = false;
+					break;
+				}
+				s++;
+			}
+		}
+		if (ok && *s == '\0') {
+			*ip = net_htonl(lit);
+			return 0;
+		}
+		/* not a dotted quad: fall through to the real query */
+	}
+
 	uint32_t server = dns_server();
 
 	if (server == 0)
