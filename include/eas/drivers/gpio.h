@@ -131,6 +131,17 @@ struct gpio_driver_ops {
 
 	/** Sample a pin level. @return 0/1, or a negative errno. */
 	int (*get)(const struct device *dev, unsigned pin);
+
+	/**
+	 * @brief Return the bank's MMIO register-block base (optional).
+	 *
+	 * Serves hosts that bit-bang a protocol on GPIO pins and want
+	 * a direct register fast path (e.g. an SD card over bit-bang
+	 * SPI writing BSRR instead of per-bit API calls).  The layout
+	 * behind the base stays controller-specific; controllers
+	 * without an MMIO block leave the hook NULL.
+	 */
+	int (*reg_base)(const struct device *dev, uintptr_t *base);
 };
 
 /** Fetch the GPIO ops table attached to a device (NULL-safe). */
@@ -198,6 +209,19 @@ static inline int gpio_get(const struct device *dev, unsigned pin)
 	if (ops == NULL || ops->get == NULL)
 		return -ENOSYS;
 	return ops->get(dev, pin);
+}
+
+/**
+ * @brief Get the bank's MMIO register-block base (where supported).
+ * @return 0 and @c *base set, or @c -ENOSYS when the controller
+ *         exposes no MMIO block.
+ */
+static inline int gpio_reg_base(const struct device *dev, uintptr_t *base)
+{
+	const struct gpio_driver_ops *ops = gpio_ops(dev);
+	if (ops == NULL || ops->reg_base == NULL)
+		return -ENOSYS;
+	return ops->reg_base(dev, base);
 }
 
 #ifdef __cplusplus

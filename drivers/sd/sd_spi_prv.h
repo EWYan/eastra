@@ -31,10 +31,30 @@ struct sd_spi_config {
 	uint8_t cs_pin;
 };
 
-/** Runtime state: bit timing. */
+/** Runtime state: bit timing + the fast-path register shadow. */
 struct sd_spi_data {
 	/** Idle loops per half bit (0 = full GPIO speed, ~2-4 MHz). */
 	unsigned half_delay;
+
+	/** Direct-register fast path, armed in set_clock() when every
+	 * pin's bank exposes its MMIO base (gpio_reg_base): the
+	 * per-bit gpio API calls are the transfer bottleneck (five
+	 * indirect calls per bit), and bulk card reads (a font-bin
+	 * loader scanning a glyph table) pay it megabytes at a time.
+	 * The layout behind the bases is the STM32 GPIO block: BSRR
+	 * at +0x18 (set in bits 0-15, reset in 16-31), IDR at +0x10.
+	 * The nop paddings in spi_byte() honor the card's SPI-mode-0
+	 * timing (MISO launches within ~50 ns of the clock edge;
+	 * both half periods stay well over the 10 ns minimums). */
+	bool fast;
+	volatile uint32_t *mosi_bsrr;
+	uint32_t mosi_set, mosi_reset;
+	volatile uint32_t *clk_bsrr;
+	uint32_t clk_set, clk_reset;
+	volatile uint32_t *miso_idr;
+	uint32_t miso_mask;
+	volatile uint32_t *cs_bsrr;
+	uint32_t cs_set, cs_reset;
 };
 
 /** Driver ops table; instances reference it from device.api. */

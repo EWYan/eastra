@@ -91,7 +91,26 @@ static inline void half_bit(const struct device *dev)
 static uint8_t spi_byte(const struct device *dev, uint8_t out)
 {
 	const struct sd_spi_config *cfg = cfg_of(dev);
+	struct sd_spi_data *data = data_of(dev);
 	uint8_t in = 0u;
+
+	if (data->fast) {
+		for (int i = 7; i >= 0; i--) {
+			*(data->mosi_bsrr) = (out >> i) & 1u ? data->mosi_set : data->mosi_reset;
+			*(data->clk_bsrr) = data->clk_set;
+			/* five nops ~= 30 ns of clock-high before the
+			 * sample: the card's MISO launches within 50 ns
+			 * of the edge and the IDR read itself adds pipe
+			 * latency on top. */
+			__asm volatile("nop\nnop\nnop\nnop\nnop");
+			if ((*(data->miso_idr) & data->miso_mask) != 0u)
+				in |= (uint8_t)(1u << i);
+			__asm volatile("nop\nnop");
+			*(data->clk_bsrr) = data->clk_reset;
+			__asm volatile("nop\nnop\nnop");
+		}
+		return in;
+	}
 
 	for (int i = 7; i >= 0; i--) {
 		gpio_set(cfg->mosi_bank, cfg->mosi_pin, ((out >> i) & 1u) != 0u);
@@ -107,12 +126,22 @@ static uint8_t spi_byte(const struct device *dev, uint8_t out)
 
 static inline void cs_assert(const struct device *dev)
 {
-	gpio_set(cfg_of(dev)->cs_bank, cfg_of(dev)->cs_pin, false);
+	struct sd_spi_data *data = data_of(dev);
+
+	if (data->fast)
+		*(data->cs_bsrr) = data->cs_reset;
+	else
+		gpio_set(cfg_of(dev)->cs_bank, cfg_of(dev)->cs_pin, false);
 }
 
 static inline void cs_deassert(const struct device *dev)
 {
-	gpio_set(cfg_of(dev)->cs_bank, cfg_of(dev)->cs_pin, true);
+	struct sd_spi_data *data = data_of(dev);
+
+	if (data->fast)
+		*(data->cs_bsrr) = data->cs_set;
+	else
+		gpio_set(cfg_of(dev)->cs_bank, cfg_of(dev)->cs_pin, true);
 	/* One idle clock: the card releases MISO no earlier than
 	 * one clock after CS rises. */
 	(void)spi_byte(dev, 0xFFu);
@@ -312,6 +341,29 @@ static int sd_spi_set_clock(const struct device *dev, unsigned hz)
 	/* Two bit rates: identification (~500 kHz with the loop
 	 * padding) and transfer (full GPIO speed, ~2-4 MHz). */
 	data->half_delay = hz > 1000000u ? 0u : 8u;
+
+	/* Arm the direct-register fast path when the banks expose
+	 * their MMIO bases (STM32: BSRR +0x18, IDR +0x10).  The
+	 * gpio API stays the bring-up path either way. */
+	uintptr_t clk_base, mosi_base, miso_base, cs_base;
+
+	data->fast = gpio_reg_base(cfg->clk_bank, &clk_base) == 0 &&
+		     gpio_reg_base(cfg->mosi_bank, &mosi_base) == 0 &&
+		     gpio_reg_base(cfg->miso_bank, &miso_base) == 0 &&
+		     gpio_reg_base(cfg->cs_bank, &cs_base) == 0;
+	if (data->fast) {
+		data->clk_bsrr = (volatile uint32_t *)(clk_base + 0x18u);
+		data->clk_set = 1u << cfg->clk_pin;
+		data->clk_reset = 1u << (cfg->clk_pin + 16u);
+		data->mosi_bsrr = (volatile uint32_t *)(mosi_base + 0x18u);
+		data->mosi_set = 1u << cfg->mosi_pin;
+		data->mosi_reset = 1u << (cfg->mosi_pin + 16u);
+		data->miso_idr = (volatile uint32_t *)(miso_base + 0x10u);
+		data->miso_mask = 1u << cfg->miso_pin;
+		data->cs_bsrr = (volatile uint32_t *)(cs_base + 0x18u);
+		data->cs_set = 1u << cfg->cs_pin;
+		data->cs_reset = 1u << (cfg->cs_pin + 16u);
+	}
 	return 0;
 }
 

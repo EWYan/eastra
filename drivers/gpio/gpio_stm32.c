@@ -235,6 +235,12 @@ static int gpio_stm32_get(const struct device *dev, unsigned pin)
 	return (int)((rd(dev, REG_IDR) >> pin) & 1u);
 }
 
+static int gpio_stm32_reg_base(const struct device *dev, uintptr_t *base)
+{
+	*base = cfg_of(dev)->base;
+	return 0;
+}
+
 /* ---------------- ops table --------------------------------------- */
 
 const struct gpio_driver_ops gpio_stm32_driver_ops = {
@@ -243,4 +249,5 @@ const struct gpio_driver_ops gpio_stm32_driver_ops = {
 	.set_speed = gpio_stm32_set_speed,
 	.set = gpio_stm32_set,
 	.get = gpio_stm32_get,
+	.reg_base = gpio_stm32_reg_base,
 };
