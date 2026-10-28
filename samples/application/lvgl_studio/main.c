@@ -403,22 +403,39 @@ static void studio_worker(void *arg)
 				ntp_synced = true;
 				sync_period = 36000; /* 1 h at 100 ms steps */
 				printk("studio: clock synced via SNTP\n");
+				/* Network round-trips proven: pull the first
+				 * weather now instead of waiting out the
+				 * fixed 10 s timer. */
+				if (!studio_weather.valid)
+					since_wx = wx_period;
 			} else {
 				sync_period = 300; /* retry in 30 s */
 				printk("studio: sntp query failed\n");
 			}
 		}
 
-		/* Weather fetch: 60 s after boot, then every 30 min.
-		 * The HTTP exchange takes ~2 s (DNS + TCP + response);
-		 * the worker blocks here, which the LVGL timer is fine
-		 * with (it runs on its own thread). */
+		/* Weather fetch: right after the first SNTP sync (or 10 s
+		 * after boot as the fallback), then every 30 min.  The
+		 * HTTP exchange takes ~2 s (DNS + TCP + response); the
+		 * worker blocks here, which the LVGL timer is fine with
+		 * (it runs on its own thread).  Early misses retry fast;
+		 * persistent failures back off to a minute. */
 		if (++since_wx >= wx_period) {
+			static unsigned int wx_fails;
+
 			since_wx = 0;
-			if (studio_weather_fetch())
+			eas_tick_t wx_t0 = eas_tick_get();
+
+			if (studio_weather_fetch()) {
 				wx_period = 9000; /* 15 min at 100 ms */
-			else
-				wx_period = 600; /* retry in 60 s */
+				wx_fails = 0;
+				printk("studio: weather in %u ms\n",
+				       (unsigned)EAS_TICKS_TO_MS(eas_tick_get() - wx_t0));
+			} else {
+				printk("studio: weather fetch failed after %u ms\n",
+				       (unsigned)EAS_TICKS_TO_MS(eas_tick_get() - wx_t0));
+				wx_period = ++wx_fails <= 3u ? 100u : 600u;
+			}
 		}
 
 		/* Onboard sensor polling: accelerometer and magnetometer
