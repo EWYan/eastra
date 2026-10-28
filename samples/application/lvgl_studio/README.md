@@ -173,3 +173,50 @@ sntp_server.py      fallback peer for a Windows-PC host (python)
 Thread-safety by design: the worker and ISRs write small volatile
 fields; only the LVGL timer reads them (single reader); UI events
 set request flags consumed by the worker.
+
+## Chinese text on the LCD (two-tier fonts)
+
+The weather description renders in Chinese (`studio_weather_desc()`
+returns UTF-8).  Two fonts cooperate:
+
+1. **wx_cn_16.c** -- a compiled-in SimHei 16 px subset (ASCII + the
+   ~12 glyphs the descriptions use), generated with:
+
+   ```
+   npx lv_font_conv --font C:\Windows\Fonts\simhei.ttf --size 16 --bpp 4 \
+       --format lvgl --no-compress \
+       --range 0x20-0x7E,0x6674,0x591A,0x4E91,0x9634,0x96FE,0x6BDB,0x96E8,0x96EA,0x9635,0x96F7,0x672A,0x77E5 \
+       --lv-font-name wx_cn_16 -o wx_cn_16.c
+   ```
+
+   It is the fallback when no card/font bin is present (the file is
+   generated: it carries a `clang-format off` guard -- re-add it
+   after regenerating).
+
+2. **cn16.bin** -- the GB2312 hanzi library (zones 16..87, 6763
+   glyphs + ASCII + CJK punctuation, ~880 KB) living on the SD
+   card root (the build artifact itself sits in the assembly's
+   `fontgen/` next to its generator; copy it to the card).
+   `studio_ui()` paints the UI first, then loads it
+   through `eas_lvgl_font_load_fatfs()` (subsys/lvgl/font_file.c):
+   an lv_fs 'S' driver over FatFs + upstream's binfont loader with
+   dynamic_glyph_load, so only the metadata (~123 KB: loca + glyph
+   descriptors + cmap) enters the external-SRAM LVGL heap
+   (CONFIG_LVGL_HEAP_SIZE=576 KiB) while every glyph bitmap is
+   read from the card on demand.  The HZK-in-external-flash
+   pattern, modernized: Unicode, no GBK, no dedicated font FLASH.
+
+   The eager glyph-descriptor scan walks the whole glyf table
+   (the bit-iterator's cache window jumps over bitmaps), so the
+   load costs ~0.9 MB of card traffic -- about 3 s on the
+   bit-bang SPI host (see drivers/sd/sd_spi.c fast path).  The
+   full U+4E00..U+9FA5 block (~2.7 MB) also works; it multiplies
+   that window by three.
+
+   `scripts/parse_binfont.py` (host) validates a bin and prints
+   its eager RAM footprint.  Regenerate the bin from the assembly's
+   `fontgen/` directory (one-time `npm install` there):
+
+   ```
+   cd <ext-root>/fontgen && node gen_cn16_gb2312.js
+   ```

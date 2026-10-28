@@ -29,6 +29,7 @@ extern struct studio_weather studio_weather;
  */
 bool studio_weather_fetch(void);
 
-/** WMO weather code -> short description for the LCD. */
+/** WMO weather code -> short Chinese description (UTF-8) for the
+ * LCD; the glyphs live in wx_cn_16.c (SimHei subset). */
 const char *studio_weather_desc(int code);
 #endif

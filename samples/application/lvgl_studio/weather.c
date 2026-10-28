@@ -109,22 +109,22 @@ bool studio_weather_fetch(void)
 const char *studio_weather_desc(int code)
 {
 	if (code == 0)
-		return "clear";
+		return "晴";
 	if (code <= 2)
-		return "partly";
+		return "多云";
 	if (code == 3)
-		return "cloudy";
+		return "阴";
 	if (code <= 48)
-		return "fog";
+		return "雾";
 	if (code <= 57)
-		return "drizzle";
+		return "毛毛雨";
 	if (code <= 67)
-		return "rain";
+		return "雨";
 	if (code <= 77)
-		return "snow";
+		return "雪";
 	if (code <= 82)
-		return "showers";
+		return "阵雨";
 	if (code <= 99)
-		return "storm";
-	return "?";
+		return "雷雨";
+	return "未知";
 }

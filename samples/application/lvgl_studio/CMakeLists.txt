@@ -34,6 +34,7 @@ eas_library(eas_sample_lvgl_studio
     SOURCES
         main.c
         weather.c
+        wx_cn_16.c
     CONFIG SAMPLE_LVGL_STUDIO
     DEPENDS ${studio_deps}
     WHOLE_ARCHIVE
@@ -48,5 +49,8 @@ if(CONFIG_LVGL)
         ${EAS_EXT_LVGL}
         ${EAS_ROOT}/subsys/lvgl
     )
-    target_compile_definitions(eas_sample_lvgl_studio PRIVATE LV_CONF_INCLUDE_SIMPLE)
+    target_compile_definitions(eas_sample_lvgl_studio PRIVATE
+        LV_CONF_INCLUDE_SIMPLE
+        LV_LVGL_H_INCLUDE_SIMPLE
+    )
 endif()
