@@ -472,10 +472,10 @@ static lv_obj_t *sync_label;
 static lv_obj_t *weather_label;
 static lv_obj_t *weather_detail_label;
 
-/* 16 px SimHei subset (ASCII + the weather-description glyphs),
+/* 24 px SimHei subset (ASCII + the weather-description glyphs),
  * generated with lv_font_conv; renders the UTF-8 strings from
  * studio_weather_desc(). */
-LV_FONT_DECLARE(wx_cn_16);
+LV_FONT_DECLARE(wx_cn_24);
 
 /* Full-CJK 16 px font from the SD card (font_file.c port), or NULL
  * when the card/bin is absent -- labels then fall back to the
@@ -692,7 +692,7 @@ static void build_dash_page(lv_obj_t *page)
 	lv_label_set_text(weather_detail_label, "waiting...");
 	/* Subset at build time; studio_ui() upgrades to the SD card's
 	 * full library once it finishes loading. */
-	lv_obj_set_style_text_font(weather_detail_label, &wx_cn_16, 0);
+	lv_obj_set_style_text_font(weather_detail_label, &wx_cn_24, 0);
 	lv_obj_set_style_text_color(weather_detail_label, lv_color_hex(COL_DIM), 0);
 	lv_obj_align(weather_detail_label, LV_ALIGN_TOP_RIGHT, -40, 70);
 
@@ -893,7 +893,7 @@ static void studio_ui(void)
 	 * start on the built-in subset and upgrade in place when the
 	 * library lands.  Runs on the LVGL thread: the port's
 	 * allocator is single-threaded. */
-	cn_font = eas_lvgl_font_load_fatfs("cn16.bin");
+	cn_font = eas_lvgl_font_load_fatfs("cn24.bin");
 	if (cn_font != NULL)
 		lv_obj_set_style_text_font(weather_detail_label, cn_font, 0);
 }

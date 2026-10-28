@@ -34,7 +34,7 @@ eas_library(eas_sample_lvgl_studio
     SOURCES
         main.c
         weather.c
-        wx_cn_16.c
+        wx_cn_24.c
     CONFIG SAMPLE_LVGL_STUDIO
     DEPENDS ${studio_deps}
     WHOLE_ARCHIVE

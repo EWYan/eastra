@@ -179,22 +179,22 @@ set request flags consumed by the worker.
 The weather description renders in Chinese (`studio_weather_desc()`
 returns UTF-8).  Two fonts cooperate:
 
-1. **wx_cn_16.c** -- a compiled-in SimHei 16 px subset (ASCII + the
+1. **wx_cn_24.c** -- a compiled-in SimHei 16 px subset (ASCII + the
    ~12 glyphs the descriptions use), generated with:
 
    ```
-   npx lv_font_conv --font C:\Windows\Fonts\simhei.ttf --size 16 --bpp 4 \
+   npx lv_font_conv --font C:\Windows\Fonts\simhei.ttf --size 24 --bpp 2 \
        --format lvgl --no-compress \
        --range 0x20-0x7E,0x6674,0x591A,0x4E91,0x9634,0x96FE,0x6BDB,0x96E8,0x96EA,0x9635,0x96F7,0x672A,0x77E5 \
-       --lv-font-name wx_cn_16 -o wx_cn_16.c
+       --lv-font-name wx_cn_24 -o wx_cn_24.c
    ```
 
    It is the fallback when no card/font bin is present (the file is
    generated: it carries a `clang-format off` guard -- re-add it
    after regenerating).
 
-2. **cn16.bin** -- the GB2312 hanzi library (zones 16..87, 6763
-   glyphs + ASCII + CJK punctuation, ~880 KB) living on the SD
+2. **cn24.bin** -- the GB2312 hanzi library (24 px, 2 bpp) (zones 16..87, 6763
+   glyphs + ASCII + CJK punctuation, ~945 KB) living on the SD
    card root (the build artifact itself sits in the assembly's
    `fontgen/` next to its generator; copy it to the card).
    `studio_ui()` paints the UI first, then loads it
@@ -218,5 +218,5 @@ returns UTF-8).  Two fonts cooperate:
    `fontgen/` directory (one-time `npm install` there):
 
    ```
-   cd <ext-root>/fontgen && node gen_cn16_gb2312.js
+   cd <ext-root>/fontgen && node gen_cn24_gb2312.js
    ```
