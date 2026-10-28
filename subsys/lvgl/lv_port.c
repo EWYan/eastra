@@ -82,6 +82,21 @@ void *lv_realloc_core(void *p, size_t new_size)
 	return eas_heap_realloc(&lvgl_heap, p, new_size);
 }
 
+void lv_mem_monitor_core(lv_mem_monitor_t *mon)
+{
+	struct eas_heap_info info;
+
+	eas_heap_info_get(&lvgl_heap, &info);
+	mon->total_size = info.total;
+	mon->free_size = info.free;
+	mon->free_cnt = info.nfree;
+	mon->used_cnt = info.nalloc;
+	mon->max_used = info.max_used;
+	mon->free_biggest_size = 0; /* not tracked by the two-level heap */
+	mon->used_pct = info.total != 0u ? (uint8_t)(info.used * 100u / info.total) : 0u;
+	mon->frag_pct = 0;
+}
+
 /* The private arena needs no bring-down/bring-up; the builtin pool
  * hooks are unused with LV_STDLIB_CUSTOM. */
 void lv_mem_init(void)

@@ -16,11 +16,21 @@ endif()
 
 set(EAS_LVGL_ROOT ${EAS_EXT_LVGL})
 
+# The file-font port (font_file.c) wraps FatFs into an lv_fs driver;
+# it only exists when the FAT volume does.
+set(EAS_LVGL_FONT_FILE_SRCS "")
+set(EAS_LVGL_FONT_FILE_DEPS "")
+if(CONFIG_FS_FATFS)
+    list(APPEND EAS_LVGL_FONT_FILE_SRCS font_file.c)
+    list(APPEND EAS_LVGL_FONT_FILE_DEPS eas_fs_fatfs)
+endif()
+
 eas_library(eas_lvgl
     SOURCES
         lv_port.c
+        ${EAS_LVGL_FONT_FILE_SRCS}
     CONFIG LVGL
-    DEPENDS eas_kernel
+    DEPENDS eas_kernel ${EAS_LVGL_FONT_FILE_DEPS}
 )
 
 # Everything below needs the checkout and is pointless (and on the
@@ -43,6 +53,7 @@ if(CONFIG_LVGL)
         ${EAS_LVGL_ROOT}/src/draw/sw/*.c
         ${EAS_LVGL_ROOT}/src/draw/sw/blend/*.c
         ${EAS_LVGL_ROOT}/src/font/*.c
+        ${EAS_LVGL_ROOT}/src/font/binfont_loader/*.c
         ${EAS_LVGL_ROOT}/src/font/fmt_txt/*.c
         ${EAS_LVGL_ROOT}/src/image/*.c
         ${EAS_LVGL_ROOT}/src/indev/*.c
@@ -68,6 +79,15 @@ if(CONFIG_LVGL)
     list(APPEND EAS_LVGL_SRCS ${EAS_LVGL_CACHE_SRCS})
 
     target_sources(eas_lvgl PRIVATE ${EAS_LVGL_SRCS})
+
+    # font_file.c is port code (full warnings); it includes the
+    # fatfs port's ffconf.h by relative path before <ff.h>, so the
+    # only extra it needs from the checkout is the ff.h path itself.
+    if(CONFIG_FS_FATFS)
+        set_source_files_properties(font_file.c PROPERTIES
+            INCLUDE_DIRECTORIES ${EAS_EXT_FATFS}/source
+        )
+    endif()
 
     # Public surface: the root lvgl.h plus this directory's
     # lv_conf.h, selected through LV_CONF_INCLUDE_SIMPLE (see
