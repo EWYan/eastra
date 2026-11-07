@@ -16,12 +16,15 @@ config SHELL
 
 config SHELL_STACK_SIZE
 	int "Shell thread stack size in bytes"
+	default 4096 if TEST
 	default 2048
 	depends on SHELL
 	help
 	  Stack for the shell task.  It reads a line, parses it, and runs
 	  the matching command, so it needs room for the command-line
-	  buffer and the command handler's locals.
+	  buffer and the command handler's locals.  The target test
+	  commands carry kilobyte-sized stack buffers, hence the larger
+	  default under CONFIG_TEST.
 
 config SHELL_HISTORY
 	bool "Command history (up/down arrow keys)"
