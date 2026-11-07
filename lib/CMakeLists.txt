@@ -4,4 +4,5 @@
 
 add_subdirectory(heap)
 add_subdirectory(libc/eas libc/eas)
+add_subdirectory(libc/common libc/common)
 add_subdirectory(utils)

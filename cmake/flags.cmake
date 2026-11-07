@@ -60,10 +60,18 @@ add_library(eas_link_flags INTERFACE)
 # Shared header search paths consumed by every eas_library().
 target_include_directories(eas_include_flags INTERFACE
     ${EAS_ROOT}/include
-    ${EAS_ROOT}/lib/libc/eas/include
     ${EAS_ROOT}/arch/${ARCH}/include
     ${CMAKE_BINARY_DIR}/include          # generated/autoconf.h
 )
+# The built-in libc's headers only when it is the selected libc;
+# under CONFIG_LIBC_EXTERNAL they would shadow the toolchain's
+# <string.h>/<stdlib.h> (its include dir precedes the system
+# defaults).
+if(NOT CONFIG_LIBC_EXTERNAL)
+    target_include_directories(eas_include_flags INTERFACE
+        ${EAS_ROOT}/lib/libc/eas/include
+    )
+endif()
 # Board headers are part of the public API surface (board.h hooks
 # consumed by samples and tests), so a board's include directory is
 # shared globally when it exists.

@@ -191,10 +191,14 @@ function(eas_assemble_elf_link elf_target)
     eas_kernel_libs(_eas_kernel_libs)
     target_link_libraries(${elf_target} PRIVATE
         eas_link_flags
+        # gcc/libc inside the group: the toolchain libc's objects
+        # (e.g. newlib's _close_r) reference the syscall shim in
+        # the kernel libraries, and the group iteration is what
+        # lets ld resolve across archives in both directions.
         -Wl,--start-group
         ${_eas_kernel_libs}
-        -Wl,--end-group
         gcc ${EAS_EXT_LIBC}
+        -Wl,--end-group
     )
 endfunction()
 cmake_language(DEFER CALL eas_assemble_elf_link ${EAS_ELF_TARGET})

@@ -865,7 +865,7 @@ int closesocket(int s)
 
 /* ---- fcntl / socket options ----------------------------------------------- */
 
-int fcntl(int s, int cmd, ...)
+int eas_fcntl(int s, int cmd, ...)
 {
 	struct sock_slot *slot;
 	int arg = 0;

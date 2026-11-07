@@ -20,8 +20,16 @@ target_compile_options(eas_compile_flags INTERFACE
     -Werror
 )
 
+# LIBC_EXTERNAL: -nostartfiles keeps the kernel's own entry and
+# linker script while letting the gcc driver link its libc/libgcc
+# (newlib for the bare-metal cross tools).  The built-in libc
+# stays -nostdlib: nothing outside the tree is expected.
+if(CONFIG_LIBC_EXTERNAL)
+    target_link_options(eas_link_flags INTERFACE -nostartfiles)
+else()
+    target_link_options(eas_link_flags INTERFACE -nostdlib)
+endif()
 target_link_options(eas_link_flags INTERFACE
-    -nostdlib
     -static
     -Wl,--gc-sections
     -T ${EAS_LINKER_SCRIPT}

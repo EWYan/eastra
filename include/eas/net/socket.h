@@ -96,9 +96,17 @@ struct sockaddr_in {
  * socket makes accept()/connect()/recv()/send() report -EAGAIN
  * instead of waiting; poll()/select() are unaffected.
  *
+ * Named eas_fcntl, not fcntl: a toolchain libc (newlib, the
+ * CONFIG_LIBC_EXTERNAL default) provides its own fcntl() and the
+ * two collide at link time.  The fcntl() macro below keeps
+ * existing call sites spelling fcntl(s, F_SETFL, ...).
+ *
  * @return The flag word (F_GETFL), 0 (F_SETFL), or negative errno.
  */
-int fcntl(int s, int cmd, ...);
+int eas_fcntl(int s, int cmd, ...);
+
+/** Socket-layer fcntl(): rewritten to eas_fcntl() (see above). */
+#define fcntl(s, cmd, ...) eas_fcntl((s), (cmd)__VA_OPT__(, ) __VA_ARGS__)
 
 /* ---- setsockopt() / getsockopt() ------------------------------------------ */
 

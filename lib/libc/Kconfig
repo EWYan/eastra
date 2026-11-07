@@ -11,7 +11,7 @@ config LIBC_COMMON
 
 choice
 	prompt "C library implementation"
-	default LIBC_EAS
+	default LIBC_EXTERNAL
 
 config LIBC_EAS
 	bool "BRT built-in libc"
@@ -24,13 +24,25 @@ config LIBC_EAS
 
 config LIBC_EXTERNAL
 	bool "External libc (newlib/picolibc/host)"
+	select LIBC_COMMON
 	help
 	  Do not build any built-in libc; rely on the toolchain-provided
-	  C library (newlib, picolibc, or host glibc).  The build system
-	  must link the external libc.
+	  C library (newlib, picolibc, or host glibc).  The build links
+	  the compiler's libc and a small syscall shim (console _write,
+	  arena _sbrk) in lib/libc/common.
 
 endchoice
 
 # Built-in libc tuning.  Sourced only when LIBC_EAS is selected;
 # the file's own menu also depends on LIBC_EAS for safety.
 osource "lib/libc/eas/Kconfig"
+
+config LIBC_SBRK_SIZE
+	int "Size of the external-libc _sbrk arena (bytes)"
+	default 1024
+	depends on LIBC_EXTERNAL
+	help
+	  The newlib/picolibc allocator (malloc and friends) grows its
+	  heap through _sbrk; this arena backs it.  Kernel code uses
+	  eas_malloc (the TLSF heap) -- this arena only serves libc
+	  internals, so it stays small.
