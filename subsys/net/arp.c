@@ -87,6 +87,21 @@ static int find_available(uint32_t ip, struct net_if *iface)
 	return empty >= 0 ? empty : oldest;
 }
 
+/* First EMPTY slot, or -1 when the table holds no free entry.
+ * Third-party learning must use this (never find_available's
+ * oldest-STABLE fallback): evicting a live entry -- typically the
+ * default gateway -- on the strength of a passing ARP frame lets a
+ * chatty or hostile LAN peer churn the whole table one packet at a
+ * time. */
+static int find_empty(void)
+{
+	for (int i = 0; i < CONFIG_ARP_TABLE_SIZE; i++) {
+		if (arp_table[i].state == ARP_STATE_EMPTY)
+			return i;
+	}
+	return -1;
+}
+
 static void make_stable(struct arp_entry *e, const uint8_t *mac)
 {
 	memcpy(e->mac, mac, ETH_ADDR_LEN);
@@ -262,41 +277,54 @@ void arp_input(struct nbuf *nb, struct net_if *iface)
 		return;
 	}
 
+	uint16_t opcode = net_ntohs(arp->opcode);
+
+	/* Validate before learning: anything but a request or a reply
+	 * must not touch the cache. */
+	if (opcode != ARP_REQUEST && opcode != ARP_REPLY) {
+		nbuf_free(nb);
+		return;
+	}
+
 	/* Cache the sender's mapping -- but only from packets that
 	 * concern us: a request aimed at our address, or a reply (or
 	 * probe answer) for a mapping we hold or are resolving.
-	 * Third-party chatter on the link must not evict live
-	 * entries. */
+	 * Third-party chatter on the link must not evict live entries
+	 * (find_empty, never find_available's STABLE fallback). */
 	if (arp->sipaddr != 0 && !net_is_broadcast_mac(arp->shwaddr)) {
 		net_lock();
 		int idx = find_available(arp->sipaddr, iface);
-		if (idx >= 0) {
+		if (idx >= 0 &&
+		    (arp_table[idx].ip == arp->sipaddr || arp->dipaddr == iface->ip_addr)) {
 			struct arp_entry *e = &arp_table[idx];
-			bool matched =
-				(e->ip == arp->sipaddr && (iface == NULL || e->iface == iface));
+			bool matched = (e->state != ARP_STATE_EMPTY && e->ip == arp->sipaddr);
 
-			if (matched || arp->dipaddr == iface->ip_addr) {
-				if (matched) {
-					bool was_pending = (e->state == ARP_STATE_PENDING);
-
-					make_stable(e, arp->shwaddr);
-					if (was_pending)
-						flush_pending(e);
-				} else {
-					/* No match -- use the empty/oldest-stable slot. */
-					memset(e, 0, sizeof(*e));
-					slist_init(&e->pending);
-					e->ip = arp->sipaddr;
-					e->iface = iface;
-					make_stable(e, arp->shwaddr);
+			if (!matched) {
+				/* Learning a new mapping: only into a
+				 * free slot -- and only for a packet
+				 * addressed to us. */
+				if (arp->dipaddr != iface->ip_addr || (idx = find_empty()) < 0) {
+					net_unlock();
+					goto dispatch;
 				}
+				e = &arp_table[idx];
+				memset(e, 0, sizeof(*e));
+				slist_init(&e->pending);
+				e->ip = arp->sipaddr;
+				e->iface = iface;
+			}
+			{
+				bool was_pending = (e->state == ARP_STATE_PENDING);
+
+				make_stable(e, arp->shwaddr);
+				if (was_pending)
+					flush_pending(e);
 			}
 		}
 		net_unlock();
 	}
 
-	uint16_t opcode = net_ntohs(arp->opcode);
-
+dispatch:
 	if (opcode == ARP_REQUEST && arp->dipaddr == iface->ip_addr)
 		send_arp(iface, ARP_REPLY, arp->shwaddr, arp->sipaddr);
 
