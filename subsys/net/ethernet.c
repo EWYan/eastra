@@ -86,10 +86,14 @@ net_err_t net_ethernet_out(struct net_if *iface, const uint8_t *dst_mac, struct 
 	if (iface == NULL || dst_mac == NULL || nb == NULL)
 		return NET_ERR_ARG;
 
-	/* Nothing in this stack fragments: a frame beyond the device's
-	 * MTU cannot go out and would corrupt the DMA (TCP sends are
-	 * MSS-clamped; this catches the UDP path, which has no clamp). */
-	if (iface->mtu != 0 && nbuf_pktlen(nb) > (uint32_t)iface->mtu + ETH_HDR_LEN)
+	/* Nothing in this stack fragments: a datagram beyond the
+	 * device's MTU cannot go out and would corrupt the DMA (TCP
+	 * sends are MSS-clamped; this catches the UDP path, which has
+	 * no clamp).  @p nb is the IP datagram here -- the Ethernet
+	 * header is pushed below -- and the drivers configure mtu in
+	 * IP-datagram units (1500), so the check compares against it
+	 * directly. */
+	if (iface->mtu != 0 && nbuf_pktlen(nb) > (uint32_t)iface->mtu)
 		return NET_ERR_VAL;
 
 	struct eth_hdr *eth = nbuf_push(nb, ETH_HDR_LEN);
