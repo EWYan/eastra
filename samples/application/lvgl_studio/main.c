@@ -60,6 +60,9 @@
 #include "lvgl.h"
 
 #include "font_file.h"
+#include <eas/net/dhcp.h>
+#include <eas/net/net.h>
+#include <eas/net/net_if.h>
 #include <eas/net/sntp.h>
 #include "weather.h"
 #include <eas/compiler.h>
@@ -150,6 +153,71 @@ static volatile int studio_audio_state; /* enum audio_state */
 static volatile unsigned int rec_len_frames;
 static volatile bool ntp_synced;
 static volatile int vol_pct = 75; /* UI -> worker: ES8388 output gain */
+
+/* ---------------- peer address -------------------------------------- */
+
+/* The direct-cable peer (PC or Pi) serves SNTP and the weather
+ * proxy.  Primary source: the DHCP lease -- its server_id/gateway
+ * is a live, validated peer by construction (it just served us).
+ * Fallback when no DHCP server answers (net_config then applied
+ * the static strings): the Kconfig-configured peer. */
+static char peer_ip[16]; /* dotted quad, valid when peer_found */
+static volatile bool peer_found;
+
+/** Store @p ip (network byte order) as the peer, dotted.
+ *
+ * Hand-rolled formatter: pulling libc's snprintf drags newlib's
+ * stdio/malloc/locale block into a RAM-full image.  The stored
+ * (net_htonl) form sits in memory in wire order, so o[0]..o[3]
+ * is already a.b.c.d. */
+static void peer_set(uint32_t ip)
+{
+	char *p = peer_ip;
+	const uint8_t *o = (const uint8_t *)&ip;
+	char tmp[3];
+	int n;
+
+	for (int i = 0; i < 4; i++) {
+		uint8_t v = o[i];
+
+		n = 0;
+		do {
+			tmp[n++] = (char)('0' + v % 10u);
+			v /= 10u;
+		} while (v);
+		while (n)
+			*p++ = tmp[--n];
+		if (i < 3)
+			*p++ = '.';
+	}
+	*p = '\0';
+	peer_found = true;
+	printk("studio: peer %s\n", peer_ip);
+}
+
+/** One discovery attempt (the worker retries on its cadence):
+ * latch the DHCP lease's server/gateway, or -- once the interface
+ * is up without a lease (net_config's static fallback) -- the
+ * configured fallback peer.  Returns true when peer_found. */
+static bool peer_discover(void)
+{
+	struct eas_dhcp_lease lease;
+
+	if (eas_dhcp_last_lease(&lease)) {
+		uint32_t ip = lease.server_id ? lease.server_id : lease.gw;
+
+		if (ip == 0)
+			return false;
+		peer_set(ip);
+		return true;
+	}
+	if (net_if_default != NULL && net_if_default->ip_addr != 0) {
+		strcpy(peer_ip, CONFIG_SAMPLE_LVGL_STUDIO_SNTP_FALLBACK);
+		peer_found = true;
+		printk("studio: peer %s (static fallback)\n", peer_ip);
+	}
+	return peer_found;
+}
 
 enum audio_state {
 	AUDIO_IDLE = 0,
@@ -389,14 +457,21 @@ static void studio_worker(void *arg)
 				dac_ready = true;
 		}
 
-		/* SNTP clock sync: retry every 30 s until the first
-		 * success, then once an hour. */
-		if (++since_sync >= sync_period) {
+		/* Peer address: latch it once the DHCP lease (or the
+		 * static fallback) is in; re-latch when an exchange
+		 * fails (the peer may have re-addressed itself). */
+		if (!peer_found)
+			peer_discover();
+
+		/* SNTP clock sync against the discovered peer: retry
+		 * every 30 s until the first success, then hourly.  A
+		 * query failure re-runs discovery -- the peer may have
+		 * re-addressed itself. */
+		if (peer_found && ++since_sync >= sync_period) {
 			since_sync = 0;
 			unsigned int utc;
 
-			if (sntp_query(CONFIG_SAMPLE_LVGL_STUDIO_SNTP_SERVER,
-				       CONFIG_SAMPLE_LVGL_STUDIO_SNTP_PORT, &utc)) {
+			if (sntp_query(peer_ip, CONFIG_SAMPLE_LVGL_STUDIO_SNTP_PORT, &utc)) {
 				int tz = CONFIG_SAMPLE_LVGL_STUDIO_SNTP_TZ_HOURS;
 
 				studio_clock_set_from_epoch(utc + (unsigned int)tz * 3600u);
@@ -411,22 +486,24 @@ static void studio_worker(void *arg)
 			} else {
 				sync_period = 300; /* retry in 30 s */
 				printk("studio: sntp query failed\n");
+				peer_found = false; /* re-latch on the next pass */
 			}
 		}
 
-		/* Weather fetch: right after the first SNTP sync (or 10 s
-		 * after boot as the fallback), then every 30 min.  The
-		 * HTTP exchange takes ~2 s (DNS + TCP + response); the
-		 * worker blocks here, which the LVGL timer is fine with
-		 * (it runs on its own thread).  Early misses retry fast;
+		/* Weather fetch from the discovered peer: right after
+		 * the first SNTP sync (or 10 s after boot as the
+		 * fallback), then every 30 min.  The HTTP exchange
+		 * takes ~2 s (DNS + TCP + response); the worker blocks
+		 * here, which the LVGL timer is fine with (it runs on
+		 * its own thread).  Early misses retry fast;
 		 * persistent failures back off to a minute. */
-		if (++since_wx >= wx_period) {
+		if (peer_found && ++since_wx >= wx_period) {
 			static unsigned int wx_fails;
 
 			since_wx = 0;
 			eas_tick_t wx_t0 = eas_tick_get();
 
-			if (studio_weather_fetch()) {
+			if (studio_weather_fetch(peer_ip)) {
 				wx_period = 9000; /* 15 min at 100 ms */
 				wx_fails = 0;
 				printk("studio: weather in %u ms\n",
@@ -435,6 +512,10 @@ static void studio_worker(void *arg)
 				printk("studio: weather fetch failed after %u ms\n",
 				       (unsigned)EAS_TICKS_TO_MS(eas_tick_get() - wx_t0));
 				wx_period = ++wx_fails <= 3u ? 100u : 600u;
+				if (wx_fails > 3u) { /* peer moved? */
+					peer_found = false;
+					wx_fails = 0;
+				}
 			}
 		}
 
@@ -952,12 +1033,11 @@ static void studio_timer_cb(lv_timer_t *t)
 		lv_label_set_text_fmt(uptime_label, "up %u s",
 				      (unsigned)(eas_tick_get() / CONFIG_TICKS_PER_SEC));
 		if (ntp_synced) {
-			lv_label_set_text(sync_label,
-					  "NTP synced from " CONFIG_SAMPLE_LVGL_STUDIO_SNTP_SERVER);
+			lv_label_set_text_fmt(sync_label, "NTP synced from %s", peer_ip);
+		} else if (peer_found) {
+			lv_label_set_text_fmt(sync_label, "NTP: querying %s", peer_ip);
 		} else {
-			lv_label_set_text(
-				sync_label,
-				"NTP: waiting for " CONFIG_SAMPLE_LVGL_STUDIO_SNTP_SERVER);
+			lv_label_set_text(sync_label, "NTP: discovering peer");
 		}
 
 		/* Weather card (written by the worker, read here). */

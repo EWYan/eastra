@@ -22,12 +22,15 @@ extern struct studio_weather studio_weather;
 /**
  * @brief Fetch and parse one weather snapshot (blocking, ~2 s).
  *
- * GETs the Pi's weather proxy over HTTP, extracts the current
+ * GETs the peer's weather proxy over HTTP (the address comes from
+ * the worker's peer discovery, see main.c), extracts the current
  * fields from the JSON, and updates studio_weather.
+ *
+ * @param peer_ip Dotted-quad address of the proxy host.
  *
  * @return true when the snapshot was updated.
  */
-bool studio_weather_fetch(void);
+bool studio_weather_fetch(const char *peer_ip);
 
 /** WMO weather code -> short Chinese description (UTF-8) for the
  * LCD; the glyphs live in wx_cn_16.c (SimHei subset). */

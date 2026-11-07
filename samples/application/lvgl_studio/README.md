@@ -38,26 +38,33 @@ Three pages, switched by the top button row:
 - **DAC1_OUT1 (PA4)** slider -- drives the DAC output from
   0 to 3300 mV; verify with a multimeter on the DAC pin.
 
-## SNTP clock sync
+## SNTP clock sync + weather (peer auto-discovery)
 
 The board has no battery-backed RTC: the clock starts at
-12:00:00 and syncs to the PC over the direct Ethernet cable
-using SNTP (RFC 4330, UDP).
+12:00:00.  Neither the SNTP server nor the weather proxy address
+is configured anywhere -- the worker discovers the direct-cable
+peer at runtime: it pings across the local subnet (.1 first,
+one address per 100 ms) and latches the first responder, which
+on a point-to-point link is exactly the PC (or Pi) on the other
+end.  When a later exchange fails, the sweep restarts.
 
 **Accuracy**: the display is anchored to the kernel tick
 (`eas_tick_get()`), which is crystal-driven; SNTP just moves
 the anchor.  Between syncs the clock stays exact -- it does not
 count callbacks.
 
-### PC-side SNTP server
+### PC-side peers
 
 ```powershell
-python samples/application/lvgl_studio/sntp_server.py
+python samples/application/lvgl_studio/sntp_server.py 8123
+python samples/application/lvgl_studio/weather_proxy.py
 ```
 
-Listens on `udp/8123` by default (the Windows Time service owns
-`udp/123`, and taking it would need admin rights).  The port and
-server address are Kconfig options (see below).
+The SNTP port pairs with `CONFIG_SAMPLE_LVGL_STUDIO_SNTP_PORT`
+(8123: the Windows Time service owns udp/123; on the Pi, chronyd
+serves the standard 123 instead).  The board finds the peer and
+both services on its own -- nothing is configured on either side
+beyond running them.
 
 ## Configuration
 
@@ -65,8 +72,7 @@ server address are Kconfig options (see below).
 |---|---|---|
 | `SAMPLE_LVGL_STUDIO` | n | Gate the sample (self-enabled by prj.conf) |
 | `SAMPLE_LVGL_STUDIO_SNTP` | y | Enable SNTP sync |
-| `SAMPLE_LVGL_STUDIO_SNTP_SERVER` | `"192.168.10.1"` | Pi's address on the direct cable |
-| `SAMPLE_LVGL_STUDIO_SNTP_PORT` | `123` | SNTP server port (NTP standard, served by the Pi's chronyd) |
+| `SAMPLE_LVGL_STUDIO_SNTP_PORT` | `8123` | Peer's SNTP port (Windows PC: sntp_server.py; Pi chronyd: 123) |
 | `SAMPLE_LVGL_STUDIO_SNTP_TZ_HOURS` | `8` | UTC to local offset |
 
 ## Build and flash

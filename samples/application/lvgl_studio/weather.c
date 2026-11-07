@@ -7,10 +7,10 @@
  * @brief Weather fetch + JSON parse for the studio display
  *
  * The worker thread calls studio_weather_fetch() every 30 min;
- * it does one blocking HTTP GET to the Pi's weather proxy (which
- * fronts open-meteo.com over HTTPS) and extracts the current
- * conditions with simple key searches -- no JSON parser, the
- * response is a flat object with known field names.
+ * it does one blocking HTTP GET to the discovered peer's weather
+ * proxy (which fronts open-meteo.com over HTTPS) and extracts
+ * the current conditions with simple key searches -- no JSON
+ * parser, the response is a flat object with known field names.
  */
 
 #include <stddef.h>
@@ -73,11 +73,18 @@ static bool json_num(const char *json, size_t len, const char *key, int *out)
 	return false;
 }
 
-bool studio_weather_fetch(void)
+bool studio_weather_fetch(const char *peer_ip)
 {
 	struct eas_http_response r;
+	char url[40];
 
-	if (eas_http_get("http://192.168.10.1:8080/", wx_buf, sizeof(wx_buf), &r) != 0)
+	/* The peer (discovered at runtime, see main.c) fronts
+	 * open-meteo.com over HTTPS; the board stack speaks plain
+	 * HTTP only. */
+	strcpy(url, "http://");
+	strcat(url, peer_ip);
+	strcat(url, ":8080/");
+	if (eas_http_get(url, wx_buf, sizeof(wx_buf), &r) != 0)
 		return false;
 	if (r.status != 200 || r.body_len < 16)
 		return false;

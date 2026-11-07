@@ -25,17 +25,21 @@ config SAMPLE_LVGL_STUDIO_SNTP
 	help
 	  The worker periodically queries an SNTP server and sets the
 	  software clock from the answer, through the platform client
-	  (subsys/net/lib, CONFIG_SNTP).  The lab Pi serves udp/123
-	  via chronyd; sntp_server.py is the fallback peer on a
-	  Windows-PC host.
+	  (subsys/net/lib, CONFIG_SNTP).  The peer host is discovered
+	  at runtime: the worker pings across the local subnet and
+	  latches the first responder (the direct-cable PC or Pi).
+	  That host must run an SNTP server -- chronyd on the Pi,
+	  sntp_server.py on a Windows PC.
 
-config SAMPLE_LVGL_STUDIO_SNTP_SERVER
-	string "SNTP server address (a.b.c.d)"
+config SAMPLE_LVGL_STUDIO_SNTP_FALLBACK
+	string "Fallback peer address when no DHCP server answers (a.b.c.d)"
 	default "192.168.10.1"
 	depends on SAMPLE_LVGL_STUDIO_SNTP
 	help
-	  The lab Raspberry Pi's wired-NIC address (direct cable).
-	  The board itself is 192.168.10.10 (board defconfig).
+	  Used only when the interface came up through the static
+	  fallback (no DHCP lease): the direct-cable peer's address,
+	  e.g. the lab Pi's wired NIC.  With a DHCP lease the lease's
+	  own server/gateway wins and this is ignored.
 
 config SAMPLE_LVGL_STUDIO_SNTP_PORT
 	int "SNTP server UDP port"
