@@ -123,15 +123,21 @@ int eas_http_get(const char *url, char *body, size_t body_cap, struct eas_http_r
 	dst.sin_family = AF_INET;
 	dst.sin_port = net_htons(port);
 	dst.sin_addr.s_addr = ip;
-	if (connect(s, (const struct sockaddr *)&dst, sizeof(dst)) != 0) {
-		closesocket(s);
-		return -1;
-	}
 
+	/* Timeouts before connect(): the handshake itself must be
+	 * bounded too -- a black-holed address would otherwise block
+	 * for the whole SYN-retransmit schedule.  SO_SNDTIMEO keeps
+	 * the request send from hanging likewise. */
 	struct timeval tv = {.tv_sec = CONFIG_HTTP_TIMEOUT_MS / 1000u,
 			     .tv_usec = (CONFIG_HTTP_TIMEOUT_MS % 1000u) * 1000u};
 
 	setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+	setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+
+	if (connect(s, (const struct sockaddr *)&dst, sizeof(dst)) != 0) {
+		closesocket(s);
+		return -1;
+	}
 
 	/* Build and send: "GET path HTTP/1.0\r\nHost: host\r\n..." */
 	int pos = 0;
@@ -158,18 +164,27 @@ int eas_http_get(const char *url, char *body, size_t body_cap, struct eas_http_r
 
 	/* Receive the entire response into the caller's buffer. */
 	size_t total = 0;
+	bool timed_out = false;
 
 	while (total < body_cap - 1u) {
 		int n = recv(s, body + total, body_cap - 1u - total);
 
-		if (n <= 0)
-			break; /* close (0) or error/timeout (-1) */
+		if (n == 0)
+			break; /* peer closed: normal end of stream */
+		if (n < 0) {
+			timed_out = true; /* error or SO_RCVTIMEO expiry */
+			break;
+		}
 		total += (size_t)n;
 	}
 	closesocket(s);
 	body[total] = '\0';
 
 	if (total < 16)
+		return -1;
+	/* A timeout cut the stream short: the partial body would pose
+	 * as a complete response -- fail the whole exchange instead. */
+	if (timed_out)
 		return -1;
 
 	/* Parse the status line: "HTTP/1.x NNN ..." -- the status
