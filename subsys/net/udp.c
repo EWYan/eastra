@@ -228,9 +228,16 @@ void udp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
 	/* Strip the UDP header. */
 	nbuf_pull(nb, UDP_HDR_LEN);
 
-	/* Find a matching socket. */
+	/* Find a matching socket, most specific first: a full 4-tuple
+	 * (connected) match beats a bound-to-this-IP socket, which
+	 * beats a wildcard bind.  A first-match break would let a
+	 * wildcard socket created earlier steal every datagram from a
+	 * connected one bound to the same port later (BSD/lwIP order
+	 * the same way). */
 	struct udp_sock *sock;
 	struct udp_sock *match = NULL;
+	unsigned int best = 0;
+
 	dlist_for_each_entry(&udp_socks, sock, struct udp_sock, list_node) {
 		if (sock->local_port != dst_port)
 			continue;
@@ -241,9 +248,15 @@ void udp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
 				continue;
 			if (sock->remote_ip != src_ip)
 				continue;
+			match = sock; /* full 4-tuple: unbeatable */
+			break;
 		}
-		match = sock;
-		break;
+		unsigned int score = (sock->local_ip == dst_ip) ? 2u : 1u;
+
+		if (score > best) {
+			best = score;
+			match = sock;
+		}
 	}
 
 	if (match == NULL || match->recv == NULL) {
