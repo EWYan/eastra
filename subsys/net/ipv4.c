@@ -161,15 +161,21 @@ void ipv4_input(struct nbuf *nb, struct net_if *iface)
 		return;
 	}
 
-	/* Truncate to IP total length (in case of Ethernet padding). */
+	/* Truncate to IP total length (in case of Ethernet padding).
+	 * Keep the chain invariant (tot_len == len + successors):
+	 * every RX today is single-node, but the nbuf helpers are
+	 * chain-aware and must not see a lying tot_len. */
 	nb->len = tot_len;
+	nb->tot_len = tot_len;
 
 	/* Strip the IP header. */
 	uint32_t src_ip = ip->src;
 	uint32_t dst_ip = ip->dst;
+	uint8_t proto = ip->proto;
+
 	nbuf_pull(nb, ip_hdr_len);
 
-	switch (ip->proto) {
+	switch (proto) {
 		case IPv4_PROTO_UDP:
 			udp_input(nb, iface, src_ip, dst_ip);
 			break;
@@ -229,7 +235,10 @@ net_err_t ipv4_output(struct nbuf *nb, uint32_t src, uint32_t dst, uint8_t proto
 
 	ip->ver_ihl = (4u << 4) | 5u;
 	ip->tos = tos;
-	ip->tot_len = net_htons((uint16_t)(nb->len));
+	/* Chain-aware: advertise the whole packet, not just the head
+	 * node (single-node today, but the linearize-on-send paths
+	 * tolerate chains and would under-report). */
+	ip->tot_len = net_htons(nbuf_pktlen(nb));
 	ip->id = 0;
 	ip->frag_off = net_htons(IPv4_FLAG_DF);
 	ip->ttl = ttl;
