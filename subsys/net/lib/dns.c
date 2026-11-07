@@ -94,8 +94,11 @@ static uint32_t dns_server(void)
 }
 
 /* Encode a dotted hostname as DNS QNAME labels; returns the offset
- * past the root label, or 0 when the name is malformed/too long. */
-static size_t qname_encode(uint8_t *p, const char *name)
+ * past the root label, or 0 when the name is malformed/too long for
+ * @p cap bytes at the destination (the caller reserves tail room for
+ * QTYPE/QCLASS, so the RFC's 254-byte domain limit never outruns
+ * the fixed dns_tx buffer). */
+static size_t qname_encode(uint8_t *p, const char *name, size_t cap)
 {
 	size_t off = 0;
 
@@ -103,7 +106,7 @@ static size_t qname_encode(uint8_t *p, const char *name)
 		const char *dot = strchr(name, '.');
 		size_t len = dot ? (size_t)(dot - name) : strlen(name);
 
-		if (len == 0 || len > 63 || off + 1u + len > 254u)
+		if (len == 0 || len > 63 || off + 1u + len + 1u > cap)
 			return 0;
 		p[off++] = (uint8_t)len;
 		memcpy(p + off, name, len);
@@ -237,9 +240,11 @@ int eas_dns_resolve(const char *name, uint32_t *ip)
 	if (server == 0)
 		return -1;
 
-	/* Build the query once: header + QNAME + QTYPE(A) + QCLASS(IN). */
+	/* Build the query once: header + QNAME + QTYPE(A) + QCLASS(IN).
+	 * The QNAME capacity leaves the 4 trailing option bytes inside
+	 * DNS_QUERY_MAX (qname_encode fails rather than overrun). */
 	uint16_t id = (uint16_t)(0xD35Bu ^ (uint32_t)eas_tick_get());
-	size_t qlen = qname_encode(dns_tx + 12, name);
+	size_t qlen = qname_encode(dns_tx + 12, name, sizeof(dns_tx) - 12u - 4u);
 
 	if (qlen == 0 || 12 + qlen + 4u > DNS_QUERY_MAX)
 		return -1;
@@ -284,6 +289,10 @@ int eas_dns_resolve(const char *name, uint32_t *ip)
 
 		if (n <= 0)
 			continue; /* timeout or error */
+		/* Only the queried server may answer: a stray datagram on
+		 * the ephemeral port would otherwise resolve through. */
+		if (from.sin_addr.s_addr != dst.sin_addr.s_addr)
+			continue;
 		if (dns_parse(dns_rx, (size_t)n, id, qlen, ip) == 0)
 			rc = 0;
 	}
