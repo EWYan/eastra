@@ -344,9 +344,11 @@ int eas_dhcp_acquire(struct net_if *iface, struct eas_dhcp_lease *lease)
 		if (msg != MSG_ACK)
 			continue;
 
-		/* Apply the lease. */
+		/* Apply the lease.  All addresses are in the stack's
+		 * stored (net_htonl) form -- including the /24 default
+		 * for servers that omit option 1. */
 		net_if_set_ipaddr(iface, ack.yiaddr);
-		net_if_set_netmask(iface, ack.subnet != 0 ? ack.subnet : 0xFFFFFF00u);
+		net_if_set_netmask(iface, ack.subnet != 0 ? ack.subnet : net_htonl(0xFFFFFF00u));
 		if (ack.router != 0)
 			net_if_set_gw(iface, ack.router);
 		dhcp_dns_learned = ack.dns;
