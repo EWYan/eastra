@@ -37,6 +37,7 @@
 #include <eas/net/checksum.h>
 #include <eas/net/err.h>
 #include <eas/net/ethernet.h>
+#include <eas/net/http.h>
 #include <eas/net/ipv4.h>
 #include <eas/net/net.h>
 #include <eas/net/net_if.h>
@@ -444,10 +445,52 @@ out:
 
 /* ---- suite entry ------------------------------------------------------------- */
 
+#ifdef CONFIG_HTTP
+/* A server that stalls mid-body (headers + partial body, then
+ * silence) must surface as a FAILED exchange, never as a
+ * "successful" truncated response.  Needs the helper's stall
+ * server on :8889. */
+static void test_http_truncation(uint32_t peer_ip)
+{
+	char url[48];
+	struct eas_http_response resp;
+	char body[512];
+	int off = 0;
+
+	/* Hand-build the dotted URL (no snprintf on this libc-less
+	 * path). */
+	strcpy(url, "http://");
+	off = strlen(url);
+	{
+		const uint8_t *o = (const uint8_t *)&peer_ip;
+		char tmp[3];
+		int n;
+
+		for (int i = 0; i < 4; i++) {
+			uint8_t v = o[i];
+
+			n = 0;
+			do {
+				tmp[n++] = (char)('0' + v % 10u);
+				v /= 10u;
+			} while (v);
+			while (n)
+				url[off++] = tmp[--n];
+			if (i < 3)
+				url[off++] = '.';
+		}
+	}
+	strcpy(url + off, ":8889/");
+
+	TEST_ASSERT_TRUE(eas_http_get(url, body, sizeof(body), &resp) != 0,
+			 "stalled body reported as success");
+	printk("  http truncation rejected OK\n");
+}
+#endif
+
 static void test_socket_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 {
 	(void)self;
-	(void)argc;
 	(void)argv;
 
 	EAS_TEST_RESET();
@@ -459,6 +502,14 @@ static void test_socket_cmd(struct eas_shell_cmd *self, uint32_t argc, char *arg
 	test_tcp_server_path();
 	test_bind_and_ephemeral();
 	test_tcp_graceful_close();
+#ifdef CONFIG_HTTP
+	if (argc == 2) {
+		uint32_t peer_ip = 0;
+
+		if (ipv4_parse(argv[1], &peer_ip))
+			test_http_truncation(peer_ip);
+	}
+#endif
 
 	if (EAS_TEST_FAILURES() == 0)
 		printk("\n[test_socket] ALL PASSED\n");

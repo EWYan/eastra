@@ -50,8 +50,9 @@ import threading
 import time
 
 SRV_PORT = 8888   # host-side TCP server (eastra is client)
-CLI_PORT = 9999   # guest-side TCP server (eastra is server)
+CLI_PORT = 9999   # host-side TCP client (eastra listens)
 UDP_PORT = 7777   # host-side UDP echo server
+STALL_PORT = 8889  # host-side HTTP stall server (truncation test)
 
 BOARD_IP = "127.0.0.1"
 BIND_IP = "0.0.0.0"
@@ -186,6 +187,35 @@ def udp_echo(s):
         s.sendto(data, addr)
 
 
+def stall_server(s):
+    """HTTP stall server on :8889: sends a valid header plus a
+    partial body, then holds the connection open in silence.  The
+    board's eas_http_get() must time out and report failure -- a
+    truncated body must never pose as a successful response."""
+    s.settimeout(1.0)
+    log(f"HTTP stall server listening on :{STALL_PORT}")
+    while True:
+        try:
+            conn, _ = s.accept()
+        except socket.timeout:
+            continue
+        except OSError:
+            break
+        try:
+            conn.settimeout(2)
+            conn.recv(512)  # the GET line is enough
+            conn.sendall(b"HTTP/1.0 200 OK\r\nContent-Length: 4096\r\n"
+                         b"Content-Type: text/plain\r\n\r\npartial")
+            time.sleep(30)  # stall: no more bytes, no close
+        except OSError:
+            pass
+        finally:
+            try:
+                conn.close()
+            except OSError:
+                pass
+
+
 def main():
     global BOARD_IP, BIND_IP
 
@@ -218,10 +248,16 @@ def main():
     udp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     bind_or_die(udp, UDP_PORT, "UDP echo")
 
+    stall = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    stall.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    bind_or_die(stall, STALL_PORT, "HTTP stall")
+    stall.listen(1)
+
     threads = [
         threading.Thread(target=tcp_server, args=(srv,), daemon=True),
         threading.Thread(target=tcp_client, daemon=True),
         threading.Thread(target=udp_echo, args=(udp,), daemon=True),
+        threading.Thread(target=stall_server, args=(stall,), daemon=True),
     ]
     for t in threads:
         t.start()
