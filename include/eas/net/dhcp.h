@@ -10,6 +10,7 @@
 #ifndef EAS_NET_DHCP_H
 #define EAS_NET_DHCP_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -50,6 +51,19 @@ struct eas_dhcp_lease {
  * @return 0 on success; -1 when no lease could be acquired.
  */
 int eas_dhcp_acquire(struct net_if *iface, struct eas_dhcp_lease *lease);
+
+/**
+ * @brief Fetch the last successfully acquired lease.
+ *
+ * net_config acquires the boot lease on the application's behalf;
+ * this hands a late copy to anyone asking "who served me?" (e.g.
+ * to derive the link peer from server_id/gateway).
+ *
+ * @param out Lease copy (may be NULL to just probe).
+ *
+ * @return true when a lease has been acquired at least once.
+ */
+bool eas_dhcp_last_lease(struct eas_dhcp_lease *out);
 
 #ifdef __cplusplus
 }

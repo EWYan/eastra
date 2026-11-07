@@ -82,9 +82,23 @@ static uint8_t dhcp_rx[DHCP_MSG_LEN];
  * the DNS client when no server is configured explicitly. */
 static uint32_t dhcp_dns_learned;
 
+/* The last successfully acquired lease, kept for late consumers
+ * (applications asking "who served me?" after net_config ran). */
+static bool dhcp_lease_valid;
+static struct eas_dhcp_lease dhcp_last_lease;
+
 uint32_t eas_dhcp_dns_server(void)
 {
 	return dhcp_dns_learned;
+}
+
+bool eas_dhcp_last_lease(struct eas_dhcp_lease *out)
+{
+	if (!dhcp_lease_valid)
+		return false;
+	if (out)
+		*out = dhcp_last_lease;
+	return true;
 }
 
 static void put_u32(uint8_t *p, uint32_t v)
@@ -336,14 +350,17 @@ int eas_dhcp_acquire(struct net_if *iface, struct eas_dhcp_lease *lease)
 		if (ack.router != 0)
 			net_if_set_gw(iface, ack.router);
 		dhcp_dns_learned = ack.dns;
-		if (lease != NULL) {
-			lease->ip = ack.yiaddr;
-			lease->netmask = ack.subnet;
-			lease->gw = ack.router;
-			lease->dns = ack.dns;
-			lease->server_id = ack.server_id;
-			lease->lease_secs = ack.lease;
-		}
+		/* Keep a copy for late consumers (eas_dhcp_last_lease):
+		 * the caller may pass lease == NULL (net_config does). */
+		dhcp_last_lease.ip = ack.yiaddr;
+		dhcp_last_lease.netmask = ack.subnet;
+		dhcp_last_lease.gw = ack.router;
+		dhcp_last_lease.dns = ack.dns;
+		dhcp_last_lease.server_id = ack.server_id;
+		dhcp_last_lease.lease_secs = ack.lease;
+		dhcp_lease_valid = true;
+		if (lease != NULL)
+			*lease = dhcp_last_lease;
 		rc = 0;
 	}
 
