@@ -35,6 +35,28 @@
 #define PING_TIMEOUT 1000u   /* ms per request */
 #define PING_ID      0x4252u /* "BR" */
 
+/* Human-readable net_err_t names for the send-failure path: a raw
+ * negative enum tells the user nothing. */
+static const char *ping_err_name(net_err_t err)
+{
+	switch (err) {
+		case NET_ERR_RTE:
+			return "no route (off-subnet with no gateway?)";
+		case NET_ERR_MEM:
+			return "out of memory";
+		case NET_ERR_BUF:
+			return "no buffer space";
+		case NET_ERR_VAL:
+			return "bad address";
+		case NET_ERR_ARG:
+			return "bad argument";
+		case NET_ERR_IF:
+			return "interface error";
+		default:
+			return "send error";
+	}
+}
+
 static void ping_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 {
 	(void)self;
@@ -82,7 +104,7 @@ static void ping_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 
 		net_err_t err = icmp_echo_request(dest_ip, PING_ID, seq);
 		if (err != NET_ERR_OK) {
-			printk("  seq=%u: send failed (%d)\n", seq, err);
+			printk("  seq=%u: send failed: %s (%d)\n", seq, ping_err_name(err), err);
 			continue;
 		}
 
