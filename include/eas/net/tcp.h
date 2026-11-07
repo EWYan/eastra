@@ -167,6 +167,9 @@ struct tcp_sock {
 	uint8_t flags;    /**< TCP_FLAGS_*.                            */
 	uint8_t dup_acks; /**< Consecutive duplicate acks.             */
 	bool rtt_valid;   /**< srtt/rttvar initialized?                */
+	bool rcv_stalled; /**< Last delivery refused: advertise 0 until
+			       a retry lands (bounds the retransmit
+			       storm while the app drains its queue). */
 };
 
 /**

@@ -22,6 +22,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include <eas/clock.h>
 #include <eas/dlist.h>
 
 #include <eas/net/checksum.h>
@@ -79,13 +80,16 @@ static void tcp_reply_rst(struct nbuf *nb, uint32_t src_ip, uint32_t dst_ip, uin
 static bool tcp_deliver(struct tcp_sock *sock, struct nbuf *nb, uint32_t seg_end)
 {
 	if (sock->recv != NULL) {
-		if (!sock->recv(sock->arg, sock, nb, sock->remote_ip, sock->remote_port))
+		if (!sock->recv(sock->arg, sock, nb, sock->remote_ip, sock->remote_port)) {
+			sock->rcv_stalled = true;
 			return false;
+		}
 	} else {
 		/* Nobody listening: accepted and discarded (a raw-API
 		 * socket without a recv callback opted out). */
 		nbuf_free(nb);
 	}
+	sock->rcv_stalled = false;
 
 	sock->rcv_nxt = seg_end;
 	NET_DBG("rcv :%u in-order rcv_nxt -> %u\n", sock->local_port, sock->rcv_nxt);
@@ -93,6 +97,36 @@ static bool tcp_deliver(struct tcp_sock *sock, struct nbuf *nb, uint32_t seg_end
 			       TCP_ACK, sock->snd_nxt, sock->rcv_nxt, tcp_window_advertise(sock),
 			       NULL);
 	return true;
+}
+
+/* Caller must hold net_lock.  The peer's FIN landed in order right
+ * behind the payload: consume its sequence number, acknowledge it,
+ * and run the state transition of the current state (passive close,
+ * or the simultaneous-close variants). */
+static void tcp_fin_received(struct tcp_sock *sock)
+{
+	sock->rcv_nxt++;
+
+	tcp_send_untracked_ctl(sock->local_ip, sock->local_port, sock->remote_ip, sock->remote_port,
+			       TCP_ACK, sock->snd_nxt, sock->rcv_nxt, tcp_window_advertise(sock),
+			       NULL);
+	switch (sock->state) {
+		case TCP_ESTABLISHED:
+			NET_DBG("established :%u fin from peer -> close-wait\n", sock->local_port);
+			tcp_set_state(sock, TCP_CLOSE_WAIT);
+			break;
+		case TCP_FIN_WAIT_1:
+			NET_DBG("fin-wait-1 :%u fin from peer -> closing\n", sock->local_port);
+			tcp_set_state(sock, TCP_CLOSING);
+			break;
+		case TCP_FIN_WAIT_2:
+			NET_DBG("fin-wait-2 :%u fin from peer -> time-wait\n", sock->local_port);
+			tcp_set_state(sock, TCP_TIME_WAIT);
+			sock->persist_deadline = eas_tick_get() + TCP_TIME_WAIT_TICKS;
+			break;
+		default:
+			break;
+	}
 }
 
 /* Free every buffered out-of-order segment. */
@@ -108,7 +142,8 @@ void tcp_ooo_flush(struct tcp_sock *sock)
 }
 
 /* Caller must hold net_lock.  Deliver queued segments that the
- * advance of rcv_nxt just unblocked. */
+ * advance of rcv_nxt just unblocked.  A queued FIN follows its
+ * payload through the same transition as the in-order path. */
 static void tcp_ooo_drain(struct tcp_sock *sock)
 {
 	struct tcp_ooo_entry *e;
@@ -121,8 +156,12 @@ static void tcp_ooo_drain(struct tcp_sock *sock)
 		if (!tcp_deliver(sock, e->nb, e->seq + e->len))
 			break; /* refused: the entry stays queued, retry later */
 
+		bool fin = (e->flags & TCP_FIN) != 0;
+
 		dlist_remove(&e->node);
 		tcp_ooo_free(e);
+		if (fin)
+			tcp_fin_received(sock);
 	}
 }
 
@@ -131,7 +170,8 @@ static void tcp_ooo_drain(struct tcp_sock *sock)
  * capacity is the queue cap, so allocation failure means the queue
  * is full.  Consumes @p nb on success; on failure the caller frees
  * it. */
-static bool tcp_ooo_queue(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf *nb, uint16_t len)
+static bool tcp_ooo_queue(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf *nb, uint16_t len,
+			  uint8_t flags)
 {
 	struct tcp_ooo_entry *e, *prev = NULL;
 
@@ -155,6 +195,7 @@ static bool tcp_ooo_queue(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf *
 	new->nb = nb;
 	new->seq = seg_seq;
 	new->len = len;
+	new->flags = flags &TCP_FIN;
 
 	if (prev != NULL)
 		dlist_insert_after(&prev->node, &new->node);
@@ -165,9 +206,10 @@ static bool tcp_ooo_queue(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf *
 
 /* Consume an inbound data segment: in-order payload is acknowledged
  * and delivered (splicing any out-of-order segments the advance
- * unblocks), future payload is buffered, old payload is re-acked and
- * dropped.  Consumes @p nb in every case. */
-static void tcp_input_data(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf *nb)
+ * unblocks), future payload is buffered (a trailing FIN rides
+ * along in the entry), old payload is re-acked and dropped.
+ * Consumes @p nb in every case. */
+static void tcp_input_data(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf *nb, uint8_t flags)
 {
 	uint32_t len = nb->len;
 
@@ -209,7 +251,7 @@ static void tcp_input_data(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf 
 	/* Future payload: hold it until the gap fills.  Either way,
 	 * answer with the current left edge (a dup ack from the peer's
 	 * point of view -- its fast retransmit will fill our gap). */
-	bool queued = tcp_ooo_queue(sock, seg_seq, nb, len);
+	bool queued = tcp_ooo_queue(sock, seg_seq, nb, len, flags);
 	if (!queued)
 		nbuf_free(nb);
 	NET_DBG("rcv :%u out-of-order seq=%u expected=%u, %s\n", sock->local_port, seg_seq,
@@ -498,22 +540,14 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 				tcp_send_flush_unsent(sock);
 
 			uint16_t plen = nb->len;
-			tcp_input_data(sock, seg_seq, nb);
+			tcp_input_data(sock, seg_seq, nb, flags);
 
 			/* Peer closed its side (passive close): the FIN sits
 			 * right behind the payload and consumes one sequence
 			 * number.  Acknowledge it and wait for the application
 			 * to tcp_close(). */
-			if ((flags & TCP_FIN) && seg_seq + plen == sock->rcv_nxt) {
-				sock->rcv_nxt = seg_seq + plen + 1u;
-				NET_DBG("established :%u fin from peer -> close-wait\n",
-					sock->local_port);
-				tcp_send_untracked_ctl(sock->local_ip, sock->local_port,
-						       sock->remote_ip, sock->remote_port, TCP_ACK,
-						       sock->snd_nxt, sock->rcv_nxt,
-						       tcp_window_advertise(sock), NULL);
-				tcp_set_state(sock, TCP_CLOSE_WAIT);
-			}
+			if ((flags & TCP_FIN) && seg_seq + plen == sock->rcv_nxt)
+				tcp_fin_received(sock);
 			return true;
 		}
 
@@ -549,29 +583,13 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 			 * retransmitting into a wall until it gives up. */
 			uint16_t plen = nb->len;
 
-			tcp_input_data(sock, seg_seq, nb);
+			tcp_input_data(sock, seg_seq, nb, flags);
 
 			/* Simultaneous close (FIN_WAIT_1) or the peer's FIN
 			 * finally arriving (FIN_WAIT_2): in order, it lands
 			 * exactly on the receive edge. */
-			if ((flags & TCP_FIN) && seg_seq + plen == sock->rcv_nxt) {
-				sock->rcv_nxt = seg_seq + plen + 1u;
-				NET_DBG("%s :%u fin from peer -> %s\n",
-					sock->state == TCP_FIN_WAIT_1 ? "fin-wait-1" : "fin-wait-2",
-					sock->local_port,
-					sock->state == TCP_FIN_WAIT_1 ? "closing" : "time-wait");
-				tcp_send_untracked_ctl(sock->local_ip, sock->local_port,
-						       sock->remote_ip, sock->remote_port, TCP_ACK,
-						       sock->snd_nxt, sock->rcv_nxt,
-						       tcp_window_advertise(sock), NULL);
-				if (sock->state == TCP_FIN_WAIT_1) {
-					tcp_set_state(sock, TCP_CLOSING);
-				} else {
-					tcp_set_state(sock, TCP_TIME_WAIT);
-					sock->persist_deadline =
-						eas_tick_get() + TCP_TIME_WAIT_TICKS;
-				}
-			}
+			if ((flags & TCP_FIN) && seg_seq + plen == sock->rcv_nxt)
+				tcp_fin_received(sock);
 			/* tcp_input_data() consumed nb on every path. */
 			return true;
 		}

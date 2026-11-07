@@ -47,6 +47,7 @@ struct tcp_ooo_entry {
 	struct nbuf *nb; /**< Payload (header stripped).             */
 	uint32_t seq;    /**< Segment sequence number.               */
 	uint16_t len;    /**< Payload bytes.                         */
+	uint8_t flags;   /**< Segment flags (TCP_FIN may ride along). */
 };
 
 void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t dst_ip);

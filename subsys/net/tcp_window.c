@@ -32,10 +32,15 @@
  * but future segments park in the out-of-order queue --
  * CONFIG_TCP_OOO_QUEUE entries of up to one MSS each.  Advertising
  * more invites a reorder burst the queue could only drop, so the
- * window is bounded by that capacity. */
+ * window is bounded by that capacity.  While the last delivery was
+ * refused (the owner's queue is full), advertise zero: the peer
+ * stops streaming, and its retransmissions of the unacked edge
+ * retry the delivery -- a successful one reopens the window. */
 uint16_t tcp_window_advertise(const struct tcp_sock *sock)
 {
-	(void)sock;
+	if (sock->rcv_stalled)
+		return 0;
+
 	uint32_t wnd = (uint32_t)CONFIG_TCP_OOO_QUEUE * (uint32_t)CONFIG_TCP_MSS;
 
 	return (wnd >= 0xFFFFu) ? 0xFFFFu : (uint16_t)wnd;
@@ -52,6 +57,7 @@ void tcp_window_init(struct tcp_sock *sock, uint32_t isn)
 	/* fresh connection: a stale dup-ack run would
 	 * fast-retransmit a segment never sent */
 	sock->dup_acks = 0;
+	sock->rcv_stalled = false;
 	dlist_init(&sock->unacked);
 	dlist_init(&sock->unsent);
 	dlist_init(&sock->ooo);
