@@ -167,15 +167,19 @@ struct net_if *net_if_first(void)
 net_err_t net_if_rx(struct net_if *iface, const void *frame, size_t len)
 {
 	/* Unbound interfaces (a NIC beat net_init() to the first
-	 * frame) have no stack side to process it: drop. */
-	if (iface == NULL || iface->dev == NULL || frame == NULL || len == 0)
+	 * frame) have no stack side to process it: drop.  The length
+	 * clamp keeps the ISR-facing entry point honest: nbuf sizes
+	 * are uint16_t, and an oversized claim would fail nbuf_put
+	 * only AFTER the (NULL) destination had been handed to
+	 * memcpy. */
+	if (iface == NULL || iface->dev == NULL || frame == NULL || len == 0 || len > 0xFFFFu)
 		return NET_ERR_ARG;
 
 	struct nbuf *nb = nbuf_alloc(0, len);
 	if (nb == NULL)
 		return NET_ERR_MEM;
 
-	memcpy(nbuf_put(nb, len), frame, len);
+	memcpy(nbuf_put(nb, (uint16_t)len), frame, len);
 
 	return (net_input(iface, nb) == 0) ? NET_ERR_OK : NET_ERR_IF;
 }

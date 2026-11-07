@@ -19,7 +19,7 @@ int net_err_to_errno(net_err_t err)
 		case NET_ERR_MEM:
 			return -ENOMEM;
 		case NET_ERR_BUF:
-			return -ENOMEM;
+			return -EMSGSIZE; /* header/headroom did not fit */
 		case NET_ERR_TIMEOUT:
 			return -ETIMEDOUT;
 		case NET_ERR_RTE:

@@ -152,18 +152,20 @@ static void net_thread_main(void *arg)
 		int ret = eas_msgq_get(&net_mbox, &evt, wait_ticks);
 
 		if (ret == 0) {
+			/* Drain the mailbox in one lock window: under load
+			 * this halves the lock round-trips per packet and
+			 * keeps the timer bookkeeping off the hot path. */
 			net_lock();
-			switch (evt.type) {
-				case NET_EVENT_RX:
+			do {
+				if (evt.type == NET_EVENT_RX) {
 					if (evt.nb != NULL && evt.iface != NULL)
 						net_ethernet_in(evt.nb, evt.iface);
 					else
 						nbuf_free(evt.nb);
-					break;
-				default:
+				} else {
 					nbuf_free(evt.nb);
-					break;
-			}
+				}
+			} while (eas_msgq_get(&net_mbox, &evt, EAS_MSGQ_NO_WAIT) == 0);
 			net_unlock();
 		}
 	}
