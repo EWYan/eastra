@@ -30,6 +30,7 @@
 
 #include <eas/net/arp.h>
 #include <eas/net/checksum.h>
+#include <eas/net/dns.h>
 #include <eas/net/err.h>
 #include <eas/net/ethernet.h>
 #include <eas/net/ipv4.h>
@@ -795,6 +796,110 @@ static void test_udp_demux(void)
 	printk("  udp demux OK\n");
 }
 
+/* Bind policy and demux specificity: udp_bind keeps one socket per
+ * port (a specific bind conflicts with an existing wildcard and
+ * vice versa), so a same-port second bind is refused with USE --
+ * and delivery prefers the exact-IP socket over anything looser
+ * the day the policy relaxes (the demux ranks matches; the test
+ * pins what is reachable today). */
+static bool udp_flag_wild;
+static bool udp_flag_conn;
+
+static void udp_flag_recv(void *arg, struct udp_sock *udp, struct nbuf *nb, uint32_t src_ip,
+			  uint16_t src_port)
+{
+	(void)udp;
+	(void)src_ip;
+	(void)src_port;
+	*(bool *)arg = true;
+	nbuf_free(nb);
+}
+
+static void test_udp_demux_specificity(void)
+{
+	ip_fake_setup(NET_MAKE_IP(192, 168, 77, 1));
+	uint32_t peer = NET_MAKE_IP(192, 168, 77, 7);
+
+	/* Wildcard bind first. */
+	struct udp_sock *wild = udp_new();
+
+	TEST_ASSERT_NOT_NULL(wild, "wild udp_new failed");
+	TEST_ASSERT_EQ(udp_bind(wild, 0, 7777), NET_ERR_OK, "wild udp_bind failed");
+	udp_recv(wild, udp_flag_recv, &udp_flag_wild);
+
+	/* One socket per port: specific and wildcard binds conflict. */
+	struct udp_sock *conn = udp_new();
+
+	TEST_ASSERT_NOT_NULL(conn, "conn udp_new failed");
+	TEST_ASSERT_EQ(udp_bind(conn, NET_MAKE_IP(192, 168, 77, 1), 7777), (long)NET_ERR_USE,
+		       "same-port specific bind accepted");
+	TEST_ASSERT_EQ(udp_bind(conn, 0, 7777), (long)NET_ERR_USE,
+		       "same-port wildcard bind accepted");
+
+	/* A connected socket on its own port: only datagrams from its
+	 * peer reach it -- a foreign sender's datagram to the same
+	 * (ip, port) is refused by the connected filter. */
+	TEST_ASSERT_EQ(udp_bind(conn, 0, 7788), NET_ERR_OK, "conn udp_bind(7788) failed");
+	TEST_ASSERT_EQ(udp_connect(conn, peer, 5555), NET_ERR_OK, "udp_connect failed");
+	udp_recv(conn, udp_flag_recv, &udp_flag_conn);
+
+	uint8_t dg[UDP_HDR_LEN + 4];
+	struct udp_hdr *udp = (struct udp_hdr *)dg;
+
+	udp->src_port = net_htons(5555);
+	udp->dst_port = net_htons(7788);
+	udp->len = net_htons(sizeof(dg));
+	udp->chksum = 0;
+	memcpy(dg + UDP_HDR_LEN, "dem", 4);
+
+	udp_flag_wild = udp_flag_conn = false;
+	ip_inject(peer, NET_MAKE_IP(192, 168, 77, 1), IPv4_PROTO_UDP, dg, sizeof(dg), false);
+	TEST_ASSERT_TRUE(udp_flag_conn, "connected socket missed its datagram");
+	TEST_ASSERT_FALSE(udp_flag_wild, "wrong-port socket took the datagram");
+
+	uint32_t other = NET_MAKE_IP(192, 168, 77, 8);
+
+	udp_flag_wild = udp_flag_conn = false;
+	ip_inject(other, NET_MAKE_IP(192, 168, 77, 1), IPv4_PROTO_UDP, dg, sizeof(dg), false);
+	TEST_ASSERT_FALSE(udp_flag_conn, "connected socket took a foreign datagram");
+
+	udp_remove(wild);
+	udp_remove(conn);
+	ip_fake_teardown();
+	printk("  udp demux specificity OK\n");
+}
+
+/* DNS QNAME bounds: a name whose encoding cannot fit the query
+ * buffer is rejected up front (regression: the encoder used to
+ * write past dns_tx, smashing dns_rx and everything after it). */
+static void test_dns_qname_bound(void)
+{
+#ifdef CONFIG_DNS
+	/* Four maximal (63-byte) labels: legal RFC 1035 length, far
+	 * beyond the query buffer's 96-byte budget. */
+	char name[4 * 63 + 4];
+	int off = 0;
+
+	for (int i = 0; i < 4; i++) {
+		for (int j = 0; j < 63; j++) {
+			name[off] = (char)('a' + (off % 26));
+			off++;
+		}
+		name[off++] = '.';
+	}
+	name[off - 1] = '\0'; /* drop the trailing dot */
+
+	uint32_t ip = 0xdeadbeef;
+
+	TEST_ASSERT_TRUE(eas_dns_resolve(name, &ip) != 0, "oversized qname accepted");
+	/* The literal path shares the corrupted buffer space in the
+	 * regression scenario -- it must still work. */
+	TEST_ASSERT_EQ(eas_dns_resolve("192.168.50.7", &ip), 0, "literal resolve broken");
+	TEST_ASSERT_EQ(ip, (long)NET_MAKE_IP(192, 168, 50, 7), "literal resolve value wrong");
+	printk("  dns qname bound OK\n");
+#endif
+}
+
 /* ---- ARP resolve flow (Ethernet-level fake interface) -------------------- */
 
 static struct device arp_fake_dev;
@@ -957,6 +1062,65 @@ static void test_arp_policy(void)
 	}
 	net_if_remove(&arp_fake_if);
 	printk("  arp policy OK\n");
+}
+
+/* A full table must not evict live entries for a passing request
+ * aimed at us: learning takes free slots only (regression: the
+ * oldest-STABLE eviction let a chatty peer churn the whole table,
+ * gateway included, one request per packet). */
+static void test_arp_no_evict_when_full(void)
+{
+	memset(&arp_fake_dev, 0, sizeof(arp_fake_dev));
+	net_if_add(&arp_fake_if, &arp_fake_dev, NULL, NULL, NET_MAKE_IP(192, 168, 88, 1),
+		   NET_MAKE_IP(255, 255, 255, 0), 0);
+	net_if_set_up(&arp_fake_if);
+	arp_fake_if.link_flags |= NET_IF_FLAG_ETHERNET;
+	uint8_t our_mac[ETH_ADDR_LEN] = {0x02, 0x00, 0x00, 0x00, 0x88, 0x01};
+
+	memset(arp_fake_if.hwaddr, 0, sizeof(arp_fake_if.hwaddr));
+	memcpy(arp_fake_if.hwaddr, our_mac, ETH_ADDR_LEN);
+	arp_fake_if.hwaddr_len = NET_IF_MAC_LEN;
+	arp_fake_if.mtu = 1500;
+	arp_fake_if.output = arp_output;
+	arp_fake_if.dev_output = arp_fake_dev_output;
+
+	uint8_t mac[ETH_ADDR_LEN];
+
+	/* Learn one entry per table slot: each request aimed at us. */
+	for (int i = 0; i < CONFIG_ARP_TABLE_SIZE; i++) {
+		uint32_t ip = NET_MAKE_IP(192, 168, 88, 100 + i);
+		uint8_t smac[ETH_ADDR_LEN] = {0x02, 0x00, 0x00, 0x00, 0x88, (uint8_t)(100 + i)};
+
+		arp_policy_feed(ARP_REQUEST, smac, ip, NET_MAKE_IP(192, 168, 88, 1));
+		memset(mac, 0, sizeof(mac));
+		TEST_ASSERT_TRUE(arp_lookup(&arp_fake_if, ip, mac), "table entry not learned");
+	}
+
+	/* Table full: one more request aimed at us is NOT learned, and
+	 * the entries already held -- the first one stands in for the
+	 * gateway -- all survive. */
+	uint32_t outsider = NET_MAKE_IP(192, 168, 88, 200);
+	uint8_t outsider_mac[ETH_ADDR_LEN] = {0x02, 0x00, 0x00, 0x00, 0x88, 0xC8};
+
+	arp_policy_feed(ARP_REQUEST, outsider_mac, outsider, NET_MAKE_IP(192, 168, 88, 1));
+	memset(mac, 0, sizeof(mac));
+	TEST_ASSERT_FALSE(arp_lookup(&arp_fake_if, outsider, mac),
+			  "full table learned a new entry");
+	memset(mac, 0, sizeof(mac));
+	TEST_ASSERT_TRUE(arp_lookup(&arp_fake_if, NET_MAKE_IP(192, 168, 88, 100), mac),
+			 "full table evicted a live entry");
+
+	/* Leave the table clean. */
+	net_lock();
+	for (int i = 0; i < CONFIG_ARP_MAX_AGE + 2; i++)
+		arp_tmr();
+	net_unlock();
+	if (arp_tx_capture != NULL) {
+		nbuf_free(arp_tx_capture);
+		arp_tx_capture = NULL;
+	}
+	net_if_remove(&arp_fake_if);
+	printk("  arp no-evict-when-full OK\n");
 }
 
 static void test_arp_resolve(void)
@@ -1137,8 +1301,11 @@ static void test_net_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[]
 	test_ipv4_input_negative();
 	test_icmp_echo();
 	test_udp_demux();
+	test_udp_demux_specificity();
+	test_dns_qname_bound();
 	test_arp_resolve();
 	test_arp_policy();
+	test_arp_no_evict_when_full();
 
 	if (EAS_TEST_FAILURES() == 0)
 		printk("\n[test_net] ALL PASSED\n");
