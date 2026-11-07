@@ -726,6 +726,50 @@ static void test_tcp_ooo_receive(void)
 	test_tcp_teardown(child);
 }
 
+/* A FIN riding on an out-of-order segment must survive the ooo
+ * queue: the gap filler delivers the payload, then the FIN
+ * consumes its sequence number and closes our side (no waiting for
+ * the peer's retransmission). */
+static void test_tcp_ooo_fin(void)
+{
+	struct tcp_sock *child = test_tcp_established(0xFFFF);
+
+	TEST_ASSERT_NOT_NULL(child, "handshake failed");
+	test_ooo_len = 0;
+	tcp_recv(child, test_tcp_ooo_recv_cb, NULL);
+
+	/* The peer's last segment, FIN attached, arrives ahead of the
+	 * gap: queued whole -- payload AND the FIN's sequence number. */
+	tcp_inject(&tcp_fake_if, TEST_PEER_IP, TEST_OUR_IP, TEST_PEER_PORT, TEST_OUR_PORT,
+		   TCP_ACK | TCP_PSH | TCP_FIN, 2005, test_tcp_child_isn + 1, "EEEE", 4, 0xFFFF);
+	TEST_ASSERT_EQ((long)test_ooo_len, 0L, "ooo payload delivered early");
+	TEST_ASSERT_EQ(child->state, (long)TCP_ESTABLISHED, "ooo fin changed state");
+
+	/* Gap filler: payload drains in order, the FIN follows it. */
+	tcp_inject(&tcp_fake_if, TEST_PEER_IP, TEST_OUR_IP, TEST_PEER_PORT, TEST_OUR_PORT,
+		   TCP_ACK | TCP_PSH, 2001, test_tcp_child_isn + 1, "DDDD", 4, 0xFFFF);
+	TEST_ASSERT_EQ(test_ooo_len, 8u, "ooo drain lost payload");
+	TEST_ASSERT_EQ(memcmp(test_ooo_log, "DDDDEEEE", 8), 0, "ooo order wrong");
+	/* 2001 + 4 + 4 payload + 1 for the FIN */
+	TEST_ASSERT_EQ(child->rcv_nxt, 2010u, "ooo fin not consumed");
+	TEST_ASSERT_EQ(child->state, (long)TCP_CLOSE_WAIT, "ooo fin did not close");
+
+	struct tcp_hdr *a = nbuf_data(tcp_tx_capture, IPv4_HDR_LEN);
+
+	TEST_ASSERT_NOT_NULL(a, "no ack captured");
+	TEST_ASSERT_EQ(net_ntohl(a->ack), 2010u, "ack did not cover the fin");
+
+	/* Half-close done: our close sends the tracked FIN, the peer's
+	 * ack of it lands us in CLOSED. */
+	TEST_ASSERT_EQ(tcp_close(child), (long)NET_ERR_OK, "close after ooo fin failed");
+	TEST_ASSERT_EQ(child->state, (long)TCP_LAST_ACK, "LAST_ACK not entered");
+	tcp_inject(&tcp_fake_if, TEST_PEER_IP, TEST_OUR_IP, TEST_PEER_PORT, TEST_OUR_PORT, TCP_ACK,
+		   2010, test_tcp_child_isn + 2, NULL, 0, 0xFFFF);
+	TEST_ASSERT_EQ(child->state, (long)TCP_CLOSED, "fin ack did not close");
+	printk("  tcp ooo fin OK\n");
+	test_tcp_teardown(child);
+}
+
 /* A small peer window throttles sends; the queue drains (with a
  * split) as acks slide the window. */
 static void test_tcp_flow_control(void)
@@ -963,7 +1007,7 @@ static void test_tcp_client_handshake(uint32_t peer_ip)
 	tcp_recv(sock, test_tcp_recv_cb, NULL);
 	test_tcp_reset_cbs();
 
-	net_err_t serr = tcp_send(sock, "hello eastra tcp", 19);
+	net_err_t serr = tcp_send(sock, "hello eastra tcp", sizeof("hello eastra tcp") - 1u);
 	TEST_ASSERT_EQ(serr, NET_ERR_OK, "tcp_send failed");
 
 	for (uint32_t w = 0; w < TCP_SRV_WAIT && test_tcp_rxlen == 0; w += 50)
@@ -1065,6 +1109,7 @@ static void test_tcp_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[]
 	test_tcp_rst_no_listener();
 	test_tcp_dup_ack_fast_rtx();
 	test_tcp_ooo_receive();
+	test_tcp_ooo_fin();
 	test_tcp_flow_control();
 	test_tcp_refused_delivery();
 	test_tcp_tx_fail_retry();
