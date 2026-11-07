@@ -57,8 +57,12 @@ def main():
         resp[0] = 0x24  # LI=0, VN=4, Mode=4 (server)
         resp[1] = 1     # stratum 1
         resp[2] = 4     # poll
-        resp[3] = 250    # precision (2^-6 s, -6 as unsigned byte)
+        resp[3] = 250   # precision (2^-6 s, -6 as unsigned byte)
         resp[12:16] = b"LOCL"
+        # RFC 4330: originate timestamp echoes the request's
+        # transmit timestamp (bytes 40..43) -- the client validates
+        # it as a nonce.
+        resp[16:20] = data[40:44]
         resp[40:44] = secs.to_bytes(4, "big")  # transmit timestamp
         resp[44:48] = frac.to_bytes(4, "big")
         s.sendto(bytes(resp), addr)
