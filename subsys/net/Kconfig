@@ -127,6 +127,17 @@ config DNS_SERVER
 	  A dotted-quad address queried by eas_dns_resolve(); leave
 	  empty to use the server the DHCP lease provided.
 
+config DNS_PORT
+	int "DNS server UDP port"
+	default 53
+	range 1 65535
+	depends on DNS
+	help
+	  53 is the standard.  On a host where something already holds
+	  udp/53 (e.g. the Windows ICS service, which binds it even
+	  unconfigured), run the peer proxy on an unprivileged port
+	  and set that here.
+
 config DNS_RETRIES
 	int "DNS query attempts"
 	default 2

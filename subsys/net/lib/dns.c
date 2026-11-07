@@ -30,7 +30,7 @@
 #include <eas/shell.h>
 #include <eas/sys/printk.h>
 
-#define DNS_PORT 53u
+#define DNS_PORT CONFIG_DNS_PORT
 
 /* DNS header (12 bytes) + one question (max label run) */
 #define DNS_QUERY_MAX 96u
