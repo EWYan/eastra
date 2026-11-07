@@ -31,8 +31,10 @@
 
 EAS_LOG_MODULE_DECLARE(net);
 
+#ifdef CONFIG_NET_CONFIG_SETTINGS
 /** "a.b.c.d" -> u32, host order (NET_MAKE_IP layout).  Returns 0 on
- *  success, -1 on malformed input. */
+ *  success, -1 on malformed input.  (Only the static-strings
+ *  fallback parses; a DHCP-only build has nothing to parse.) */
 static int parse_ipv4(const char *s, uint32_t *out)
 {
 	uint32_t ip = 0;
@@ -64,6 +66,7 @@ static int parse_ipv4(const char *s, uint32_t *out)
 	*out = net_htonl(ip);
 	return 0;
 }
+#endif /* CONFIG_NET_CONFIG_SETTINGS */
 
 int net_config_init(void)
 {

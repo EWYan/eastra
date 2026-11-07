@@ -23,26 +23,14 @@ CONFIG_GPIO=y
 # 16 kernel-reserved slots + 82 STM32F4 NVIC lines.
 CONFIG_NR_IRQS=98
 
-CONFIG_SHELL_STACK_SIZE=4096
-
 # Ethernet + net stack (YT8512C RMII PHY on board; the PHY
 # generates the RMII 50 MHz reference from its own 25 MHz
-# crystal, so no MCO clock output is needed)
+# crystal, so no MCO clock output is needed).  Everything above
+# the NIC -- addressing (NET_CONFIG_SETTINGS), protocol features
+# (DHCP, DNS, HTTP, ...) -- is application config: each app's
+# prj.conf enables what it uses.
 CONFIG_NET=y
 CONFIG_ETH_STM32=y
-
-# Deployment addresses: DHCP first (the lab Pi runs dnsmasq on the
-# direct cable), with these static strings as the no-server
-# fallback -- override per environment via an APPS .config
-# fragment, not board code.
-CONFIG_NET_CONFIG_SETTINGS=y
-CONFIG_NET_MY_IPV4_ADDR="192.168.10.10"
-CONFIG_NET_MY_IPV4_NETMASK="255.255.255.0"
-CONFIG_NET_MY_IPV4_GATEWAY="0.0.0.0"
-CONFIG_DHCP=y
-CONFIG_DNS=y
-CONFIG_DNS_SERVER="192.168.10.1"
-CONFIG_HTTP=y
 
 # I2C bus on PB8/PB9 (24C02 EEPROM et al) -- software bit-bang:
 # the clone's hardware I2C1 stalls transfers (SCL held low)
@@ -93,7 +81,4 @@ CONFIG_SDIO_STM32=y
 # dma: both controllers (audio already uses DMA1 streams directly)
 CONFIG_DMA=y
 CONFIG_DMA_STM32=y
-
-# idle stack guard margin: the idle TCB sits next to driver bss
-CONFIG_IDLE_STACK_SIZE=2048
 
