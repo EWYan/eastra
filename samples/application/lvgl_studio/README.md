@@ -56,15 +56,18 @@ count callbacks.
 ### PC-side peers
 
 ```powershell
-python samples/application/lvgl_studio/sntp_server.py 8123
+python scripts/sntp_server.py 8123
 python samples/application/lvgl_studio/weather_proxy.py
+python scripts/dns_server.py
 ```
 
 The SNTP port pairs with `CONFIG_SAMPLE_LVGL_STUDIO_SNTP_PORT`
 (8123: the Windows Time service owns udp/123; on the Pi, chronyd
-serves the standard 123 instead).  The board finds the peer and
-both services on its own -- nothing is configured on either side
-beyond running them.
+serves the standard 123 instead).  dns_server.py is a transparent
+forwarder on udp/15353 (the standard 53 is held unusable by the
+Windows ICS service), pairing with `CONFIG_DNS_PORT`.  The board
+finds the peer and all services on its own -- nothing is
+configured on either side beyond running them.
 
 ## Configuration
 
@@ -173,7 +176,7 @@ main.c              UI build (LVGL widgets) + worker thread + entry
 
 (subsys/net/lib      SNTP client: sntp_query(), one UDP query,
  net_sntp)           3 s timeout -- platform library, CONFIG_SNTP
-sntp_server.py      fallback peer for a Windows-PC host (python)
+scripts/*_server.py fallback peers for a Windows-PC host (python)
 ```
 
 Thread-safety by design: the worker and ISRs write small volatile
