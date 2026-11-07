@@ -280,16 +280,18 @@ net_err_t tcp_connect(struct tcp_sock *sock, uint32_t ip, uint16_t port)
 {
 	if (sock == NULL)
 		return NET_ERR_ARG;
-	if (sock->local_port == 0)
-		return NET_ERR_VAL; /* must be bound first */
 
+	net_lock();
+	if (sock->local_port == 0) {
+		net_unlock();
+		return NET_ERR_VAL; /* must be bound first */
+	}
 	sock->flags &= ~TCP_FLAGS_CLOSING; /* fresh connection: no stale close */
 	sock->remote_ip = ip;
 	sock->remote_port = port;
 
 	/* Active open: pick our ISN (mixed with the 4-tuple), send
 	 * SYN, move to SYN_SENT. */
-	net_lock();
 	tcp_window_init(sock, tcp_new_iss(sock->local_ip ^ sock->local_port, ip ^ port));
 	net_err_t err = tcp_send_con_sync(sock);
 	if (err != NET_ERR_OK) {
