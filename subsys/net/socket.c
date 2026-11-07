@@ -526,16 +526,20 @@ int connect(int s, const struct sockaddr *addr, socklen_t addrlen)
 		/* The handshake completes in the net thread; the stack
 		 * aborts to CLOSED when its SYN retries run out. */
 		for (;;) {
-			net_lock();
-			{
-				uint8_t state = slot->tcp->state;
+			uint8_t state;
 
+			net_lock();
+			slot = slot_get(s);
+			if (slot == NULL || slot->type != SOCK_STREAM) {
 				net_unlock();
-				if (state == TCP_ESTABLISHED)
-					return 0;
-				if (state == TCP_CLOSED)
-					return -ECONNREFUSED;
+				return -EBADF; /* closed while waiting */
 			}
+			state = slot->tcp->state;
+			net_unlock();
+			if (state == TCP_ESTABLISHED)
+				return 0;
+			if (state == TCP_CLOSED)
+				return -ECONNREFUSED;
 			eas_thread_sleep(SOCKET_CLOSE_POLL_MS);
 		}
 	}
