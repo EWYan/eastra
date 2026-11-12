@@ -509,6 +509,7 @@ static void studio_worker(void *arg)
 				printk("studio: weather in %u ms\n",
 				       (unsigned)EAS_TICKS_TO_MS(eas_tick_get() - wx_t0));
 			} else {
+				studio_weather.fails++;
 				printk("studio: weather fetch failed after %u ms\n",
 				       (unsigned)EAS_TICKS_TO_MS(eas_tick_get() - wx_t0));
 				wx_period = ++wx_fails <= 3u ? 100u : 600u;
@@ -1040,11 +1041,28 @@ static void studio_timer_cb(lv_timer_t *t)
 			lv_label_set_text(sync_label, "NTP: discovering peer");
 		}
 
-		/* Weather card (written by the worker, read here). */
+		/* Weather card (written by the worker, read here).
+		 * After repeated fetch failures the snapshot is stale:
+		 * show a placeholder instead of old numbers that read
+		 * as current.  Two strikes absorbs a transient miss. */
 		if (studio_weather.valid) {
 			static int last_wx_temp = -999;
+			static bool last_wx_stale;
+			bool wx_stale = studio_weather.fails >= 2u;
 
-			if (studio_weather.temp_c10 != last_wx_temp) {
+			if (wx_stale != last_wx_stale) {
+				last_wx_stale = wx_stale;
+				last_wx_temp = -999; /* re-render on mode switch */
+			}
+			if (wx_stale) {
+				if (last_wx_temp != -1) {
+					last_wx_temp = -1;
+					lv_label_set_text(weather_label, "--.-"
+									 "\xC2\xB0"
+									 "C");
+					lv_label_set_text(weather_detail_label, "update failed");
+				}
+			} else if (studio_weather.temp_c10 != last_wx_temp) {
 				last_wx_temp = studio_weather.temp_c10;
 				lv_label_set_text_fmt(weather_label,
 						      "%d.%d"

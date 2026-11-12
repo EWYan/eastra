@@ -105,6 +105,7 @@ bool studio_weather_fetch(const char *peer_ip)
 
 	if (ok) {
 		studio_weather.valid = true;
+		studio_weather.fails = 0;
 		printk("studio: weather %d.%d°C code=%d hum=%d%% wind=%d.%d km/h\n",
 		       studio_weather.temp_c10 / 10, studio_weather.temp_c10 % 10,
 		       studio_weather.code, studio_weather.humidity, studio_weather.wind_k10 / 10,

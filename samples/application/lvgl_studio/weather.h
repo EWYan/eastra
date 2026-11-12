@@ -14,7 +14,12 @@ struct studio_weather {
 	volatile int humidity; /**< %.                              */
 	volatile int wind_k10; /**< km/h × 10.                     */
 	volatile int code;     /**< WMO weather code (0=clear...). */
-	volatile bool valid;   /**< At least one successful fetch. */
+	volatile bool valid;   /**< At least one successful fetch.          */
+	/* Consecutive fetch failures since the data above was taken;
+	 * bumped by the worker, cleared by studio_weather_fetch().
+	 * The UI shows a stale placeholder once this grows, so old
+	 * readings are never mistaken for current ones. */
+	volatile unsigned int fails;
 };
 
 extern struct studio_weather studio_weather;
