@@ -13,6 +13,13 @@
  * for the 32-bit ALIGN_SIZE_LOG2 bump (4 -> 8 bytes) preserving the
  * previous eastra heap's alignment guarantee.
  *
+ * Upstream license notice, retained per its terms (the upstream is
+ * MIT; this file under it remains MIT even though the repository as
+ * a whole ships Apache-2.0 -- MIT content may be included in
+ * Apache-2.0 projects):
+ *   Copyright (c) 2006-2016 Matthew Conte (matt@baptiste.io)
+ *   https://github.com/mattconte/tlsf -- MIT License
+ *
  * No dynamic assertions or error printing: misuse surfaces as the
  * documented NULL/size-0 returns, and CONFIG_HEAP_VALIDATE wires
  * tlsf_check() into eas_heap_validate().

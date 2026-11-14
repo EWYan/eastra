@@ -188,11 +188,14 @@ set request flags consumed by the worker.
 The weather description renders in Chinese (`studio_weather_desc()`
 returns UTF-8).  Two fonts cooperate:
 
-1. **wx_cn_24.c** -- a compiled-in SimHei 16 px subset (ASCII + the
-   ~12 glyphs the descriptions use), generated with:
+1. **wx_cn_24.c** -- a compiled-in Noto Sans SC 24 px subset (ASCII +
+   the ~12 glyphs the descriptions use), generated from the OFL
+   font (SIL Open Font License 1.1 -- bitmap subsets may be
+   redistributed; obtain the font e.g. via
+   `npm pack @expo-google-fonts/noto-sans-sc`):
 
    ```
-   npx lv_font_conv --font C:\Windows\Fonts\simhei.ttf --size 24 --bpp 2 \
+   npx lv_font_conv --font NotoSansSC-Regular.ttf --size 24 --bpp 2 \
        --format lvgl --no-compress \
        --range 0x20-0x7E,0x6674,0x591A,0x4E91,0x9634,0x96FE,0x6BDB,0x96E8,0x96EA,0x9635,0x96F7,0x672A,0x77E5 \
        --lv-font-name wx_cn_24 -o wx_cn_24.c

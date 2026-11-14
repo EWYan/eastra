@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+  * SPDX-License-Identifier: Apache-2.0
  */
 
 /**
@@ -571,7 +572,7 @@ static lv_obj_t *sync_label;
 static lv_obj_t *weather_label;
 static lv_obj_t *weather_detail_label;
 
-/* 24 px SimHei subset (ASCII + the weather-description glyphs),
+/* 24 px Noto Sans SC subset (ASCII + the weather-description glyphs),
  * generated with lv_font_conv; renders the UTF-8 strings from
  * studio_weather_desc(). */
 LV_FONT_DECLARE(wx_cn_24);

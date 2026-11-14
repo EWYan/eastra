@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+  * SPDX-License-Identifier: Apache-2.0
  *
  * Host-side test for eas_heap.  Compile with:
  *   gcc -Wall -Wextra -Werror -Iinclude -o test_heap test/test_heap.c \

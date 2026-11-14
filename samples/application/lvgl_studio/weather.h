@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
+  * SPDX-License-Identifier: Apache-2.0
  */
 
 #ifndef STUDIO_WEATHER_H
@@ -38,6 +39,6 @@ extern struct studio_weather studio_weather;
 bool studio_weather_fetch(const char *peer_ip);
 
 /** WMO weather code -> short Chinese description (UTF-8) for the
- * LCD; the glyphs live in wx_cn_16.c (SimHei subset). */
+ * LCD; the glyphs live in wx_cn_16.c (Noto Sans SC subset). */
 const char *studio_weather_desc(int code);
 #endif
