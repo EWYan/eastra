@@ -1,10 +1,52 @@
 # eastra
 
-A small, teachable, preemptive real-time OS for bare-metal 32/64-bit
-machines -- from context switch to shell to a TCP/IP stack.  It boots
-on QEMU (`virt` machines) and on real hardware (ALIENTEK STM32F407ZG
-Explorer, Raspberry Pi 4B, Nordic nRF5340 DK), with an arch/board
-split meant to make porting straightforward.
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Language: C11](https://img.shields.io/badge/language-C11-blue.svg)]()
+[![Platforms](https://img.shields.io/badge/targets-Cortex--M%20%7C%20RISC--V%20%7C%20AArch64%20%7C%20QEMU-orange.svg)]()
+
+A compact, complete preemptive RTOS platform for bare-metal 32/64-bit
+machines, with a **TCP/IP stack written from scratch** (BSD-style
+sockets, DHCP/DNS/SNTP/HTTP clients -- ~60 Mbit/s UDP on a $20
+Cortex-M4 board, no lwIP, no blobs): devicetree-driven driver
+framework, audio, filesystems, touch GUI via LVGL, and
+multi-architecture support -- everything a real product needs, in
+about 50 K lines of C with no external runtime dependencies.  It boots on QEMU (`virt`
+machines) and on real hardware (ALIENTEK STM32F407ZG Explorer,
+Nordic nRF5340 DK), with an arch/board split meant
+to make porting straightforward.  The codebase is small enough to
+read end to end and every subsystem is covered by on-device test
+suites -- valuable whether you ship it or study it.
+
+<p align="center">
+  <img src="docs/images/dash.jpg" width="680"
+       alt="lvgl_studio on the ALIENTEK Explorer: SNTP clock, live gauges, weather">
+</p>
+
+*lvgl_studio on the Explorer board -- SNTP-synchronized clock, live
+potentiometer/CPU-load gauges, weather over HTTP.*
+
+## Why eastra
+
+- **Real numbers, on cheap hardware**: ~60 Mbit/s UDP TX and
+  ~40 Mbit/s flood RX with zero corruption, measured on a 100 Mbit
+  link through the STM32F407's Ethernet MAC -- with a TCP/IP stack
+  written from scratch (not lwIP, not pre-optimized silicon blobs).
+- **Deterministic memory, no surprises in the IRQ path**: fixed
+  `nbuf`/`memp` pools served smallest-fit first -- the receive
+  interrupt never touches the heap or takes a lock.  The heap
+  itself is TLSF: O(1) alloc/free, bounded worst case.
+- **Priority inheritance that is actually tested**: recursive
+  mutexes with PI, verified by on-target suites alongside the
+  scheduler, IPC, and network stacks (kernel, TCP/UDP/socket/DHCP,
+  peripherals -- all runnable from the shell).
+- **Devicetree + Kconfig composition** in the Zephyr shape, without
+  Zephyr's size: `board.dts` per board, per-driver Jinja2 templates,
+  phandle-ordered bring-up, and an image that contains exactly what
+  the board and your app enable.
+- **Readable core**: the whole platform is ~50 K lines of C with no
+  external runtime dependencies -- you can hold the TCP fast path
+  or the scheduler in your head, and the tree is organized so you
+  can find anything in two hops.
 
 ## Layout
 
@@ -15,7 +57,7 @@ split meant to make porting straightforward.
 | `drivers/`  | Driver framework + drivers (see below)                          |
 | `subsys/`   | Console, shell, logging, network stack, audio, filesystem, SD, input bus, IPC/RPMsg, Bluetooth, LVGL |
 | `samples/`  | Runnable examples: `application/` (own `main()`), `commands/` (shell demos) |
-| `lib/`      | Minimal libc, printk, ring buffer, TLSF heap                    |
+| `lib/`      | printk, ring buffer, TLSF heap (libc comes from the toolchain)  |
 | `boards/`   | Board support (defconfig + devicetree + bring-up)               |
 | `soc/`      | SoC glue (Kconfig defaults + shared `.dtsi`)                    |
 | `cmake/`    | Build helpers: `eas_library()`, Kconfig integration, toolchains, external manifest |
@@ -67,9 +109,7 @@ Boards (each with defconfig + `board.dts` + clock bring-up):
 | ------------------------- | ------------------------------ | ----------------------------------------------------------------- |
 | `qemu/riscv64`, `qemu/riscv32` | QEMU `virt`               | ns16550 UART, PLIC; riscv64 adds an e1000 NIC (full net stack)    |
 | `qemu/arm64`              | QEMU `virt` (cortex-a53)        | PL011 UART, GIC                                                   |
-| `qemu/raspi4b`            | QEMU raspi4b (BCM2711)         | PL011, BCM2711 GPIO/SPI/I2C                                       |
 | `qemu/b-l475`             | STM32L4x5 (B-L475E-IOT01A)     | Cortex-M4, USART1/2                                               |
-| `raspi4b`                 | Raspberry Pi 4B (BCM2711)      | real HW; linked at 0x80000 (`kernel8.img`), SD-card boot script   |
 | `nrf5340dk`               | Nordic nRF5340 app core        | Cortex-M33, UARTE (EasyDMA), IPC mailbox to the network core (BLE RPMsg) |
 | `stm32f407zg-explorer`    | ALIENTEK Explorer STM32F407ZGT6| **the actively developed hardware target** @ 168 MHz (see below)  |
 
@@ -79,6 +119,25 @@ ES8388 codec (audio card), soft-I2C (EEPROM/codec) and touch I2C,
 GT9xxx capacitive touch, FSMC SRAM (1 MiB) and FSMC LCD (800x480
 RGB565), gpio-keys, ADC/DAC, TIM2/3/9/14 (PWM/capture), SD over SPI
 and native SDIO, with DHCP + DNS + SNTP on the wire.
+
+<p align="center">
+  <img src="docs/images/board_overview.jpg" width="560"
+       alt="The ALIENTEK Explorer board wired up: Ethernet to the PC peer, ST-Link, USB-serial console">
+</p>
+
+<p align="center">
+  <img src="docs/images/recorder.jpg" width="300" alt="Touch recorder with live VU meter">
+  &nbsp;
+  <img src="docs/images/controls.jpg" width="300" alt="Hardware controls page: LEDs and DAC slider">
+</p>
+
+*Touch recorder (electret mic, live VU) and the hardware-controls
+page (LED switches, DAC slider) -- the Explorer board in action.*
+
+<p align="center">
+  <img src="docs/images/serial_console.jpg" width="560"
+       alt="Boot log and shell over the USB-serial console">
+</p>
 
 ## Devicetree and the driver framework
 
@@ -97,9 +156,8 @@ Driver instances come up through the generated `dt_init_early()` /
 | Class      | Drivers                                                                                     |
 | ---------- | ------------------------------------------------------------------------------------------- |
 | Serial     | `uart_16550` (ns16550), `uart_pl011` (ARM), `uart_stm32` (IRQ-driven), `uart_nrfx` (UARTE EasyDMA) |
-| GPIO       | `gpio_stm32` (AF mux + claim check), `gpio_nrfx`, `bcm2711_gpio`; `pinctrl_stm32` backend    |
-| I2C        | `i2c_stm32` (polled HW master), `i2c_soft_stm32` (bit-bang), `bcm2711_i2c`                    |
-| SPI        | `bcm2711_spi`                                                                                 |
+| GPIO       | `gpio_stm32` (AF mux + claim check), `gpio_nrfx`; `pinctrl_stm32` backend                    |
+| I2C        | `i2c_stm32` (polled HW master), `i2c_soft_stm32` (bit-bang)                                   |
 | I2S / DMA  | `i2s_stm32` (double-buffered DMA playback + I2Sxext slave capture), `dma_stm32` (per-stream, ring mode) |
 | Audio      | ES8388 codec behind a generic codec class (routes, DAI, gain/ALC, volume)                     |
 | SRAM / Display | `fsmc_sram_stm32` (1 MiB @ 0x68000000), `fsmc_lcd_stm32` (8080-parallel TFT, RGB565 windows) |
@@ -179,14 +237,36 @@ UDP TX, ~40 Mbit/s UDP RX (flood), zero-corruption delivery.
 ## External content (manifest)
 
 The repository is a pure platform tree: third-party sources (FatFS,
-mynewt-nimble, LVGL) and product apps live outside it, described by a
-`manifest.yaml` (pinned url/rev per project).  Configs that need them
-(`CONFIG_FS_FATFS`, `CONFIG_BLUETOOTH`, LVGL) require the root:
-configure the platform checkout with `-DMANIFEST=<file>` (or
-`build.py --ext <manifest.yaml>`), or set `EAS_BASE`/`MANIFEST` when
-building an external app as its own entry.  The build never fetches
-anything itself; `scripts/external/repos.py` manages the checkouts
-against the pins.
+mynewt-nimble, LVGL) and product apps live outside it, in an
+**assembly root** of your choosing, described by a `manifest.yaml`
+(pinned url/rev per project):
+
+```
+<assembly root>/          e.g. C:\repos\eastra-project\
+├── manifest.yaml         the assembly manifest: platform + projects (name/url/rev/path)
+├── eastra/               this platform checkout (the build entry)
+├── apps/                 your product apps (optional; own build entries)
+└── third_party/          third-party checkouts, pinned per the manifest
+    ├── fatfs/
+    ├── lvgl/
+    └── mynewt-nimble/
+```
+
+Configs that need them (`CONFIG_FS_FATFS`, `CONFIG_BLUETOOTH`,
+LVGL) require the root: configure the platform checkout with
+`-DMANIFEST=<file>` (or `build.py --ext <manifest.yaml>`), or set
+`EAS_BASE`/`MANIFEST` when building an external app as its own
+entry.  The build never fetches anything itself;
+`scripts/external/repos.py` manages the checkouts against the pins:
+
+```powershell
+python scripts/external/repos.py ../manifest.yaml status         # ok/mismatch/dirty/missing
+python scripts/external/repos.py ../manifest.yaml fetch --force  # clone + align pins
+```
+
+The full assembly guide (manifest format, dual-mode app entries,
+the framework-side plumbing) lives in
+[docs/external-content.md](docs/external-content.md).
 
 ## Boot-time initialization (EAS_SYS_INIT)
 
@@ -334,4 +414,28 @@ to use another launcher.
 
 ## Licensing
 
-All rights reserved.
+Copyright 2026 Chengdong Wang.  The repository is provided under the
+**Apache License 2.0** (see [LICENSE](LICENSE)); each source file
+carries an `SPDX-License-Identifier` header.
+
+Two files keep a different, compatible license, as their headers
+state:
+
+- `lib/heap/tlsf.{c,h}` -- MIT, derived from
+  [mattconte/tlsf](https://github.com/mattconte/tlsf) via the copy
+  vendored in LVGL (upstream notice retained in the file headers).
+  MIT-licensed content may be included in an Apache-2.0 project.
+- `samples/application/lvgl_studio/wx_cn_24.c` -- a generated bitmap
+  font subset of [Noto Sans SC](https://github.com/notofonts/noto-cjk)
+  (SIL Open Font License 1.1).
+
+Third-party sources (LVGL, FatFS, mynewt-nimble) are **not**
+distributed in this repository: the external `manifest.yaml` pins
+them and `scripts/external/repos.py` fetches them into your assembly
+at the versions you choose.  Their licenses apply to those checkouts:
+
+| Project         | License      |
+| --------------- | ------------ |
+| LVGL            | MIT          |
+| FatFS           | BSD-3-Clause |
+| mynewt-nimble   | Apache-2.0   |

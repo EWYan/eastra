@@ -1,116 +1,134 @@
-# External content root -- 产品组装指南
+# External content root -- assembly guide
 
-eastra 是纯平台仓库：产品代码（应用、三方库）全部住在仓库外的一个
-**外部内容根**里。`manifest.yaml` 是组装**数据**的唯一事实源（平台在哪、
-哪些三方仓库、pin 是什么）；构建时选什么（模块/应用）是调用时的事
-（`-DMODULES` 或应用入口），不进 manifest。知道 manifest 在哪，就知道
-整个布局。
+eastra is a pure platform tree: product code (applications,
+third-party libraries) lives outside it, in an **external content
+root** of your choosing.  The `manifest.yaml` is the single source
+of truth for the assembly's *data* -- where the platform checkout
+is, which third-party repositories exist, and their pins.  What to
+*build* on top is an invocation concern, not a manifest concern:
+modules are selected with `-DMODULES` or by the app entry.  Knowing
+where the manifest is means knowing the layout.
 
 ```
-<外部根>/                       例：C:\repos\easproject\
-├── manifest.yaml               数据 + pin（格式见下）
+<external root>/            e.g. C:\repos\easproject\
+├── manifest.yaml           the assembly manifest (data + pins)
 ├── apps/
-│   └── ble_demo\               产品应用（CMakeLists.txt + prj.conf [+ Kconfig]）
-├── eastra/                  平台 checkout（manifest 的 platform.path 指向）
-└── third_party\                三方库 checkout（repos.py 按 pin 管理）
-    ├── fatfs\
-    └── mynewt-nimble\
+│   └── ble_demo/           product apps (CMakeLists.txt + prj.conf [+ Kconfig])
+├── eastra/                 the platform checkout (manifest platform.path)
+└── third_party/            third-party checkouts (managed by repos.py)
+    ├── fatfs/
+    └── mynewt-nimble/
 ```
 
-## manifest.yaml 格式
+## manifest.yaml format
 
 ```yaml
 platform:
-  path: eastra             # 平台 checkout 位置（相对本文件；构建时与实际
-                              # 运行的 checkout 校验一致，指错即报错）
+  path: eastra             # platform checkout location (relative to
+                             # this file; validated against the running
+                             # checkout at configure time)
 
-projects:                     # 三方库：name/url/rev/path
-  - name: fatfs               #   name -> EAS_EXT_<NAME>（大写、- 转 _）
+projects:                  # third-party repos: name/url/rev/path
+  - name: fatfs            #   name -> EAS_EXT_<NAME> (upper case, - to _)
     url: https://github.com/abbrev/fatfs
-    rev: R0.16                #   pin：tag / branch / commit SHA
-    path: third_party/fatfs   #   位置（相对本文件）
+    rev: R0.16             #   pin: tag / branch / commit SHA
+    path: third_party/fatfs    #   location (relative to this file)
 
   - name: mynewt-nimble
     url: https://github.com/apache/mynewt-nimble.git
     rev: 8510f4e9672e95fb370717209035c6b9ac61f70d
     path: third_party/mynewt-nimble
-    # is_eas_module: true     # 可选：该 checkout 同时按模块并入构建
-    #                           #（需自带 CMakeLists.txt + prj.conf）
+    # is_eas_module: true  # optional: this checkout also joins the
+    #                     # MODULES resolution (must carry its own
+    #                     # CMakeLists.txt + prj.conf)
 ```
 
-manifest 只有两个键：`platform` 与 `projects`。可桥接：project 加
-`is_eas_module: true` 后，其 checkout 在变量导出（`EAS_EXT_<NAME>`）与
-pin 管理之外**同时**按模块并入构建——须自带 `CMakeLists.txt` +
-`prj.conf`，缺失时 parse 阶段即报错。
+The manifest has exactly two keys: `platform` and `projects`.  The
+bridge: a project with `is_eas_module: true` is, beyond the variable
+export (`EAS_EXT_<NAME>`) and pin management, **also** merged into
+the build as a module -- it must carry its own `CMakeLists.txt` and
+`prj.conf`; the parse stage fails loudly when they are missing.
 
-## 环境变量（shell 一次性设置，可进 profile；均可用 -D 覆盖）
+## Environment variables (set once per shell or in your profile;
+   either can be overridden with -D)
 
 ```powershell
-$env:EAS_BASE     = "C:/repos/easproject/eastra"      # find_package 找平台
-$env:MANIFEST = "C:/repos/easproject/manifest.yaml"  # 三方库/应用集成
+$env:EAS_BASE     = "C:/repos/easproject/eastra"      # find_package locates the platform
+$env:MANIFEST = "C:/repos/easproject/manifest.yaml"  # third-party/app integration
 ```
 
-## 多仓库管理（repos.py）
+## Multi-repository management (repos.py)
 
 ```powershell
 python <eastra>/scripts/external/repos.py manifest.yaml status    # ok/mismatch/dirty/missing
-python <eastra>/scripts/external/repos.py manifest.yaml fetch --force  # clone + 对齐 pin
+python <eastra>/scripts/external/repos.py manifest.yaml fetch --force  # clone + align pins
 python <eastra>/scripts/external/repos.py manifest.yaml status --only mynewt-nimble
 ```
 
-构建自身**从不联网**；克隆与对齐只发生在 repos.py。`--force` 会把 HEAD
-checkout 到 pin（detached，本地改动被重置——先 status）。
+The build itself **never goes online**; cloning and alignment happen
+only in repos.py.  `--force` checks out the pin (detached HEAD,
+local changes reset -- run `status` first).
 
-## 构建入口一：产品应用（推荐）
+## Build entry 1: product app (recommended)
 
-应用目录即构建入口，Zephyr sample 形态。**产品应用目录按双模式编写**（判据就一行 CMake 事实：自己是不是顶层）——作为入口时拉平台、`project()`；被 `-DMODULES`（或 project 的 `is_eas_module`）选进平台直入构建时只注册库：
+The app directory is the build entry, Zephyr-sample style.  Write
+product app directories **dual-mode** (the discriminator is one
+CMake fact: am I the top level?) -- as the entry they pull in the
+platform and run `project()`; when selected into a platform build
+via `-DMODULES` (or the project's `is_eas_module`) they only
+register a library:
 
 ```cmake
 cmake_minimum_required(VERSION 3.24)
 
 if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
-    # 入口模式：环境（或 -D）提供 EAS_BASE；缺失时
-    # find_package(REQUIRED) 自然报错
+    # Entry mode: the environment (or -D) provides EAS_BASE; when
+    # missing, find_package(REQUIRED) fails naturally
     find_package(Eas REQUIRED HINTS ${EAS_BASE} $ENV{EAS_BASE})
     project(my_product C ASM)
 endif()
 
-# 两种模式共用：注册应用自己的源码（与树内 sample 相同方式）
+# Shared by both modes: register the app's own sources (same shape
+# as an in-tree sample)
 eas_library(eas_app_my_product SOURCES main.c CONFIG MY_PRODUCT
             DEPENDS eas_kernel WHOLE_ARCHIVE)
 ```
 
-构建：
+Build:
 
 ```powershell
 cmake -S apps/ble_demo -B build/ble_demo -DBOARD=nrf5340dk -GNinja
 cmake --build build/ble_demo
 ```
 
-机制（用户无需关心，见 `eas-config.cmake` 头注释）：find_package 在应用作用域
-跑完预 project 流水线（板级片段→工具链→外部内容→modules→Kconfig），应用的字面
-`project()` 加载交叉工具链，其末尾经 `CMAKE_PROJECT_INCLUDE` 注入 post-project
-主体（镜像、子目录、modules 循环）。
+Mechanics (nothing the user needs to do; see the `eas-config.cmake`
+header comment): find_package runs the pre-project pipeline in the
+app's scope (board fragments -> toolchain -> external content ->
+modules -> Kconfig), the app's literal `project()` loads the cross
+toolchain, and its tail injects the post-project body (image,
+subdirectories, the modules loop) through `CMAKE_PROJECT_INCLUDE`.
 
-## 构建入口二：平台直入
+## Build entry 2: platform checkout directly
 
-平台 checkout 自身也能配置，`-DMANIFEST` 指认 manifest
-（`build.py --ext <manifest.yaml 或目录>` 等价）：
+The platform checkout can be configured on its own, with
+`-DMANIFEST` naming the manifest (`build.py --ext <manifest.yaml
+or dir>` is equivalent):
 
 ```powershell
 cmake -S eastra -B build/nrf5340dk -DBOARD=nrf5340dk -GNinja `
       -DMANIFEST=C:/repos/easproject/manifest.yaml -DMODULES="samples/application/bleprph"
 ```
 
-## 框架侧构件（eastra 内，供查阅）
+## Framework-side pieces (inside eastra, for reference)
 
-| 文件 | 职责 |
-|------|------|
-| `eas-config.cmake` | find_package(Eas) 包配置：应用并入 MODULES、跑 bootstrap、挂 PROJECT_INCLUDE |
-| `cmake/bootstrap.cmake` | 预 project 流水线（两入口共用） |
-| `cmake/platform.cmake` | 后 project 主体（两入口共用） |
-| `cmake/external.cmake` | manifest 消费：EAS_EXT_* 导出、存在性校验、is_eas_module 项目并入 MODULES |
-| `scripts/external/parse_manifest.py` | manifest.yaml → CMake 变量片段 |
-| `scripts/external/repos.py` | 多仓库管理（status / fetch / --only） |
+| File | Responsibility |
+|------|----------------|
+| `eas-config.cmake` | find_package(Eas) package config: merges the app into MODULES, runs bootstrap, hooks PROJECT_INCLUDE |
+| `cmake/bootstrap.cmake` | pre-project pipeline (shared by both entries) |
+| `cmake/platform.cmake` | post-project body (shared by both entries) |
+| `cmake/external.cmake` | manifest consumption: EAS_EXT_* export, existence validation, is_eas_module projects joining MODULES |
+| `scripts/external/parse_manifest.py` | manifest.yaml -> CMake variable fragment |
+| `scripts/external/repos.py` | multi-repo management (status / fetch / --only) |
 
-无任何 module 发现机制：**manifest 没声明的目录对构建不存在**。
+There is deliberately NO module/discovery mechanism: directories
+not named in the manifest do not exist to the build.
