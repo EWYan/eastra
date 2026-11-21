@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
-  * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 /**
@@ -493,6 +493,9 @@ static void test_socket_cmd(struct eas_shell_cmd *self, uint32_t argc, char *arg
 {
 	(void)self;
 	(void)argv;
+#ifndef CONFIG_HTTP
+	(void)argc;
+#endif
 
 	EAS_TEST_RESET();
 
