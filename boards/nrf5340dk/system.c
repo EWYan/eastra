@@ -82,6 +82,36 @@
 #define NRF_OSCILLATORS_XOSC32KI_INTCAP      (NRF_OSCILLATORS_BASE + 0x6D0u)
 #define NRF_OSCILLATORS_XOSC32KI_INTCAP_C7PF 2u
 
+/* ---- CTRL-AP: APPROTECT soft branch ------------------------- */
+
+/* UICR (0x00FF8000): APPROTECT @0x00, SECUREAPPROTECT @0x1C; both hold
+ * 0x50FA50FA when the protection is disabled by software.  CTRL-AP
+ * (0x50006000): APPROTECT { LOCK @0x540, DISABLE @0x544 },
+ * SECUREAPPROTECT { LOCK @0x548, DISABLE @0x54C }. */
+#define NRF_UICR_BASE                      0x00FF8000u
+#define NRF_UICR_APPROTECT                 (NRF_UICR_BASE + 0x000u)
+#define NRF_UICR_SECUREAPPROTECT           (NRF_UICR_BASE + 0x01Cu)
+#define NRF_CTRLAP_BASE                    0x50006000u
+#define NRF_CTRLAP_APPROTECT_DISABLE       (NRF_CTRLAP_BASE + 0x544u)
+#define NRF_CTRLAP_SECUREAPPROTECT_DISABLE (NRF_CTRLAP_BASE + 0x54Cu)
+
+/**
+ * Re-open the debug port after a hard reset.  The APPROTECT soft
+ * branch in CTRL-AP comes up locked on every POR or RESET-pin reset
+ * and the firmware is expected to load it from UICR (Nordic's MDK
+ * SystemInit -> nrf53_handle_approtect()).  Without that a debugger
+ * attaching after power-up finds a locked port and "recovers" it with
+ * an erase-all, wiping the image: on this DK every J-Link connect
+ * after a power cycle printed "Device will be unsecured now" and left
+ * the flash blank.  The write is a no-op when UICR.APPROTECT is erased
+ * (protection deliberately on).
+ */
+static void approtect_soft_load(void)
+{
+	sys_write32(NRF_CTRLAP_APPROTECT_DISABLE, sys_read32(NRF_UICR_APPROTECT));
+	sys_write32(NRF_CTRLAP_SECUREAPPROTECT_DISABLE, sys_read32(NRF_UICR_SECUREAPPROTECT));
+}
+
 static bool eng_a_silicon(void)
 {
 	/* Engineering A samples (FICR.INFO series 0x07, revision
@@ -212,6 +242,9 @@ static void clock_init(void)
 
 void eas_board_init(void)
 {
+	/* First of all: let a debugger attach without erasing us. */
+	approtect_soft_load();
+
 	clock_init();
 
 	/* Pull up just the console UART for the boot banner (polled
