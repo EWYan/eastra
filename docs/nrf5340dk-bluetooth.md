@@ -22,7 +22,7 @@ Bluetooth development environment on the nRF5340DK:
 - The cores exchange HCI packets over the IPC peripheral
   (16-channel doorbells) + shared RAM (RPMsg static vrings)
 - eastra's board bring-up (`boards/nrf5340dk/system.c`) starts the
-  shared clocks (LFCLK SYNTH / 32 MHz crystal) and marks the net
+  shared clocks (LFCLK on the 32 kHz crystal / 32 MHz crystal) and marks the net
   core's bus access as Secure (SPU EXTDOMAIN) -- prerequisites for
   the net core firmware to run at all.  Releasing the net core
   (`RESET.NET.FORCEOFF`) is done by the generic RPMsg subsystem
@@ -311,12 +311,24 @@ order:
 1. **Is the net core firmware running?** After `bt init` prints
    "network core released", a missing "endpoint bound" usually
    means the net core did not come up or the vrings are dead
-2. **Shared clocks (the most common cause)**: did eastra's
-   `clocks_shared_init()` run -- the nRF5340's LF/HF clock sources
-   and the SPU security domains belong to the app core; without
-   them the net core firmware hangs forever in its own clock init
-   (symptom: net core idles, `z_main_thread` all zeros, never
-   touches the shared memory)
+2. **Shared clocks (the most common cause)**: the nRF5340's LF/HF
+   clock sources and the SPU security domains belong to the app core.
+   The LFCLK source both cores request is the **LFXO** (`LFCLKSRC = 2`
+   in the nRF5340 encoding 1 = LFRC / 2 = LFXO / 3 = LFSYNT -- the
+   nRF52's 0/1/2 does not apply), and out of reset the XL1/XL2 pins
+   (P0.00/P0.01) are application-core GPIO: until the app core routes
+   them to the LFXO and selects the load capacitors
+   (`lfxo_init()` in `boards/nrf5340dk/system.c`, as Zephyr's
+   `soc_early_init_hook()` does) the crystal never oscillates, and the
+   net core firmware hangs forever in its own pre-kernel clock init
+   (symptom: net core idles, `z_main_thread` all zeros, **no console
+   output at all** even from the `-dbg` build, never touches the
+   shared memory).  Tell-tale on the net core: `LFCLKRUN = 1`,
+   `LFCLKSTAT = 0`, `EVENTS_LFCLKSTARTED = 0`, RTC0/RTC1 counters
+   frozen.  The routing survives a soft reset, which is why the
+   combination "Zephyr image, then J-Link flash of eastra" worked
+   while a power cycle alone broke it.  A cold crystal needs
+   0.1..1 s from `TASKS_LFCLKSTART` to `EVENTS_LFCLKSTARTED`
 3. **Net core AP-Protect**: `west flash` reports readback
    protection -> `--recover` and reflash both cores
 4. **JLink observation** (the net core must be powered, FORCEOFF=0,
@@ -335,8 +347,7 @@ order:
 | Net core halted by JLink does not resume | `g` before `qc` (or power-cycle FORCEOFF 1->0) |
 | App core "gone" after west flash | the flash tail reset the app core / `--recover` erased it -> reflash the app core |
 | Neither serial port outputs | JLink sessions suppress the CDC ports; exit JLink first, then re-open the port (and retrigger output) |
-| Console dead after a J-Link flash/reset: no banner, no `$ ` even for `help` (J-Link `halt` shows PC in `wait_reg_set` <- `clocks_shared_init`) | warm reset: the LFCLK SYNTH kept running from the previous image, `TASKS_LFCLKSTART` is a no-op and `EVENTS_LFCLKSTARTED` never comes (and `LFCLKSTAT` reads NotRunning either way -- an RTC started meanwhile counts a true 32768 Hz). `clocks_shared_init()` used to wait forever in front of the console; the wait is now bounded (~0.1 s). A power cycle recovers an old image |
-| J-Link flash prints `Device will be unsecured now` (InitTarget ~17 s) | an NCS image left AP-Protect on; J-Link erase-all + unlock before programming, then flashes normally -- nothing to do |
+| Console dead after a power cycle: no banner, no `$ ` even for `help` (J-Link `halt` shows PC in `wait_reg_set` <- `clocks_shared_init`) | the LFXO never started: XL1/XL2 unrouted (see 6.1.2), so `EVENTS_LFCLKSTARTED` never came and the old unbounded wait parked the boot in front of the console. `lfxo_init()` routes the pins and the wait is bounded (~2 s), so the console comes up even with a dead crystal |
 
 ### 6.3 Dual-core memory contract (firmware on both sides must agree)
 
@@ -358,7 +369,7 @@ order:
 | `subsys/bluetooth/nimble/npl/npl_os_eas.c` | NimBLE NPL -> eastra kernel adaptation (eventq / callout / semaphores / critical sections) |
 | `subsys/bluetooth/nimble/npl/include/syscfg/syscfg.h` | Kconfig -> `MYNEWT_VAL_*` bridge (`#include_next` over upstream defaults) |
 | `subsys/bluetooth/nimble/bt_eas.c` | lifecycle: `nimble_port_init/run` |
-| `boards/nrf5340dk/system.c` | shared clocks (LFCLK SYNTH + 32M crystal) + SPU EXTDOMAIN (net core prerequisites) |
+| `boards/nrf5340dk/system.c` | shared clocks (LFXO on routed XL1/XL2 + 32M crystal) + SPU EXTDOMAIN (net core prerequisites) |
 | `drivers/mailbox/mailbox_nrf5340.c` | nRF5340 IPC doorbell driver (DT node `nordic,nrf-ipc`, implements the generic mailbox API) + `mailbox_release_peer()` releasing the net core |
 | `samples/application/bleprph/` | Bluetooth peripheral sample (`bt` shell command, auto-advertising) |
 | NCS: `zephyr/samples/bluetooth/hci_ipc` | the net core controller firmware |

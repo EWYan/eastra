@@ -39,9 +39,10 @@
 #define NRF_CLOCK_HCLK_DIV1 0u /* 128 MHz (1 = Div2: the 64 MHz reset state) */
 #define NRF_SPU_BASE        0x50003000u
 
-/** CLOCK.LFCLKSRC: 0 = LFRC, 1 = LFXO, 2 = synthesized from HFCLK. */
-#define NRF_CLOCK_LFCLKSRC       (NRF_CLOCK_BASE + 0x518u)
-#define NRF_CLOCK_LFCLKSRC_SYNTH 2u
+/** CLOCK.LFCLKSRC, nRF5340 encoding (NOT the nRF52's 0/1/2): 1 = LFRC,
+ * 2 = LFXO, 3 = synthesized from HFCLK192M. */
+#define NRF_CLOCK_LFCLKSRC      (NRF_CLOCK_BASE + 0x518u)
+#define NRF_CLOCK_LFCLKSRC_LFXO 2u
 
 /** CLOCK.HFCLKSRC / HFCLK192MSRC: 0 = internal oscillator, 1 =
  * XOSC32M (the 32 MHz crystal). */
@@ -54,14 +55,32 @@
 #define NRF_CLOCK_EVENTS_HFCLKSTARTED (NRF_CLOCK_BASE + 0x100u)
 #define NRF_CLOCK_EVENTS_LFCLKSTARTED (NRF_CLOCK_BASE + 0x104u)
 
-/** Polls allowed for EVENTS_LFCLKSTARTED: about 0.1 s at the 128 MHz
- * HCLK clock_init() has selected by then (see clocks_shared_init()). */
-#define LFCLK_START_SPINS 1000000u
+/** Polls allowed for EVENTS_LFCLKSTARTED: about 2 s at the 128 MHz
+ * HCLK clock_init() has selected by then.  A crystal that already
+ * oscillates re-arms within milliseconds; a cold one was measured on
+ * the DK to need 0.1..1 s (see clocks_shared_init()). */
+#define LFCLK_START_SPINS 20000000u
 
 /** SPU.EXTDOMAIN[0].PERM: bit 4 = SECATTR (network-core bus accesses
  * carry the Secure attribute, so it may reach the shared RAM). */
 #define NRF_SPU_EXTDOMAIN0_PERM    (NRF_SPU_BASE + 0x440u)
 #define SPU_EXTDOMAIN_PERM_SECATTR (1u << 4)
+
+/* ---- LFXO: the 32.768 kHz crystal on P0.00/P0.01 ------------------ */
+
+/* GPIO0.PIN_CNF[n] (n = 0: XL1, 1: XL2): MCUSEL (bits 28..30) picks the
+ * owner -- 0 = application MCU (the reset default), 3 = the peripheral
+ * with dedicated pins.  OSCILLATORS.XOSC32KI.INTCAP: 0 = external load
+ * capacitors, 1..3 = 6/7/9 pF internal; the nRF5340 DK is built for 7 pF
+ * internal (its lfxo devicetree node). */
+#define NRF_P0_BASE                          0x50842500u
+#define NRF_GPIO_PIN_CNF                     0x200u
+#define NRF_GPIO_PIN_CNF_MCUSEL_POS          28u
+#define NRF_GPIO_PIN_CNF_MCUSEL_MASK         (7u << NRF_GPIO_PIN_CNF_MCUSEL_POS)
+#define NRF_GPIO_PIN_CNF_MCUSEL_PERIPHERAL   (3u << NRF_GPIO_PIN_CNF_MCUSEL_POS)
+#define NRF_OSCILLATORS_BASE                 0x50004000u
+#define NRF_OSCILLATORS_XOSC32KI_INTCAP      (NRF_OSCILLATORS_BASE + 0x6D0u)
+#define NRF_OSCILLATORS_XOSC32KI_INTCAP_C7PF 2u
 
 static bool eng_a_silicon(void)
 {
@@ -110,33 +129,54 @@ static bool wait_reg_set_bounded(uintptr_t reg, uint32_t spins)
 }
 
 /**
+ * Hand the LF crystal pins to the LFXO and select its load capacitors.
+ *
+ * Out of reset P0.00/P0.01 belong to the application core as GPIO, so
+ * the LFXO has no crystal until the (secure) application core routes
+ * them -- what Zephyr's app-core soc_early_init_hook() does, and
+ * nothing in eastra did.  With the pins unrouted the oscillator never
+ * starts: EVENTS_LFCLKSTARTED never comes, the wait in
+ * clocks_shared_init() parks the boot after a power cycle, and the
+ * network core -- which requests the same LFXO -- parks in its own
+ * pre-kernel clock init (z_main_thread all zeros, no console output,
+ * RPMsg never touched).  The routing survives a soft reset, which is
+ * how the board ever worked: a Zephyr image flashed just before left
+ * the pins routed for the J-Link reset that followed.
+ */
+static void lfxo_init(void)
+{
+	for (uintptr_t pin = 0; pin < 2u; pin++) {
+		uintptr_t cnf = NRF_P0_BASE + NRF_GPIO_PIN_CNF + 4u * pin;
+
+		sys_write32(cnf, (sys_read32(cnf) & ~NRF_GPIO_PIN_CNF_MCUSEL_MASK) |
+					 NRF_GPIO_PIN_CNF_MCUSEL_PERIPHERAL);
+	}
+	sys_write32(NRF_OSCILLATORS_XOSC32KI_INTCAP, NRF_OSCILLATORS_XOSC32KI_INTCAP_C7PF);
+}
+
+/**
  * Bring up the clocks the whole SoC shares.
  *
- * The LF and HF clock sources belong to the application core: the
- * network core's firmware (e.g. Zephyr's hci_ipc) requests its LFCLK
- * synthesized from this core's always-on HFCLK192M, which is only
- * granted while this core itself runs the SYNTH source, and the
- * radio needs the 32 MHz crystal enabled here.  Zephyr's application
- * core does the equivalent at boot before releasing the network core
- * -- without it the network core parks forever in its clock-start
- * spin loop (observed: z_main_thread never initialized).
+ * The LF and HF clock sources belong to the application core.  The
+ * network core's firmware (Zephyr's hci_ipc, SoftDevice and open-source
+ * LL builds alike) requests the same LFCLK source -- the LFXO,
+ * LFCLKSRC = 2 -- and the 32 MHz crystal for its radio, and needs them
+ * running before it boots: its clock driver waits for the LFCLK to come
+ * up and, with the crystal dead, parks in its pre-kernel clock init
+ * forever (observed: z_main_thread never initialized).  Zephyr's
+ * application core does the equivalent at boot before releasing the
+ * network core.
  */
 static void clocks_shared_init(void)
 {
-	/* LFCLK: run SYNTH, derived from the always-on HFCLK192M, so
-	 * it starts instantly and needs no 32 kHz crystal.
-	 *
-	 * The wait is bounded on purpose.  The LFCLK domain survives
-	 * SYSRESETREQ (a debugger reset, the J-Link flash recipe), and
-	 * a SYNTH that is already running from the previous image takes
-	 * TASKS_LFCLKSTART as a no-op: EVENTS_LFCLKSTARTED never comes,
-	 * and LFCLKSTAT keeps reading NotRunning in this CLOCK instance
-	 * either way (it only mirrors this instance's own actions -- an
-	 * RTC started meanwhile counts a true 32768 Hz).  Booting must
-	 * not park here in front of the console: past the deadline the
-	 * clock is up all the same.  A cold start answers within the
-	 * 192M ramp, far inside the budget. */
-	sys_write32(NRF_CLOCK_LFCLKSRC, NRF_CLOCK_LFCLKSRC_SYNTH);
+	/* LFCLK: the 32.768 kHz crystal (lfxo_init() just wired it up).
+	 * The wait is bounded: a crystal that already oscillates re-arms
+	 * the event within milliseconds, a cold one needs 0.1..1 s, and
+	 * past the budget boot goes on regardless -- the console must
+	 * come up even with a broken crystal.  The network core is
+	 * released much later, with the clock up either way. */
+	lfxo_init();
+	sys_write32(NRF_CLOCK_LFCLKSRC, NRF_CLOCK_LFCLKSRC_LFXO);
 	sys_write32(NRF_CLOCK_TASKS_LFCLKSTART, 1);
 	(void)wait_reg_set_bounded(NRF_CLOCK_EVENTS_LFCLKSTARTED, LFCLK_START_SPINS);
 
