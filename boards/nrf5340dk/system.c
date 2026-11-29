@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
-  * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 /**
@@ -54,6 +54,10 @@
 #define NRF_CLOCK_EVENTS_HFCLKSTARTED (NRF_CLOCK_BASE + 0x100u)
 #define NRF_CLOCK_EVENTS_LFCLKSTARTED (NRF_CLOCK_BASE + 0x104u)
 
+/** Polls allowed for EVENTS_LFCLKSTARTED: about 0.1 s at the 128 MHz
+ * HCLK clock_init() has selected by then (see clocks_shared_init()). */
+#define LFCLK_START_SPINS 1000000u
+
 /** SPU.EXTDOMAIN[0].PERM: bit 4 = SECATTR (network-core bus accesses
  * carry the Secure attribute, so it may reach the shared RAM). */
 #define NRF_SPU_EXTDOMAIN0_PERM    (NRF_SPU_BASE + 0x440u)
@@ -93,6 +97,19 @@ static void wait_reg_set(uintptr_t reg)
 }
 
 /**
+ * wait_reg_set() with a deadline: gives up after @p spins polls and
+ * returns false.  For an event that legitimately never arrives.
+ */
+static bool wait_reg_set_bounded(uintptr_t reg, uint32_t spins)
+{
+	while (sys_read32(reg) == 0u) {
+		if (spins-- == 0u)
+			return false;
+	}
+	return true;
+}
+
+/**
  * Bring up the clocks the whole SoC shares.
  *
  * The LF and HF clock sources belong to the application core: the
@@ -107,10 +124,21 @@ static void wait_reg_set(uintptr_t reg)
 static void clocks_shared_init(void)
 {
 	/* LFCLK: run SYNTH, derived from the always-on HFCLK192M, so
-	 * it starts instantly and needs no 32 kHz crystal. */
+	 * it starts instantly and needs no 32 kHz crystal.
+	 *
+	 * The wait is bounded on purpose.  The LFCLK domain survives
+	 * SYSRESETREQ (a debugger reset, the J-Link flash recipe), and
+	 * a SYNTH that is already running from the previous image takes
+	 * TASKS_LFCLKSTART as a no-op: EVENTS_LFCLKSTARTED never comes,
+	 * and LFCLKSTAT keeps reading NotRunning in this CLOCK instance
+	 * either way (it only mirrors this instance's own actions -- an
+	 * RTC started meanwhile counts a true 32768 Hz).  Booting must
+	 * not park here in front of the console: past the deadline the
+	 * clock is up all the same.  A cold start answers within the
+	 * 192M ramp, far inside the budget. */
 	sys_write32(NRF_CLOCK_LFCLKSRC, NRF_CLOCK_LFCLKSRC_SYNTH);
 	sys_write32(NRF_CLOCK_TASKS_LFCLKSTART, 1);
-	wait_reg_set(NRF_CLOCK_EVENTS_LFCLKSTARTED);
+	(void)wait_reg_set_bounded(NRF_CLOCK_EVENTS_LFCLKSTARTED, LFCLK_START_SPINS);
 
 	/* HFCLK64M/128M source: the 32 MHz crystal.  HCLK stays
 	 * 128 MHz; only the reference moves off the internal

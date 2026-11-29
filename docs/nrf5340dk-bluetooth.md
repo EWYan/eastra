@@ -335,6 +335,8 @@ order:
 | Net core halted by JLink does not resume | `g` before `qc` (or power-cycle FORCEOFF 1->0) |
 | App core "gone" after west flash | the flash tail reset the app core / `--recover` erased it -> reflash the app core |
 | Neither serial port outputs | JLink sessions suppress the CDC ports; exit JLink first, then re-open the port (and retrigger output) |
+| Console dead after a J-Link flash/reset: no banner, no `$ ` even for `help` (J-Link `halt` shows PC in `wait_reg_set` <- `clocks_shared_init`) | warm reset: the LFCLK SYNTH kept running from the previous image, `TASKS_LFCLKSTART` is a no-op and `EVENTS_LFCLKSTARTED` never comes (and `LFCLKSTAT` reads NotRunning either way -- an RTC started meanwhile counts a true 32768 Hz). `clocks_shared_init()` used to wait forever in front of the console; the wait is now bounded (~0.1 s). A power cycle recovers an old image |
+| J-Link flash prints `Device will be unsecured now` (InitTarget ~17 s) | an NCS image left AP-Protect on; J-Link erase-all + unlock before programming, then flashes normally -- nothing to do |
 
 ### 6.3 Dual-core memory contract (firmware on both sides must agree)
 
