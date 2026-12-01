@@ -9,6 +9,7 @@ menu "LVGL"
 
 config LVGL
 	bool "LVGL graphics library"
+	select INPUT
 	default n
 	help
 	  LVGL v9 with the eastra port (subsys/lvgl/lv_port.c):
@@ -39,6 +40,15 @@ config LVGL_DRAW_BUF_LINES
 	  FSMC SRAM (.ext_ram section) on boards that have one, so it
 	  costs no internal RAM; 40-80 lines balance flush frequency
 	  against tearing granularity.
+
+config LVGL_MAX_WIDTH
+	int "Maximum display width in pixels"
+	range 1 4096
+	default 800
+	depends on LVGL
+	help
+	  Sizes the partial RGB565 buffer. Set this to the physical
+	  panel width on boards without external SRAM.
 
 config LVGL_THREAD_STACK_SIZE
 	int "LVGL run thread stack in bytes"

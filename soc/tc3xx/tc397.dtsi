@@ -1,0 +1,16 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/ {
+	#address-cells = <1>;
+	#size-cells = <1>;
+	asclin0: serial@f0000600 {
+		compatible = "infineon,tc3xx-asclin";
+		reg = <0xf0000600 0x100>;
+		/* fPERPLL 320 MHz / ASCLINFDIV 2. */
+		clock-frequency = <160000000>;
+		current-speed = <115200>;
+		pinmux-reg = <0xf003ae10>;
+		tx-pin = <0>;
+		rx-pin = <1>;
+		status = "disabled";
+	};
+};

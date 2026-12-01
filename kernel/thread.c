@@ -76,10 +76,18 @@ struct eas_thread *eas_thread_create(struct eas_thread *storage, const char *nam
 	 * is skipped; heap-allocated storage is uninitialized and must
 	 * not be inspected at all. */
 	if (storage != NULL) {
+		unsigned int key = eas_enter_critical();
+
+		if (mlist_node_in(&t->state_node, &g_dead_list)) {
+			arch_thread_cleanup(t);
+			if (t->flags & EAS_THREAD_FLAG_HEAP_STACK)
+				eas_free(t->stack_base);
+		}
 		if (mlist_node_in_list(&t->state_node))
 			mlist_remove(&t->state_node);
 		if (mlist_node_in_list(&t->wait_node))
 			mlist_remove(&t->wait_node);
+		eas_exit_critical(key);
 	}
 
 	memset(t, 0, sizeof(*t));
@@ -111,12 +119,27 @@ struct eas_thread *eas_thread_create(struct eas_thread *storage, const char *nam
 
 	/* Build the initial stack frame (arch-specific). */
 	arch_stack_init(t, entry, arg);
+#ifdef CONFIG_ARCH_THREAD_CLEANUP
+	/* CSA exhaustion is a recoverable create failure, not a ready thread
+	 * with an invalid context. The arch port leaves sp NULL on failure. */
+	if (t->sp == NULL) {
+		if (heap_stack)
+			eas_free(stack);
+		if (heap_tcb)
+			eas_free(t);
+		return NULL;
+	}
+#endif
 
 	/* Preemption point: ksched_add_to_ready() returns true when the new
 	 * thread outranks the current one -- yield so it runs immediately.
 	 * Skipped during early boot (returns false when no thread is
 	 * running). */
-	if (ksched_add_to_ready(t))
+	unsigned int ready_key = eas_enter_critical();
+	bool switch_required = ksched_add_to_ready(t);
+
+	eas_exit_critical(ready_key);
+	if (switch_required)
 		eas_sched_yield();
 
 	return t;
@@ -251,6 +274,7 @@ static bool thread_release_mutexes(struct eas_thread *thread)
  * the caller's business).  Stack first: the flags live in the TCB. */
 static void thread_free(struct eas_thread *thread)
 {
+	arch_thread_cleanup(thread);
 	if (thread->flags & EAS_THREAD_FLAG_HEAP_STACK)
 		eas_free(thread->stack_base);
 	if (thread->flags & EAS_THREAD_FLAG_HEAP_TCB)
@@ -261,6 +285,7 @@ void kthread_reap(void)
 {
 	struct mlist_node *pos;
 	struct mlist_node *tmp;
+	unsigned int key = eas_enter_critical();
 
 	mlist_for_each_safe(&g_dead_list, pos, tmp) {
 		struct eas_thread *thread = mlist_entry(pos, struct eas_thread, state_node);
@@ -268,6 +293,7 @@ void kthread_reap(void)
 		mlist_remove(&thread->state_node);
 		thread_free(thread);
 	}
+	eas_exit_critical(key);
 }
 
 void eas_thread_exit(void *retval)

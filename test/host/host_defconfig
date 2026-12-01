@@ -14,3 +14,10 @@
 
 # Heap allocator
 CONFIG_HEAP_STATS=y
+
+# arch_stub switches TCB pointers without executing thread entries. A real
+# workqueue thread therefore cannot run its initial semaphore wait here and
+# would remain permanently ready, interfering with scheduler/IPC fixtures.
+# These unit tests exercise the kernel directly; workqueue execution needs
+# the target tests and a real context-switch implementation.
+CONFIG_WORKQUEUE=n

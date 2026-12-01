@@ -93,6 +93,17 @@ void arch_syscall_start(struct eas_thread *thread);
  */
 void arch_stack_init(struct eas_thread *thread, void (*entry)(void *arg), void *arg);
 
+/* Called only after the thread is dormant, before its TCB/stack is reused
+ * or freed. TriCore uses this to release the saved hardware CSA chain. */
+#ifdef CONFIG_ARCH_THREAD_CLEANUP
+void arch_thread_cleanup(struct eas_thread *thread);
+#else
+static inline void arch_thread_cleanup(struct eas_thread *thread)
+{
+	(void)thread;
+}
+#endif
+
 /* ---- Interrupt / critical-section control -------------------------------*/
 
 /**

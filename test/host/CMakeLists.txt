@@ -97,11 +97,8 @@ add_test(NAME test_string COMMAND test_string)
 # --- test_heap --------------------------------------------------------------
 add_executable(test_heap
     ${CMAKE_CURRENT_SOURCE_DIR}/test_heap.c
-    ${EAS_ROOT}/lib/heap/heap_init.c
-    ${EAS_ROOT}/lib/heap/heap_malloc.c
-    ${EAS_ROOT}/lib/heap/heap_free.c
-    ${EAS_ROOT}/lib/heap/heap_extra.c
-    ${EAS_ROOT}/lib/heap/heap_info.c
+    ${EAS_ROOT}/lib/heap/heap.c
+    ${EAS_ROOT}/lib/heap/tlsf.c
 )
 add_test(NAME test_heap COMMAND test_heap)
 
@@ -138,11 +135,8 @@ add_executable(test_thread
     ${EAS_ROOT}/test/host/arch_stub.c
     ${EAS_ROOT}/kernel/sem.c
     ${EAS_ROOT}/kernel/mutex.c
-    ${EAS_ROOT}/lib/heap/heap_init.c
-    ${EAS_ROOT}/lib/heap/heap_malloc.c
-    ${EAS_ROOT}/lib/heap/heap_free.c
-    ${EAS_ROOT}/lib/heap/heap_extra.c
-    ${EAS_ROOT}/lib/heap/heap_info.c
+    ${EAS_ROOT}/lib/heap/heap.c
+    ${EAS_ROOT}/lib/heap/tlsf.c
 )
 add_test(NAME test_thread COMMAND test_thread)
 
@@ -158,11 +152,8 @@ add_executable(test_sem
     ${EAS_ROOT}/kernel/irq.c
     ${EAS_ROOT}/test/host/arch_stub.c
     ${EAS_ROOT}/kernel/sem.c
-    ${EAS_ROOT}/lib/heap/heap_init.c
-    ${EAS_ROOT}/lib/heap/heap_malloc.c
-    ${EAS_ROOT}/lib/heap/heap_free.c
-    ${EAS_ROOT}/lib/heap/heap_extra.c
-    ${EAS_ROOT}/lib/heap/heap_info.c
+    ${EAS_ROOT}/lib/heap/heap.c
+    ${EAS_ROOT}/lib/heap/tlsf.c
 )
 add_test(NAME test_sem COMMAND test_sem)
 
@@ -179,11 +170,8 @@ add_executable(test_mutex
     ${EAS_ROOT}/test/host/arch_stub.c
     ${EAS_ROOT}/kernel/sem.c
     ${EAS_ROOT}/kernel/mutex.c
-    ${EAS_ROOT}/lib/heap/heap_init.c
-    ${EAS_ROOT}/lib/heap/heap_malloc.c
-    ${EAS_ROOT}/lib/heap/heap_free.c
-    ${EAS_ROOT}/lib/heap/heap_extra.c
-    ${EAS_ROOT}/lib/heap/heap_info.c
+    ${EAS_ROOT}/lib/heap/heap.c
+    ${EAS_ROOT}/lib/heap/tlsf.c
 )
 add_test(NAME test_mutex COMMAND test_mutex)
 
@@ -201,11 +189,8 @@ add_executable(test_event
     ${EAS_ROOT}/kernel/sem.c
     ${EAS_ROOT}/kernel/mutex.c
     ${EAS_ROOT}/kernel/event.c
-    ${EAS_ROOT}/lib/heap/heap_init.c
-    ${EAS_ROOT}/lib/heap/heap_malloc.c
-    ${EAS_ROOT}/lib/heap/heap_free.c
-    ${EAS_ROOT}/lib/heap/heap_extra.c
-    ${EAS_ROOT}/lib/heap/heap_info.c
+    ${EAS_ROOT}/lib/heap/heap.c
+    ${EAS_ROOT}/lib/heap/tlsf.c
 )
 add_test(NAME test_event COMMAND test_event)
 
@@ -222,16 +207,17 @@ add_executable(test_msgq
     ${EAS_ROOT}/test/host/arch_stub.c
     ${EAS_ROOT}/kernel/sem.c
     ${EAS_ROOT}/kernel/msgq.c
-    ${EAS_ROOT}/lib/heap/heap_init.c
-    ${EAS_ROOT}/lib/heap/heap_malloc.c
-    ${EAS_ROOT}/lib/heap/heap_free.c
-    ${EAS_ROOT}/lib/heap/heap_extra.c
-    ${EAS_ROOT}/lib/heap/heap_info.c
+    ${EAS_ROOT}/lib/heap/heap.c
+    ${EAS_ROOT}/lib/heap/tlsf.c
 )
 add_test(NAME test_msgq COMMAND test_msgq)
 
 # Ensure the Kconfig-generated autoconf.h is built before any test
 # target compiles (the kernel/heap sources include <eas/config.h>).
+foreach(_t test_sem test_msgq)
+    target_sources(${_t} PRIVATE ${EAS_ROOT}/kernel/mutex.c)
+endforeach()
+
 foreach(_t test_string test_heap test_ringbuf test_mlist test_dlist
              test_slist test_thread test_sem test_mutex test_event
              test_msgq)

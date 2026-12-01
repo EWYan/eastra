@@ -15,8 +15,8 @@
  *   - lv_tick_get via the kernel monotonic clock, lv_delay via
  *     eas_thread_sleep
  *   - display flush over the display API (window + RGB565 push)
- *     with the partial-mode draw buffer in the external FSMC SRAM
- *     (.ext_ram section: 1 MiB behind NE3, zero internal RAM cost)
+ *     with the partial-mode draw buffer in external SRAM when available,
+ *     otherwise in the board's internal RAM
  *   - pointer indev fed from the input event bus
  *
  * Concurrency model: exactly one thread calls into LVGL (the one
@@ -31,6 +31,7 @@
 #include <stdint.h>
 
 #include <eas/config.h>
+#include <eas/kernel.h>
 #include <eas/device.h>
 #include <eas/drivers/display.h>
 #include <eas/heap.h>
@@ -49,18 +50,16 @@ EAS_LOG_REGISTER(lvgl, CONFIG_LVGL_LOG_LEVEL);
 
 /* ---------------- draw buffer --------------------------------------- */
 
-/* .ext_ram: NOLOAD section in the external FSMC SRAM (lscript.ld),
- * sized for a panel up to this width; wider panels are rejected
- * at port start. */
-#define LVGL_PORT_MAX_WIDTH 800u
+/* EAS_EXT_RAM selects external SRAM when the board provides it, otherwise
+ * internal BSS. Wider panels are rejected at port start. */
+#define LVGL_PORT_MAX_WIDTH CONFIG_LVGL_MAX_WIDTH
 
 static uint16_t lvgl_draw_buf[LVGL_PORT_MAX_WIDTH * CONFIG_LVGL_DRAW_BUF_LINES] EAS_EXT_RAM;
 
-/* ---------------- LVGL heap (external SRAM) -------------------------- */
+/* ---------------- LVGL private heap ---------------------------------- */
 
-/* Widgets, styles and draw contexts exhaust the kernel's CCM heap;
- * LVGL gets a private arena in the 1 MiB external FSMC SRAM
- * instead (.ext_ram, NOLOAD).  Single-threaded by construction:
+/* Widgets, styles and draw contexts use a private arena, placed in
+ * external SRAM when the board provides it. Single-threaded by construction:
  * every lv_malloc* call comes from the LVGL thread below, so the
  * lock-free eas_heap_* multi-instance API fits without a guard. */
 static uint8_t lvgl_heap_arena[CONFIG_LVGL_HEAP_SIZE] EAS_EXT_RAM;
@@ -106,11 +105,16 @@ void lv_mem_init(void)
 void lv_mem_deinit(void)
 {}
 
+lv_result_t lv_mem_test_core(void)
+{
+	return eas_heap_validate(&lvgl_heap) ? LV_RESULT_OK : LV_RESULT_INVALID;
+}
+
 /* ---------------- tick / delay callbacks ----------------------------- */
 
 static uint32_t lvgl_tick_cb(void)
 {
-	return (uint32_t)eas_tick_get();
+	return (uint32_t)((uint64_t)eas_tick_get() * 1000u / CONFIG_TICKS_PER_SEC);
 }
 
 static void lvgl_delay_cb(uint32_t ms)
@@ -124,7 +128,7 @@ struct lvgl_port {
 	const struct device *display;
 	const struct device *touch;
 	lvgl_ui_fn ui;
-	struct eas_thread *thread;
+	volatile bool started;
 
 	/* Touch snapshot, written by the input listener (workqueue
 	 * context) and read by the indev callback (LVGL thread). */
@@ -203,10 +207,16 @@ static void lvgl_thread_entry(void *arg)
 
 	if (display_get_info(p->display, &info) != 0) {
 		EAS_LOG_ERR(lvgl, "display get_info failed");
-		return;
+		goto failed;
 	}
 
 	lv_display_t *disp = lv_display_create(info.width, info.height);
+
+	if (disp == NULL) {
+		EAS_LOG_ERR(lvgl, "display allocation failed");
+		goto failed;
+	}
+	lv_display_set_color_format(disp, LV_COLOR_FORMAT_RGB565);
 
 	lv_display_set_flush_cb(disp, lvgl_flush_cb);
 	lv_display_set_user_data(disp, p);
@@ -215,6 +225,11 @@ static void lvgl_thread_entry(void *arg)
 
 	if (p->touch != NULL) {
 		lv_indev_t *indev = lv_indev_create();
+
+		if (indev == NULL) {
+			EAS_LOG_ERR(lvgl, "input allocation failed");
+			goto failed;
+		}
 
 		lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
 		lv_indev_set_read_cb(indev, lvgl_indev_read_cb);
@@ -233,6 +248,9 @@ static void lvgl_thread_entry(void *arg)
 		lv_timer_handler();
 		eas_thread_sleep(CONFIG_LVGL_REFRESH_SLEEP_MS);
 	}
+failed:
+	lv_deinit();
+	p->started = false;
 }
 
 /* ---------------- start ---------------------------------------------- */
@@ -241,27 +259,29 @@ int lvgl_port_start(const struct device *display, const struct device *touch, lv
 {
 	if (display == NULL)
 		return -EINVAL;
-	if (port.thread != NULL)
-		return -EALREADY;
 	struct display_info info;
 
 	if (display_get_info(display, &info) != 0)
 		return -ENODEV;
-	if (info.width > LVGL_PORT_MAX_WIDTH)
+	if (info.width == 0 || info.height == 0 || info.width > LVGL_PORT_MAX_WIDTH)
 		return -EINVAL;
 
+	unsigned int key = eas_enter_critical();
+
+	if (port.started) {
+		eas_exit_critical(key);
+		return -EALREADY;
+	}
+	/* Reserve before create: a higher-priority worker may run and fail
+	 * before eas_thread_create returns. Never retain a reaped TCB pointer. */
+	port.started = true;
 	port.display = display;
 	port.touch = touch;
 	port.ui = ui;
-	void *stack = eas_malloc(CONFIG_LVGL_THREAD_STACK_SIZE);
-
-	if (stack == NULL)
-		return -ENOMEM;
-
-	port.thread = eas_thread_create(NULL, "lvgl", CONFIG_LVGL_THREAD_PRIO, stack,
-					CONFIG_LVGL_THREAD_STACK_SIZE, lvgl_thread_entry, &port);
-	if (port.thread == NULL) {
-		eas_free(stack);
+	eas_exit_critical(key);
+	if (eas_thread_create(NULL, "lvgl", CONFIG_LVGL_THREAD_PRIO, NULL,
+			      CONFIG_LVGL_THREAD_STACK_SIZE, lvgl_thread_entry, &port) == NULL) {
+		port.started = false;
 		return -ENOMEM;
 	}
 	return 0;
@@ -269,5 +289,5 @@ int lvgl_port_start(const struct device *display, const struct device *touch, lv
 
 bool lvgl_port_running(void)
 {
-	return port.thread != NULL;
+	return port.started;
 }
