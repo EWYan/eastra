@@ -38,7 +38,8 @@ so that `scripts/export_eastra_patch.py` can produce a reviewable patch.
 | `test/target/kernel_test/test_tricore.c` | CSA reclamation and interrupt-preemption checks |
 
 The reset path initializes a 64-byte-aligned CSA free list before the first
-CALL, clears PCXI and installs BTV/BIV with CPU ENDINIT temporarily released.
+CALL, clears PCXI and installs ISP/BTV/BIV with CPU ENDINIT temporarily released.
+The ISP write is protected on warm entry as well as during initial startup.
 The vector tables have linker assertions for their alignment-dependent sizes.
 Thread `sp` stores an encoded lower-context PCXI, not an ordinary stack pointer.
 Each initial context has one lower and one upper CSA; SYSCALL and STM interrupts
@@ -56,7 +57,11 @@ reuse of an exited static TCB. Creation fails if an initial CSA pair cannot be
 allocated. The boot context is released only after the first thread has started.
 
 The clock setup follows the reference branch: 20 MHz crystal, 300 MHz CPU,
-100 MHz STM/SPB and 160 MHz ASCLIN fast clock. UART is 115200 8N1. Linker output
+100 MHz STM/SPB and 160 MHz ASCLIN fast clock. Reuse requires matching stable
+oscillator, SYS/PER PLL and CCU fields, including CPU0's divider; PLL lock alone
+does not prove the frequency. Mismatched inherited clocks first switch to the
+backup source before PLL power-down, reconfiguration and staged frequency ramp.
+UART is 115200 8N1. Linker output
 starts at uncached PFlash address `0xa0000000`; CPU0 uses 240 KiB DSRAM at
 `0xd0000000`. The pool reserves 512 CSA records (32 KiB) by default. Eight
 records remain behind LCX for the context-depletion trap path.
@@ -130,7 +135,9 @@ Performed in this workspace:
 - Manifest resolution to the external LVGL source path.
 - Target compilation/linking using TriCore GCC 11.3.1; first-party code uses
   `-Wall -Wextra -Werror`. Pristine third-party LVGL retains its existing `-w`.
-- All 11 host unit tests passed using MinGW GCC 11.2.0 and CTest. The host
+- All 12 host unit tests passed using MinGW GCC 11.2.0 and CTest, including
+  LVGL raw-tick/millisecond wrap, fractional conversion and restart coverage.
+  The host
   suite's stale heap source list and missing mutex dependencies were repaired.
   Host fixtures disable the workqueue because their architecture stub changes
   TCB pointers without running thread entries; an idle worker could never
@@ -138,12 +145,19 @@ Performed in this workspace:
   its target tests, which still require hardware execution.
 - ELF32/TC1.6.2 entry `_boot` at `0xa0000000`, vector sizes/alignment, 512 CSA
   records, data/BSS boundaries, load ranges and remaining heap verified.
-  Disassembly confirms SVLCX precedes D4 use in IRQ/SYSCALL vectors. Explicit
+  Disassembly confirms ISP/BTV/BIV writes fall inside the CPU ENDINIT window,
+  CSA initialization precedes the first CALL, and SVLCX precedes D4 use in
+  IRQ/SYSCALL vectors. Explicit
   ELF program headers keep every programmed byte within PFlash.
 - Both Intel HEX files have valid checksums, match their ELF section contents
   and contain no UCB/BMHD addresses. See `validation/image-checks.json` for hashes.
 - Build-helper execution, patch whitespace checks and application to the
   original eastra snapshot with byte-for-byte comparison of changed/new files.
+- A host MMIO model exercises the production clock functions in 23 scenarios,
+  including cold reset, correct configuration with self-cleared RESLD, inherited
+  200 MHz, mismatched PLL/CCU parameters and timeout handling. Restoring the old
+  reuse predicate fails the 200 MHz regression. This does not validate hardware
+  timing or replace board execution.
 
 | Image | PFlash span (including alignment) | Static RAM incl. CSA/ISR stack | Kernel heap region |
 | --- | ---: | ---: | ---: |
@@ -153,12 +167,13 @@ Performed in this workspace:
 The heap figures are linker-reserved capacity, not runtime free-heap measurements.
 User authorization on 2026-12-01 explicitly permitted builds and tests despite
 the repository's default AGENTS.md restriction. Logs and machine-readable
-results are retained under `validation/`. No flash operation or commit was made.
+results are retained under `validation/`. No flash operation was performed.
 
 Not performed: hardware execution, reset/boot and visual display verification.
-No serial ports were enumerated on this host. A complete style pass is also
-unavailable: installed clang-format 12 rejects this repository's newer style
-configuration, and cmakelint is absent. No passing formatter result is claimed.
+No serial ports were enumerated on this host. clang-format 18.1.8 and cmakelint
+1.4.3 pass for the C/header/CMake files changed by the review fixes. The full-tree
+check also found formatting failures in unchanged files (including earlier port
+files); all 105 CMake files pass. Unrelated formatting was not changed.
 
 Before accepting the port:
 
@@ -180,4 +195,8 @@ Before accepting the port:
 The demo uses 64 KiB of LVGL heap, a 6400-byte draw buffer (320x10xRGB565),
 an 8 KiB LVGL stack and an independent main-thread LED heartbeat. It avoids
 assuming the external FSMC SRAM of eastra's STM32 board. Shared LVGL code now
-converts kernel ticks to milliseconds and explicitly selects RGB565.
+converts kernel ticks to milliseconds and explicitly selects RGB565. The clock
+accumulates unsigned tick deltas and retains the fractional remainder, so raw
+tick wrap remains continuous at non-1000 Hz frequencies and frequent reads do
+not lose time. Each LVGL start resets the time origin; the single LVGL thread
+must read the clock at least once per complete 32-bit kernel tick cycle.

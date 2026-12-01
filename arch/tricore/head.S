@@ -23,13 +23,13 @@ _boot:
 	movh.a  %a10, hi:__tricore_boot_stack_end
 	lea     %a10, [%a10]lo:__tricore_boot_stack_end
 
+	/* ISP, BTV and BIV are CPU ENDINIT protected, including on warm entry. */
+	jl      tc_cpu_endinit_disable
+
 	movh    %d2, hi:__tricore_boot_stack_end
 	addi    %d2, %d2, lo:__tricore_boot_stack_end
 	mtcr    0xFE28, %d2
 	isync
-
-	/* BTV and BIV are CPU ENDINIT protected on TC3xx. */
-	jl      tc_cpu_endinit_disable
 
 	movh    %d2, hi:__TRAPTAB_CPU0
 	addi    %d2, %d2, lo:__TRAPTAB_CPU0

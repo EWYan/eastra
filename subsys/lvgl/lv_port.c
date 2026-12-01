@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2026 Chengdong Wang <wangcd91@gmail.com>
-  * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 /**
@@ -42,6 +42,7 @@
 #include <eas/clock.h>
 
 #include "port.h"
+#include "tick_clock.h"
 #include "lvgl.h"
 #include <eas/log.h>
 #include <eas/compiler.h>
@@ -112,9 +113,11 @@ lv_result_t lv_mem_test_core(void)
 
 /* ---------------- tick / delay callbacks ----------------------------- */
 
+static struct eas_lvgl_tick_clock tick_clock;
+
 static uint32_t lvgl_tick_cb(void)
 {
-	return (uint32_t)((uint64_t)eas_tick_get() * 1000u / CONFIG_TICKS_PER_SEC);
+	return eas_lvgl_tick_update(&tick_clock, eas_tick_get(), CONFIG_TICKS_PER_SEC);
 }
 
 static void lvgl_delay_cb(uint32_t ms)
@@ -199,6 +202,9 @@ static void lvgl_thread_entry(void *arg)
 	eas_heap_init(&lvgl_heap);
 	eas_heap_add_region(&lvgl_heap, lvgl_heap_arena, sizeof(lvgl_heap_arena));
 
+	/* Each start (including retry after failed initialization) begins a
+	 * fresh LVGL time origin with no fractional remainder from the prior run. */
+	eas_lvgl_tick_reset(&tick_clock, eas_tick_get());
 	lv_init();
 	lv_tick_set_cb(lvgl_tick_cb);
 	lv_delay_set_cb(lvgl_delay_cb);

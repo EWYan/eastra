@@ -212,6 +212,11 @@ add_executable(test_msgq
 )
 add_test(NAME test_msgq COMMAND test_msgq)
 
+# --- test_lvgl_tick ---------------------------------------------------------
+add_executable(test_lvgl_tick ${CMAKE_CURRENT_SOURCE_DIR}/test_lvgl_tick.c)
+target_include_directories(test_lvgl_tick PRIVATE ${EAS_ROOT}/subsys/lvgl)
+add_test(NAME test_lvgl_tick COMMAND test_lvgl_tick)
+
 # Ensure the Kconfig-generated autoconf.h is built before any test
 # target compiles (the kernel/heap sources include <eas/config.h>).
 foreach(_t test_sem test_msgq)
@@ -220,6 +225,6 @@ endforeach()
 
 foreach(_t test_string test_heap test_ringbuf test_mlist test_dlist
              test_slist test_thread test_sem test_mutex test_event
-             test_msgq)
+             test_msgq test_lvgl_tick)
     add_dependencies(${_t} eas_host_kconfig)
 endforeach()
