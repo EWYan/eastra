@@ -1,8 +1,8 @@
 # TC397 / TriCore port and LVGL demo
 
 This port targets CPU0 of the Infineon KIT_A2G_TC397_5V_TFT (TriCore
-TC1.6.2). Both the LVGL and kernel-test images have been cross-built and
-statically inspected. Board execution and display validation remain pending.
+TC1.6.2). The LVGL and kernel-test images have run on the kit through TRACE32.
+Cold power-on and visual inspection of the LCD remain pending.
 Other TC3xx derivatives need their own
 memory map, clock setup and board wiring.
 
@@ -57,7 +57,7 @@ reuse of an exited static TCB. Creation fails if an initial CSA pair cannot be
 allocated. The boot context is released only after the first thread has started.
 
 The clock setup follows the reference branch: 20 MHz crystal, 300 MHz CPU,
-100 MHz STM/SPB and 160 MHz ASCLIN fast clock. Reuse requires matching stable
+100 MHz STM/SPB and 100 MHz ASCLIN fast clock. Reuse requires matching stable
 oscillator, SYS/PER PLL and CCU fields, including CPU0's divider; PLL lock alone
 does not prove the frequency. Mismatched inherited clocks first switch to the
 backup source before PLL power-down, reconfiguration and staged frequency ramp.
@@ -167,15 +167,21 @@ Performed in this workspace:
 The heap figures are linker-reserved capacity, not runtime free-heap measurements.
 User authorization on 2026-12-01 explicitly permitted builds and tests despite
 the repository's default AGENTS.md restriction. Logs and machine-readable
-results are retained under `validation/`. No flash operation was performed.
+results from that host run are retained under `validation/`.
 
-Not performed: hardware execution, reset/boot and visual display verification.
-No serial ports were enumerated on this host. clang-format 18.1.8 and cmakelint
+The initial host run had no serial ports. clang-format 18.1.8 and cmakelint
 1.4.3 pass for the C/header/CMake files changed by the review fixes. The full-tree
 check also found formatting failures in unchanged files (including earlier port
 files); all 105 CMake files pass. Unrelated formatting was not changed.
 
-Before accepting the port:
+On 2026-12-02, the kit passed `test_tricore` and `test_kernel` at 115200 8N1.
+The CSA free count returned to 485 after the reuse and deletion tests. On the
+LVGL image, CPU0 read STM0 TIM0 at `0xf0001010`, reached the pixel-write
+callback, and returned success for a 3200-pixel transfer. Over 24 seconds the
+kernel tick rate measured 999.8 Hz, the uptime label advanced to 24 seconds,
+and P13.0 changed state 48 times. All 226648 ELF load bytes matched PFlash.
+
+To repeat the board checks:
 
 1. Load the ELF through the board's normal debugger setup, starting at `_boot`
    so CSA and C runtime initialization are exercised. A reset-only boot also

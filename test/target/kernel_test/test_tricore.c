@@ -3,6 +3,7 @@
 #include <eas/shell.h>
 #include <eas/sys/printk.h>
 #include <eas/thread.h>
+#include "tc3xx_soc.h"
 #include "tricore.h"
 
 static struct eas_thread worker;
@@ -41,16 +42,16 @@ static void wake_worker(void *arg)
 static bool preemption_check(int priority)
 {
 	completed = 0;
-	if (eas_thread_create(&worker, "tc_wake", priority, worker_stack,
-			      sizeof(worker_stack), wake_worker, NULL) == NULL)
+	if (eas_thread_create(&worker, "tc_wake", priority, worker_stack, sizeof(worker_stack),
+			      wake_worker, NULL) == NULL)
 		return false;
 	register uint32_t upper __asm__("d8") = 0x12345678;
 	register uint32_t lower __asm__("d4") = 0x87654321;
-	uint32_t start = tc_read32(0xf0000010u);
+	uint32_t start = tc_read32(TC3XX_STM0_TIM0);
 
 	/* No yield or sleep: only STM interrupt preemption can run the worker.
 	 * Keep both CSA register classes live throughout the spin. */
-	while (completed == 0 && tc_read32(0xf0000010u) - start < CONFIG_TC3XX_STM_HZ / 10) {
+	while (completed == 0 && tc_read32(TC3XX_STM0_TIM0) - start < CONFIG_TC3XX_STM_HZ / 10) {
 		__asm__ volatile("" : "+d"(upper), "+d"(lower));
 	}
 	__asm__ volatile("" : "+d"(upper), "+d"(lower));

@@ -114,6 +114,7 @@ if(EAS_DTC_PROGRAM AND EXISTS ${EAS_BOARD_DTS} AND EAS_DT_TEMPLATES)
                 ${EAS_DT_TEMPLATE_ROOTS}
         COMMAND ${CMAKE_COMMAND} -E touch ${EAS_DT_STAMP}
         DEPENDS ${EAS_BOARD_DTS} ${EAS_DT_TEMPLATES} ${EAS_DT_SCRIPT}
+        DEPFILE ${EAS_DT_DEPFILE}
         COMMENT "DT: generating driver configuration from board.dts"
     )
     add_custom_target(eas_dt_stamp
