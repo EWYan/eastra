@@ -39,7 +39,7 @@ set(EAS_DT_DTB ${CMAKE_BINARY_DIR}/board.dtb)
 # self-declaring templates (*.dt.jinja2) under drivers/ and subsys/;
 # the in-template {% set %} declarations carry compatible / output /
 # prefix / declares (see gen_dt.py).
-file(GLOB_RECURSE EAS_DT_TEMPLATES
+file(GLOB_RECURSE EAS_DT_TEMPLATES CONFIGURE_DEPENDS
      ${EAS_ROOT}/drivers/*/*.dt.jinja2
      ${EAS_ROOT}/subsys/*/*.dt.jinja2)
 set(EAS_DT_TEMPLATE_ROOTS ${EAS_ROOT}/drivers ${EAS_ROOT}/subsys)
@@ -68,10 +68,22 @@ if(EAS_DTC_PROGRAM AND EXISTS ${EAS_BOARD_DTS} AND EAS_DT_TEMPLATES)
     set(EAS_DT_FILES_CMAKE ${CMAKE_BINARY_DIR}/eas_dt_files.cmake)
     set(EAS_DT_HEADER ${EAS_DT_INCLUDE_DIR}/dt_devices.h)
 
-    # First-configure bootstrap (mirroring kconfig.cmake's first-run
-    # execute_process): run the pipeline once so eas_dt_files.cmake
-    # exists before the outputs are referenced below.
-    if(NOT EXISTS ${EAS_DT_FILES_CMAKE})
+    # A change of compatible or template can add a source to eas_dt. Refresh
+    # the source list before planning the build, including in existing trees.
+    set(_dt_graph_inputs ${EAS_BOARD_DTS} ${EAS_DT_SCRIPT} ${EAS_DT_TEMPLATES})
+    if(SOC)
+        file(GLOB_RECURSE _dt_soc_includes CONFIGURE_DEPENDS ${EAS_ROOT}/soc/${SOC}/*.dtsi)
+        list(APPEND _dt_graph_inputs ${_dt_soc_includes})
+    endif()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_dt_graph_inputs})
+    set(_dt_refresh FALSE)
+    foreach(_input IN LISTS _dt_graph_inputs)
+        if("${_input}" IS_NEWER_THAN "${EAS_DT_FILES_CMAKE}")
+            set(_dt_refresh TRUE)
+            break()
+        endif()
+    endforeach()
+    if(_dt_refresh OR NOT _dt_graph_inputs STREQUAL EAS_DT_PREVIOUS_INPUTS)
         execute_process(
             COMMAND ${CMAKE_C_COMPILER} -E -P -x assembler-with-cpp
                     -I ${EAS_BOARD_DIR} -I ${EAS_ROOT}/boards -I ${EAS_ROOT}/soc
@@ -97,6 +109,8 @@ if(EAS_DTC_PROGRAM AND EXISTS ${EAS_BOARD_DTS} AND EAS_DT_TEMPLATES)
         if(NOT (_dt_pp_rc EQUAL 0 AND _dt_dtc_rc EQUAL 0 AND _dt_gen_rc EQUAL 0))
             message(FATAL_ERROR "device-tree generation failed")
         endif()
+        set(EAS_DT_PREVIOUS_INPUTS "${_dt_graph_inputs}" CACHE INTERNAL
+            "DT inputs used to generate the configured source list")
     endif()
     include(${EAS_DT_FILES_CMAKE})
 

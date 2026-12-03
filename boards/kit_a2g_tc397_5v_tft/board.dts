@@ -23,3 +23,16 @@
 };
 
 &asclin0 { status = "okay"; };
+
+&qspi2 {
+	status = "okay";
+	/* Port, pin, output alternate (MISO: MRST input select), pad driver. */
+	sclk-pin = <15 8 3 2>;
+	mosi-pin = <15 6 3 3>;
+	miso-pin = <15 7 1 3>;
+	pmic: pmic@1 {
+		compatible = "infineon,tlf35584";
+		reg = <1>; /* SLSO1 */
+		cs-pin = <14 2 3 0>;
+	};
+};

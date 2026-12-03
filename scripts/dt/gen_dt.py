@@ -114,6 +114,9 @@ Template context (what the template sees):
     interrupts  list of interrupt numbers (parent cells resolved)
     props       dict of all other properties, values already typed:
                 int, str, or list of ints
+    parent      enclosing node's context, or None for the root; includes
+                its reg and props so bus children can inherit wiring.
+                Parent contexts do not populate their children lists.
     children    list of child nodes (status="okay" only), each with
                 the same shape (name/label/props/...), recursively.
                 Lets a driver node group per-entry tuples as child
@@ -277,10 +280,13 @@ def parse_dtb(path):
     return root
 
 
-def walk(node):
+def walk_enabled(node):
+    status = node.props.get("status")
+    if status is not None and status.str != "okay":
+        return
     yield node
     for child in node.children:
-        yield from walk(child)
+        yield from walk_enabled(child)
 
 
 # Address / interrupt cell resolution ---------------------------------------
@@ -698,10 +704,10 @@ def main():
 
     # Index nodes by compatible string; keep status="okay" only.
     compat_map = {}  # compatible -> [node, ...]
-    for node in walk(root):
-        status = node.props.get("status")
-        if status is not None and status.str != "okay":
-            continue
+    parent_of = {}
+    for node in walk_enabled(root):
+        for child in node.children:
+            parent_of[id(child)] = node
         cp = node.props.get("compatible")
         if cp is None:
             continue
@@ -743,7 +749,6 @@ def main():
 
         # Build the render context: plain dicts/lists for the template.
         ctx_nodes = []
-        parent_of = {id(c): p for p in walk(root) for c in p.children}
 
         def ctx_of(node, unit):
             return {
@@ -777,6 +782,8 @@ def main():
 
         for unit, node in enumerate(nodes):
             ctx = ctx_of(node, unit)
+            parent = parent_of.get(id(node))
+            ctx["parent"] = ctx_of(parent, None) if parent is not None else None
             ctx["children"] = ctx_children(node)
             ctx["node_id"] = id(node)
             resolve_phandle_props(ctx, phandle_props, symbol_map, root)

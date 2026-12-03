@@ -1,0 +1,27 @@
+{# SPDX-License-Identifier: Apache-2.0 #}
+{% set compatible = ["infineon,tlf35584"] %}
+{% set required = ["reg", "cs-pin", "parent.reg", "parent.props.sclk-pin",
+                   "parent.props.mosi-pin", "parent.props.miso-pin"] %}
+{% set declares = "const struct tc3xx_tlf35584_config" %}
+#include "tc3xx_tlf35584.h"
+
+{% for n in nodes %}
+{% if n.parent.compatible != "infineon,tc3xx-qspi" or n.parent.reg | length != 1 %}
+#error "{{ n.name }} requires a TC3xx QSPI parent with one register range"
+{% endif %}
+{% if n.reg | length != 1 or n.reg[0].addr > 15 %}
+#error "{{ n.name }} requires one QSPI chip select (0..15)"
+{% endif %}
+const struct tc3xx_tlf35584_config {{ prefix }}_{{ n.unit }} = {
+    .base = {{ n.parent.reg[0].addr | hex }},
+    .chip_select = {{ n.reg[0].addr }},
+{% for signal in ["sclk", "mosi", "miso", "cs"] %}
+{% set pin = (n.props if signal == "cs" else n.parent.props)[signal ~ "-pin"] %}
+{% if pin is not sequence or pin is string or pin | length != 4 or pin[0] > 40 or pin[1] > 15 or pin[2] > 7 or pin[3] > 15 %}
+#error "{{ n.name }}: invalid {{ signal }}-pin (expected port, pin, select, pad)"
+{% else %}
+    .{{ signal }} = { {{ pin | join(", ") }} },
+{% endif %}
+{% endfor %}
+};
+{% endfor %}

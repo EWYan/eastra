@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <eas/arch.h>
 #include "tricore.h"
+#include "tc3xx_soc.h"
 
 extern uint32_t _sdata[], _edata[], _sidata[];
 extern uint32_t __bss_start__[], __bss_end__[];
@@ -9,6 +10,10 @@ extern void eas_boot(void);
 
 void tc_boot(void)
 {
+	/* CSA and the stack are ready. The reset watchdog interval can expire
+	 * while clearing BSS, so handle both on-chip watchdogs first.
+	 */
+	tc3xx_disable_watchdogs();
 	uint32_t *src = _sidata;
 
 	for (uint32_t *dst = _sdata; dst < _edata; dst++)

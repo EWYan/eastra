@@ -13,4 +13,11 @@
 		rx-pin = <1>;
 		status = "disabled";
 	};
+	qspi2: spi@f0001e00 {
+		compatible = "infineon,tc3xx-qspi";
+		reg = <0xf0001e00 0x100>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		status = "disabled";
+	};
 };

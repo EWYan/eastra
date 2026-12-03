@@ -379,7 +379,7 @@ static bool tc3xx_clock_init(void)
 	return true;
 }
 
-static void tc3xx_disable_watchdogs(void)
+void tc3xx_disable_watchdogs(void)
 {
 	tc3xx_wdt_disable(tc3xx_wdt_cpu_con0(), tc3xx_wdt_cpu_con1(), tc3xx_wdt_cpu_password());
 	uint32_t password = tc3xx_safety_endinit_clear();
@@ -391,7 +391,6 @@ static void tc3xx_disable_watchdogs(void)
 
 void tc3xx_soc_init(void)
 {
-	tc3xx_disable_watchdogs();
 	if (!tc3xx_clock_init()) {
 		for (;;)
 			__asm__ volatile("debug");
