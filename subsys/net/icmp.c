@@ -34,8 +34,8 @@
 #include "icmp.h"
 #include "net_if.h"
 
-/** Quoted datagram in an error message: IP header + 8 payload bytes. */
-#define ICMP_QUOTE_LEN (IPv4_HDR_LEN + 8u)
+/** Maximum quoted datagram in an ICMP error: max IPv4 hdr (60) + 8 bytes. */
+#define ICMP_MAX_QUOTE_LEN (60u + 8u)
 
 /** Echo request payload: the 32-byte filler Windows ping sends
  *  ("a".."w" repeating), so the board's probes read like a PC's on
@@ -127,13 +127,15 @@ void icmp_dest_unreach(struct net_if *iface, uint32_t dst_ip, const uint8_t *ori
 	if (iface == NULL || dst_ip == 0 || orig_hdr == NULL || orig_len < IPv4_HDR_LEN)
 		return;
 
+	uint16_t quote_len = orig_len > ICMP_MAX_QUOTE_LEN ? ICMP_MAX_QUOTE_LEN : orig_len;
+
 	/* Error rate is bounded by the input path (one per unknown
 	 * protocol); teaching stack skips a dedicated rate limiter. */
-	struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, ICMP_HDR_LEN + 4u + ICMP_QUOTE_LEN);
+	struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, ICMP_HDR_LEN + 4u + quote_len);
 	if (nb == NULL)
 		return;
 
-	uint8_t *msg = nbuf_put(nb, ICMP_HDR_LEN + 4u + ICMP_QUOTE_LEN);
+	uint8_t *msg = nbuf_put(nb, ICMP_HDR_LEN + 4u + quote_len);
 	if (msg == NULL) {
 		nbuf_free(nb);
 		return;
@@ -144,7 +146,7 @@ void icmp_dest_unreach(struct net_if *iface, uint32_t dst_ip, const uint8_t *ori
 	icmp->code = ICMP_CODE_PROTO_UNREACH;
 	icmp->chksum = 0;
 	memset(msg + ICMP_HDR_LEN, 0, 4u); /* unused field */
-	memcpy(msg + ICMP_HDR_LEN + 4u, orig_hdr, ICMP_QUOTE_LEN);
+	memcpy(msg + ICMP_HDR_LEN + 4u, orig_hdr, quote_len);
 
 	icmp->chksum = net_chksum(msg, nb->len);
 
@@ -155,17 +157,23 @@ void icmp_dest_unreach(struct net_if *iface, uint32_t dst_ip, const uint8_t *ori
 
 net_err_t icmp_echo_request(uint32_t dst_ip, uint16_t id, uint16_t seq)
 {
+	net_lock();
 	struct net_if *iface = ipv4_route(dst_ip);
-	if (iface == NULL)
+	if (iface == NULL) {
+		net_unlock();
 		return NET_ERR_RTE;
+	}
 
 	struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, ICMP_ECHO_HDR_LEN + ICMP_ECHO_PAYLOAD_LEN);
-	if (nb == NULL)
+	if (nb == NULL) {
+		net_unlock();
 		return NET_ERR_MEM;
+	}
 
 	struct icmp_echo_hdr *echo = nbuf_put(nb, ICMP_ECHO_HDR_LEN + ICMP_ECHO_PAYLOAD_LEN);
 	if (echo == NULL) {
 		nbuf_free(nb);
+		net_unlock();
 		return NET_ERR_BUF;
 	}
 
@@ -186,16 +194,21 @@ net_err_t icmp_echo_request(uint32_t dst_ip, uint16_t id, uint16_t seq)
 	net_err_t err = ipv4_output(nb, iface->ip_addr, dst_ip, IPv4_PROTO_ICMP, 0, 0, iface);
 	if (err != NET_ERR_OK)
 		nbuf_free(nb);
+	net_unlock();
 	return err;
 }
 
 bool icmp_echo_reply_take(uint16_t id, uint16_t seq, uint32_t *src_ip)
 {
-	if (!g_reply_pending || g_reply_id != id || g_reply_seq != seq)
+	net_lock();
+	if (!g_reply_pending || g_reply_id != id || g_reply_seq != seq) {
+		net_unlock();
 		return false;
+	}
 
 	g_reply_pending = false;
 	if (src_ip != NULL)
 		*src_ip = g_reply_src;
+	net_unlock();
 	return true;
 }

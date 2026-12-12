@@ -72,7 +72,9 @@ struct etharp_hdr {
 /** Don't-Fragment flag in ipv4_hdr.frag_off.  Always set on output:
  * this stack has no reassembly, so a fragment would be lost -- better
  * to force an ICMP frag-needed error from the path MTU bottleneck. */
-#define IPv4_FLAG_DF 0x4000u
+#define IPv4_FLAG_DF          0x4000u
+#define IPv4_FLAG_MF          0x2000u
+#define IPv4_FRAG_OFFSET_MASK 0x1FFFu
 
 struct ipv4_hdr {
 	uint8_t ver_ihl;   /**< Version (4) + IHL (header len / 4).   */

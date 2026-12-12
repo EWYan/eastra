@@ -87,7 +87,8 @@ uint16_t net_ephemeral_port(void)
 
 /* ---- Net thread ---------------------------------------------------------*/
 
-#define NET_MBOX_SIZE CONFIG_NET_MBOX_SIZE
+#define NET_MBOX_SIZE       CONFIG_NET_MBOX_SIZE
+#define NET_RX_BATCH_BUDGET 32u
 
 static struct eas_msgq net_mbox;
 static struct net_event net_mbox_storage[NET_MBOX_SIZE];
@@ -153,9 +154,11 @@ static void net_thread_main(void *arg)
 		int ret = eas_msgq_get(&net_mbox, &evt, wait_ticks);
 
 		if (ret == 0) {
-			/* Drain the mailbox in one lock window: under load
-			 * this halves the lock round-trips per packet and
-			 * keeps the timer bookkeeping off the hot path. */
+			/* Drain a bounded batch in one lock window: under load
+			 * this amortizes lock round-trips while still yielding
+			 * net_lock and servicing timers on sustained floods. */
+			unsigned int budget = NET_RX_BATCH_BUDGET;
+
 			net_lock();
 			do {
 				if (evt.type == NET_EVENT_RX) {
@@ -166,7 +169,8 @@ static void net_thread_main(void *arg)
 				} else {
 					nbuf_free(evt.nb);
 				}
-			} while (eas_msgq_get(&net_mbox, &evt, EAS_MSGQ_NO_WAIT) == 0);
+			} while (--budget > 0 &&
+				 eas_msgq_get(&net_mbox, &evt, EAS_MSGQ_NO_WAIT) == 0);
 			net_unlock();
 		}
 	}

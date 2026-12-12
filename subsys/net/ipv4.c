@@ -68,7 +68,8 @@ bool ipv4_is_broadcast(struct net_if *iface, uint32_t ip)
 {
 	if (ip == 0xFFFFFFFFu)
 		return true;
-	if (iface != NULL && (ip == (iface->ip_addr | ~iface->netmask)))
+	if (iface != NULL && iface->netmask != 0 && iface->netmask != 0xFFFFFFFFu &&
+	    (ip == (iface->ip_addr | ~iface->netmask)))
 		return true;
 	return false;
 }
@@ -147,6 +148,12 @@ void ipv4_input(struct nbuf *nb, struct net_if *iface)
 		return;
 	}
 
+	/* Drop IPv4 fragments: this stack does not reassemble. */
+	if ((net_ntohs(ip->frag_off) & (IPv4_FLAG_MF | IPv4_FRAG_OFFSET_MASK)) != 0) {
+		nbuf_free(nb);
+		return;
+	}
+
 	/* Accept if: destination is our IP, or broadcast, or we're
 	 * configured with IP 0 (accept all). */
 	bool accept = false;
@@ -187,14 +194,23 @@ void ipv4_input(struct nbuf *nb, struct net_if *iface)
 			icmp_input(nb, iface, src_ip, dst_ip);
 			break;
 		default: {
+			/* RFC 792: never emit ICMP errors for broadcast or
+			 * multicast packets. */
+			if ((nb->flags & (NBUF_FLAG_BROADCAST | NBUF_FLAG_MULTICAST)) != 0 ||
+			    ipv4_is_broadcast(iface, dst_ip)) {
+				nbuf_free(nb);
+				break;
+			}
 			/* Tell the sender we do not serve this protocol
 			 * (RFC 792 destination unreachable, code 2).
-			 * Quote from a stack copy of the header + the
-			 * first payload bytes before the buffer goes. */
-			uint8_t quote[IPv4_HDR_LEN + 8u];
+			 * Quote from a stack copy of the IP header (including
+			 * any options) + up to 8 payload bytes before freeing. */
+			uint8_t quote[60u + 8u];
 			uint16_t payload = (uint16_t)(tot_len - ip_hdr_len);
-			uint16_t qlen = (uint16_t)(IPv4_HDR_LEN + (payload > 8u ? 8u : payload));
+			uint16_t qlen = (uint16_t)(ip_hdr_len + (payload > 8u ? 8u : payload));
 
+			if (qlen > sizeof(quote))
+				qlen = sizeof(quote);
 			memcpy(quote, ip, qlen);
 			nbuf_free(nb);
 			icmp_dest_unreach(iface, src_ip, quote, qlen);

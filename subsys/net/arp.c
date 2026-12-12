@@ -208,25 +208,20 @@ static net_err_t enqueue_pending(struct net_if *iface, uint32_t ip, struct nbuf 
 
 	struct arp_entry *e = &arp_table[idx];
 
+	/* Matched an existing STABLE entry (resolved between lookup and lock):
+	 * transmit immediately without touching ARP_PEND_POOL. */
+	if (e->state == ARP_STATE_STABLE && e->ip == ip && (iface == NULL || e->iface == iface))
+		return net_ethernet_out(iface, e->mac, nb, ETH_TYPE_IPv4);
+
 	struct arp_pend *p = memp_alloc(ARP_PEND_POOL);
 	if (p == NULL)
 		return NET_ERR_MEM;
 	slist_node_init(&p->node);
 	p->nb = nb;
 
-	/* Matched an existing entry.  The state matters: an expired
-	 * slot may still carry its old key (the timer clears the state
-	 * first), and parking a packet on an EMPTY entry's queue leaks
-	 * it -- nothing ever drains that queue and no request goes
-	 * out.  Ghost keys fall through to the create path below. */
-	if (e->state != ARP_STATE_EMPTY && e->ip == ip && (iface == NULL || e->iface == iface)) {
-		if (e->state == ARP_STATE_STABLE) {
-			/* Resolved between the lookup and the lock; send directly. */
-			net_err_t err = net_ethernet_out(iface, e->mac, nb, ETH_TYPE_IPv4);
-			memp_free(ARP_PEND_POOL, p);
-			return err;
-		}
-		/* PENDING: just queue on the existing entry. */
+	/* Matched an existing PENDING entry: queue behind it.  Ghost keys on
+	 * EMPTY entries fall through to the create path below. */
+	if (e->state == ARP_STATE_PENDING && e->ip == ip && (iface == NULL || e->iface == iface)) {
 		slist_append(&e->pending, &p->node);
 		return NET_ERR_OK;
 	}
@@ -404,5 +399,7 @@ void arp_gratuitous(struct net_if *iface)
 {
 	if (iface == NULL)
 		return;
+	net_lock();
 	send_arp(iface, ARP_REQUEST, NULL, iface->ip_addr);
+	net_unlock();
 }

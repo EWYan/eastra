@@ -162,15 +162,19 @@ net_err_t udp_sendto(struct udp_sock *sock, struct nbuf *nb, uint32_t dst_ip, ui
 		return NET_ERR_BUF;
 	}
 
+	uint16_t pkt_len = nbuf_pktlen(nb);
+
 	udp->src_port = net_htons(sock->local_port);
 	udp->dst_port = net_htons(dst_port);
-	udp->len = net_htons((uint16_t)(nb->len));
+	udp->len = net_htons(pkt_len);
 	udp->chksum = 0;
 
 	/* Compute UDP checksum (optional but we always compute it). */
-	udp->chksum = net_chksum_udp(nb, src_ip, dst_ip, (uint16_t)nb->len);
+	udp->chksum = net_chksum_udp(nb, src_ip, dst_ip, pkt_len);
 
 	net_err_t err = ipv4_output(nb, src_ip, dst_ip, IPv4_PROTO_UDP, 0, 0, iface);
+	if (err != NET_ERR_OK)
+		nbuf_pull(nb, UDP_HDR_LEN); /* error contract: nb unchanged */
 	net_unlock();
 	return err;
 }
@@ -215,6 +219,7 @@ void udp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
 		return;
 	}
 	nb->len = udp_len;
+	nb->tot_len = udp_len;
 
 	/* Checksum: optional on IPv4/UDP (field 0 = none), but verified
 	 * whenever the sender computed one -- a corrupted datagram must
