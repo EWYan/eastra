@@ -65,34 +65,38 @@ void tcp_seg_retransmit(struct tcp_sock *sock, struct tcp_seg *seg, eas_tick_t n
 	 * frame), and resending it would emit a headerless IP packet.
 	 * Through a raw-IP output (the unit-test fake, a future PPP
 	 * link) the frame is complete the moment ipv4_output succeeds. */
-	bool wire_ready =
-		(seg->iface->output != arp_output) || ((seg->nb->flags & NBUF_FLAG_ETH_HDR) != 0);
-
 	if (seg->nb != NULL && seg->tcp != NULL && seg->iface != NULL &&
-	    seg->iface->dev_output != NULL && wire_ready) {
-		/* The driver contract is one flat frame; a chained
-		 * segment (none is built today) is linearized into a
-		 * transient clone -- seg->nb keeps its reference and
-		 * stays valid for the next retry. */
-		if (seg->nb->next == NULL) {
-			seg->iface->dev_output(seg->iface->dev, seg->nb->payload, seg->nb->len);
-		} else {
-			struct nbuf *tx = nbuf_clone(seg->nb);
+	    seg->iface->dev_output != NULL) {
+		bool wire_ready = (seg->iface->output != arp_output) ||
+				  ((seg->nb->flags & NBUF_FLAG_ETH_HDR) != 0);
 
-			if (tx != NULL) {
-				seg->iface->dev_output(seg->iface->dev, tx->payload, tx->len);
-				nbuf_free(tx);
+		if (wire_ready) {
+			/* The driver contract is one flat frame; a chained
+			 * segment (none is built today) is linearized into a
+			 * transient clone -- seg->nb keeps its reference and
+			 * stays valid for the next retry. */
+			if (seg->nb->next == NULL) {
+				seg->iface->dev_output(seg->iface->dev, seg->nb->payload,
+						       seg->nb->len);
+			} else {
+				struct nbuf *tx = nbuf_clone(seg->nb);
+
+				if (tx != NULL) {
+					seg->iface->dev_output(seg->iface->dev, tx->payload,
+							       tx->len);
+					nbuf_free(tx);
+				}
 			}
 		}
 	}
 
-	/* The new deadline may no longer be the earliest: re-sort. */
-	struct dlist_node *after = seg->node.next;
+	/* Re-insert in deadline order from the head: fast retransmit can
+	 * pick a non-head segment whose new deadline is earlier than entries
+	 * currently ahead of it when sock->rto has decreased. */
 	dlist_remove(&seg->node);
 
 	struct tcp_seg *it;
-	for (it = dlist_entry(after, struct tcp_seg, node); &it->node != &sock->unacked.head;
-	     it = dlist_entry(it->node.next, struct tcp_seg, node)) {
+	dlist_for_each_entry(&sock->unacked, it, struct tcp_seg, node) {
 		if (!CLOCK_EXPIRED(it->rtx_deadline, seg->rtx_deadline))
 			break;
 	}
@@ -183,8 +187,10 @@ void tcp_tmr(void)
 		 * over, the 4-tuple may be reused.  (The queues are empty in
 		 * this state, so persist_deadline is free for it.) */
 		if (it->state == TCP_TIME_WAIT && CLOCK_EXPIRED(it->persist_deadline, now)) {
-			tcp_set_state(it, TCP_CLOSED);
 			it->flags &= ~TCP_FLAGS_CONNECTED;
+			it->remote_ip = 0;
+			it->remote_port = 0;
+			tcp_set_state(it, TCP_CLOSED);
 			NET_DBG("time-wait :%u done, closed\n", it->local_port);
 			continue;
 		}

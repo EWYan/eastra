@@ -77,8 +77,14 @@ void tcp_window_seed(struct tcp_sock *sock, uint32_t seg_seq, uint32_t seg_ack, 
 	sock->snd_wnd = seg_wnd;
 	sock->snd_wl1 = seg_seq;
 	sock->snd_wl2 = seg_ack;
-	if (seg_mss != 0)
-		sock->snd_mss = seg_mss;
+	if (seg_mss != 0) {
+		uint16_t mss = seg_mss;
+		if (mss > CONFIG_TCP_MSS)
+			mss = CONFIG_TCP_MSS;
+		if (mss < 68u)
+			mss = 68u;
+		sock->snd_mss = mss;
+	}
 }
 
 /* RFC 9293 SND.WND update: accept the advertised window only from a
@@ -130,12 +136,28 @@ bool tcp_unacked_ack(struct tcp_sock *sock, uint32_t ack_no, uint16_t seg_plen, 
 		if (seg_plen == 0u && (seg_flags & (TCP_SYN | TCP_FIN)) == 0u &&
 		    prev_wnd == sock->snd_wnd && !dlist_is_empty(&sock->unacked) &&
 		    ++sock->dup_acks >= 3) {
-			struct tcp_seg *head =
-				dlist_entry(sock->unacked.head.next, struct tcp_seg, node);
-			NET_DBG("fast rtx :%u seq=%u after %u dup acks\n", sock->local_port,
-				net_ntohl(head->tcp->seq), sock->dup_acks);
-			sock->dup_acks = 0;
-			tcp_seg_retransmit(sock, head, eas_tick_get());
+			/* unacked is ordered by rtx_deadline, not seq: scan
+			 * for the lowest-seq segment (the one at snd_una). */
+			struct tcp_seg *it;
+			struct tcp_seg *oldest = NULL;
+			uint32_t oldest_seq = 0;
+
+			dlist_for_each_entry(&sock->unacked, it, struct tcp_seg, node) {
+				if (it->tcp == NULL)
+					continue;
+				uint32_t s = net_ntohl(it->tcp->seq);
+
+				if (oldest == NULL || TCP_SEQ_LT(s, oldest_seq)) {
+					oldest = it;
+					oldest_seq = s;
+				}
+			}
+			if (oldest != NULL) {
+				NET_DBG("fast rtx :%u seq=%u after %u dup acks\n", sock->local_port,
+					oldest_seq, sock->dup_acks);
+				sock->dup_acks = 0;
+				tcp_seg_retransmit(sock, oldest, eas_tick_get());
+			}
 		}
 		return false;
 	}
@@ -167,7 +189,8 @@ bool tcp_unacked_ack(struct tcp_sock *sock, uint32_t ack_no, uint16_t seg_plen, 
 
 void tcp_unacked_append(struct tcp_sock *sock, struct tcp_seg *seg, bool is_syn)
 {
-	eas_tick_t rto = is_syn ? TCP_SYN_RTO_TICKS : TCP_DATA_RTO_TICKS;
+	eas_tick_t rto =
+		is_syn ? TCP_SYN_RTO_TICKS : (sock->rtt_valid ? sock->rto : TCP_DATA_RTO_TICKS);
 	seg->rtx_retries = 0;
 	seg->first_tx = eas_tick_get();
 	seg->rtx_deadline = seg->first_tx + rto;

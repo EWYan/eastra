@@ -179,15 +179,15 @@ static bool tcp_ooo_queue(struct tcp_sock *sock, uint32_t seg_seq, struct nbuf *
 	dlist_for_each_entry(&sock->ooo, e, struct tcp_ooo_entry, node) {
 		if (e->seq == seg_seq)
 			return false; /* already buffered */
-		if (e->seq > seg_seq)
+		if (TCP_SEQ_LT(seg_seq, e->seq))
 			break;
 		prev = e;
 	}
 
 	/* Overlap with the preceding/following entry: drop. */
-	if (prev != NULL && prev->seq + prev->len > seg_seq)
+	if (prev != NULL && TCP_SEQ_LT(seg_seq, prev->seq + prev->len))
 		return false;
-	if (&e->node != &sock->ooo.head && seg_seq + len > e->seq)
+	if (&e->node != &sock->ooo.head && TCP_SEQ_LT(e->seq, seg_seq + len))
 		return false;
 
 	struct tcp_ooo_entry *new = tcp_ooo_alloc();
@@ -443,12 +443,14 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 				}
 			} else if ((flags & TCP_ACK) && seg_ack != sock->snd_nxt) {
 				/* Unacceptable ack: no connection exists for this
-				 * 4-tuple -- tell the peer (RFC 9293 3.10.7.3).  The
-				 * reply reuses the received buffer; consumes nb. */
+				 * 4-tuple -- tell the peer (RFC 9293 3.10.7.3).
+				 * tcp_reply_rst expects the incoming segment's
+				 * (src, dst) and reverses them; consumes nb. */
 				NET_DBG("syn_sent: bad ack %u (snd_nxt %u), rst\n", seg_ack,
 					sock->snd_nxt);
-				tcp_reply_rst(nb, sock->local_ip, sock->remote_ip, sock->local_port,
-					      sock->remote_port, flags, seg_seq, seg_ack, 0);
+				tcp_reply_rst(nb, sock->remote_ip, sock->local_ip,
+					      sock->remote_port, sock->local_port, flags, seg_seq,
+					      seg_ack, 0);
 				return true;
 			} else if ((flags & TCP_SYN) && (flags & TCP_ACK) &&
 				   seg_ack == sock->snd_nxt) {
@@ -613,14 +615,45 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 			break;
 
 		case TCP_LAST_ACK:
-			if ((flags & TCP_ACK) && seg_ack == sock->snd_nxt) {
-				NET_DBG("last-ack :%u fin acked -> closed\n", sock->local_port);
-				tcp_set_state(sock, TCP_CLOSED);
-				sock->flags &= ~TCP_FLAGS_CONNECTED;
+			if ((flags & TCP_RST) && seg_seq == sock->rcv_nxt) {
+				tcp_conn_abort(sock);
+				break;
+			}
+			if (flags & TCP_ACK) {
+				uint32_t prev_wnd = sock->snd_wnd;
+
+				tcp_window_update(sock, seg_seq, seg_ack, seg_wnd);
+				if (tcp_unacked_ack(sock, seg_ack, nb->len, flags, prev_wnd) &&
+				    sock->snd_una == sock->snd_nxt) {
+					NET_DBG("last-ack :%u fin acked -> closed\n",
+						sock->local_port);
+					sock->flags &= ~TCP_FLAGS_CONNECTED;
+					sock->remote_ip = 0;
+					sock->remote_port = 0;
+					tcp_set_state(sock, TCP_CLOSED);
+				}
 			}
 			break;
 
-		case TCP_CLOSE_WAIT:
+		case TCP_CLOSE_WAIT: {
+			if ((flags & TCP_RST) && seg_seq == sock->rcv_nxt) {
+				NET_DBG("close-wait :%u reset by peer, closing\n",
+					sock->local_port);
+				tcp_conn_abort(sock);
+				break;
+			}
+
+			/* Half-close: our side may still be transmitting data
+			 * (tcp_send allows CLOSE_WAIT), so process window
+			 * updates and ACKs and keep draining unsent segments. */
+			uint32_t prev_wnd = sock->snd_wnd;
+			bool flush = tcp_window_update(sock, seg_seq, seg_ack, seg_wnd);
+
+			if (flags & TCP_ACK)
+				flush |= tcp_unacked_ack(sock, seg_ack, nb->len, flags, prev_wnd);
+			if (flush)
+				tcp_send_flush_unsent(sock);
+
 			/* Peer retransmitting its FIN (our ack was lost):
 			 * re-acknowledge the current edge. */
 			if (flags & TCP_FIN)
@@ -629,6 +662,7 @@ static bool tcp_handle_state(struct tcp_sock *sock, uint8_t flags, uint32_t seg_
 						       sock->snd_nxt, sock->rcv_nxt,
 						       tcp_window_advertise(sock), NULL);
 			break;
+		}
 
 		case TCP_TIME_WAIT:
 			/* Peer retransmitting its FIN (our final ack was
@@ -710,6 +744,8 @@ void tcp_input(struct nbuf *nb, struct net_if *iface, uint32_t src_ip, uint32_t 
 	struct tcp_sock *wild = NULL;
 	struct tcp_sock *it;
 	dlist_for_each_entry(&tcp_socks, it, struct tcp_sock, list_node) {
+		if (it->state == TCP_CLOSED)
+			continue;
 		if (it->local_port != dst_port)
 			continue;
 		if (it->local_ip != 0 && it->local_ip != dst_ip)

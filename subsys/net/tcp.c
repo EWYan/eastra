@@ -84,7 +84,10 @@ struct tcp_seg *tcp_seg_alloc(void)
 	seg->iface = NULL;
 	seg->tcp = NULL;
 	seg->len = 0;
+	seg->rtx_deadline = 0;
 	seg->rtx_retries = 0;
+	seg->first_tx = 0;
+	seg->flags = 0;
 	return seg;
 }
 
@@ -362,6 +365,7 @@ net_err_t tcp_close(struct tcp_sock *sock)
 		net_err_t err = tcp_send_tracked_ctl(sock, TCP_FIN | TCP_ACK, sock->snd_nxt,
 						     sock->rcv_nxt, 0);
 		if (err != NET_ERR_OK) {
+			sock->flags &= ~TCP_FLAGS_CLOSING;
 			net_unlock();
 			return err;
 		}
@@ -376,12 +380,14 @@ net_err_t tcp_close(struct tcp_sock *sock)
 		 * unsent. */
 		struct tcp_seg *seg = tcp_seg_alloc();
 		if (seg == NULL) {
+			sock->flags &= ~TCP_FLAGS_CLOSING;
 			net_unlock();
 			return NET_ERR_MEM;
 		}
 		seg->nb = nbuf_alloc(NET_NBUF_HEADROOM, 0);
 		if (seg->nb == NULL) {
 			tcp_seg_free(seg);
+			sock->flags &= ~TCP_FLAGS_CLOSING;
 			net_unlock();
 			return NET_ERR_MEM;
 		}

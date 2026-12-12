@@ -184,7 +184,10 @@ net_err_t tcp_send_tracked_ctl(struct tcp_sock *sock, uint8_t flags, uint32_t se
  * NULL (with @p seg untouched) when memory runs out. */
 static struct tcp_seg *seg_split_tail(struct tcp_seg *seg, uint16_t keep)
 {
-	uint16_t rest = seg->len - keep;
+	if (seg->nb == NULL || keep == 0 || keep >= seg->nb->len)
+		return NULL;
+
+	uint16_t rest = (uint16_t)(seg->len - keep);
 
 	struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, rest);
 	if (nb == NULL)
@@ -203,6 +206,8 @@ static struct tcp_seg *seg_split_tail(struct tcp_seg *seg, uint16_t keep)
 	}
 	tail->nb = nb;
 	tail->len = rest;
+	tail->flags = seg->flags;
+	seg->flags &= (uint8_t)~TCP_PSH;
 	seg->len = keep;
 	seg->nb->len = keep;     /* unsent nbufs carry pure payload */
 	seg->nb->tot_len = keep; /* single node: keep the chain invariant */
@@ -286,6 +291,15 @@ void tcp_send_persist_probe(struct tcp_sock *sock)
 	if (seg->nb == NULL || seg->len == 0)
 		return;
 
+	/* A queued FIN carries no payload bytes (seg->len == 1, nb->len == 0):
+	 * probe with a 0-byte ACK at snd_nxt - 1 instead of reading past nb. */
+	if (seg->nb->len == 0 || (seg->flags & TCP_FIN) != 0) {
+		tcp_send_untracked_ctl(sock->local_ip, sock->local_port, sock->remote_ip,
+				       sock->remote_port, TCP_ACK, sock->snd_nxt - 1u,
+				       sock->rcv_nxt, tcp_window_advertise(sock), NULL);
+		return;
+	}
+
 	struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, 1);
 	if (nb == NULL)
 		return;
@@ -314,51 +328,61 @@ net_err_t tcp_send(struct tcp_sock *sock, const void *data, uint16_t len)
 {
 	if (sock == NULL || data == NULL)
 		return NET_ERR_ARG;
-	/* Half-close: after the peer's FIN (CLOSE_WAIT) we may still
-	 * send.  A close() with its FIN still queued refuses further
-	 * data -- bytes behind a FIN can never be delivered. */
-	if (sock->state != TCP_ESTABLISHED && sock->state != TCP_CLOSE_WAIT)
-		return NET_ERR_CONN;
-	if (sock->flags & TCP_FLAGS_CLOSING)
-		return NET_ERR_CONN;
 	if (len == 0)
 		return NET_ERR_OK;
 
 	const uint8_t *pos = data;
 	uint16_t left = len;
+	struct dlist staged = DLIST_INIT(staged);
 
 	net_lock();
+	/* Half-close: after the peer's FIN (CLOSE_WAIT) we may still
+	 * send.  A close() with its FIN still queued refuses further
+	 * data -- bytes behind a FIN can never be delivered. */
+	if (sock->state != TCP_ESTABLISHED && sock->state != TCP_CLOSE_WAIT) {
+		net_unlock();
+		return NET_ERR_CONN;
+	}
+	if (sock->flags & TCP_FLAGS_CLOSING) {
+		net_unlock();
+		return NET_ERR_CONN;
+	}
+
+	/* Stage all chunks first so an OOM mid-way never leaves a partial
+	 * prefix queued on sock->unsent while reporting NET_ERR_MEM. */
 	while (left > 0) {
 		uint16_t chunk = left > sock->snd_mss ? sock->snd_mss : left;
-
-		/* Payload first; tcp_send_payload pushes the header. */
 		struct nbuf *nb = nbuf_alloc(NET_NBUF_HEADROOM, chunk);
-		if (nb == NULL) {
-			net_unlock();
-			return NET_ERR_MEM;
-		}
+
+		if (nb == NULL)
+			goto oom;
 
 		void *payload = nbuf_put(nb, chunk);
 		if (payload == NULL) {
 			nbuf_free(nb);
-			net_unlock();
-			return NET_ERR_BUF;
+			goto oom;
 		}
 		memcpy(payload, pos, chunk);
 
 		struct tcp_seg *seg = tcp_seg_alloc();
 		if (seg == NULL) {
 			nbuf_free(nb);
-			net_unlock();
-			return NET_ERR_MEM;
+			goto oom;
 		}
 		seg->nb = nb;
 		seg->len = chunk;
 		seg->flags = TCP_ACK | TCP_PSH;
-		dlist_append(&sock->unsent, &seg->node);
+		dlist_append(&staged, &seg->node);
 
 		pos += chunk;
 		left -= chunk;
+	}
+
+	struct tcp_seg *seg, *tmp;
+	dlist_for_each_entry_safe(&staged, seg, tmp, struct tcp_seg, node)
+	{
+		dlist_remove(&seg->node);
+		dlist_append(&sock->unsent, &seg->node);
 	}
 
 	/* Transmit whatever fits the window now; the ack stream flushes
@@ -366,4 +390,14 @@ net_err_t tcp_send(struct tcp_sock *sock, const void *data, uint16_t len)
 	tcp_send_flush_unsent(sock);
 	net_unlock();
 	return NET_ERR_OK;
+
+oom: {
+	struct tcp_seg *s_ent, *s_tmp;
+	dlist_for_each_entry_safe(&staged, s_ent, s_tmp, struct tcp_seg, node)
+	{
+		tcp_seg_free(s_ent);
+	}
+}
+	net_unlock();
+	return NET_ERR_MEM;
 }
