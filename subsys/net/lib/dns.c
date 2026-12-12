@@ -25,6 +25,7 @@
 #include <eas/config.h>
 #include <eas/net/dhcp.h>
 #include <eas/net/dns.h>
+#include <eas/net/ipv4.h>
 #include <eas/net/net.h>
 #include <eas/net/net_if.h>
 #include <eas/net/socket.h>
@@ -64,32 +65,10 @@ static uint8_t dns_rx[DNS_REPLY_MAX];
 static uint32_t dns_server(void)
 {
 #ifdef CONFIG_DNS_SERVER
-	/* ipv4_parse lives in ipv4.c (not exported for lib use); the
-	 * Kconfig string is a dotted quad, parsed here byte-wise. */
-	const char *s = CONFIG_DNS_SERVER;
 	uint32_t ip = 0;
 
-	for (unsigned int field = 0; field < 4; field++) {
-		unsigned int v = 0;
-		unsigned int digits = 0;
-
-		while (*s >= '0' && *s <= '9') {
-			v = v * 10u + (unsigned int)(*s++ - '0');
-			if (++digits > 3 || v > 255)
-				return 0;
-		}
-		if (digits == 0)
-			return 0;
-		ip = (ip << 8) | v;
-		if (field < 3 && *s != '.')
-			return 0;
-		if (field < 3)
-			s++;
-	}
-	if (*s != '\0')
-		return 0;
-	if (ip != 0)
-		return net_htonl(ip);
+	if (ipv4_parse(CONFIG_DNS_SERVER, &ip) && ip != 0)
+		return ip;
 #endif
 	return eas_dhcp_dns_server();
 }
@@ -150,11 +129,12 @@ static size_t skip_name(const uint8_t *msg, size_t len, size_t off)
 }
 
 /* Parse the reply: validate the header identity, walk past the
- * question section, and extract the first A record's address.
+ * question section (by QDCOUNT, supporting compressed or omitted
+ * questions), and extract the first A record's address.
  * Returns 0 on success (with @p ip set), -1 on any failure. */
-static int dns_parse(const uint8_t *msg, size_t len, uint16_t id, size_t qlen, uint32_t *ip)
+static int dns_parse(const uint8_t *msg, size_t len, uint16_t id, uint32_t *ip)
 {
-	if (len < DNS_ANCOUNT + 2u)
+	if (len < 12u)
 		return -1;
 	if (get_u16(msg + DNS_ID) != id)
 		return -1;
@@ -162,13 +142,21 @@ static int dns_parse(const uint8_t *msg, size_t len, uint16_t id, size_t qlen, u
 		return -1; /* not a response */
 	if ((get_u16(msg + DNS_FLAGS) & DNS_RCODE_MASK) != 0)
 		return -1; /* server error (NXDOMAIN etc.) */
-	if (get_u16(msg + DNS_ANCOUNT) == 0)
+
+	unsigned int questions = get_u16(msg + DNS_QDCOUNT);
+	unsigned int answers = get_u16(msg + DNS_ANCOUNT);
+
+	if (answers == 0)
 		return -1;
 
-	/* Walk the answer section (past the echoed question:
-	 * header + QNAME + QTYPE(2) + QCLASS(2)). */
-	size_t off = 12 + qlen + 4u;
-	unsigned int answers = get_u16(msg + DNS_ANCOUNT);
+	size_t off = 12u;
+
+	for (unsigned int i = 0; i < questions; i++) {
+		off = skip_name(msg, len, off);
+		if (off == 0 || off + 4u > len)
+			return -1;
+		off += 4u; /* QTYPE(2) + QCLASS(2) */
+	}
 
 	for (unsigned int i = 0; i < answers && off < len; i++) {
 		off = skip_name(msg, len, off);
@@ -197,44 +185,9 @@ int eas_dns_resolve(const char *name, uint32_t *ip)
 	if (name == NULL || ip == NULL)
 		return -1;
 
-	/* IP literal: "192.168.10.1" resolves without a query.  Every
-	 * caller benefits (httpget with a dotted-quad URL, sntp with
-	 * a numeric server, ...). */
-	{
-		uint32_t lit = 0;
-		const char *s = name;
-		bool ok = true;
-
-		for (unsigned int field = 0; field < 4 && ok; field++) {
-			unsigned int v = 0;
-			unsigned int digits = 0;
-
-			while (*s >= '0' && *s <= '9') {
-				v = v * 10u + (unsigned int)(*s++ - '0');
-				if (++digits > 3 || v > 255) {
-					ok = false;
-					break;
-				}
-			}
-			if (digits == 0) {
-				ok = false;
-				break;
-			}
-			lit = (lit << 8) | v;
-			if (field < 3) {
-				if (*s != '.') {
-					ok = false;
-					break;
-				}
-				s++;
-			}
-		}
-		if (ok && *s == '\0') {
-			*ip = net_htonl(lit);
-			return 0;
-		}
-		/* not a dotted quad: fall through to the real query */
-	}
+	/* IP literal: "192.168.10.1" resolves without a query. */
+	if (ipv4_parse(name, ip))
+		return 0;
 
 	uint32_t server = dns_server();
 
@@ -290,11 +243,11 @@ int eas_dns_resolve(const char *name, uint32_t *ip)
 
 		if (n <= 0)
 			continue; /* timeout or error */
-		/* Only the queried server may answer: a stray datagram on
+		/* Only the queried server:port may answer: a stray datagram on
 		 * the ephemeral port would otherwise resolve through. */
-		if (from.sin_addr.s_addr != dst.sin_addr.s_addr)
+		if (from.sin_addr.s_addr != dst.sin_addr.s_addr || from.sin_port != dst.sin_port)
 			continue;
-		if (dns_parse(dns_rx, (size_t)n, id, qlen, ip) == 0)
+		if (dns_parse(dns_rx, (size_t)n, id, ip) == 0)
 			rc = 0;
 	}
 

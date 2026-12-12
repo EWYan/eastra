@@ -20,6 +20,7 @@
 #include <eas/config.h>
 #include <eas/init.h>
 #include <eas/log.h>
+#include <eas/net/ipv4.h>
 #include <eas/net/net.h>
 #include <eas/net/net_config.h>
 #include <eas/net/net_if.h>
@@ -31,43 +32,6 @@
 #include <generated/dt_devices.h>
 
 EAS_LOG_MODULE_DECLARE(net);
-
-#ifdef CONFIG_NET_CONFIG_SETTINGS
-/** "a.b.c.d" -> u32, host order (NET_MAKE_IP layout).  Returns 0 on
- *  success, -1 on malformed input.  (Only the static-strings
- *  fallback parses; a DHCP-only build has nothing to parse.) */
-static int parse_ipv4(const char *s, uint32_t *out)
-{
-	uint32_t ip = 0;
-
-	for (unsigned int field = 0; field < 4; field++) {
-		unsigned int v = 0;
-		unsigned int digits = 0;
-
-		while (*s >= '0' && *s <= '9') {
-			v = v * 10u + (unsigned int)(*s - '0');
-			if (++digits > 3 || v > 255)
-				return -1;
-			s++;
-		}
-		if (digits == 0)
-			return -1;
-		ip = (ip << 8) | v;
-		if (field < 3) {
-			if (*s != '.')
-				return -1;
-			s++;
-		}
-	}
-	if (*s != '\0')
-		return -1;
-
-	/* The stack stores IPv4 addresses in network byte order
-	 * (NET_MAKE_IP packs through net_htonl); so does the parser. */
-	*out = net_htonl(ip);
-	return 0;
-}
-#endif /* CONFIG_NET_CONFIG_SETTINGS */
 
 int net_config_init(void)
 {
@@ -102,9 +66,9 @@ int net_config_init(void)
 	uint32_t mask;
 	uint32_t gw;
 
-	if (parse_ipv4(CONFIG_NET_MY_IPV4_ADDR, &addr) != 0 ||
-	    parse_ipv4(CONFIG_NET_MY_IPV4_NETMASK, &mask) != 0 ||
-	    parse_ipv4(CONFIG_NET_MY_IPV4_GATEWAY, &gw) != 0)
+	if (!ipv4_parse(CONFIG_NET_MY_IPV4_ADDR, &addr) ||
+	    !ipv4_parse(CONFIG_NET_MY_IPV4_NETMASK, &mask) ||
+	    !ipv4_parse(CONFIG_NET_MY_IPV4_GATEWAY, &gw))
 		return -1;
 
 	net_if_set_ipaddr(iface, addr);

@@ -301,11 +301,12 @@ int eas_dhcp_acquire(struct net_if *iface, struct eas_dhcp_lease *lease)
 
 		/* OFFER */
 		int msg = 0;
+		eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(CONFIG_DHCP_TIMEOUT_MS);
 
 		for (;;) {
 			msg = dhcp_wait_reply(s, xid, iface, &offer);
-			if (msg >= 0)
-				break; /* timeout (0) or a reply of ours */
+			if (msg >= 0 || CLOCK_EXPIRED(deadline, eas_tick_get()))
+				break; /* timeout (0), our reply, or phase deadline */
 		}
 		if (msg != MSG_OFFER)
 			continue;
@@ -337,9 +338,10 @@ int eas_dhcp_acquire(struct net_if *iface, struct eas_dhcp_lease *lease)
 		struct dhcp_reply ack;
 
 		msg = 0;
+		deadline = eas_tick_get() + EAS_MS_TO_TICKS(CONFIG_DHCP_TIMEOUT_MS);
 		for (;;) {
 			msg = dhcp_wait_reply(s, xid, iface, &ack);
-			if (msg >= 0)
+			if (msg >= 0 || CLOCK_EXPIRED(deadline, eas_tick_get()))
 				break;
 		}
 		if (msg != MSG_ACK)

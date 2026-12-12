@@ -33,20 +33,24 @@
  * it off thread stacks (the shell thread's is tight). */
 static char http_req[192];
 
-/* Simple port parser (no libc dependency). */
-static int parse_port(const char *s)
+/* Simple port parser (no libc dependency).  Returns 0 on malformed/out-of-range. */
+static int parse_port(const char *s, const char *end)
 {
 	int v = 0;
 
-	while (*s >= '0' && *s <= '9') {
+	if (s >= end)
+		return 0;
+	while (s < end) {
+		if (*s < '0' || *s > '9')
+			return 0;
 		v = v * 10 + (*s++ - '0');
 		if (v > 65535)
-			return 80;
+			return 0;
 	}
 	return v;
 }
 
-/* "http://" + host[:port] + path -> host, port, path.  Returns 0
+/* "http://" + host[:port] + [path] -> host, port, path.  Returns 0
  * on success; the pointers reference @p url (no copy, no alloc). */
 static int url_parse(const char *url, const char **host, size_t *host_len, uint16_t *port,
 		     const char **path)
@@ -57,17 +61,19 @@ static int url_parse(const char *url, const char **host, size_t *host_len, uint1
 		return -1;
 	p += 7;
 
-	const char *colon = strchr(p, ':');
 	const char *slash = strchr(p, '/');
+	const char *auth_end = (slash != NULL) ? slash : (p + strlen(p));
+	const char *colon = strchr(p, ':');
 
-	if (slash != NULL && colon != NULL && colon < slash) {
+	if (colon != NULL && colon < auth_end) {
+		int parsed = parse_port(colon + 1, auth_end);
+
+		if (parsed <= 0)
+			return -1;
 		*host_len = (size_t)(colon - p);
-		*port = (uint16_t)parse_port(colon + 1);
-	} else if (slash != NULL) {
-		*host_len = (size_t)(slash - p);
-		*port = 80;
+		*port = (uint16_t)parsed;
 	} else {
-		*host_len = strlen(p);
+		*host_len = (size_t)(auth_end - p);
 		*port = 80;
 	}
 	if (*host_len == 0 || *host_len > 60)
