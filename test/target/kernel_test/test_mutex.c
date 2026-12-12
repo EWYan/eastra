@@ -103,7 +103,6 @@ static void test_unlock_by_non_holder(void)
 
 /* ---- blocking hand-off -------------------------------------------------- */
 
-static struct eas_mutex handoff_mutex;
 /* Thread priorities for this file, relative to the shell thread
  * (EAS_THREAD_PRIO_SHELL): cases rely on the ordering only. */
 #define PRIO_BG      5  /* background worker: below the shell  */
@@ -111,10 +110,41 @@ static struct eas_mutex handoff_mutex;
 #define PRIO_BLOCKER 20 /* above the shell: blocks the holder */
 #define PRIO_HIGH    30 /* above everything in this file         */
 
-static struct eas_thread holder_thread;
-static char holder_stack[2048];
-static struct eas_thread blocker_thread;
-static char blocker_stack[2048];
+/* ---- helper threads ------------------------------------------------------ */
+
+/* The low / medium / high helpers every multi-thread test in this file
+ * shares: cases run sequentially and park/detach between runs, so one
+ * set of stacks serves all of them -- critical on RAM-tight targets
+ * (96 KB b-l475, 128 KB STM32F407 with LVGL). */
+static struct eas_thread helper_thread[3];
+static char helper_stack[3][TEST_STACK_SMALL];
+
+enum {
+	HELPER_LOW,
+	HELPER_MID,
+	HELPER_HIGH
+};
+
+static void helper_start(int which, const char *name, int prio, void (*entry)(void *))
+{
+	eas_thread_create(&helper_thread[which], name, prio, helper_stack[which],
+			  sizeof(helper_stack[which]), entry, NULL);
+}
+
+/* Park what is left of the helpers -- off every scheduler list -- so
+ * that the next test can start over in the same control blocks. */
+static void helper_park(void)
+{
+	unsigned int key = eas_enter_critical();
+
+	for (int i = 0; i < 3; i++)
+		ksched_detach_thread(&helper_thread[i]);
+	eas_exit_critical(key);
+}
+
+/* ---- blocking hand-off --------------------------------------------------- */
+
+static struct eas_mutex handoff_mutex;
 static volatile int holder_ran;
 static volatile int blocker_ran;
 
@@ -148,10 +178,8 @@ static void test_blocking_handoff(void)
 	blocker_ran = 0;
 	eas_mutex_init(&handoff_mutex);
 
-	eas_thread_create(&holder_thread, "mtx_h", PRIO_LOW, holder_stack, sizeof(holder_stack),
-			  holder_worker, NULL);
-	eas_thread_create(&blocker_thread, "mtx_b", PRIO_BLOCKER, blocker_stack,
-			  sizeof(blocker_stack), blocker_worker, NULL);
+	helper_start(HELPER_LOW, "mtx_h", PRIO_LOW, holder_worker);
+	helper_start(HELPER_MID, "mtx_b", PRIO_BLOCKER, blocker_worker);
 
 	eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(300);
 	while (!blocker_ran && (int32_t)(eas_tick_get() - deadline) < 0)
@@ -160,18 +188,13 @@ static void test_blocking_handoff(void)
 	TEST_ASSERT_TRUE(holder_ran, "holder never acquired");
 	TEST_ASSERT_TRUE(blocker_ran, "blocker never acquired after unlock");
 
-	ksched_remove_from_ready(&holder_thread);
-	ksched_remove_from_ready(&blocker_thread);
+	helper_park();
 	printk("  blocking hand-off OK\n");
 }
 
 /* ---- priority inheritance ----------------------------------------------- */
 
 static struct eas_mutex pi_mutex;
-static struct eas_thread pi_low_thread;
-static char pi_low_stack[2048];
-static struct eas_thread pi_high_thread;
-static char pi_high_stack[2048];
 static volatile int pi_low_boosted;
 static volatile int pi_high_done;
 
@@ -186,7 +209,7 @@ static void pi_low_worker(void *arg)
 	/* Record our effective priority while holding the mutex and being
 	 * blocked by a higher-priority thread.  The high thread sleeps
 	 * 10ms before locking, so by the time we wake here it is blocked. */
-	pi_low_boosted = eas_thread_get_priority(&pi_low_thread);
+	pi_low_boosted = eas_thread_get_priority(&helper_thread[HELPER_LOW]);
 
 	eas_thread_sleep(10);
 	eas_mutex_unlock(&pi_mutex);
@@ -212,10 +235,8 @@ static void test_priority_inheritance(void)
 	eas_mutex_init(&pi_mutex);
 
 	/* Low priority 10 holds; high priority 30 blocks -> low boosted to 30. */
-	eas_thread_create(&pi_low_thread, "pi_low", PRIO_LOW, pi_low_stack, sizeof(pi_low_stack),
-			  pi_low_worker, NULL);
-	eas_thread_create(&pi_high_thread, "pi_high", PRIO_HIGH, pi_high_stack,
-			  sizeof(pi_high_stack), pi_high_worker, NULL);
+	helper_start(HELPER_LOW, "pi_low", PRIO_LOW, pi_low_worker);
+	helper_start(HELPER_HIGH, "pi_high", PRIO_HIGH, pi_high_worker);
 
 	eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(300);
 	while (!pi_high_done && (int32_t)(eas_tick_get() - deadline) < 0)
@@ -225,45 +246,11 @@ static void test_priority_inheritance(void)
 	TEST_ASSERT_TRUE(pi_high_done, "high-priority thread never acquired");
 
 	/* After release, low thread's priority should be back to 10. */
-	TEST_ASSERT_EQ(eas_thread_get_priority(&pi_low_thread), 10,
+	TEST_ASSERT_EQ(eas_thread_get_priority(&helper_thread[HELPER_LOW]), 10,
 		       "holder priority not restored after unlock");
 
-	ksched_remove_from_ready(&pi_low_thread);
-	ksched_remove_from_ready(&pi_high_thread);
+	helper_park();
 	printk("  priority inheritance OK\n");
-}
-
-/* ---- helper threads ------------------------------------------------------ */
-
-/* The low / medium / high helpers the tests below need, reused from
- * test to test: eas_thread_create() unlinks a parked predecessor from
- * wherever it sleeps before overwriting its control block, so one set
- * of stacks serves all of them -- which matters on a 96 KB board,
- * where every static stack is heap that test_mm no longer has. */
-static struct eas_thread helper_thread[3];
-static char helper_stack[3][TEST_STACK_SMALL];
-
-enum {
-	HELPER_LOW,
-	HELPER_MID,
-	HELPER_HIGH
-};
-
-static void helper_start(int which, const char *name, int prio, void (*entry)(void *))
-{
-	eas_thread_create(&helper_thread[which], name, prio, helper_stack[which],
-			  sizeof(helper_stack[which]), entry, NULL);
-}
-
-/* Park what is left of the helpers -- off every scheduler list -- so
- * that the next test can start over in the same control blocks. */
-static void helper_park(void)
-{
-	unsigned int key = eas_enter_critical();
-
-	for (int i = 0; i < 3; i++)
-		ksched_detach_thread(&helper_thread[i]);
-	eas_exit_critical(key);
 }
 
 /* ---- several waiters ----------------------------------------------------- */
@@ -609,8 +596,6 @@ static void test_set_priority_is_the_base(void)
 
 static struct eas_mutex edeadlk_other;
 static struct eas_mutex edeadlk_self;
-static struct eas_thread edeadlk_thread;
-static char edeadlk_stack[TEST_STACK_SMALL];
 static volatile int edeadlk_holding;
 
 static void edeadlk_worker(void *arg)
@@ -628,8 +613,7 @@ static void test_lock_rejected_while_scheduler_locked(void)
 	eas_mutex_init(&edeadlk_other);
 	eas_mutex_init(&edeadlk_self);
 
-	eas_thread_create(&edeadlk_thread, "edlk", PRIO_BG, edeadlk_stack, sizeof(edeadlk_stack),
-			  edeadlk_worker, NULL);
+	helper_start(HELPER_LOW, "edlk", PRIO_BG, edeadlk_worker);
 
 	eas_tick_t deadline = eas_tick_get() + EAS_MS_TO_TICKS(200);
 	while (!edeadlk_holding && (int32_t)(eas_tick_get() - deadline) < 0)
@@ -653,7 +637,7 @@ static void test_lock_rejected_while_scheduler_locked(void)
 
 	/* Cleanup also exercises force-release: the worker still holds
 	 * edeadlk_other, deleting it must free the mutex. */
-	eas_thread_delete(&edeadlk_thread);
+	eas_thread_delete(&helper_thread[HELPER_LOW]);
 	TEST_ASSERT_NULL(edeadlk_other.holder, "helper mutex not force-released by delete");
 
 	printk("  lock rejected while scheduler locked OK\n");
