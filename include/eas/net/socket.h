@@ -30,11 +30,8 @@
  *
  * Beyond the blocking calls, sockets support non-blocking operation
  * (fcntl O_NONBLOCK), receive/send timeouts and a last-error query
- * (setsockopt/getsockopt), and readiness multiplexing via poll() --
- * with select() layered on top of it.  poll()'s wait granularity is
- * SOCKET_CLOSE_POLL_MS: the layer has no per-socket state-changed
- * callback, so a sleeping rescan (the connect() idiom of this
- * stack) is what a timeout waits on.
+ * (setsockopt/getsockopt), and event-driven readiness multiplexing via
+ * poll() -- with select() layered on top of it.
  */
 
 #ifndef NET_SOCKET_H
@@ -200,8 +197,7 @@ struct pollfd {
  * @param fds      Array of pollfd entries; @p revents is filled in.
  * @param nfds     Number of entries.
  * @param timeout  -1 block until ready, 0 scan once, else
- *                 milliseconds to wait (granularity
- *                 SOCKET_CLOSE_POLL_MS).
+ *                 milliseconds to wait.
  *
  * @return Number of entries with non-zero @p revents, or negative
  *         errno (0 on timeout).
@@ -241,9 +237,8 @@ typedef struct {
  * @brief Wait for readiness (poll() in fd_set clothing).
  *
  * readfds maps to POLLIN, writefds to POLLOUT and exceptfds to
- * POLLERR / POLLNVAL.  @p nfds is accepted but not interpreted
- * (descriptors never reach FD_SETSIZE).  @p timeout is not modified
- * on return.
+ * POLLERR / POLLNVAL.  Descriptors in [0, min(nfds, FD_SETSIZE)) are
+ * checked.  @p timeout is not modified on return.
  *
  * @return Number of ready descriptors, 0 on timeout, negative errno.
  */
