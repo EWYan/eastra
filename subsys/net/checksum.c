@@ -17,48 +17,42 @@
 #include <eas/net/net.h>
 
 /**
- * Fold two big-endian 16-bit checksum words out of one 32-bit load.
- * Each 32-bit read covers two of the big-endian words the sum runs
- * over; how they sit in the register depends on the host byte order.
- */
-static inline uint32_t chksum_be32(uint32_t v)
-{
-#if defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
-	return (v >> 16) + (v & 0xFFFFu);
-#else
-	uint32_t t = ((v & 0x00FF00FFu) << 8) | ((v >> 8) & 0x00FF00FFu);
-
-	return (t & 0xFFFFu) + (t >> 16);
-#endif
-}
-
-/**
  * Compute the one's-complement sum over a contiguous region and return
- * it folded into 16 bits (NOT inverted).  The caller inverts for the
- * final checksum field.
+ * it as an unfolded 32-bit accumulator in big-endian 16-bit word order.
  *
- * Words are assembled in network byte order (big-endian), matching the
- * on-wire layout the checksum is defined over.  The main loop reads
- * eight bytes per pass: the memcpy loads compile to plain (unaligned)
- * 32-bit loads on every target this stack runs on, and chksum_be32
- * extracts both big-endian words from each in a couple of shifts and
- * masks -- roughly a third of the per-byte work of a byte-pair walk,
- * and this loop covers every payload byte twice (RX verify + TX
- * compute), so it is the stack's hottest path.
+ * One's-complement addition is endian-invariant: summing native-endian
+ * 32-bit words with end-around carry (8 bytes per pass) avoids per-word
+ * byte-swapping on the inner loop.  The 32-bit accumulator is folded to
+ * 16 bits once at the end and byte-swapped once on little-endian hosts
+ * to match big-endian word order.
  */
 static uint32_t chksum_partial(const void *data, uint16_t len, uint32_t sum)
 {
 	const uint8_t *p = data;
 
-	while (len >= 8u) {
-		uint32_t v0, v1;
+	if (len >= 8u) {
+		uint32_t acc = 0;
 
-		memcpy(&v0, p, 4u);
-		memcpy(&v1, p + 4u, 4u);
-		sum += chksum_be32(v0);
-		sum += chksum_be32(v1);
-		p += 8u;
-		len -= 8u;
+		while (len >= 8u) {
+			uint32_t v0, v1, tmp;
+
+			memcpy(&v0, p, 4u);
+			memcpy(&v1, p + 4u, 4u);
+			tmp = acc + v0;
+			if (tmp < acc)
+				tmp++;
+			acc = tmp + v1;
+			if (acc < tmp)
+				acc++;
+			p += 8u;
+			len -= 8u;
+		}
+		acc = (acc & 0xFFFFu) + (acc >> 16);
+		acc = (acc & 0xFFFFu) + (acc >> 16);
+#if !defined(__BYTE_ORDER__) || (__BYTE_ORDER__ != __ORDER_BIG_ENDIAN__)
+		acc = ((acc & 0x00FFu) << 8) | ((acc >> 8) & 0x00FFu);
+#endif
+		sum += acc;
 	}
 	while (len > 1) {
 		uint16_t word = (uint16_t)((uint16_t)p[0] << 8 | p[1]);
