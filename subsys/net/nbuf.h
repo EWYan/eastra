@@ -49,4 +49,10 @@ struct nbuf_pools {
 	unsigned int count;
 };
 
+/** Allocate an nbuf for the RX interrupt path: when static DT pools are
+ *  configured, serves from pools ONLY and returns NULL when exhausted
+ *  (preventing RX floods from exhausting the kernel heap).  Boards
+ *  without static pools fall back to nbuf_alloc(). */
+struct nbuf *nbuf_alloc_pool(uint16_t headroom, uint16_t size);
+
 #endif /* NET_NBUF_POOLS_INTERNAL_H */

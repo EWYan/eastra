@@ -89,15 +89,13 @@ static inline void nbuf_fill(struct nbuf *nb, uint16_t headroom, uint16_t size)
 	nb->flags = 0;
 }
 
-struct nbuf *nbuf_alloc(uint16_t headroom, uint16_t size)
+struct nbuf *nbuf_alloc_pool(uint16_t headroom, uint16_t size)
 {
-#ifdef DT_HAS_NBUF
 	uint32_t need = (uint32_t)headroom + size;
 
-	/* First fit over the capacity-ascending table: the smallest class
-	 * that fits serves the request, a full class falls through to the
-	 * next larger one, and the heap is the last resort.  Capacity is
-	 * the block size minus the nbuf header overhead. */
+	if (need > 0xFFFFu)
+		return NULL;
+#ifdef DT_HAS_NBUF
 	for (unsigned int i = 0; i < dt_nbuf_0.count; i++) {
 		const struct memp_des *des = dt_nbuf_0.pools[i];
 		uint32_t capacity = (uint32_t)des->size - NBUF_POOL_OVERHEAD;
@@ -111,6 +109,23 @@ struct nbuf *nbuf_alloc(uint16_t headroom, uint16_t size)
 			return nb;
 		}
 	}
+	return NULL;
+#else
+	return nbuf_alloc(headroom, size);
+#endif
+}
+
+struct nbuf *nbuf_alloc(uint16_t headroom, uint16_t size)
+{
+	uint32_t need = (uint32_t)headroom + size;
+
+	if (need > 0xFFFFu)
+		return NULL;
+#ifdef DT_HAS_NBUF
+	struct nbuf *pooled = nbuf_alloc_pool(headroom, size);
+
+	if (pooled != NULL)
+		return pooled;
 #endif
 	{
 		size_t total = NBUF_POOL_OVERHEAD + headroom + size;
@@ -401,7 +416,7 @@ void *nbuf_put(struct nbuf *nb, uint16_t size)
 {
 	if (nb == NULL)
 		return NULL;
-	if ((uint32_t)nb->len + size > nb->size)
+	if ((size_t)(nb->payload - nb->head) + nb->len + size > nb->size)
 		return NULL;
 	void *old = nb->payload + nb->len;
 

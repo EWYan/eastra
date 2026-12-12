@@ -21,6 +21,8 @@
 #include <eas/net/net.h>
 #include <eas/net/net_if.h>
 
+#include "nbuf.h"
+
 struct dlist net_if_list = DLIST_INIT(net_if_list);
 struct net_if *net_if_default = NULL;
 
@@ -176,7 +178,7 @@ net_err_t net_if_rx(struct net_if *iface, const void *frame, size_t len)
 	if (iface == NULL || iface->dev == NULL || frame == NULL || len == 0 || len > 0xFFFFu)
 		return NET_ERR_ARG;
 
-	struct nbuf *nb = nbuf_alloc(0, len);
+	struct nbuf *nb = nbuf_alloc_pool(0, (uint16_t)len);
 	if (nb == NULL)
 		return NET_ERR_MEM;
 
