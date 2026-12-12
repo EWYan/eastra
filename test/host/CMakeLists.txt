@@ -232,10 +232,43 @@ add_arm64_mmu_test(test_arm64_mmu_virt 0x40000000 0x8000000)
 # RAM straddling a 1 GB boundary: two level-2 tables.
 add_arm64_mmu_test(test_arm64_mmu_split 0x3FF00000 0x400000)
 
+# --- test_net ---------------------------------------------------------------
+# Host-side unit tests for subsys/net (nbuf, ipv4, icmp, udp, tcp, socket)
+# over a fake in-memory net_if.
+set(EAS_HOST_NET_SOURCES
+    ${EAS_ROOT}/subsys/net/arp.c
+    ${EAS_ROOT}/subsys/net/checksum.c
+    ${EAS_ROOT}/subsys/net/err.c
+    ${EAS_ROOT}/subsys/net/ethernet.c
+    ${EAS_ROOT}/subsys/net/icmp.c
+    ${EAS_ROOT}/subsys/net/ipv4.c
+    ${EAS_ROOT}/subsys/net/memp.c
+    ${EAS_ROOT}/subsys/net/nbuf.c
+    ${EAS_ROOT}/subsys/net/net.c
+    ${EAS_ROOT}/subsys/net/net_if.c
+    ${EAS_ROOT}/subsys/net/socket.c
+    ${EAS_ROOT}/subsys/net/tcp.c
+    ${EAS_ROOT}/subsys/net/tcp_recv.c
+    ${EAS_ROOT}/subsys/net/tcp_send.c
+    ${EAS_ROOT}/subsys/net/tcp_timer.c
+    ${EAS_ROOT}/subsys/net/tcp_window.c
+    ${EAS_ROOT}/subsys/net/udp.c
+)
+
+add_executable(test_net
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_net.c
+    ${EAS_HOST_NET_SOURCES}
+    ${EAS_ROOT}/kernel/msgq.c
+    ${EAS_HOST_KERNEL_SOURCES}
+    ${EAS_HOST_HEAP_SOURCES}
+)
+target_include_directories(test_net PRIVATE ${EAS_ROOT}/subsys/net)
+add_test(NAME test_net COMMAND test_net)
+
 # Ensure the Kconfig-generated autoconf.h is built before any test
 # target compiles (the kernel/heap sources include <eas/config.h>).
 foreach(_t test_string test_heap test_ringbuf test_mlist test_dlist
              test_slist test_thread test_sem test_mutex test_event
-             test_msgq test_stack_guard)
+             test_msgq test_stack_guard test_net)
     add_dependencies(${_t} eas_host_kconfig)
 endforeach()
