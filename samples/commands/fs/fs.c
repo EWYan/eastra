@@ -5,89 +5,58 @@
 
 /**
  * @file
- * @brief "fs" shell command -- FATFS-on-SD exercise
+ * @brief "fs" shell command -- VFS (FatFs on SD) exercise
  *
- * One command, subcommand-style, over drive 0 (the board's SD card
- * slot through subsys/fs/fatfs_disk.c):
+ * One command, subcommand-style, over the VFS root "/" backed by the
+ * "fatfs" driver (subsys/fs/fatfs):
  *
- *   fs mkfs            format the card (FAT/FAT32, FM_ANY)
- *   fs mount           force-mount now (other commands lazy-mount)
+ *   fs mkfs            format drive 0 (FAT/FAT32)
+ *   fs mount           mount "fatfs" at "/"
  *   fs ls [path]       list a directory
  *   fs cat <path>      dump a text file
  *   fs write <p> <t>   create/overwrite <p> with the words <t>
  *   fs rm <path>       delete a file or (empty) directory
  *   fs mkdir <path>    create a directory
- *   fs info            volume sizes + card geometry
- *
- * The card comes up lazily inside the first volume access, so a
- * boot without a card just means every command reports the mount
- * error.
+ *   fs info            volume free space
  */
 
 #include <errno.h>
 #include <stdbool.h>
 #include <string.h>
 
-#include <ff.h>
-#include <eas/init.h>
+#include <eas/compiler.h>
+#include <eas/fs/fs.h>
 #include <eas/shell.h>
 #include <eas/sys/printk.h>
-#include <eas/compiler.h>
 
-/* Shell-thread stack is tight: volume object and I/O buffers are
- * static, and the shell commands serialize on one thread anyway.
- * They also total ~5.7 KB, so they live in the external FSMC SRAM
- * (.ext_ram; NOLOAD, never cleared at boot -- hence fs_bss_clear
- * below, since the FatFS objects expect zero-initialization). */
-static FATFS s_fs EAS_EXT_RAM;
-static DIR s_dir EAS_EXT_RAM;
-static FIL s_fil EAS_EXT_RAM;
+static struct eas_fs_mount s_mp = {
+	.type = "fatfs",
+	.mnt_point = "/",
+};
+
 static uint8_t s_buf[512] EAS_EXT_RAM;
-static uint8_t s_mkfs_work[4096] EAS_EXT_RAM;
 
-/* Clear the NOLOAD .ext_ram objects once before main(): APP runs
- * long after dt_init_early() configured the FSMC bank. */
-static int fs_bss_clear(void)
+static int ensure_mounted(void)
 {
-	memset(&s_fs, 0, sizeof(s_fs));
-	memset(&s_dir, 0, sizeof(s_dir));
-	memset(&s_fil, 0, sizeof(s_fil));
-	return 0;
-}
-EAS_SYS_INIT(fs_bss_clear, APP, 0);
-
-static FRESULT ensure_mounted(void)
-{
-	/* Registration is idempotent; the volume access behind each
-	 * operation brings the card up (disk_initialize). */
-	return f_mount(&s_fs, "", 0);
+	if (eas_fs_is_mounted("/"))
+		return 0;
+	return eas_fs_mount(&s_mp);
 }
 
-static const char *fr_name(FRESULT fr)
+static const char *normalize_path(const char *in, char *out, size_t cap)
 {
-	static const char *names[] = {
-		"OK",
-		"DISK_ERR",
-		"INT_ERR",
-		"NOT_READY",
-		"NO_FILE",
-		"NO_PATH",
-		"INVALID_NAME",
-		"DENIED",
-		"EXIST",
-		"INVALID_OBJECT",
-		"WRITE_PROTECTED",
-		"INVALID_DRIVE",
-		"NOT_ENABLED",
-		"NO_FILESYSTEM",
-		"MKFS_ABORTED",
-		"TIMEOUT",
-		"LOCKED",
-		"NOT_ENOUGH_CORE",
-		"TOO_MANY_OPEN_FILES",
-		"INVALID_PARAMETER",
-	};
-	return fr < sizeof(names) / sizeof(names[0]) ? names[fr] : "?";
+	if (in == NULL || in[0] == '\0')
+		return "/";
+	if (in[0] == '/')
+		return in;
+	size_t n = strlen(in);
+
+	if (n + 2u > cap)
+		n = cap - 2u;
+	out[0] = '/';
+	memcpy(out + 1, in, n);
+	out[n + 1u] = '\0';
+	return out;
 }
 
 static const char *basename_of(const char *path)
@@ -97,110 +66,127 @@ static const char *basename_of(const char *path)
 	return base != NULL ? base + 1 : path;
 }
 
-static void cmd_ls(const char *path)
+static void cmd_ls(const char *raw_path)
 {
-	FRESULT fr = f_opendir(&s_dir, path);
+	char pbuf[128];
+	const char *path = normalize_path(raw_path, pbuf, sizeof(pbuf));
+	struct eas_fs_dir dir;
 
-	if (fr != FR_OK) {
-		printk("fs: opendir %s: %s (%d)\n", path, fr_name(fr), fr);
+	eas_fs_dir_init(&dir);
+	int rc = eas_fs_opendir(&dir, path);
+
+	if (rc != 0) {
+		printk("fs: opendir %s: err %d\n", path, rc);
 		return;
 	}
 
 	for (;;) {
-		FILINFO fno;
-		UINT n = 0;
+		struct eas_fs_dirent ent;
 
-		fr = f_readdir(&s_dir, &fno);
-		if (fr != FR_OK || fno.fname[0] == '\0')
+		rc = eas_fs_readdir(&dir, &ent);
+		if (rc != 0 || ent.name[0] == '\0')
 			break;
 
-		printk("  %-12s %8u  %s\n", fno.fname, (unsigned)fno.fsize,
-		       (fno.fattrib & AM_DIR) != 0u ? "DIR" : "");
-		n++;
-		(void)n;
+		printk("  %-12s %8u  %s\n", ent.name, (unsigned)ent.size,
+		       ent.type == EAS_FS_DIR_ENTRY_DIR ? "DIR" : "");
 	}
-	(void)f_closedir(&s_dir);
+	(void)eas_fs_closedir(&dir);
 	printk("fs: %s listed\n", path);
 }
 
-static void cmd_cat(const char *path)
+static void cmd_cat(const char *raw_path)
 {
-	FRESULT fr = f_open(&s_fil, path, FA_READ);
+	char pbuf[128];
+	const char *path = normalize_path(raw_path, pbuf, sizeof(pbuf));
+	struct eas_fs_file fp;
 
-	if (fr != FR_OK) {
-		printk("fs: open %s: %s (%d)\n", path, fr_name(fr), fr);
+	eas_fs_file_init(&fp);
+	int rc = eas_fs_open(&fp, path, EAS_FS_O_READ);
+
+	if (rc != 0) {
+		printk("fs: open %s: err %d\n", path, rc);
 		return;
 	}
 
 	for (;;) {
-		UINT got = 0;
+		int got = eas_fs_read(&fp, s_buf, sizeof(s_buf) - 1u);
 
-		fr = f_read(&s_fil, s_buf, sizeof(s_buf) - 1u, &got);
-		if (fr != FR_OK) {
-			printk("\nfs: read %s: %s (%d)\n", path, fr_name(fr), fr);
-			(void)f_close(&s_fil);
+		if (got < 0) {
+			printk("\nfs: read %s: err %d\n", path, got);
+			(void)eas_fs_close(&fp);
 			return;
 		}
-		if (got == 0u)
+		if (got == 0)
 			break;
-		/* Text assumed: NUL-terminate the chunk for printk.
-		 * Binary output goes through 'sd read' instead. */
 		s_buf[got] = '\0';
 		printk("%s", (const char *)s_buf);
 	}
-	(void)f_close(&s_fil);
+	(void)eas_fs_close(&fp);
 	printk("\n");
 }
 
 static void cmd_write(uint32_t argc, char *argv[])
 {
-	FRESULT fr = f_open(&s_fil, argv[2], FA_CREATE_ALWAYS | FA_WRITE);
+	char pbuf[128];
+	const char *path = normalize_path(argv[2], pbuf, sizeof(pbuf));
+	struct eas_fs_file fp;
 
-	if (fr != FR_OK) {
-		printk("fs: open %s: %s (%d)\n", argv[2], fr_name(fr), fr);
+	eas_fs_file_init(&fp);
+	int rc = eas_fs_open(&fp, path, EAS_FS_O_WRITE | EAS_FS_O_CREATE | EAS_FS_O_TRUNC);
+
+	if (rc != 0) {
+		printk("fs: open %s: err %d\n", path, rc);
 		return;
 	}
 
-	UINT wrote = 0;
-	UINT total = 0;
+	unsigned int total = 0;
 
 	for (uint32_t i = 3u; i < argc; i++) {
-		fr = f_write(&s_fil, argv[i], strlen(argv[i]), &wrote);
-		if (fr == FR_OK && i + 1u < argc)
-			fr = f_write(&s_fil, " ", 1u, &wrote);
-		if (fr != FR_OK)
-			break;
-		total += wrote;
-	}
-	if (argc <= 3u)
-		total = 0; /* 'fs write p' creates an empty file */
+		int w = eas_fs_write(&fp, argv[i], strlen(argv[i]));
 
-	if (fr == FR_OK) {
-		fr = f_write(&s_fil, "\n", 1u, &wrote);
-		total += wrote;
+		if (w < 0) {
+			rc = w;
+			break;
+		}
+		total += (unsigned int)w;
+		if (i + 1u < argc) {
+			w = eas_fs_write(&fp, " ", 1u);
+			if (w < 0) {
+				rc = w;
+				break;
+			}
+			total += (unsigned int)w;
+		}
 	}
-	if (fr != FR_OK) {
-		printk("fs: write %s: %s (%d)\n", argv[2], fr_name(fr), fr);
-	} else {
-		printk("fs: wrote %u bytes to %s\n", total, argv[2]);
+
+	if (rc == 0) {
+		int w = eas_fs_write(&fp, "\n", 1u);
+
+		if (w < 0)
+			rc = w;
+		else
+			total += (unsigned int)w;
 	}
-	(void)f_close(&s_fil);
+	if (rc != 0)
+		printk("fs: write %s: err %d\n", path, rc);
+	else
+		printk("fs: wrote %u bytes to %s\n", total, path);
+
+	(void)eas_fs_close(&fp);
 }
 
 static void cmd_info(void)
 {
-	static FATFS *fs_out;
-	DWORD free_clusters = 0;
-	FRESULT fr = f_getfree("", &free_clusters, &fs_out);
+	struct eas_fs_statvfs st;
+	int rc = eas_fs_statvfs("/", &st);
 
-	if (fr != FR_OK) {
-		printk("fs: getfree: %s (%d)\n", fr_name(fr), fr);
+	if (rc != 0) {
+		printk("fs: statvfs: err %d\n", rc);
 		return;
 	}
 
-	/* Cluster geometry lives in the mounted volume object. */
-	printk("fs: %u clusters free x %u bytes/cluster\n", (unsigned)free_clusters,
-	       (unsigned)s_fs.csize * 512u);
+	printk("fs: %lu/%lu clusters free x %lu bytes/cluster\n", st.f_bfree, st.f_blocks,
+	       st.f_bsize);
 	printk("fs: (card geometry: 'sd' command)\n");
 }
 
@@ -215,26 +201,34 @@ static void fs_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 	}
 
 	if (strcmp(argv[1], "mkfs") == 0) {
-		FRESULT fr = ensure_mounted();
+		if (eas_fs_is_mounted("/")) {
+			int urc = eas_fs_unmount(&s_mp);
 
-		if (fr == FR_OK)
-			fr = f_mkfs("", NULL, s_mkfs_work, sizeof(s_mkfs_work));
-		printk("fs: mkfs: %s (%d)\n", fr_name(fr), fr);
+			if (urc != 0) {
+				printk("fs: mkfs: unmount failed (%d)\n", urc);
+				return;
+			}
+		}
+		int rc = eas_fs_mkfs("fatfs", "", NULL);
+
+		printk("fs: mkfs: %s (%d)\n", rc == 0 ? "OK" : "ERR", rc);
 		return;
 	}
 
 	if (strcmp(argv[1], "mount") == 0) {
-		FRESULT fr = f_mount(&s_fs, "", 1); /* forced: mount now */
+		int rc = ensure_mounted();
 
-		printk("fs: mount: %s (%d)\n", fr_name(fr), fr);
+		printk("fs: mount: %s (%d)\n", rc == 0 ? "OK" : "ERR", rc);
 		return;
 	}
 
 	if (strcmp(argv[1], "ls") == 0) {
-		FRESULT fr = ensure_mounted();
+		int rc = ensure_mounted();
 
-		if (fr == FR_OK)
+		if (rc == 0)
 			cmd_ls(argc >= 3u ? argv[2] : "/");
+		else
+			printk("fs: mount: err %d\n", rc);
 		return;
 	}
 
@@ -243,8 +237,12 @@ static void fs_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 			printk("usage: fs cat <path>\n");
 			return;
 		}
-		if (ensure_mounted() == FR_OK)
+		int rc = ensure_mounted();
+
+		if (rc == 0)
 			cmd_cat(argv[2]);
+		else
+			printk("fs: mount: err %d\n", rc);
 		return;
 	}
 
@@ -253,29 +251,44 @@ static void fs_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 			printk("usage: fs write <path> [words...]\n");
 			return;
 		}
-		if (ensure_mounted() == FR_OK)
+		int rc = ensure_mounted();
+
+		if (rc == 0)
 			cmd_write(argc, argv);
+		else
+			printk("fs: mount: err %d\n", rc);
 		return;
 	}
 
 	if (strcmp(argv[1], "rm") == 0 || strcmp(argv[1], "mkdir") == 0) {
-		bool mkdir = strcmp(argv[1], "mkdir") == 0;
+		bool is_mkdir = strcmp(argv[1], "mkdir") == 0;
 
 		if (argc < 3u) {
 			printk("usage: fs %s <path>\n", argv[1]);
 			return;
 		}
-		if (ensure_mounted() != FR_OK)
-			return;
-		FRESULT fr = mkdir ? f_mkdir(argv[2]) : f_unlink(argv[2]);
+		int rc = ensure_mounted();
 
-		printk("fs: %s %s: %s (%d)\n", argv[1], basename_of(argv[2]), fr_name(fr), fr);
+		if (rc != 0) {
+			printk("fs: mount: err %d\n", rc);
+			return;
+		}
+		char pbuf[128];
+		const char *path = normalize_path(argv[2], pbuf, sizeof(pbuf));
+
+		rc = is_mkdir ? eas_fs_mkdir(path) : eas_fs_unlink(path);
+		printk("fs: %s %s: %s (%d)\n", argv[1], basename_of(path), rc == 0 ? "OK" : "ERR",
+		       rc);
 		return;
 	}
 
 	if (strcmp(argv[1], "info") == 0) {
-		if (ensure_mounted() == FR_OK)
+		int rc = ensure_mounted();
+
+		if (rc == 0)
 			cmd_info();
+		else
+			printk("fs: mount: err %d\n", rc);
 		return;
 	}
 
@@ -283,4 +296,4 @@ static void fs_cmd(struct eas_shell_cmd *self, uint32_t argc, char *argv[])
 	       "rm <p>|mkdir <p>|info\n");
 }
 
-EAS_SHELL_CMD_ADD(fs, fs_cmd, "FATFS on SD: mkfs|mount|ls|cat|write|rm|mkdir|info");
+EAS_SHELL_CMD_ADD(fs, fs_cmd, "VFS (FatFs on SD): mkfs|mount|ls|cat|write|rm|mkdir|info");
