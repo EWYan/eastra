@@ -29,6 +29,8 @@ STRING_LIT_RE = re.compile(r'"(?:\\.|[^"\\])*"')
 KERNEL_FORBIDDEN_INCLUDES = (
     "eas/drivers/",
     "eas/device.h",
+    "eas/fs/",
+    "eas/poll.h",
     "eas/net/",
     "eas/audio/",
     "eas/bluetooth.h",
@@ -45,6 +47,8 @@ KERNEL_FORBIDDEN_INCLUDES = (
 LIB_FORBIDDEN_INCLUDES = (
     "eas/drivers/",
     "eas/device.h",
+    "eas/fs/",
+    "eas/poll.h",
     "eas/net/",
     "eas/audio/",
     "eas/bluetooth.h",
@@ -63,6 +67,8 @@ ARCH_ALLOWED_DRIVER_INCLUDES = {
 
 # Subsystem headers drivers must not include unless explicitly designated.
 DRIVER_SUBSYS_INCLUDES = (
+    "eas/fs/",
+    "eas/poll.h",
     "eas/net/",
     "eas/input.h",
     "eas/sd/",
@@ -79,10 +85,8 @@ DRIVER_ALLOWED_SUBSYS = {
     "drivers/sd": ("eas/sd/",),
 }
 
-# Known legacy relative include allowlist (do not add new entries).
-RELATIVE_INCLUDE_ALLOWLIST = {
-    ("subsys/lvgl/font_file.c", "../fs/fatfs/ffconf.h"),
-}
+# No relative parent includes allowed across the tree.
+RELATIVE_INCLUDE_ALLOWLIST = set()
 
 # Backticked paths in docs that intentionally refer to external projects
 # (e.g. Zephyr / NCS files cited for comparison).

@@ -47,8 +47,8 @@ drift.  Rules marked **[enforced]** are verified mechanically by
 
 **Public contract**: `include/eas/` is the **sole cross-layer header
 interface** (top-level kernel/core headers plus `audio/`, `drivers/`,
-`ipc/`, `net/`, `sd/`, `sys/`).  Headers stored beside `.c` files are
-layer-private.
+`fs/`, `ipc/`, `net/`, `sd/`, `sys/`).  Headers stored beside `.c` files
+are layer-private.
 
 ---
 
@@ -143,7 +143,10 @@ All inter-subsystem dependencies form a strict acyclic DAG:
                           |      |      |      |
                         dhcp    dns   sntp    http (also -> dns)
 
-  Storage:
+  Storage & VFS (subsys/fs):
+    subsys/fs (vfs.c, poll.c)  <--  subsys/net (net_socket registers poll_ops)
+        ^
+        | (registers "fatfs" backend via eas_fs_register)
     drivers/sd  -->  subsys/sd (eas_sd_card)  <--  subsys/fs/fatfs (+ ext fatfs)
 
   Wireless / IPC:
@@ -152,7 +155,7 @@ All inter-subsystem dependencies form a strict acyclic DAG:
   Audio / UI:
     drivers/{i2s,codec}  <--  subsys/audio (eas_audio_card)
     drivers/input        -->  subsys/input (event bus)
-    drivers/display + subsys/input [+ subsys/fs/fatfs]  <--  subsys/lvgl (+ ext lvgl)
+    drivers/display + subsys/input [+ subsys/fs]  <--  subsys/lvgl (+ ext lvgl)
 ```
 
 ### 3.4 SoC, Boards, Samples, and External Content
@@ -181,16 +184,16 @@ All inter-subsystem dependencies form a strict acyclic DAG:
 ## 4. Forbidden Edges & Anti-Drift Rules
 
 1. **`kernel/` stays pure [enforced]**: no includes of `eas/drivers/`,
-   `eas/device.h`, `eas/net/`, `eas/audio/`, `eas/bluetooth.h`,
-   `eas/shell.h`, `eas/console.h`, `eas/log.h`, `eas/sd/`, `eas/ipc/`,
-   `eas/input.h`, or `eas/app.h`.
+   `eas/device.h`, `eas/fs/`, `eas/poll.h`, `eas/net/`, `eas/audio/`,
+   `eas/bluetooth.h`, `eas/shell.h`, `eas/console.h`, `eas/log.h`,
+   `eas/sd/`, `eas/ipc/`, `eas/input.h`, or `eas/app.h`.
 2. **No floating point in `kernel/` [enforced]**: `float`/`double` are
    forbidden in `kernel/*.[ch]`; FP/SIMD belongs in `arch/` behind
    Kconfig.
 3. **`lib/` stays foundational [enforced]**: no includes of `eas/drivers/`,
-   `eas/device.h`, `eas/net/`, `eas/audio/`, `eas/bluetooth.h`,
-   `eas/shell.h`, `eas/sd/`, `eas/ipc/`, `eas/input.h`, `eas/app.h`, or
-   kernel-private headers.
+   `eas/device.h`, `eas/fs/`, `eas/poll.h`, `eas/net/`, `eas/audio/`,
+   `eas/bluetooth.h`, `eas/shell.h`, `eas/sd/`, `eas/ipc/`, `eas/input.h`,
+   `eas/app.h`, or kernel-private headers.
 4. **Kernel-private headers do not leak [enforced]**:
    - `kernel/sched.h`: allowed only in `kernel/`, `test/`, and `arch/*/trap.c`.
    - `kernel/mutex.h`: allowed only in `kernel/` and `test/host/`.
@@ -202,14 +205,13 @@ All inter-subsystem dependencies form a strict acyclic DAG:
 7. **Drivers stay below subsystems [enforced]**: outside the three
    designated backend classes (`drivers/ethernet -> eas/net/*`,
    `drivers/input -> eas/input.h`, `drivers/sd -> eas/sd/*`), drivers
-   must not include subsystem headers (`eas/net/*`, `eas/input.h`,
-   `eas/sd/*`, `eas/shell.h`, `eas/console.h`, `eas/audio/*`,
-   `eas/ipc/*`, `eas/bluetooth.h`).
+   must not include subsystem headers (`eas/fs/*`, `eas/poll.h`,
+   `eas/net/*`, `eas/input.h`, `eas/sd/*`, `eas/shell.h`, `eas/console.h`,
+   `eas/audio/*`, `eas/ipc/*`, `eas/bluetooth.h`).
 8. **`soc/` stays declarative [enforced]**: no `.c`, `.h`, or `.S` source
    files under `soc/`.
 9. **No cross-directory `../` includes [enforced]**: use `<eas/...>`
-   public headers.  (Single legacy allowlisted exception in
-   `scripts/check_repo.py`: `subsys/lvgl/font_file.c -> ../fs/fatfs/ffconf.h`.)
+   public headers (zero exceptions across the entire tree).
 
 ---
 
