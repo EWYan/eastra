@@ -15,9 +15,10 @@
 # Heap allocator
 CONFIG_HEAP_STATS=y
 
-# Network stack (for host-side net/TCP/socket unit tests)
+# Network stack & VFS (for host-side net/TCP/socket/VFS unit tests)
 CONFIG_NET=y
 CONFIG_NET_SOCKET=y
+CONFIG_FS=y
 
 # No workqueue.  eas_kernel_init() would otherwise start the workqueue
 # thread (kernel/work.c), and on the host that thread stays ready for
