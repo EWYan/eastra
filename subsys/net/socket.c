@@ -34,6 +34,7 @@
 #include <eas/net/socket.h>
 #include <eas/net/tcp.h>
 #include <eas/net/udp.h>
+#include <eas/poll.h>
 #include <eas/semaphore.h>
 #include <eas/thread.h>
 
@@ -87,15 +88,7 @@ struct sock_slot {
 	int so_error;         /**< Pending async error for SO_ERROR.        */
 };
 
-/* Stack-allocated poll() waiter linked under net_lock (lwIP select_cb_list
- * pattern): zero heap allocation, zero 20 ms polling. */
-struct poll_waiter {
-	struct dlist_node node;
-	struct eas_sem sem;
-};
-
 static struct sock_slot sockets[SOCKET_MAX];
-static struct dlist poll_waiters = DLIST_INIT(poll_waiters);
 static bool sockets_ready;
 
 MEMPOOL_DECLARE(sock_rx_pool, SOCKET_MAX *SOCKET_RXQ, sizeof(struct sock_rx_ent));
@@ -103,14 +96,16 @@ MEMPOOL_DECLARE(sock_acc_pool, SOCKET_MAX, sizeof(struct sock_acc_ent));
 
 /* ---- Slot helpers (callers hold the net lock) --------------------------- */
 
-static void poll_notify(void)
+static int slot_fd(const struct sock_slot *slot)
 {
-	struct poll_waiter *w;
-
-	dlist_for_each_entry(&poll_waiters, w, struct poll_waiter, node) {
-		eas_sem_give(&w->sem);
-	}
+	return (int)(slot - sockets);
 }
+
+static short sock_poll_fd_events(void *ctx, int fd, short events);
+
+static const struct eas_poll_ops sock_poll_ops = {
+	.poll_events = sock_poll_fd_events,
+};
 
 /* slot_drain() and slot_release() are mutually recursive (closing a
  * listener drains its queued children, releasing their slots). */
@@ -180,7 +175,7 @@ static void slot_release(struct sock_slot *slot)
 	 * descriptor (and fail with -EBADF) instead of sleeping on. */
 	eas_sem_give_all(&slot->sem);
 	slot->used = false;
-	poll_notify();
+	eas_poll_notify(slot_fd(slot));
 }
 
 static struct sock_slot *slot_by_tcp(const struct tcp_sock *tcp)
@@ -277,7 +272,7 @@ static bool sock_tcp_recv_cb(void *arg, struct tcp_sock *tcp, struct nbuf *nb, u
 	dlist_append(&slot->rxq, &ent->node);
 	slot->rxq_count++;
 	eas_sem_give(&slot->sem);
-	poll_notify();
+	eas_poll_notify(slot_fd(slot));
 	return true;
 }
 
@@ -290,7 +285,7 @@ static void sock_tcp_state_cb(void *arg, struct tcp_sock *tcp)
 	if (tcp->state == TCP_CLOSED && slot->conn_started)
 		slot->so_error = ECONNABORTED;
 	eas_sem_give(&slot->sem);
-	poll_notify();
+	eas_poll_notify(slot_fd(slot));
 }
 
 static void sock_tcp_accept_cb(void *arg, struct tcp_sock *listener, struct tcp_sock *newsock)
@@ -316,7 +311,7 @@ static void sock_tcp_accept_cb(void *arg, struct tcp_sock *listener, struct tcp_
 	ent->tcp = newsock;
 	dlist_append(&lslot->acceptq, &ent->node);
 	eas_sem_give(&lslot->sem);
-	poll_notify();
+	eas_poll_notify(slot_fd(lslot));
 	return;
 
 drop:
@@ -349,7 +344,7 @@ static void sock_udp_recv_cb(void *arg, struct udp_sock *udp, struct nbuf *nb, u
 	dlist_append(&slot->rxq, &ent->node);
 	slot->rxq_count++;
 	eas_sem_give(&slot->sem);
-	poll_notify();
+	eas_poll_notify(slot_fd(slot));
 }
 
 /* ---- Lifecycle ------------------------------------------------------------ */
@@ -370,6 +365,7 @@ int socket(int domain, int type, int protocol)
 	if (!sockets_ready) {
 		memp_init(MEMPOOL_DESC(sock_rx_pool));
 		memp_init(MEMPOOL_DESC(sock_acc_pool));
+		(void)eas_poll_register(0, SOCKET_MAX, &sock_poll_ops, NULL);
 		sockets_ready = true;
 	}
 	slot = slot_alloc((uint8_t)type);
@@ -1126,7 +1122,7 @@ int getsockopt(int s, int level, int optname, void *optval, socklen_t *optlen)
 	return ret;
 }
 
-/* ---- poll / select --------------------------------------------------------- */
+/* ---- VFS poll provider hook ------------------------------------------------ */
 
 /* Resolve the requested events against the slot's current state
  * (caller holds the net lock). */
@@ -1168,139 +1164,13 @@ static short sock_poll_events(struct sock_slot *slot, short events)
 	return revents;
 }
 
-int poll(struct pollfd *fds, nfds_t nfds, int timeout)
+static short sock_poll_fd_events(void *ctx, int fd, short events)
 {
-	eas_tick_t deadline = 0;
-	bool bounded = (timeout > 0);
-	struct poll_waiter waiter;
-	bool waiter_init = false;
+	(void)ctx;
 
-	if (fds == NULL || nfds == 0)
-		return -EINVAL;
-
-	if (bounded)
-		deadline = eas_tick_get() + EAS_MS_TO_TICKS((uint32_t)timeout);
-
-	/* Event-driven wait: link a stack-local waiter under net_lock
-	 * before sleeping so no socket callback wakeup can be missed. */
-	for (;;) {
-		int nready = 0;
-		eas_tick_t wait = EAS_SEM_WAIT_FOREVER;
-
-		net_lock();
-		for (nfds_t i = 0; i < nfds; i++) {
-			struct sock_slot *slot = slot_get(fds[i].fd);
-
-			fds[i].revents =
-				(slot == NULL) ? POLLNVAL : sock_poll_events(slot, fds[i].events);
-			if (fds[i].revents != 0)
-				nready++;
-		}
-		if (nready != 0 || timeout == 0) {
-			net_unlock();
-			return nready;
-		}
-		if (bounded) {
-			eas_tick_t now = eas_tick_get();
-
-			if (CLOCK_EXPIRED(deadline, now)) {
-				net_unlock();
-				return 0;
-			}
-			wait = deadline - now;
-		}
-		if (!waiter_init) {
-			dlist_node_init(&waiter.node);
-			eas_sem_init(&waiter.sem, 0, 1u);
-			waiter_init = true;
-		}
-		dlist_append(&poll_waiters, &waiter.node);
-		net_unlock();
-
-		(void)eas_sem_take(&waiter.sem, wait);
-
-		net_lock();
-		if (dlist_node_in_list(&waiter.node))
-			dlist_remove(&waiter.node);
-		net_unlock();
-	}
-}
-
-int select(int nfds, fd_set *readfds, fd_set *writefds, fd_set *exceptfds, struct timeval *timeout)
-{
-	struct pollfd fds[FD_SETSIZE];
-	nfds_t n = 0;
-	int to_ms = -1;
-	int ret;
-
-	if (nfds < 0)
-		return -EINVAL;
-	int limit = (nfds < FD_SETSIZE) ? nfds : FD_SETSIZE;
-
-	for (int i = 0; i < limit; i++) {
-		short events = 0;
-		bool watched = false;
-
-		if (readfds != NULL && FD_ISSET(i, readfds) != 0) {
-			events |= POLLIN;
-			watched = true;
-		}
-		if (writefds != NULL && FD_ISSET(i, writefds) != 0) {
-			events |= POLLOUT;
-			watched = true;
-		}
-		if (exceptfds != NULL && FD_ISSET(i, exceptfds) != 0)
-			watched = true;
-
-		if (!watched)
-			continue;
-		fds[n].fd = i;
-		fds[n].events = events;
-		fds[n].revents = 0;
-		n++;
-	}
-
-	if (timeout != NULL) {
-		if (timeout->tv_sec < 0 || timeout->tv_usec < 0)
-			return -EINVAL;
-		to_ms = (int)sock_timeval_ms(timeout);
-	}
-
-	ret = (n == 0) ? 0 : poll(fds, n, to_ms);
-	if (readfds != NULL)
-		FD_ZERO(readfds);
-	if (writefds != NULL)
-		FD_ZERO(writefds);
-	if (exceptfds != NULL)
-		FD_ZERO(exceptfds);
-	if (ret <= 0)
-		return ret;
-
-	{
-		int out = 0;
-
-		for (nfds_t i = 0; i < n; i++) {
-			bool set = false;
-
-			if (fds[i].revents == 0)
-				continue;
-
-			if ((fds[i].revents & POLLIN) != 0 && readfds != NULL) {
-				FD_SET(fds[i].fd, readfds);
-				set = true;
-			}
-			if ((fds[i].revents & POLLOUT) != 0 && writefds != NULL) {
-				FD_SET(fds[i].fd, writefds);
-				set = true;
-			}
-			if ((fds[i].revents & (POLLERR | POLLHUP | POLLNVAL)) != 0 &&
-			    exceptfds != NULL) {
-				FD_SET(fds[i].fd, exceptfds);
-				set = true;
-			}
-			if (set)
-				out++;
-		}
-		return out;
-	}
+	net_lock();
+	struct sock_slot *slot = slot_get(fd);
+	short revents = (slot == NULL) ? POLLNVAL : sock_poll_events(slot, events);
+	net_unlock();
+	return revents;
 }

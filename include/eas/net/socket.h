@@ -40,6 +40,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <eas/poll.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -54,7 +56,6 @@ extern "C" {
 #define SOCK_DGRAM 2
 
 typedef uint32_t socklen_t;
-typedef uint32_t nfds_t;
 
 /** Generic address; cast to struct sockaddr_in for AF_INET. */
 struct sockaddr {
@@ -128,12 +129,6 @@ int eas_fcntl(int s, int cmd, ...);
  *  algorithm -- segments always go out immediately. */
 #define TCP_NODELAY 1
 
-/** Time specification for the SO_*TIMEO options. */
-struct timeval {
-	long tv_sec;  /**< Whole seconds.        */
-	long tv_usec; /**< Microseconds [0, 1e6). */
-};
-
 /**
  * @brief Set a socket option.
  *
@@ -158,91 +153,7 @@ int setsockopt(int s, int level, int optname, const void *optval, socklen_t optl
  */
 int getsockopt(int s, int level, int optname, void *optval, socklen_t *optlen);
 
-/* ---- poll() / select() ----------------------------------------------------- */
-
-/* Our own ABI values, following the usual numbering. */
-#ifndef POLLIN
-#define POLLIN 0x001
-#endif
-#ifndef POLLOUT
-#define POLLOUT 0x004
-#endif
-#ifndef POLLERR
-#define POLLERR 0x008
-#endif
-#ifndef POLLHUP
-#define POLLHUP 0x010
-#endif
-#ifndef POLLNVAL
-#define POLLNVAL 0x020
-#endif
-
-/** One descriptor watched by poll(). */
-struct pollfd {
-	int fd;        /**< Socket descriptor.                          */
-	short events;  /**< Requested POLLIN / POLLOUT.                 */
-	short revents; /**< Returned: occurred events, or POLLNVAL.     */
-};
-
-/**
- * @brief Wait for readiness on a set of sockets.
- *
- * Streams report POLLIN when data is queued, the peer closed (recv
- * would return 0) or the connection died; POLLOUT once the
- * handshake reached ESTABLISHED.  Datagram sockets are always
- * writable and readable when a datagram is queued.  Unknown
- * descriptors report POLLNVAL.  Only requested events (plus
- * POLLNVAL) are reported in @p revents.
- *
- * @param fds      Array of pollfd entries; @p revents is filled in.
- * @param nfds     Number of entries.
- * @param timeout  -1 block until ready, 0 scan once, else
- *                 milliseconds to wait.
- *
- * @return Number of entries with non-zero @p revents, or negative
- *         errno (0 on timeout).
- */
-int poll(struct pollfd *fds, nfds_t nfds, int timeout);
-
-/** Descriptor-set size for select(); descriptors are always smaller. */
-#define FD_SETSIZE 32
-
-/** A set of socket descriptors (select). */
-typedef struct {
-	uint32_t bits[FD_SETSIZE / 32];
-} fd_set;
-
-#define FD_SET(n, p)                                             \
-	do {                                                     \
-		if ((n) >= 0 && (n) < FD_SETSIZE)                \
-			(p)->bits[(n) / 32] |= 1u << ((n) % 32); \
-	} while (0)
-
-#define FD_CLR(n, p)                                                \
-	do {                                                        \
-		if ((n) >= 0 && (n) < FD_SETSIZE)                   \
-			(p)->bits[(n) / 32] &= ~(1u << ((n) % 32)); \
-	} while (0)
-
-#define FD_ISSET(n, p) \
-	((n) >= 0 && (n) < FD_SETSIZE ? (int)(((p)->bits[(n) / 32] >> ((n) % 32)) & 1u) : 0)
-
-#define FD_ZERO(p)                                                    \
-	do {                                                          \
-		for (unsigned int _i = 0; _i < FD_SETSIZE / 32; _i++) \
-			(p)->bits[_i] = 0;                            \
-	} while (0)
-
-/**
- * @brief Wait for readiness (poll() in fd_set clothing).
- *
- * readfds maps to POLLIN, writefds to POLLOUT and exceptfds to
- * POLLERR / POLLNVAL.  Descriptors in [0, min(nfds, FD_SETSIZE)) are
- * checked.  @p timeout is not modified on return.
- *
- * @return Number of ready descriptors, 0 on timeout, negative errno.
- */
-int select(int nfds, fd_set *readfds, fd_set *writefds, fd_set *exceptfds, struct timeval *timeout);
+/* poll() and select() declarations live in <eas/poll.h> (included above). */
 
 /**
  * @brief Create a socket.

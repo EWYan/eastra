@@ -6,6 +6,14 @@
 
 menu "File systems"
 
+config FS_POLL
+	bool "VFS poll/select multiplexing"
+	default n
+	help
+	  Generic descriptor multiplexing (poll / select) in subsys/fs.
+	  Subsystems exposing descriptors (such as NET_SOCKET) register
+	  their poll handlers via eas_poll_register().
+
 source "subsys/fs/fatfs/Kconfig"
 
 endmenu

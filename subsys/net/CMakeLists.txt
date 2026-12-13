@@ -35,7 +35,7 @@ eas_library(net_socket
     SOURCES
         socket.c
     CONFIG NET_SOCKET
-    DEPENDS net eas_kernel
+    DEPENDS net eas_kernel eas_fs_poll
 )
 
 # Application-layer protocol clients (SNTP today, DNS/DHCP when

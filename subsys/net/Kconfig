@@ -326,6 +326,7 @@ config NET_SOCKET
 	bool "BSD-style socket API"
 	default n
 	depends on NET
+	select FS_POLL
 	help
 	  Sequential (blocking) BSD-style socket interface --
 	  socket/bind/listen/accept/connect/send/recv/closesocket -- on
