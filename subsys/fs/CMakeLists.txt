@@ -5,6 +5,13 @@
 # each gates itself on its own CONFIG_* symbol.
 #
 
+eas_library(eas_fs
+    SOURCES
+        vfs.c
+    CONFIG FS
+    DEPENDS eas_kernel
+)
+
 eas_library(eas_fs_poll
     SOURCES
         poll.c

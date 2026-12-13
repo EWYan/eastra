@@ -5,14 +5,26 @@
 config FS_FATFS
 	bool "FATFS filesystem on SD card"
 	depends on SD_CARD
+	select FS
 	help
-	  ChaN's FatFs R0.16 over the SD card stack (drive 0 is the
-	  board's SDCARD0 alias): f_mkfs/f_mount/f_open and friends on
-	  top of the 512-byte block API.  The configuration lives in
-	  subsys/fs/fatfs/ffconf.h, force-included into the third-party
-	  sources (the FFCONF_DEF guard in ff.h keeps the upstream
-	  ffconf.h out), so the west checkout stays pristine.
+	  ChaN's FatFs R0.16 registered as the "fatfs" VFS backend over the
+	  SD card stack (drive 0 is the board's SDCARD0 alias).  The
+	  configuration lives in subsys/fs/fatfs/ffconf.h, force-included
+	  into the third-party sources (the FFCONF_DEF guard in ff.h keeps
+	  the upstream ffconf.h out), so the external checkout stays pristine.
 
-	  Requires a west workspace: the FatFs sources come from
-	  third_party/fatfs (see west.yml; builds without a workspace
-	  fail with a hint from the CMake side).
+config FS_FATFS_MAX_FILES
+	int "Maximum simultaneously open FatFs files"
+	default 4
+	range 1 16
+	depends on FS_FATFS
+	help
+	  Static pool size for FatFs FIL handles (placed in EAS_EXT_RAM).
+
+config FS_FATFS_MAX_DIRS
+	int "Maximum simultaneously open FatFs directories"
+	default 2
+	range 1 8
+	depends on FS_FATFS
+	help
+	  Static pool size for FatFs DIR handles (placed in EAS_EXT_RAM).

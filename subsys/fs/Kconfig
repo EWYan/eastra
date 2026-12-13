@@ -6,6 +6,14 @@
 
 menu "File systems"
 
+config FS
+	bool "Virtual File System (VFS)"
+	default n
+	help
+	  Virtual File System layer in subsys/fs: filesystem driver registry,
+	  mount table with longest-prefix path resolution, and uniform file,
+	  directory, and volume APIs (<eas/fs/fs.h>).
+
 config FS_POLL
 	bool "VFS poll/select multiplexing"
 	default n

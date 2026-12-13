@@ -14,10 +14,12 @@ set(EAS_FATFS_SRC ${EAS_EXT_FATFS}/source)
 eas_library(eas_fs_fatfs
     SOURCES
         fatfs_disk.c
+        fatfs_vfs.c
         ${EAS_FATFS_SRC}/ff.c
         ${EAS_FATFS_SRC}/ffunicode.c
     CONFIG FS_FATFS
-    DEPENDS eas_sd_card
+    DEPENDS eas_fs eas_sd_card
+    WHOLE_ARCHIVE
 )
 
 # Force our ffconf.h into every TU (ours and the third-party ones):
